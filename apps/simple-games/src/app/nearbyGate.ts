@@ -47,7 +47,8 @@ export async function searchOnlineListings(
   credentials: OnlineCredentials,
   game: NearbyGameId | null,
 ): Promise<OnlineListing[]> {
-  if (!nearbyDiscoveryAvailable()) return [];
+  // Keep the mode constant beside import(): a helper call can leave the native chunk emitted.
+  if (import.meta.env.MODE === 'web' || !Capacitor.isNativePlatform()) return [];
   const remote = await import('../nearby/remoteGate');
   return remote.searchOnlineListings(credentials, game);
 }

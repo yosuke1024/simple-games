@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { createMemoryKV } from '@/storage/kv';
 import { settingsSchema } from '@/storage/schemas';
+import { createDifficultySession } from '../game';
+import { toPersisted } from '../storage/gamePersistence';
 import { S6_STORAGE_KEYS, type Stats } from '../storage/schemas';
 import { Sudoku6x6Root } from './Sudoku6x6Root';
 
@@ -267,8 +269,13 @@ describe('playing (§3, §4)', () => {
   });
 
   it('does not mark a wrong digit when the setting is off, unless it repeats (§4)', async () => {
+    // All six 4s are givens. At r1c3 the answer is 1: 6 is wrong but does
+    // not repeat, while 2 repeats the given at r1c1. Keep these conditions
+    // fixed instead of searching a random board through possibly disabled keys.
+    const session = createDifficultySession('easy', 'sudoku-6x6-pad-regression-146');
     renderGame({
       ...tutorialDone,
+      [S6_STORAGE_KEYS.game]: JSON.stringify(toPersisted(session, 0)),
       [S6_STORAGE_KEYS.prefs]: JSON.stringify({
         schemaVersion: 1,
         difficulty: 'easy',
@@ -277,22 +284,27 @@ describe('playing (§3, §4)', () => {
     });
     fireEvent.click(await screen.findByRole('button', { name: /^Easy/ }));
     await settle();
-    const { givens, solution } = savedBoard();
-    // A wrong digit that repeats nothing in its row, column or box.
-    for (let i = 0; i < 36; i++) {
-      if (givens[i] !== '.') continue;
-      for (let digit = 1; digit <= 6; digit++) {
-        if (digit === Number(solution[i])) continue;
-        fireEvent.click(cellAt(i));
-        fireEvent.click(padKey(digit));
-        if (!cellAt(i).className.includes('s6-cell-conflict')) {
-          expect(cellAt(i)).toHaveTextContent(String(digit));
-          return;
-        }
-        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      }
-    }
-    throw new Error('no silent wrong digit found on this board');
+    expect(session.solution[2]).toBe(1);
+    fireEvent.click(cellAt(2));
+
+    // An exhausted digit does not place anything (§3), so an empty cell
+    // after tapping it cannot establish how a wrong entry is highlighted.
+    expect(padKey(4)).toBeDisabled();
+    fireEvent.click(padKey(4));
+    expect(cellAt(2)).toHaveAccessibleName(/^Empty/);
+
+    expect(padKey(6)).toBeEnabled();
+    fireEvent.click(padKey(6));
+    expect(cellAt(2)).toHaveTextContent('6');
+    expect(cellAt(2)).not.toHaveClass('s6-cell-conflict');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(cellAt(2)).toHaveAccessibleName(/^Empty/);
+    expect(padKey(2)).toBeEnabled();
+    fireEvent.click(padKey(2));
+    expect(cellAt(2)).toHaveTextContent('2');
+    expect(cellAt(2)).toHaveClass('s6-cell-conflict');
+    expect(cellAt(0)).toHaveClass('s6-cell-conflict');
   });
 
   it('writes notes in notes mode and clears them where a digit lands', async () => {

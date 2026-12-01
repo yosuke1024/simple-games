@@ -15,7 +15,8 @@
 
 AndroidはGitHub Actions Secretsの `ADMOB_ANDROID_REWARDED_ID`、iOSはGit管理外の `apps/simple-games/.env.local` の `ADMOB_IOS_REWARDED_ID` を用いる。iOSの既存ローカル配布用設定にも同じ値を保存した。値そのものはこの記録に載せない。
 
-新しい `pnpm build:native ios --ads=production` がiOSの設定を明示的にViteへ渡す。通常のVite/Webビルドは非VITE名のローカル設定を自動公開しない。`--ads=test` と `--ads=disabled` を別に持つ。このコマンドはWeb assetsまでで、署名・Capacitor同期・App Store uploadは別工程。
+新しい `pnpm build:native ios --ads=production` がiOSの設定を明示的にViteへ渡す。
+実際にこのコマンドを実行し、生成物にiOSのリワードIDと既存バナーIDが入り、Androidの本番リワードIDが入らないことを確認した。通常のVite/Webビルドは非VITE名のローカル設定を自動公開しない。`--ads=test` と `--ads=disabled` を別に持つ。このコマンドはWeb assetsまでで、署名・Capacitor同期・App Store uploadは別工程。
 
 ## 確認できたこと
 
@@ -25,6 +26,17 @@ AndroidはGitHub Actions Secretsの `ADMOB_ANDROID_REWARDED_ID`、iOSはGit管�
 - iOS用test広告ビルドとWebビルド、広告成果物の分離、サイズgateが成功。実際の署名済みiOS/Android配布物の検査ではない。
 - 接続サーバーとClubのNode/Workers API契約テスト・型チェック・ビルドを確認。Club全体のWorker起動タイムアウト1件は同じファイルを単独再実行して12件成功。実サービスの確認とは区別する。
 - 高リスク9キー×12言語の独立逆翻訳を準備し、ハッシュとともに [確認資料](2026-12-01-club-online-backtranslation-review.md) に記録。作者承認は未取得でstrict release gateは108件が未承認。
+
+## レビュー用PRと画面確認
+
+- [アプリ・台帳 PR #336](https://github.com/yosuke1024/simple-games/pull/336): 先行PR #335の上に積むdraft。
+- [Club会員API PR #17](https://github.com/yosuke1024/simple-games-club/pull/17): CIのverify/imageが成功。
+- [日英プライバシー説明 PR #250](https://github.com/yosuke1024/pixapps-landing/pull/250): 1ページだけのdraft。公開していない。
+
+ClubRootトップ・OnlineClubScreen・OnlineBalanceの実TSXを用いたローカル描画で、ja/en/de/hi、320/390px縦・844px横、残高0/3/8を計28ケース確認した。広告追加ボタンの表示と押下、横はみ出し・重なり・描画例外なしを確認。本番通信・実広告はモックし、外部リクエスト試行は0。実機WebView、Safe Area、OSの文字拡大、広告SDKの実表示は未確認。
+
+初回CIでは新しい候補検索gateがWeb成果物へNearby実装を残す問題を検出した。dynamic importの直前に明示的なWebビルド判定を置き、Web内のNearbyチャンク0、nativeの接続実装維持、既存 `nearby:isolation` と関連27テストの成功を確認した。検査ルールは緩めていない。
+また、既存6×6数独テストがランダム盤面の無効化キーを誤答検証に使う不安定さを固定seedで再現し、無効キー・非重複誤答・重複誤答を明示するテストへ直した。ゲーム規則・実装は変えていない。対象20テストが成功。
 
 ## 配布前に残ること
 
