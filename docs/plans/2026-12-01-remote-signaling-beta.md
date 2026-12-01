@@ -94,3 +94,29 @@ Androidは内部／クローズド／オープンのテスト配布がある。�
   この版のアプリはアップロード・テスター配布していない。
 - オーナーが両OSとも1.8.7で内部テストするよう選択した。機能コードは上記CIのものを維持し、
   version/buildと配布説明を変更して1.8.7(10808)を作成する。一般公開は引き続き1.9.x。
+
+## 内部テスト配布の完了（2026-12-01 JST）
+
+**1.8.7(10808)を両OSの内部テストへ配布済み。** 1.9.xの一般公開は行っていない。
+配布ソースは`6b041c4c7c3b021006b473036d7919c46238ff57`、タグは`v1.8.7-internal.10808`。
+この後の実施記録の追記は配布バイナリを変更しない。
+
+- iOS: Apple validation/upload成功、build `dc60360d-621c-4750-b4be-80be2671bd02`は
+  `VALID` / `IN_BETA_TESTING`。内部グループ`Dev Team`の所属とja/en-USのテスト説明をAPIで確認。
+  `externalBuildState=NOT_APPLICABLE`、内部専用export。IPAの署名・版・本番AdMob・Web資産・回転bridgeを監査済み。
+- Android: 署名済みAAB/APK、版・既存署名一致・回転bridgeを監査済み。
+  Play release33の`10808 (1.8.7) internal beta`が13:51 JSTに「内部テスターに公開」と表示された。
+  [内部テスト参加](https://play.google.com/apps/internaltest/4701157532508675336)。
+  本番トラックへpromoteしていない。
+- 新しい配布ソースのCI全10ジョブ成功:
+  [CI 8ジョブ](https://github.com/yosuke1024/simple-games/actions/runs/46576473754)、
+  [Android監査2ジョブ](https://github.com/yosuke1024/simple-games/actions/runs/46576473736)。
+  [署名Androidビルド](https://github.com/yosuke1024/simple-games/actions/runs/46576552860)も成功。
+- 公開privacyの番号を[PR #248](https://github.com/yosuke1024/pixapps-landing/pull/248)で1.8.7(10808)へ訂正。
+  日英とも本番GET200で反映確認済み。配信commit `de48839a64a776b4757c17391252dbca0a4532ef`。
+- 実際の配布記録・SHA256・ストア状態・画像は作業領域の
+  `release-artifacts/1.8.7-10808/release-status.json`、`testflight-status.json`、
+  `android-internal-published.jpg`に保存した。
+
+実機の2台／4台・別回線・背景復帰・回線変更・横画面・既存保存の確認は、今回配布したテスト版で行う。
+自動試験やストア配布完了を、これらの実機検証の実施済みと扱わない。
