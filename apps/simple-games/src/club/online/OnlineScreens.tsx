@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { SUPPORT_EMAIL } from '@simple-games/brand';
 import { useSettings } from '@/state/SettingsContext';
 import { availableGames } from '@/app/gameChannel';
-import { isNearbyGameId } from '@/app/nearbyGameIds';
+import { isNearbyGameId, NEARBY_CAPACITY } from '@/app/nearbyGameIds';
 import type { NearbyGameId } from '@/app/nearbyGate';
-import type { OnlineLaunchContext, OnlineListing } from '@/ui/clubOnlineBridge';
+import type { OnlineHostSetup, OnlineLaunchContext, OnlineListing } from '@/ui/clubOnlineBridge';
 import { searchOnlineListings } from '@/app/nearbyGate';
 import type { ClubConnection } from '@/storage/schemas';
 import { gameTitle } from '../contract/challenge';
@@ -261,11 +263,15 @@ export function OnlineClubScreen({
   );
   const [listings, setListings] = useState<OnlineListing[] | null>(saved.current.listings);
   const [filter, setFilter] = useState<NearbyGameId | ''>(saved.current.filter);
+  const [hostSetup, setHostSetup] = useState<(OnlineHostSetup & { gameId: NearbyGameId }) | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState<ReturnType<typeof onlineErrorKey> | null>(null);
   const alive = useRef(true);
-  const request = useRef({ id: 0, busy: false });
+  const nativeForeground = useRef(true);
+  const request = useRef({ id: 0, busy: false, launching: false });
   const choices = useMemo(
     () =>
       availableGames().filter(
@@ -278,7 +284,31 @@ export function OnlineClubScreen({
   useEffect(() => {
     const pending = request.current;
     alive.current = true;
+    const cancelHiddenLaunch = () => {
+      if (
+        (!nativeForeground.current || document.visibilityState !== 'visible') &&
+        pending.launching
+      ) {
+        pending.id++;
+        pending.busy = false;
+        pending.launching = false;
+        setBusy(false);
+        setError('clubOnlineError');
+      }
+    };
+    let listening = true;
+    const listener = Capacitor.isNativePlatform()
+      ? CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+          if (!listening) return;
+          nativeForeground.current = isActive;
+          cancelHiddenLaunch();
+        })
+      : null;
+    document.addEventListener('visibilitychange', cancelHiddenLaunch);
     return () => {
+      listening = false;
+      void listener?.then((handle) => handle.remove()).catch(() => undefined);
+      document.removeEventListener('visibilitychange', cancelHiddenLaunch);
       alive.current = false;
       pending.id++;
       pending.busy = false;
@@ -288,6 +318,7 @@ export function OnlineClubScreen({
     let active = true;
     const pending = request.current;
     const requestId = ++pending.id;
+    pending.launching = false;
     pending.busy = model.consent;
     setSession(null);
     setBoard(null);
@@ -360,34 +391,135 @@ export function OnlineClubScreen({
     saved.current.error = null;
     setReload((value) => value + 1);
   };
-  const launch = async (id: NearbyGameId, listing?: OnlineListing) => {
+  const launch = async (id: NearbyGameId, listing?: OnlineListing, settings?: OnlineHostSetup) => {
     const pending = request.current;
     if (
       pending.busy ||
       !session ||
       !model.consent ||
       model.rewardBusy ||
+      !nativeForeground.current ||
       document.visibilityState !== 'visible' ||
       !choices.some((g) => g.id === id)
     )
       return;
     pending.busy = true;
+    pending.launching = true;
     const requestId = ++pending.id;
     setBusy(true);
     setError(null);
     try {
       const launch = await model.client.launch(connection, id, listing);
-      if (alive.current && pending.id === requestId && document.visibilityState === 'visible')
-        onLaunch(launch);
+      if (
+        alive.current &&
+        pending.id === requestId &&
+        nativeForeground.current &&
+        document.visibilityState === 'visible'
+      )
+        onLaunch(settings ? { ...launch, hostSetup: settings } : launch);
     } catch (error) {
       if (alive.current && pending.id === requestId) setError(onlineErrorKey(error));
     } finally {
       if (alive.current && pending.id === requestId) {
         pending.busy = false;
+        pending.launching = false;
         setBusy(false);
       }
     }
   };
+  if (hostSetup && model.consent) {
+    return (
+      <ScreenFrame
+        title={connection.clubName}
+        onBack={() => {
+          request.current.id++;
+          request.current.busy = false;
+          request.current.launching = false;
+          setBusy(false);
+          setError(null);
+          setHostSetup(null);
+        }}
+        t={t}
+      >
+        <form
+          className="club-form club-online-host-setup"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void launch(hostSetup.gameId, undefined, {
+              chatEnabled: hostSetup.chatEnabled,
+              ...(hostSetup.gameId === 'dots-and-boxes' ? { boardSize: hostSetup.boardSize } : {}),
+            });
+          }}
+        >
+          <h2>{t('clubOnlineRecruit')}</h2>
+          <label className="club-field">
+            <span>{t('clubOnlineGame')}</span>
+            <select
+              className="club-input"
+              value={hostSetup.gameId}
+              disabled={busy || model.rewardBusy}
+              onChange={(event) => {
+                if (isNearbyGameId(event.target.value))
+                  setHostSetup({ ...hostSetup, gameId: event.target.value });
+              }}
+            >
+              {choices.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {gameTitle(g.id) ?? g.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>{t('clubOnlineSeats', { count: NEARBY_CAPACITY[hostSetup.gameId] })}</p>
+          {hostSetup.gameId === 'dots-and-boxes' ? (
+            <label className="club-field">
+              <span>{t('clubOnlineBoard')}</span>
+              <select
+                className="club-input"
+                value={hostSetup.boardSize}
+                disabled={busy || model.rewardBusy}
+                onChange={(event) =>
+                  setHostSetup({ ...hostSetup, boardSize: Number(event.target.value) as 3 | 4 | 5 })
+                }
+              >
+                {[3, 4, 5].map((size) => (
+                  <option key={size} value={size}>
+                    {size} × {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <label className="club-choice">
+            <input
+              type="checkbox"
+              checked={hostSetup.chatEnabled}
+              disabled={busy || model.rewardBusy}
+              aria-describedby="club-online-chat-hint"
+              onChange={(event) =>
+                setHostSetup({ ...hostSetup, chatEnabled: event.target.checked })
+              }
+            />
+            {t('clubOnlineUseChat')}
+          </label>
+          <p id="club-online-chat-hint" className="club-quiet">
+            {t('clubOnlineChatHint')}
+          </p>
+          <button
+            className="btn btn-primary"
+            disabled={busy || !session || model.rewardBusy || model.account?.balance === 0}
+          >
+            {t(busy ? 'clubLoading' : 'clubOnlineStart')}
+          </button>
+          {error ? (
+            <p role="alert" className="club-note club-note-error">
+              {t(error)}
+            </p>
+          ) : null}
+        </form>
+      </ScreenFrame>
+    );
+  }
   return (
     <ScreenFrame title={connection.clubName} onBack={onBack} t={t}>
       <OnlineTabs selected={tab} onSelect={onTab} />
@@ -410,8 +542,6 @@ export function OnlineClubScreen({
         model.account ? (
           <div className="club-consent">
             <p className="club-disclosure">{t('clubOnlineDisclosure')}</p>
-            <p className="club-disclosure">{t('clubOnlineConnectionDisclosure')}</p>
-            <p className="club-disclosure">{t('clubOnlinePublication')}</p>
             <p className="club-disclosure">{t('clubOnlineConnectionBeta')}</p>
             <p className="club-disclosure">{t('clubOnlineConduct')}</p>
             <button
@@ -491,10 +621,16 @@ export function OnlineClubScreen({
               <button
                 className="btn btn-ghost"
                 disabled={
-                  busy || !session || !filter || model.rewardBusy || model.account?.balance === 0
+                  busy ||
+                  !session ||
+                  choices.length === 0 ||
+                  model.rewardBusy ||
+                  model.account?.balance === 0
                 }
                 onClick={() => {
-                  if (filter) void launch(filter);
+                  const id = choices.find((choice) => choice.id === filter)?.id ?? choices[0]?.id;
+                  if (isNearbyGameId(id))
+                    setHostSetup({ gameId: id, chatEnabled: false, boardSize: 3 });
                 }}
               >
                 {t('clubOnlineRecruit')}

@@ -8,8 +8,8 @@ on the owner's device.
 
 ## Release identity
 
-- Version: **1.8.11**, internal build **10894**.
-- Tag: `v1.8.11-internal.10894`.
+- Version: **1.8.11**, corrective internal build **10895** (after distributed 10894).
+- Tag: `v1.8.11-internal.10895`.
 - Android: signed tag workflow artifact; iOS: local signed archive of the same SHA.
 - Audiences: existing Play internal testers and TestFlight `Dev Team` only.
 
@@ -93,3 +93,32 @@ measured **145,117 bytes**. Keep the 1.1 entry-growth ratio, 500 KiB game budget
 Local `build:web` and `size:check` passed. Detailed measurements and both build
 logs are in `release-artifacts/1.8.11-10894/bundle-size-analysis.json` and adjacent
 files; release CI must still verify its own build.
+
+### Device feedback and corrective build 10895
+
+The owner confirmed 10894 on TestFlight and reported that hosting was disabled
+with the default all-games search filter. The filter incorrectly served as a
+required host game. Separate search filtering from a Club host form; the form
+chooses an allowed, platform-supported game, shows its fixed capacity, and offers
+optional chat plus game-specific settings. Its final action creates and publishes
+the room without repeating the Nearby setup. Preserve foreground validity during
+credential loading and require an explicit retry after interruption.
+
+At the owner's request, remove the initial explanation's connection-provider/IP
+and listing-publication paragraphs. Keep the existing first paragraph, beta
+connection note, and conduct rules. No consent-version increase, server change,
+or public privacy-page update is needed.
+
+Build 10894 completed both internal distributions. The mutable evidence for the
+10895 correction belongs in `release-artifacts/1.8.11-10895/`; its validation,
+upload, distribution, and device confirmation must be recorded separately.
+
+Corrective source checks: four Club/Nearby regression files passed (142 tests),
+including all-games recruitment, setup propagation, one publication, and explicit
+retry after document/native foreground cancellation. Real screen components with
+fixture rooms were checked at 393 px/light and 320 px/dark with no horizontal
+overflow; the latter's start button fits within 640 px. Initial explanation now
+contains the remaining three paragraphs. These are not real-device P2P results.
+The five added labels across 14 languages received independent machine review;
+56 reused strings match their existing catalogs verbatim. This does not record
+author or native-language approval.

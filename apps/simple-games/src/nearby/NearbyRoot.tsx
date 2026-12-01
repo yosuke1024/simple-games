@@ -176,7 +176,7 @@ function NearbyGameRoot({
   const n = useNearbyText();
   const { locale, t } = useSettings();
   const gameTitle = t(GAME_NAME_KEYS[gameId]);
-  const [boardSize, setBoardSize] = useState<3 | 4 | 5>(3);
+  const [boardSize, setBoardSize] = useState<3 | 4 | 5>(onlineLaunch?.hostSetup?.boardSize ?? 3);
   const [screen, setScreen] = useState<Screen>(initialController ? 'active' : 'setup');
   const [setup, setSetup] = useState<Setup>(() =>
     initialController?.setup.gameId
@@ -191,14 +191,19 @@ function NearbyGameRoot({
           // A public, editable title, not a connection secret or identity.
           roomName: `${[...gameTitle].slice(0, 19).join('')} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
           transport: onlineLaunch || remoteLink ? 'remote' : 'ble',
-          chatEnabled: false,
+          chatEnabled: onlineLaunch?.initialListing
+            ? false
+            : (onlineLaunch?.hostSetup?.chatEnabled ?? false),
         },
   );
   const nameEdited = useRef(!!initialController || !!onlineLaunch);
   const trustedOnline = onlineLaunch?.onlineDisclosureAccepted === true;
+  const automaticOnlineLaunch =
+    trustedOnline && !!(onlineLaunch.initialListing || onlineLaunch.hostSetup);
   const [accepted, setAccepted] = useState(trustedOnline);
   const starting = useRef(false);
   const startAttempt = useRef(0);
+  const nativeForeground = useRef(true);
   const shown = useRef(visible);
   shown.current = visible;
   const [controller, setController] = useState<NearbyController | null>(initialController ?? null);
@@ -322,15 +327,37 @@ function NearbyGameRoot({
     };
   }, [visible]);
   useEffect(() => {
-    if (!visible) startAttempt.current++;
+    if (!visible) {
+      startAttempt.current++;
+      if (starting.current) setRemoteUnavailable(true);
+    }
     if (!visible && containerRef.current?.contains(document.activeElement))
       (document.activeElement as HTMLElement).blur();
   }, [visible]);
 
   useEffect(() => {
-    const updateForeground = () => setForeground(pageIsForeground());
+    let listening = true;
+    const updateForeground = () => {
+      const foreground = pageIsForeground() && nativeForeground.current;
+      setForeground(foreground);
+      if (!foreground && starting.current) {
+        startAttempt.current++;
+        setRemoteUnavailable(true);
+      }
+    };
+    const listener = Capacitor.isNativePlatform()
+      ? CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+          if (!listening) return;
+          nativeForeground.current = isActive;
+          updateForeground();
+        })
+      : null;
     document.addEventListener('visibilitychange', updateForeground);
-    return () => document.removeEventListener('visibilitychange', updateForeground);
+    return () => {
+      listening = false;
+      document.removeEventListener('visibilitychange', updateForeground);
+      void listener?.then((handle) => handle.remove()).catch(() => undefined);
+    };
   }, []);
 
   const session = controller?.session;
@@ -431,9 +458,11 @@ function NearbyGameRoot({
   };
 
   const begin = async () => {
+    if (!shown.current || !pageIsForeground() || !nativeForeground.current) {
+      if (automaticOnlineLaunch) setRemoteUnavailable(true);
+      return;
+    }
     if (
-      !shown.current ||
-      !pageIsForeground() ||
       starting.current ||
       active ||
       !isPlayerName(setup.name.trim()) ||
@@ -459,6 +488,7 @@ function NearbyGameRoot({
       !live.current ||
       !shown.current ||
       attempt !== startAttempt.current ||
+      !nativeForeground.current ||
       !pageIsForeground()
     ) {
       starting.current = false;
@@ -493,6 +523,7 @@ function NearbyGameRoot({
         live.current &&
         shown.current &&
         attempt === startAttempt.current &&
+        nativeForeground.current &&
         pageIsForeground()
       )
         await remotePlugin.publishPublic({
@@ -509,7 +540,7 @@ function NearbyGameRoot({
     }
   };
   useEffect(() => {
-    if (!trustedOnline || !onlineLaunch?.initialListing) return;
+    if (!automaticOnlineLaunch) return;
     let current = true;
     void Promise.resolve().then(() => {
       if (current) void begin();
@@ -517,7 +548,7 @@ function NearbyGameRoot({
     return () => {
       current = false;
     };
-    // A launch owns one selected room. Failure retries remain explicit.
+    // A launch owns one submitted setup or selected room. Failure retries remain explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const readHistory = async () => {
@@ -644,7 +675,7 @@ function NearbyGameRoot({
             <span className="icon-btn-placeholder" />
           )}
         </header>
-        {screen === 'setup' && trustedOnline && onlineLaunch?.initialListing ? (
+        {screen === 'setup' && automaticOnlineLaunch ? (
           <main className="nearby-stack">
             <p>{onlineLaunch.clubName}</p>
             {remoteUnavailable ? (

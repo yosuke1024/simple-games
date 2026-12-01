@@ -11,7 +11,13 @@ import {
 import type { OnlineModel } from './useOnline';
 import type { OnlineClient, OnlineDeletionRequest } from './api';
 
-const fixtures = vi.hoisted(() => ({ search: vi.fn(), platform: 'ios', native: true }));
+const fixtures = vi.hoisted(() => ({
+  search: vi.fn(),
+  addListener: vi.fn(),
+  platform: 'ios',
+  native: true,
+}));
+vi.mock('@capacitor/app', () => ({ App: { addListener: fixtures.addListener } }));
 vi.mock('@/app/nearbyGate', () => ({ searchOnlineListings: fixtures.search }));
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => fixtures.native, getPlatform: () => fixtures.platform },
@@ -107,6 +113,7 @@ function model(): OnlineModel {
   };
 }
 beforeEach(() => {
+  fixtures.addListener.mockReset().mockResolvedValue({ remove: vi.fn() });
   fixtures.search.mockReset().mockResolvedValue([]);
   fixtures.platform = 'ios';
   fixtures.native = true;
@@ -308,7 +315,8 @@ describe('Club shared credits and member matching', () => {
     );
     expect(state.client.session).not.toHaveBeenCalled();
     expect(fixtures.search).not.toHaveBeenCalled();
-    expect(screen.getByText(/Cloudflare/)).toBeVisible();
+    expect(screen.queryByText(/Cloudflare/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The game, player count and chat setting/)).not.toBeInTheDocument();
     expect(screen.getByText(/harassment/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Enable online play' }));
     expect(state.accept).toHaveBeenCalledTimes(1);
@@ -557,5 +565,155 @@ describe('Club shared credits and member matching', () => {
     expect(screen.getByRole('button', { name: 'Find an opponent' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Recruit players' })).toBeDisabled();
     expect(state.client.launch).not.toHaveBeenCalled();
+  });
+});
+
+describe('Club recruitment settings', () => {
+  function open(state = model(), game?: 'reversi') {
+    const onLaunch = vi.fn();
+    const view = render(
+      <OnlineClubScreen
+        connection={connection}
+        model={state}
+        tab="play"
+        game={game}
+        onTab={vi.fn()}
+        onBack={vi.fn()}
+        onPublic={vi.fn()}
+        onSwitch={vi.fn()}
+        onLaunch={onLaunch}
+      />,
+    );
+    return { ...view, state, onLaunch };
+  }
+  async function settings() {
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Recruit players' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Recruit players' }));
+    expect(screen.getByRole('button', { name: 'Start hosting' })).toBeEnabled();
+  }
+  it('opens from All supported games and keeps search independent while changing 2/4-seat games', async () => {
+    const { state } = open();
+    await settings();
+    expect(state.client.launch).not.toHaveBeenCalled();
+    const game = screen.getByRole('combobox', { name: 'Game' });
+    for (const [id, seats] of [
+      ['reversi', 2],
+      ['ludo', 4],
+      ['durak', 2],
+    ] as const) {
+      fireEvent.change(game, { target: { value: id } });
+      expect(screen.getByText(`${seats} player slots`)).toBeVisible();
+    }
+    expect(screen.queryByRole('option', { name: 'Blackjack' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('combobox', { name: 'Game' })).toHaveValue('');
+    expect(fixtures.search).toHaveBeenCalledTimes(1);
+  });
+  it('starts only on submission, passing the final game, chat and board exactly once', async () => {
+    const { state, onLaunch } = open(model(), 'reversi');
+    await settings();
+    expect(screen.getByRole('combobox', { name: 'Game' })).toHaveValue('reversi');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Game' }), {
+      target: { value: 'dots-and-boxes' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Choose a board' }), {
+      target: { value: '5' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Use chat' }));
+    const form = screen.getByRole('button', { name: 'Start hosting' }).closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(onLaunch).toHaveBeenCalledOnce());
+    expect(state.client.launch).toHaveBeenCalledExactlyOnceWith(
+      connection,
+      'dots-and-boxes',
+      undefined,
+    );
+    expect(onLaunch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameId: 'dots-and-boxes',
+        hostSetup: { chatEnabled: true, boardSize: 5 },
+      }),
+    );
+  });
+  it('keeps settings after a failed launch and omits board settings for another game', async () => {
+    const { state, onLaunch } = open();
+    vi.mocked(state.client.launch).mockRejectedValueOnce(new Error('offline'));
+    await settings();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Game' }), {
+      target: { value: 'dots-and-boxes' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Choose a board' }), {
+      target: { value: '4' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Use chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('combobox', { name: 'Choose a board' })).toHaveValue('4');
+    expect(screen.getByRole('checkbox', { name: 'Use chat' })).toBeChecked();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Game' }), { target: { value: 'ludo' } });
+    expect(screen.queryByRole('combobox', { name: 'Choose a board' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
+    await waitFor(() => expect(onLaunch).toHaveBeenCalledOnce());
+    expect(onLaunch).toHaveBeenCalledWith(
+      expect.objectContaining({ gameId: 'ludo', hostSetup: { chatEnabled: true } }),
+    );
+  });
+  it.each(['background', 'native-background', 'back', 'unmount'] as const)(
+    'invalidates delayed launch on %s without later auto-start',
+    async (cancel) => {
+      const { state, onLaunch, unmount } = open(model(), 'reversi');
+      await settings();
+      let resolve!: (value: Awaited<ReturnType<OnlineClient['launch']>>) => void;
+      const result = await state.client.launch(connection, 'reversi');
+      vi.mocked(state.client.launch)
+        .mockClear()
+        .mockImplementationOnce(
+          () =>
+            new Promise((done) => {
+              resolve = done;
+            }),
+        );
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Use chat' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
+      if (cancel === 'background') {
+        const visibility = vi.spyOn(document, 'visibilityState', 'get');
+        visibility.mockReturnValue('hidden');
+        fireEvent(document, new Event('visibilitychange'));
+        visibility.mockReturnValue('visible');
+        fireEvent(document, new Event('visibilitychange'));
+      } else if (cancel === 'native-background') {
+        const callback = fixtures.addListener.mock.calls.find(
+          ([event]) => event === 'appStateChange',
+        )![1];
+        act(() => {
+          callback({ isActive: false });
+          callback({ isActive: true });
+        });
+      } else if (cancel === 'back') fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      else unmount();
+      await act(async () => resolve(result));
+      expect(onLaunch).not.toHaveBeenCalled();
+      if (cancel === 'background' || cancel === 'native-background') {
+        expect(screen.getByRole('checkbox', { name: 'Use chat' })).toBeChecked();
+        expect(screen.getByRole('button', { name: 'Start hosting' })).toBeEnabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
+        await waitFor(() => expect(onLaunch).toHaveBeenCalledOnce());
+      }
+    },
+  );
+  it('limits setup choices to games allowed by the selected Club', async () => {
+    const state = model();
+    vi.mocked(state.client.session).mockResolvedValue({
+      ...onlineSession,
+      membership: { ...onlineSession.membership, allowedGameIds: ['ludo'] },
+    } as never);
+    open(state);
+    await settings();
+    expect(screen.getByRole('combobox', { name: 'Game' })).toHaveValue('ludo');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    expect(screen.getByText('4 player slots')).toBeVisible();
   });
 });

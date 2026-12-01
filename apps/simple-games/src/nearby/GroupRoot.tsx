@@ -59,19 +59,24 @@ export default function GroupRoot({
       initial?.roomName ??
       `${[...title].slice(0, 19).join('')} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
     transport: initial?.transport ?? (onlineLaunch || remoteLink ? 'remote' : 'ble'),
-    chatEnabled: false,
+    chatEnabled: onlineLaunch?.initialListing
+      ? false
+      : (onlineLaunch?.hostSetup?.chatEnabled ?? false),
   }));
   const [controller, setController] = useState<GroupController | null>(null);
   const current = useRef<GroupController | null>(null);
   const live = useRef(true);
   const starting = useRef(false);
   const startAttempt = useRef(0);
+  const nativeForeground = useRef(true);
   const shown = useRef(visible);
   shown.current = visible;
   const historyRequest = useRef(0);
   const nameEdited = useRef(!!initial || !!onlineLaunch);
   const [, render] = useState(0);
   const trustedOnline = onlineLaunch?.onlineDisclosureAccepted === true;
+  const automaticOnlineLaunch =
+    trustedOnline && !!(onlineLaunch.initialListing || onlineLaunch.hostSetup);
   const [accepted, setAccepted] = useState(!!initial || trustedOnline);
   const [question, setQuestion] = useState<
     | { type: 'leave' }
@@ -117,6 +122,10 @@ export default function GroupRoot({
     }
   };
   const begin = async (label?: string) => {
+    if (!shown.current || !pageIsForeground() || !nativeForeground.current) {
+      if (automaticOnlineLaunch) setRemoteUnavailable(true);
+      return;
+    }
     if (starting.current || !live.current || !shown.current || !pageIsForeground() || !accepted)
       return;
     const attempt = ++startAttempt.current;
@@ -129,6 +138,7 @@ export default function GroupRoot({
         !live.current ||
         attempt !== startAttempt.current ||
         !shown.current ||
+        !nativeForeground.current ||
         !pageIsForeground()
       )
         return;
@@ -142,6 +152,7 @@ export default function GroupRoot({
         !live.current ||
         attempt !== startAttempt.current ||
         !shown.current ||
+        !nativeForeground.current ||
         !pageIsForeground()
       )
         return;
@@ -165,6 +176,7 @@ export default function GroupRoot({
         live.current &&
         shown.current &&
         attempt === startAttempt.current &&
+        nativeForeground.current &&
         pageIsForeground()
       ) {
         next.preparePublic();
@@ -254,7 +266,7 @@ export default function GroupRoot({
   useEffect(() => {
     live.current = true;
     let currentLaunch = true;
-    if (initial || (trustedOnline && onlineLaunch?.initialListing)) {
+    if (initial || automaticOnlineLaunch) {
       void Promise.resolve().then(() => {
         if (currentLaunch) void begin(initial?.label);
       });
@@ -330,6 +342,7 @@ export default function GroupRoot({
     if (visible) return;
     historyRequest.current++;
     startAttempt.current++;
+    if (starting.current) setRemoteUnavailable(true);
     const room = current.current;
     if (room && !room.setup.host && room.snapshot === null && room.status !== 'ended')
       void room.stop();
@@ -342,11 +355,21 @@ export default function GroupRoot({
   }, [onRegisterStop]);
   useEffect(() => {
     let mounted = true;
-    const visibility = () => current.current?.setForeground(pageIsForeground());
+    const foreground = (active: boolean) => {
+      if (!active && starting.current) {
+        startAttempt.current++;
+        setRemoteUnavailable(true);
+      }
+      current.current?.setForeground(active);
+    };
+    const visibility = () => foreground(pageIsForeground() && nativeForeground.current);
     document.addEventListener('visibilitychange', visibility);
     const listener = Capacitor.isNativePlatform()
       ? CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-          if (mounted) current.current?.setForeground(isActive);
+          if (mounted) {
+            nativeForeground.current = isActive;
+            foreground(isActive && pageIsForeground());
+          }
         })
       : null;
     return () => {
@@ -468,7 +491,7 @@ export default function GroupRoot({
               {n('clear')}
             </button>
           </>
-        ) : !controller && trustedOnline && onlineLaunch?.initialListing ? (
+        ) : !controller && automaticOnlineLaunch ? (
           <div className="nearby-stack">
             <p>{onlineLaunch.clubName}</p>
             {remoteUnavailable ? (

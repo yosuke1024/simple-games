@@ -1,5 +1,5 @@
 import { isGroupGameId } from '../app/nearbyGameIds';
-import type { ReactElement } from 'react';
+import { StrictMode, type ReactElement } from 'react';
 import type { Match } from './yacht';
 import type { GameAdapter } from './gameTypes';
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
@@ -59,6 +59,8 @@ const fixtures = vi.hoisted(() => ({
   peerChatEnabled: false,
   adsRemoved: false,
   publishPublic: vi.fn(async () => {}),
+  createRemote: vi.fn(),
+  adapters: [] as GameAdapter[],
   addListener: vi.fn(),
   radio: { start: vi.fn(), connect: vi.fn(), send: vi.fn(), stop: vi.fn() },
 }));
@@ -78,7 +80,7 @@ vi.mock('../services/ads/banner', () => ({
 }));
 vi.mock('../monetization/useAdRemoval', () => ({ useAdRemovalActive: () => fixtures.adsRemoved }));
 vi.mock('./remoteGate', () => ({
-  createRemotePlugin: async () => ({ publicStatus: 'idle', publishPublic: fixtures.publishPublic }),
+  createRemotePlugin: fixtures.createRemote,
   RemotePanel: () => null,
 }));
 
@@ -124,6 +126,7 @@ vi.mock('./controller', async () => {
       _plugin: unknown,
       adapter: GameAdapter,
     ) {
+      fixtures.adapters.push(adapter);
       this.peers = [
         { id: 'peer-1', name: 'P-811234', roomName: 'Friday games', gameId: setup.gameId },
       ];
@@ -228,6 +231,10 @@ function savedGathering(): Gathering {
 
 beforeEach(() => {
   fixtures.controllers.length = 0;
+  fixtures.adapters.length = 0;
+  fixtures.createRemote
+    .mockReset()
+    .mockResolvedValue({ publicStatus: 'idle', publishPublic: fixtures.publishPublic });
   fixtures.platform = 'web';
   fixtures.peerChatEnabled = false;
   fixtures.adsRemoved = false;
@@ -1261,6 +1268,89 @@ describe('a title the iOS app leaves out', () => {
         screen.queryByRole('heading', { name: 'Find nearby opponents' }),
       ).not.toBeInTheDocument();
       expect(screen.queryByRole('region', { name: en.supportedGames })).not.toBeInTheDocument();
+    },
+  );
+});
+
+describe('submitted Club host settings', () => {
+  const launch = { ...clubLaunch, hostSetup: { chatEnabled: true, boardSize: 5 as const } };
+  it('uses the chosen board and chat, starting and publishing only once under StrictMode', async () => {
+    await act(async () => {
+      render(
+        <StrictMode>
+          <NearbyRoot
+            gameId="dots-and-boxes"
+            onlineLaunch={{ ...launch, gameId: 'dots-and-boxes' }}
+            onExit={() => {}}
+          />
+        </StrictMode>,
+      );
+    });
+    await waitFor(() => expect(fixtures.publishPublic).toHaveBeenCalledOnce());
+    expect(fixtures.controllers).toHaveLength(1);
+    expect(fixtures.controllers[0]!.start).toHaveBeenCalledOnce();
+    expect(fixtures.controllers[0]!.setup).toMatchObject({ host: true, chatEnabled: true });
+    expect(fixtures.adapters[0]!.create(() => 0)).toMatchObject({ board: { n: 5 } });
+    expect(screen.queryByRole('button', { name: en.remotePublicStart })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: en.useChat })).toBeNull();
+    expect(fixtures.controllers[0]!.session.match).toBeNull();
+  });
+  it('retries plugin creation explicitly without reopening the settings', async () => {
+    fixtures.createRemote.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => {
+      render(<NearbyRoot gameId="yacht" onlineLaunch={launch} onExit={() => {}} />);
+    });
+    await screen.findByRole('button', { name: en.remoteRetry });
+    expect(fixtures.controllers).toHaveLength(0);
+    expect(screen.queryByRole('checkbox', { name: en.useChat })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: en.remoteRetry }));
+    });
+    expect(fixtures.controllers[0]!.setup.chatEnabled).toBe(true);
+    expect(fixtures.publishPublic).toHaveBeenCalledOnce();
+  });
+  it.each(['document', 'native'] as const)(
+    'does not start after background then foreground during plugin creation (%s)',
+    async (mode) => {
+      fixtures.platform = 'ios';
+      let resolve!: (value: unknown) => void;
+      fixtures.createRemote.mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+      await act(async () => {
+        render(<NearbyRoot gameId="yacht" onlineLaunch={launch} onExit={() => {}} />);
+      });
+      await waitFor(() => expect(fixtures.createRemote).toHaveBeenCalledOnce());
+      if (mode === 'document') {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        fireEvent(document, new Event('visibilitychange'));
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          value: 'visible',
+        });
+        fireEvent(document, new Event('visibilitychange'));
+      } else {
+        const callback = fixtures.addListener.mock.calls.find(
+          ([event]) => event === 'appStateChange',
+        )![1];
+        act(() => {
+          callback({ isActive: false });
+          callback({ isActive: true });
+        });
+      }
+      await act(async () =>
+        resolve({ publicStatus: 'idle', publishPublic: fixtures.publishPublic }),
+      );
+      expect(fixtures.controllers).toHaveLength(0);
+      expect(fixtures.publishPublic).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: en.remoteRetry }));
+      });
+      expect(fixtures.controllers[0]!.setup.chatEnabled).toBe(true);
+      expect(fixtures.publishPublic).toHaveBeenCalledOnce();
     },
   );
 });

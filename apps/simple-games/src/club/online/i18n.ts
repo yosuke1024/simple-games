@@ -3,8 +3,17 @@ import type { Locale } from '@/i18n';
 // Connection/conduct disclosures below are verbatim from nearby/i18n/* as of
 // 1.8.10. Club owns their one-time acceptance; copying avoids loading Nearby
 // runtime into the Club layer. Their original translation review status remains.
+// Recruitment settings reuse nearby/i18n verbatim except the short Start hosting
+// action label; the board label comes
+// from games/dots-and-boxes/i18n. No game or Nearby runtime is imported here.
 
 export const en = {
+  clubOnlineSeats: '{count} player slots',
+  clubOnlineUseChat: 'Use chat',
+  clubOnlineChatHint:
+    'This setting applies to everyone in this gathering and cannot change after starting.',
+  clubOnlineStart: 'Start hosting',
+  clubOnlineBoard: 'Choose a board',
   clubOnlineConnectionDisclosure:
     'Cloudflare helps with recruitment, joining and reconnecting. Game and chat data go directly between players. Your public IP address is shared with connected players and Cloudflare, but is not displayed in the app.',
   clubOnlineConnectionBeta:
@@ -72,6 +81,11 @@ export const en = {
 } as const;
 export type OnlineMessages = Record<keyof typeof en, string>;
 export const ja: OnlineMessages = {
+  clubOnlineSeats: 'プレイヤーは{count}席',
+  clubOnlineUseChat: 'チャットを使う',
+  clubOnlineChatHint: 'この設定は集まりの全員に適用されます。開始後は変更できません。',
+  clubOnlineStart: '募集を開始',
+  clubOnlineBoard: '盤の大きさを選ぶ',
   clubOnlineConnectionDisclosure:
     '募集・参加・再接続にはCloudflareのサービスを使います。対戦・チャットの内容は端末間で直接送ります。公開IPアドレスは接続相手とCloudflareに伝わりますが、アプリの画面には表示しません。',
   clubOnlineConnectionBeta:
@@ -137,6 +151,12 @@ export const ja: OnlineMessages = {
   clubOnlineDeletionCopied: 'コードをコピーしました',
 };
 const hi: OnlineMessages = {
+  clubOnlineSeats: 'खिलाड़ियों की {count} सीटें',
+  clubOnlineUseChat: 'चैट का उपयोग करें',
+  clubOnlineChatHint:
+    'यह सेटिंग इस समूह के सभी खिलाड़ियों पर लागू होती है और शुरू होने के बाद बदली नहीं जा सकती।',
+  clubOnlineStart: 'मेज़बानी शुरू करें',
+  clubOnlineBoard: 'बोर्ड चुनें',
   clubOnlineConnectionDisclosure:
     'Cloudflare खिलाड़ियों को खोजने, शामिल होने और दोबारा कनेक्ट करने में मदद करता है। गेम और चैट का डेटा सीधे खिलाड़ियों के बीच जाता है। आपका सार्वजनिक IP पता जुड़े हुए खिलाड़ियों और Cloudflare के साथ साझा होता है, लेकिन ऐप में दिखाई नहीं देता।',
   clubOnlineConnectionBeta:
@@ -205,6 +225,11 @@ const hi: OnlineMessages = {
   clubOnlineDeletionCopied: 'कोड कॉपी हो गया',
 };
 const th: OnlineMessages = {
+  clubOnlineSeats: 'ที่นั่งผู้เล่น {count} ที่',
+  clubOnlineUseChat: 'ใช้แชท',
+  clubOnlineChatHint: 'การตั้งค่านี้มีผลกับทุกคนในกลุ่ม และเปลี่ยนไม่ได้หลังเริ่ม',
+  clubOnlineStart: 'เริ่มเปิดห้อง',
+  clubOnlineBoard: 'เลือกกระดาน',
   clubOnlineConnectionDisclosure:
     'Cloudflare ช่วยในการรับผู้เล่น เข้าร่วม และเชื่อมต่อใหม่ ข้อมูลเกมและแชทส่งตรงระหว่างผู้เล่น ที่อยู่ IP สาธารณะของคุณจะถูกส่งให้ผู้เล่นที่เชื่อมต่อและ Cloudflare แต่จะไม่แสดงในแอป',
   clubOnlineConnectionBeta:
@@ -271,6 +296,12 @@ const th: OnlineMessages = {
   clubOnlineDeletionCopied: 'คัดลอกรหัสแล้ว',
 };
 const id: OnlineMessages = {
+  clubOnlineSeats: '{count} kursi pemain',
+  clubOnlineUseChat: 'Gunakan obrolan',
+  clubOnlineChatHint:
+    'Pengaturan ini berlaku untuk semua orang dalam grup ini dan tidak dapat diubah setelah dimulai.',
+  clubOnlineStart: 'Mulai menjadi tuan rumah',
+  clubOnlineBoard: 'Pilih papan',
   clubOnlineConnectionDisclosure:
     'Cloudflare membantu pencarian pemain, bergabung, dan menghubungkan ulang. Data permainan dan chat dikirim langsung antar pemain. Alamat IP publik Anda dibagikan dengan pemain yang terhubung dan Cloudflare, tetapi tidak ditampilkan di aplikasi.',
   clubOnlineConnectionBeta:
@@ -340,6 +371,12 @@ const id: OnlineMessages = {
   clubOnlineDeletionCopied: 'Kode disalin',
 };
 const vi: OnlineMessages = {
+  clubOnlineSeats: '{count} vị trí người chơi',
+  clubOnlineUseChat: 'Dùng trò chuyện',
+  clubOnlineChatHint:
+    'Cài đặt này áp dụng cho mọi người trong nhóm và không thể đổi sau khi bắt đầu.',
+  clubOnlineStart: 'Bắt đầu tạo phòng',
+  clubOnlineBoard: 'Chọn bàn',
   clubOnlineConnectionDisclosure:
     'Cloudflare hỗ trợ tìm người chơi, tham gia và kết nối lại. Dữ liệu trò chơi và chat được gửi trực tiếp giữa người chơi. Địa chỉ IP công khai của bạn được chia sẻ với người chơi đã kết nối và Cloudflare, nhưng không hiển thị trong ứng dụng.',
   clubOnlineConnectionBeta:
@@ -409,6 +446,11 @@ const vi: OnlineMessages = {
   clubOnlineDeletionCopied: 'Đã sao chép mã',
 };
 const ko: OnlineMessages = {
+  clubOnlineSeats: '플레이어 자리 {count}개',
+  clubOnlineUseChat: '채팅 사용',
+  clubOnlineChatHint: '이 설정은 모임의 모든 사람에게 적용되며 시작 후에는 변경할 수 없습니다.',
+  clubOnlineStart: '모집 시작',
+  clubOnlineBoard: '보드 선택',
   clubOnlineConnectionDisclosure:
     '모집, 참가, 재연결에는 Cloudflare 서비스를 사용합니다. 게임과 채팅 데이터는 플레이어 간에 직접 전송됩니다. 공개 IP 주소는 연결된 플레이어와 Cloudflare에 전달되지만 앱 화면에는 표시되지 않습니다.',
   clubOnlineConnectionBeta:
@@ -476,6 +518,11 @@ const ko: OnlineMessages = {
   clubOnlineDeletionCopied: '코드를 복사했습니다',
 };
 const zhHans: OnlineMessages = {
+  clubOnlineSeats: '{count}个玩家席位',
+  clubOnlineUseChat: '使用聊天',
+  clubOnlineChatHint: '此设置对本次聚会的所有人都生效，开始后无法更改。',
+  clubOnlineStart: '开始招募',
+  clubOnlineBoard: '选择棋盘',
   clubOnlineConnectionDisclosure:
     '招募、加入和重新连接使用Cloudflare服务。游戏和聊天内容在玩家之间直接传送。您的公网IP地址会提供给已连接的玩家和Cloudflare，但不会显示在应用界面上。',
   clubOnlineConnectionBeta: '测试功能：某些网络可能无法连接或重新连接。对战时请保持应用打开。',
@@ -536,6 +583,11 @@ const zhHans: OnlineMessages = {
   clubOnlineDeletionCopied: '已复制代码',
 };
 const zhHant: OnlineMessages = {
+  clubOnlineSeats: '{count}個玩家席位',
+  clubOnlineUseChat: '使用聊天',
+  clubOnlineChatHint: '此設定對本次聚會的所有人都生效，開始後無法變更。',
+  clubOnlineStart: '開始招募',
+  clubOnlineBoard: '選擇棋盤',
   clubOnlineConnectionDisclosure:
     '招募、加入和重新連線使用Cloudflare服務。遊戲和聊天內容在玩家之間直接傳送。您的公用IP位址會提供給已連線的玩家和Cloudflare，但不會顯示在應用程式畫面上。',
   clubOnlineConnectionBeta: '測試功能：部分網路可能無法連線或重新連線。對戰時請保持應用程式開啟。',
@@ -596,6 +648,12 @@ const zhHant: OnlineMessages = {
   clubOnlineDeletionCopied: '已複製代碼',
 };
 const es: OnlineMessages = {
+  clubOnlineSeats: '{count} puestos de jugadores',
+  clubOnlineUseChat: 'Usar chat',
+  clubOnlineChatHint:
+    'Esta opción se aplica a todas las personas de la sala y no se puede cambiar después de empezar.',
+  clubOnlineStart: 'Crear partida',
+  clubOnlineBoard: 'Elige un tablero',
   clubOnlineConnectionDisclosure:
     'Cloudflare ayuda a buscar jugadores, unirse y reconectar. Los datos del juego y del chat van directamente entre jugadores. Tu dirección IP pública se comparte con los jugadores conectados y Cloudflare, pero no se muestra en la app.',
   clubOnlineConnectionBeta:
@@ -664,6 +722,12 @@ const es: OnlineMessages = {
   clubOnlineDeletionCopied: 'Código copiado',
 };
 const ptBr: OnlineMessages = {
+  clubOnlineSeats: '{count} lugares de jogadores',
+  clubOnlineUseChat: 'Usar chat',
+  clubOnlineChatHint:
+    'Esta opção vale para todas as pessoas da sala e não pode ser alterada após o início.',
+  clubOnlineStart: 'Criar partida',
+  clubOnlineBoard: 'Escolha um tabuleiro',
   clubOnlineConnectionDisclosure:
     'A Cloudflare auxilia na busca de jogadores, na entrada e na reconexão. Os dados do jogo e do chat passam diretamente entre jogadores. Seu endereço IP público é compartilhado com os jogadores conectados e a Cloudflare, mas não é exibido no app.',
   clubOnlineConnectionBeta:
@@ -733,6 +797,12 @@ const ptBr: OnlineMessages = {
   clubOnlineDeletionCopied: 'Código copiado',
 };
 const fr: OnlineMessages = {
+  clubOnlineSeats: '{count} places de joueurs',
+  clubOnlineUseChat: 'Utiliser le chat',
+  clubOnlineChatHint:
+    'Ce réglage s’applique à toutes les personnes du groupe et ne peut plus être modifié après le début.',
+  clubOnlineStart: 'Ouvrir une partie',
+  clubOnlineBoard: 'Choisissez un plateau',
   clubOnlineConnectionDisclosure:
     'Cloudflare aide au recrutement, à la connexion et à la reconnexion. Les données du jeu et du chat passent directement entre les joueurs. Votre adresse IP publique est partagée avec les joueurs connectés et Cloudflare, mais n’est pas affichée dans l’application.',
   clubOnlineConnectionBeta:
@@ -802,6 +872,12 @@ const fr: OnlineMessages = {
   clubOnlineDeletionCopied: 'Code copié',
 };
 const de: OnlineMessages = {
+  clubOnlineSeats: '{count} Spielerplätze',
+  clubOnlineUseChat: 'Chat verwenden',
+  clubOnlineChatHint:
+    'Diese Einstellung gilt für alle in dieser Runde und kann nach dem Start nicht geändert werden.',
+  clubOnlineStart: 'Spiel eröffnen',
+  clubOnlineBoard: 'Brett wählen',
   clubOnlineConnectionDisclosure:
     'Cloudflare unterstützt Spielersuche, Beitritt und Wiederverbindung. Spiel- und Chatdaten werden direkt zwischen Spielern übertragen. Deine öffentliche IP-Adresse wird mit verbundenen Spielern und Cloudflare geteilt, aber nicht in der App angezeigt.',
   clubOnlineConnectionBeta:
@@ -872,6 +948,12 @@ const de: OnlineMessages = {
   clubOnlineDeletionCopied: 'Code kopiert',
 };
 const tr: OnlineMessages = {
+  clubOnlineSeats: '{count} oyuncu yeri',
+  clubOnlineUseChat: 'Sohbeti kullan',
+  clubOnlineChatHint:
+    'Bu ayar bu gruptaki herkes için geçerlidir ve başladıktan sonra değiştirilemez.',
+  clubOnlineStart: 'Oyun kur',
+  clubOnlineBoard: 'Tahta seç',
   clubOnlineConnectionDisclosure:
     'Cloudflare oyuncu arama, katılma ve yeniden bağlanmaya yardımcı olur. Oyun ve sohbet verileri doğrudan oyuncular arasında iletilir. Genel IP adresiniz bağlı oyuncularla ve Cloudflare ile paylaşılır ancak uygulamada gösterilmez.',
   clubOnlineConnectionBeta:

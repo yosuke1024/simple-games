@@ -58,6 +58,11 @@ export interface OnlineListing extends PublicListing {
   hostKey: string;
   expires: number;
 }
+/** Present only after the host submits the Club's recruitment settings. */
+export interface OnlineHostSetup {
+  chatEnabled: boolean;
+  boardSize?: 3 | 4 | 5;
+}
 export interface OnlineLaunchContext extends OnlineCredentials {
   id: string;
   /** Club verified the current one-time connection and conduct disclosure. */
@@ -67,6 +72,7 @@ export interface OnlineLaunchContext extends OnlineCredentials {
   displayName: string;
   gameId: NearbyGameId;
   initialListing?: OnlineListing;
+  hostSetup?: OnlineHostSetup;
   api: OnlineRoundApi;
 }
 export interface OnlineStatusSnapshot {

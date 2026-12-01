@@ -42,6 +42,7 @@ const fixture = vi.hoisted(() => ({
   radio: {},
   adsRemoved: false,
   publishPublic: vi.fn(async () => {}),
+  createRemote: vi.fn(),
   // 'web' is jsdom's own answer; 'android' and 'ios' are the two apps.
   platform: 'web' as 'web' | 'android' | 'ios',
 }));
@@ -60,7 +61,7 @@ vi.mock('../services/ads/banner', () => ({
 }));
 vi.mock('../monetization/useAdRemoval', () => ({ useAdRemovalActive: () => fixture.adsRemoved }));
 vi.mock('./remoteGate', () => ({
-  createRemotePlugin: async () => ({ publicStatus: 'idle', publishPublic: fixture.publishPublic }),
+  createRemotePlugin: fixture.createRemote,
   RemotePanel: () => null,
 }));
 
@@ -278,6 +279,9 @@ function guestSnapshot(): GroupSnapshot {
   };
 }
 beforeEach(() => {
+  fixture.createRemote
+    .mockReset()
+    .mockResolvedValue({ publicStatus: 'idle', publishPublic: fixture.publishPublic });
   vi.clearAllMocks();
   fixture.platform = 'web';
   fixture.adsRemoved = false;
@@ -1092,4 +1096,76 @@ it.each([
   ui.setVisible(false);
   expect(last().snapshot!.state).toEqual(state);
   expect(last().stop).not.toHaveBeenCalled();
+});
+
+describe('submitted Club fixed-seat host settings', () => {
+  const launch = { ...clubLaunch, hostSetup: { chatEnabled: true } };
+  it('starts and publishes once under StrictMode without a second settings action', async () => {
+    await mount(undefined, true, undefined, launch);
+    expect(fixture.controllers).toHaveLength(1);
+    expect(last().start).toHaveBeenCalledOnce();
+    expect(last().setup).toMatchObject({ host: true, chatEnabled: true });
+    expect(fixture.publishPublic).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        language: 'en',
+        chatEnabled: true,
+        humans: 1,
+      }),
+    );
+    expect(last().hostSession!.round).toBe(0);
+    expect(screen.queryByRole('button', { name: text('remotePublicStart') })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: text('useChat') })).toBeNull();
+  });
+  it('keeps submitted chat when plugin creation fails and the host retries', async () => {
+    fixture.createRemote.mockRejectedValueOnce(new Error('offline'));
+    await mount(undefined, false, undefined, launch);
+    expect(fixture.controllers).toHaveLength(0);
+    expect(screen.queryByRole('checkbox', { name: text('useChat') })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('remoteRetry') }));
+    });
+    expect(last().setup.chatEnabled).toBe(true);
+    expect(fixture.publishPublic).toHaveBeenCalledOnce();
+  });
+  it.each(['document', 'native'] as const)(
+    'cancels a pending launch across background and return until explicit retry (%s)',
+    async (mode) => {
+      fixture.platform = 'ios';
+      let resolve!: (value: unknown) => void;
+      fixture.createRemote.mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+      await mount(undefined, false, undefined, launch);
+      if (mode === 'document') {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        fireEvent(document, new Event('visibilitychange'));
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          value: 'visible',
+        });
+        fireEvent(document, new Event('visibilitychange'));
+      } else {
+        const callback = fixture.addListener.mock.calls.find(
+          ([event]) => event === 'appStateChange',
+        )![1];
+        act(() => {
+          callback({ isActive: false });
+          callback({ isActive: true });
+        });
+      }
+      await act(async () =>
+        resolve({ publicStatus: 'idle', publishPublic: fixture.publishPublic }),
+      );
+      expect(fixture.controllers).toHaveLength(0);
+      expect(fixture.publishPublic).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: text('remoteRetry') }));
+      });
+      expect(last().setup.chatEnabled).toBe(true);
+      expect(fixture.publishPublic).toHaveBeenCalledOnce();
+    },
+  );
 });
