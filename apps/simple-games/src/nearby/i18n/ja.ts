@@ -177,11 +177,17 @@ export const ja: NearbyMessages = {
   remotePublicError:
     '満席・募集終了、または直接接続できなかった可能性があります。更新して別の募集をお試しください。',
   remotePublicNote:
-    '公開した募集には誰でも参加できます。ゲーム・参加人数・チャット設定が一覧に出ます。募集はいつでも止められます。',
+    'このClub Houseのメンバーが参加できます。ゲーム・参加人数・チャット設定がクラブ内に出ます。募集はいつでも止められます。',
   remotePrivate: '招待リンクで遊ぶ',
   remotePublicCpu: '空いている席をCPUにして開始することもできます。',
   remotePublicCooldown: 'あと{seconds}秒で更新できます。',
   remotePublicBusy: '募集を検索・接続しています…',
+  onlineStartError: 'ネット対戦の残り回数を確認し、もう一度準備完了にしてください。',
+  onlineResultError: '結果を送信できていません。全員から同じ結果がそろってから確定します。',
+  onlineResultRetry: '結果を再送する',
+  onlineUnratedGame: 'このゲームはクラブのレートに反映されません。',
+  onlineUnratedCpu: 'CPUが参加する対局はレートに反映されません。',
+  onlineRated: 'この対局はクラブのレートに反映されます。',
   remoteInternet: 'インターネット対戦（ベータ）',
   remoteDisclosure:
     '募集・参加・再接続にはCloudflareのサービスを使います。対戦・チャットの内容は端末間で直接送ります。公開IPアドレスは接続相手とCloudflareに伝わりますが、アプリの画面には表示しません。',

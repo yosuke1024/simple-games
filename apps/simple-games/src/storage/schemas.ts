@@ -337,7 +337,7 @@ export interface ClubConnection {
   /** The club's name as last read from the server; a display cache. */
   clubName: string;
   memberId: string;
-  /** Secret. This device only; never in a backup. */
+  /** Secret. Travels only in the user's explicitly exported private backup. */
   memberToken: string;
   nickname: string;
   role: 'owner' | 'member';
@@ -356,6 +356,8 @@ export interface ClubConnection {
 
 /** A request is not a membership: it never sends results or wakes the Club layer at boot. */
 export interface PendingClubJoin {
+  /** Explicit choice for new joins; absent preserves older requests' disclosure. */
+  autoSend?: boolean;
   endpoint: string;
   requestId: string;
   requestToken: string;
@@ -384,6 +386,8 @@ export interface ManagedClubOwner {
 }
 
 export interface ClubConnections {
+  /** Online credential; carried with Club keys in the user's private backup. */
+  online?: ClubOnlineIdentity;
   schemaVersion: 1;
   /** Join order. Empty means not connected. */
   connections: ClubConnection[];
@@ -398,6 +402,41 @@ export interface ClubConnections {
   departed?: ClubConnection[];
   pending?: PendingClubJoin[];
   managedOwner?: ManagedClubOwner;
+}
+
+export interface ClubOnlineIdentity {
+  installationKey: string;
+  consentVersion?: 1;
+  pendingRewards?: Array<{ id: string; expires: number }>;
+}
+
+function asClubOnlineIdentity(raw: unknown): ClubOnlineIdentity | undefined {
+  if (
+    !isRecord(raw) ||
+    typeof raw.installationKey !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(raw.installationKey)
+  )
+    return undefined;
+  const pendingRewards: Array<{ id: string; expires: number }> = [];
+  if (Array.isArray(raw.pendingRewards)) {
+    for (const item of raw.pendingRewards.slice(-8)) {
+      if (
+        isRecord(item) &&
+        typeof item.id === 'string' &&
+        /^[A-Za-z0-9_-]{1,128}$/.test(item.id) &&
+        typeof item.expires === 'number' &&
+        Number.isSafeInteger(item.expires) &&
+        item.expires > 0 &&
+        !pendingRewards.some((r) => r.id === item.id)
+      )
+        pendingRewards.push({ id: item.id, expires: item.expires });
+    }
+  }
+  return {
+    installationKey: raw.installationKey,
+    ...(raw.consentVersion === 1 ? { consentVersion: 1 as const } : {}),
+    ...(pendingRewards.length ? { pendingRewards } : {}),
+  };
 }
 
 /** Connections per device, owner or member alike (club.md §4-1). */
@@ -552,6 +591,7 @@ export const clubConnectionsSchema: SchemaDef<ClubConnections> = {
         )
           continue;
         pending.push({
+          ...(typeof value.autoSend === 'boolean' ? { autoSend: value.autoSend } : {}),
           endpoint: value.endpoint,
           requestId: value.requestId as string,
           requestToken: value.requestToken as string,
@@ -562,6 +602,7 @@ export const clubConnectionsSchema: SchemaDef<ClubConnections> = {
         });
       }
     }
+    const online = asClubOnlineIdentity(raw.online);
     const owner = raw.managedOwner;
     const adRemoval = isRecord(owner) ? asManagedAdRemovalBenefit(owner.adRemoval) : null;
     const managedOwner =
@@ -587,6 +628,7 @@ export const clubConnectionsSchema: SchemaDef<ClubConnections> = {
       ...(departed.length > 0 ? { departed: departed.slice(-CLUB_DEPARTED_MAX) } : {}),
       ...(pending.length > 0 ? { pending: pending.slice(0, CLUB_CONNECTIONS_MAX) } : {}),
       ...(managedOwner === undefined ? {} : { managedOwner }),
+      ...(online === undefined ? {} : { online }),
     };
   },
 };

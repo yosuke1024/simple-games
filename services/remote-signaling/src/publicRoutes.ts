@@ -3,14 +3,25 @@ import { failure, type Env } from './env';
 import { GAME_CAPACITY, PUBLIC, ticketValid, type QuotaKind, type Ticket } from './publicPolicy';
 import { object } from './policy';
 import { limitedBody } from './http';
+import {
+  onlineContext,
+  onlineEnabled,
+  verifyOnlineActor,
+  type OnlineContext,
+} from './onlineRoutes';
 
 export async function publicRoute(
   request: Request,
   env: Env,
   ip: string,
 ): Promise<Response | null> {
-  const path = new URL(request.url).pathname;
+  const original = new URL(request.url).pathname;
+  const scoped = original.startsWith('/v2/lobbies');
+  const path = scoped ? original.replace('/v2/', '/v1/') : original;
   if (!path.startsWith('/v1/lobbies')) return null;
+  if (scoped && !onlineEnabled(env)) return failure('disabled', 503);
+  if (!scoped && env.ONLINE_ENABLED === '1') return failure('club-required', 426);
+  let context: OnlineContext | null = null;
   let body: Record<string, unknown> = {};
   if (request.method === 'POST') {
     try {
@@ -78,9 +89,11 @@ export async function publicRoute(
         )
           token = protocols[1].slice(9);
       } else
-        token =
-          /^Bearer ([A-Za-z0-9_.-]+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
-      const value = await verifyValue(token, env.SIGNING_SECRET);
+        token = scoped
+          ? (request.headers.get('x-lobby-token') ?? '')
+          : (/^Bearer ([A-Za-z0-9_.-]+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ??
+            '');
+      const value = await verifyValue(token, env.SIGNING_SECRET, 2048);
       if (
         !ticketValid(value, Date.now(), action === 'close') ||
         value.game !== game ||
@@ -88,13 +101,37 @@ export async function publicRoute(
       )
         return failure('credential', 401);
       ticket = value;
+      if (scoped) {
+        if (!ticket.online) return failure('credential', 401);
+        context = socket
+          ? await verifyOnlineActor(ticket.online, env)
+          : await onlineContext(request, env);
+        if (
+          ticket.online.accountId !== context.actor.accountId ||
+          ticket.online.clubId !== context.actor.clubId ||
+          ticket.online.memberId !== context.actor.memberId ||
+          ticket.online.epoch !== context.actor.epoch
+        )
+          return failure('credential', 401);
+      } else if (ticket.online) return failure('credential', 401);
       if (!['poll', 'release'].includes(action) && ticket.kind !== 'lobby')
         return failure('role', 403);
       if (ticket.kind === 'reservation' && ticket.id !== reservation)
         return failure('credential', 401);
     }
   }
-  if (typeof game !== 'string' || !Object.hasOwn(GAME_CAPACITY, game)) return failure('game', 400);
+  if (scoped && !context) context = await onlineContext(request, env);
+  if (
+    !(scoped && action === 'search' && game === null) &&
+    (typeof game !== 'string' || !Object.hasOwn(GAME_CAPACITY, game))
+  )
+    return failure('game', 400);
+  if (
+    context?.membership.allowedGameIds &&
+    typeof game === 'string' &&
+    !context.membership.allowedGameIds.includes(game)
+  )
+    return failure('game', 403);
   if (action === 'create' && !(await publicKeyValid(body.hostKey))) return failure('key', 400);
   if (
     action === 'reserve' &&
@@ -108,15 +145,24 @@ export async function publicRoute(
     }),
   );
   if (!quota.ok) return failure('rate', 429);
-  return env.DIRECTORY.get(env.DIRECTORY.idFromName(game)).fetch(
+  const directory = context
+    ? `club:${env.ONLINE_ENVIRONMENT === 'test' ? 'test' : 'production'}:${context.actor.clubId}`
+    : String(game);
+  return env.DIRECTORY.get(env.DIRECTORY.idFromName(directory)).fetch(
     new Request(`https://internal/${action}`, {
       method: action === 'connect' ? 'GET' : 'POST',
       headers: {
-        'x-game': game,
+        'x-game': game === null ? '' : String(game),
         'x-lobby': lobby,
         'x-reservation': reservation,
         'x-ticket': JSON.stringify(ticket),
         'x-ip': ip,
+        ...(context
+          ? {
+              'x-online': JSON.stringify(context.actor),
+              'x-allowed-games': JSON.stringify(context.membership.allowedGameIds),
+            }
+          : {}),
         ...(action === 'connect' ? { Upgrade: 'websocket' } : {}),
       },
       ...(action === 'connect' ? {} : { body: JSON.stringify(body) }),

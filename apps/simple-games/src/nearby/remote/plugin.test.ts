@@ -1,3 +1,4 @@
+import type { OnlineLaunchContext, OnlineRoundStatus } from '../online';
 import { PROTOCOL_VERSION } from '../session';
 import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,7 @@ import type { SignalRole } from './signalCrypto';
 import { Channel } from '../channel';
 import { NearbyController } from '../controller';
 import { GroupController } from '../groupController';
+import type { GroupGame } from '../groupSession';
 const nativeState = vi.hoisted(() => ({
   enabled: false,
   active: true,
@@ -255,7 +257,7 @@ function publicServer() {
 }
 const running: RemotePlugin[] = [];
 const controllers: (NearbyController | GroupController)[] = [];
-function harness(signal: Signaling) {
+function harness(signal: Signaling, online?: OnlineLaunchContext) {
   const peers: FakePeer[] = [];
   const events: NativeEvent[] = [];
   let gather = true;
@@ -272,6 +274,7 @@ function harness(signal: Signaling) {
       return peer as unknown as RTCPeerConnection;
     },
     signal,
+    online,
   );
   running.push(plugin);
   void plugin.addListener('nearbyEvent', (event) => events.push(event));
@@ -815,5 +818,269 @@ describe('remote controllers over authenticated signaling', () => {
     expect(bus.api.fulfill).toHaveBeenCalledTimes(3);
     expect(bus.sockets.every((socket) => socket.closed)).toBe(true);
     expect(bus.api.release).not.toHaveBeenCalled();
+  });
+});
+
+function clubLedger(game: 'yacht' | 'ludo', count: number) {
+  let sequence = 0;
+  const rounds = new Map<string, OnlineRoundStatus>();
+  const balance = Array.from({ length: count }, () => 3);
+  const results: unknown[] = [];
+  const contexts: OnlineLaunchContext[] = Array.from({ length: count }, (_, member) => ({
+    id: `launch${member}`,
+    clubId: 'club',
+    clubName: 'Club',
+    memberId: `member${member}`,
+    displayName: `Player${member}`,
+    accessToken: 'token',
+    expires: Date.now() + 300000,
+    gameId: game,
+    api: {
+      propose: async (value) => {
+        const old = [...rounds.values()].find(
+          (r) =>
+            r.sessionId === value.sessionId && r.round === value.round && r.status !== 'cancelled',
+        );
+        if (old) return structuredClone(old);
+        const next: OnlineRoundStatus = {
+          matchId: (++sequence).toString(16).padStart(32, '0'),
+          sessionId: value.sessionId,
+          game: value.game,
+          round: value.round,
+          roster: value.participants.map((p) => ({ seat: p.seat, memberId: `member${p.seat}` })),
+          cpuSeats: [...value.cpuSeats],
+          status: 'pending',
+          ready: [],
+          expires: Date.now() + 120000,
+          rated: value.cpuSeats.length === 0,
+        };
+        rounds.set(next.matchId, next);
+        return structuredClone(next);
+      },
+      ready: async (id) => {
+        const r = rounds.get(id)!;
+        if (r.status !== 'pending') throw new Error('cancelled');
+        if (!r.ready.includes(`member${member}`)) r.ready.push(`member${member}`);
+        return structuredClone(r);
+      },
+      commit: async (id) => {
+        const r = rounds.get(id)!;
+        if (r.status === 'committed') return structuredClone(r);
+        if (r.status !== 'pending' || r.roster.some((p) => !r.ready.includes(p.memberId)))
+          throw new Error('not-ready');
+        for (const p of r.roster) balance[Number(p.memberId.slice(6))]!--;
+        r.status = 'committed';
+        r.receipt = 'verified';
+        return structuredClone(r);
+      },
+      get: async (id) => structuredClone(rounds.get(id)!),
+      cancel: async (id) => {
+        const r = rounds.get(id)!;
+        if (r.status === 'pending') r.status = 'cancelled';
+        return structuredClone(r);
+      },
+      result: async (id, value) => {
+        results.push({ id, member, ...value });
+        return structuredClone(rounds.get(id)!);
+      },
+    },
+  }));
+  return { contexts, balance, rounds, results };
+}
+
+describe('club member ledger with actual encrypted controllers', () => {
+  it('charges the two members only after both Ready and keeps the committed round on recovery', async () => {
+    const bus = publicServer(),
+      ledger = clubLedger('yacht', 2);
+    const nodes = ledger.contexts.map((context) => harness(bus.signal, context));
+    const rooms = nodes.map(
+      (node, index) =>
+        new NearbyController(
+          {
+            host: index === 0,
+            name: `Player${index}`,
+            roomName: index === 0 ? 'Club game' : '',
+            gameId: 'yacht',
+            chatEnabled: true,
+            transport: 'remote',
+          },
+          () => {},
+          node.plugin,
+        ),
+    );
+    controllers.push(...rooms);
+    await Promise.all(rooms.map((r) => r.start()));
+    await nodes[0]!.plugin.publishPublic({ seats: [1], humans: 1, chatEnabled: true });
+    await nodes[1]!.plugin.searchPublic();
+    const { peerId } = await nodes[1]!.plugin.joinPublic(nodes[1]!.plugin.publicListings[0]!.id);
+    await rooms[1]!.connect(peerId);
+    await vi.waitFor(() => expect(rooms.every((r) => r.session?.paired)).toBe(true));
+    const host = rooms[0]!,
+      guest = rooms[1]!;
+    host.session!.proposeGame();
+    await vi.waitFor(() => expect(guest.onlineRound?.status?.status).toBe('pending'));
+    await host.ready();
+    expect(ledger.balance).toEqual([3, 3]);
+    host.setScreenVisible(false);
+    await vi.waitFor(() => expect(guest.session!.peerReady).toBe(false));
+    await guest.ready();
+    expect(host.session!.match).toBeNull();
+    expect(ledger.balance).toEqual([3, 3]);
+    host.setScreenVisible(true);
+    await host.ready();
+    await vi.waitFor(() =>
+      expect(guest.onlineRound?.status?.matchId).toBe(host.onlineRound?.status?.matchId),
+    );
+    await guest.ready();
+    await vi.waitFor(() => expect(rooms.every((r) => r.session?.match?.round === 1)).toBe(true));
+    expect(ledger.balance).toEqual([2, 2]);
+    expect([...ledger.rounds.values()].filter((r) => r.status === 'committed')).toHaveLength(1);
+    nodes[0]!.peers[0]!.iceConnectionState = 'failed';
+    nodes[0]!.peers[0]!.oniceconnectionstatechange?.();
+    nodes[1]!.peers[0]!.iceConnectionState = 'failed';
+    nodes[1]!.peers[0]!.oniceconnectionstatechange?.();
+    await vi.waitFor(() => expect(guest.state).toBe('reconnecting'));
+    await host.retryRemote();
+    await guest.retryRemote();
+    await vi.waitFor(() => expect(host.state === 'room' && guest.state === 'room').toBe(true));
+    expect(ledger.balance).toEqual([2, 2]);
+  });
+  it('starts four verified humans, reports matching summaries, and charges a rematch once', async () => {
+    // A deterministic one-move fixture isolates the start/result protocol from Ludo dice.
+    const game: GroupGame = {
+      id: 'ludo',
+      capacity: 4,
+      create: () => ({ over: false }),
+      valid: (s) => !!s && typeof s === 'object' && 'over' in s && typeof s.over === 'boolean',
+      turn: () => 0,
+      finished: (s) => (s as { over: boolean }).over,
+      apply: () => ({ over: true }),
+      cpu: () => null,
+      result: (s) => ((s as { over: boolean }).over ? { scores: [4, 2, 1, 0], winner: 0 } : null),
+    };
+    const bus = publicServer(),
+      ledger = clubLedger('ludo', 4);
+    const nodes = ledger.contexts.map((context) => harness(bus.signal, context));
+    const rooms = nodes.map(
+      (node, index) =>
+        new GroupController(
+          {
+            host: index === 0,
+            name: `Player${index}`,
+            roomName: index === 0 ? 'Club game' : '',
+            transport: 'remote',
+            chatEnabled: true,
+          },
+          () => {},
+          node.plugin,
+          game,
+        ),
+    );
+    controllers.push(...rooms);
+    await Promise.all(rooms.map((r) => r.start()));
+    const host = rooms[0]!;
+    host.preparePublic();
+    await nodes[0]!.plugin.publishPublic({ seats: [1, 2, 3], humans: 1, chatEnabled: true });
+    for (let i = 1; i < 4; i++) {
+      await nodes[i]!.plugin.searchPublic();
+      const { peerId } = await nodes[i]!.plugin.joinPublic(nodes[i]!.plugin.publicListings[0]!.id);
+      await vi.waitFor(() => expect(rooms[i]!.peers.some((p) => p.id === peerId)).toBe(true));
+      await rooms[i]!.join(peerId);
+      await vi.waitFor(() => expect(rooms[i]!.status).toBe('room'));
+    }
+    await vi.waitFor(() =>
+      expect(rooms.every((r) => r.onlineRound?.status?.roster.length === 4)).toBe(true),
+    );
+    await Promise.all(rooms.map((r) => r.ready()));
+    await vi.waitFor(() => expect(host.canStartRound).toBe(true));
+    await host.startRound();
+    await vi.waitFor(() => expect(rooms.every((r) => r.snapshot?.round === 1)).toBe(true));
+    expect(ledger.balance).toEqual([2, 2, 2, 2]);
+    await vi.waitFor(() => expect(host.canAct).toBe(true));
+    host.act({ finish: true });
+    await vi.waitFor(() => expect(ledger.results).toHaveLength(4));
+    const summaries = ledger.results as {
+      outcomeDigest: string;
+      ratedEligible: boolean;
+      placements: { memberId: string; rank: number }[];
+    }[];
+    expect(new Set(summaries.map((r) => r.outcomeDigest)).size).toBe(1);
+    expect(summaries.every((r) => r.ratedEligible)).toBe(true);
+    expect(summaries[0]!.placements.map((p) => p.rank)).toEqual([1, 2, 2, 2]);
+    await vi.waitFor(() =>
+      expect(rooms.every((r) => r.onlineRound?.status?.round === 2)).toBe(true),
+    );
+    await Promise.all(rooms.map((r) => r.ready()));
+    await vi.waitFor(() => expect(host.canStartRound).toBe(true));
+    await host.startRound();
+    await vi.waitFor(() => expect(rooms.every((r) => r.snapshot?.round === 2)).toBe(true));
+    expect(ledger.balance).toEqual([1, 1, 1, 1]);
+    expect(ledger.results).toHaveLength(4);
+  });
+  it('keeps a CPU-only table unlimited without creating a ledger round', async () => {
+    const bus = publicServer(),
+      ledger = clubLedger('ludo', 1),
+      node = harness(bus.signal, ledger.contexts[0]);
+    const host = new GroupController(
+      { host: true, name: 'Player0', roomName: 'Club game', transport: 'remote' },
+      () => {},
+      node.plugin,
+    );
+    controllers.push(host);
+    await host.start();
+    await host.ready();
+    await host.startRound();
+    expect(host.hostSession!.round).toBe(1);
+    expect(ledger.balance).toEqual([3]);
+    expect(ledger.rounds.size).toBe(0);
+  });
+  it('starts a CPU-filled group after all members approve and blocks hidden host start', async () => {
+    const bus = publicServer(),
+      ledger = clubLedger('ludo', 2);
+    const nodes = ledger.contexts.map((context) => harness(bus.signal, context));
+    const rooms = nodes.map(
+      (node, index) =>
+        new GroupController(
+          {
+            host: index === 0,
+            name: `Player${index}`,
+            roomName: index === 0 ? 'Club game' : '',
+            transport: 'remote',
+            chatEnabled: true,
+          },
+          () => {},
+          node.plugin,
+        ),
+    );
+    controllers.push(...rooms);
+    await Promise.all(rooms.map((r) => r.start()));
+    const host = rooms[0]!,
+      guest = rooms[1]!;
+    host.preparePublic();
+    await nodes[0]!.plugin.publishPublic({ seats: [1, 2, 3], humans: 1, chatEnabled: true });
+    await nodes[1]!.plugin.searchPublic();
+    const { peerId } = await nodes[1]!.plugin.joinPublic(nodes[1]!.plugin.publicListings[0]!.id);
+    await vi.waitFor(() => expect(guest.peers.some((p) => p.id === peerId)).toBe(true));
+    await guest.join(peerId);
+    await vi.waitFor(() => expect(guest.onlineRound?.status?.status).toBe('pending'));
+    await host.ready();
+    await guest.ready();
+    await vi.waitFor(() => expect(host.canStartRound).toBe(true));
+    expect(ledger.balance).toEqual([3, 3]);
+    host.setScreenVisible(false);
+    await host.startRound();
+    expect(host.hostSession!.round).toBe(0);
+    host.setScreenVisible(true);
+    await host.ready();
+    await vi.waitFor(() =>
+      expect(guest.onlineRound?.status?.matchId).toBe(host.onlineRound?.status?.matchId),
+    );
+    await guest.ready();
+    await vi.waitFor(() => expect(host.canStartRound).toBe(true));
+    await host.startRound();
+    await vi.waitFor(() => expect(guest.snapshot?.round).toBe(1));
+    expect(ledger.balance).toEqual([2, 2]);
+    expect(host.onlineRound?.status?.rated).toBe(false);
+    expect(host.hostSession!.seats.map((s) => s.control)).toEqual(['human', 'human', 'cpu', 'cpu']);
   });
 });

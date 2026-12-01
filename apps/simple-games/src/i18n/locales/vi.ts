@@ -4,6 +4,10 @@ export const vi: Messages = {
   findNearbyOpponents: 'Tìm đối thủ ở gần',
   findNearbyOpponentsNote: 'Bluetooth hoặc cùng Wi-Fi · tìm qua các trò chơi',
 
+  onlinePlayEntry: 'Chơi trực tuyến trong câu lạc bộ',
+  onlinePlayNote: 'Chơi với thành viên Club House của bạn.',
+  onlineWaitingReturn: 'Trở lại phòng chơi',
+  onlineArrivalReturn: 'Một người chơi đã tham gia. Hãy trở lại khi sẵn sàng.',
   playTogether: 'Chơi cùng người khác',
   returnToTogether: 'Trở lại chơi cùng nhau',
   playTogetherNote: 'Kết nối với người ở gần để thi đấu.',

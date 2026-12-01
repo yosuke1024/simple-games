@@ -479,13 +479,39 @@ else
 fi
 
 # 2. 広告フォーマット ----------------------------------------------------------
-# Anchored Adaptive Banner 以外は「未使用」ではなく「不在」であることが約束(ADS_POLICY)。
+# バナーと本人が選ぶ Club House リワード以外は不在(ADS_POLICY)。
 # 散文の "no interstitial" を拾わないよう、識別子の形だけを見る。
-hits="$(grep -rnE '\bInterstitial|\bRewarded[A-Z]|RewardVideo|RewardAd|\bAppOpen|\bNativeAd\b' "${src_dirs[@]}" || true)"
+other_ad_format='\bInterstitial|\bRewardedInterstitial|\bAppOpen|\bNativeAd\b'
+reward_format='\bRewarded[A-Z]|RewardVideo|RewardAd'
+reward_allowed='^apps/simple-games/src/services/ads/rewarded(\.test)?\.ts:'
+hits="$(grep -rnE "$other_ad_format" "${src_dirs[@]}" || true)"
+reward_hits="$(grep -rnE "$reward_format" "${src_dirs[@]}" | grep -vE "$reward_allowed" || true)"
+hits="${hits}${reward_hits:+$'\n'$reward_hits}"
 if [ -n "$hits" ]; then
-  report "バナー以外の広告フォーマットが参照されています(docs/ADS_POLICY.md)" "$hits"
+  report "未許可の広告フォーマット、または専用サービス外のリワード操作があります(docs/ADS_POLICY.md)" "$hits"
 else
-  ok "広告はバナーのみ"
+  ok "広告はバナーと専用サービス内の任意リワードのみ"
+fi
+dead=""
+for probe in \
+  'apps/simple-games/src/services/ads/rewarded.ts:1: AdMob.prepareRewardVideoAd()' \
+  'apps/simple-games/src/services/ads/rewarded.test.ts:1: RewardAdPluginEvents'; do
+  printf '%s' "$probe" | grep -qE "$reward_format" || dead="${dead}リワードを検出できません: $probe"$'\n'
+  printf '%s' "$probe" | grep -qE "$reward_allowed" || dead="${dead}専用ファイルを許可できません: $probe"$'\n'
+done
+for probe in \
+  'apps/simple-games/src/app/App.tsx:1: RewardAdPluginEvents' \
+  'apps/simple-games/src/services/ads/rewardedExtra.ts:1: RewardAdPluginEvents' \
+  'apps/simple-games/src/ui/x.ts:1: // apps/simple-games/src/services/ads/rewarded.ts: RewardAdPluginEvents'; do
+  printf '%s' "$probe" | grep -qE "$reward_allowed" && dead="${dead}例外が広がっています: $probe"$'\n'
+done
+for token in InterstitialAd RewardedInterstitialAd AppOpenAd NativeAd; do
+  printf '%s' "$token" | grep -qE "$other_ad_format" || dead="${dead}禁止形式を見逃します: $token"$'\n'
+done
+if [ -n "$dead" ]; then
+  report "§2 広告フォーマットの検査境界が壊れています" "$dead"
+else
+  ok "§2 広告形式の自己検査(リワード許可2本・拒否3本・禁止形式4本)"
 fi
 
 # 3. トラッキング系の依存 ------------------------------------------------------

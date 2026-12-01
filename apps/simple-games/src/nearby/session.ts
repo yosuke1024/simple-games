@@ -53,6 +53,7 @@ export interface Options {
   die?: () => number; // Compatibility seam for deterministic Yacht tests.
   send: (message: Wire) => void;
   changed: () => void;
+  canStart?: (round: number) => boolean;
 }
 
 /** One resumable, two-peer session; no timers, storage, HTTP or platform dependencies. */
@@ -260,6 +261,16 @@ export class Session {
     this.tryStart();
     this.changed();
   }
+  unready() {
+    if (!this.localReady || !this.gameProposed || !this.paired) return;
+    this.localReady = false;
+    this.send('unready', { round: this.proposedRound });
+    this.changed();
+  }
+  continueStart() {
+    this.tryStart();
+    this.changed();
+  }
   private tryStart() {
     if (
       !this.host ||
@@ -267,7 +278,8 @@ export class Session {
       !this.gameProposed ||
       this.pending ||
       !this.localReady ||
-      !this.peerReady
+      !this.peerReady ||
+      (this.options.canStart && !this.options.canStart(this.proposedRound))
     )
       return;
     const round = this.proposedRound;
@@ -574,6 +586,8 @@ export class Session {
       }
       this.peerReady = true;
       this.tryStart();
+    } else if (v.type === 'unready') {
+      if (this.gameProposed && v.round === this.proposedRound) this.peerReady = false;
     } else if (v.type === 'state-ack' && this.host) {
       if (
         !integer(v.stateSeq, 1, this.stateSeq) ||
@@ -661,7 +675,8 @@ export class Session {
           incoming.round !== this.proposedRound ||
           !this.localReady ||
           !this.peerReady ||
-          incoming.revision !== 0
+          incoming.revision !== 0 ||
+          (this.options.canStart && !this.options.canStart(incoming.round))
         ) {
           this.end('Unexpected new match');
           return;

@@ -29,6 +29,7 @@ interface Hooks {
     active: boolean;
   } | null;
   changed(): void;
+  now?(): number;
   host(invite: Invitation, hostToken: string, privateKey: CryptoKey): void;
   guest(invite: Invitation, identity: GuestIdentity): void;
   remove(peer: string): void;
@@ -71,6 +72,9 @@ export class PublicLobbyClient {
     private readonly api: PublicSignaling | undefined,
     private readonly hooks: Hooks,
   ) {}
+  private now() {
+    return this.hooks.now?.() ?? Date.now();
+  }
   private change(status: PublicStatus) {
     this.status = status;
     this.hooks.changed();
@@ -218,7 +222,7 @@ export class PublicLobbyClient {
       !!this.hooks.context()?.active;
     const timer = setTimeout(
       () => held.abort.abort(),
-      Math.max(1, Math.min(60000, reservation.expires - Date.now())),
+      Math.max(1, Math.min(60000, reservation.expires - this.now())),
     );
     try {
       const room = await this.api!.room(
@@ -237,8 +241,8 @@ export class PublicLobbyClient {
         secret: randomId() + randomId(),
         hostKey: hosting.identity.publicKey,
         guestToken: room.guestToken,
-        expires: Math.min(room.inviteExpires, reservation.expires, Date.now() + INVITATION_MS),
-        resumeExpires: Math.min(room.expires, Date.now() + RESUME_MS),
+        expires: Math.min(room.inviteExpires, reservation.expires, this.now() + INVITATION_MS),
+        resumeExpires: Math.min(room.expires, this.now() + RESUME_MS),
         label: context.label,
         listing: context.listing!,
         seat: reservation.seat,
@@ -306,7 +310,7 @@ export class PublicLobbyClient {
   async join(id: string): Promise<{ peerId: string }> {
     const context = this.context(false);
     const candidate = this.candidates.find(
-      (value) => value.id === id && value.expires > Date.now(),
+      (value) => value.id === id && value.expires > this.now(),
     );
     if (!candidate || this.abort || this.joining) throw new Error('public-unavailable');
     const abort = new AbortController();
@@ -330,7 +334,7 @@ export class PublicLobbyClient {
       while (
         !abort.signal.aborted &&
         generation === this.generation &&
-        reservation.expires > Date.now()
+        reservation.expires > this.now()
       ) {
         const response = await this.api!.read(context.game, id, reservation, abort.signal);
         if (response.state === 'ready') {
@@ -347,6 +351,7 @@ export class PublicLobbyClient {
               guestExchangeKey: identity.exchange.publicKey,
               hostKey: candidate.hostKey,
             },
+            this.now(),
           );
           if (
             abort.signal.aborted ||

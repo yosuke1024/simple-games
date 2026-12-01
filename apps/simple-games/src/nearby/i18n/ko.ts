@@ -182,11 +182,17 @@ export const ko: NearbyMessages = {
   remotePublicError:
     '정원이 찼거나 모집이 종료되었거나 직접 연결에 실패했을 수 있습니다. 새로고침하여 다른 모집을 시도하세요.',
   remotePublicNote:
-    '공개 모집에는 누구나 참가할 수 있습니다. 게임, 참가 인원, 채팅 설정이 공개됩니다. 모집은 언제든 중지할 수 있습니다.',
+    '이 Club House의 회원이 참가할 수 있습니다. 게임, 참가 인원과 채팅 설정이 클럽에 표시됩니다. 모집은 언제든 중지할 수 있습니다.',
   remotePrivate: '초대 링크로 플레이',
   remotePublicCpu: '빈자리를 CPU로 채워 시작할 수도 있습니다.',
   remotePublicCooldown: '{seconds}초 후 새로고침할 수 있습니다.',
   remotePublicBusy: '모집 검색 또는 연결 중…',
+  onlineStartError: '남은 온라인 대전 횟수를 확인한 뒤 다시 준비 완료를 눌러 주세요.',
+  onlineResultError: '결과가 전송되지 않았습니다. 모든 참가자가 같은 결과를 보고하면 확정됩니다.',
+  onlineResultRetry: '결과 다시 보내기',
+  onlineUnratedGame: '이 게임은 클럽 레이팅에 반영되지 않습니다.',
+  onlineUnratedCpu: 'CPU가 참가하는 대전은 레이팅에 반영되지 않습니다.',
+  onlineRated: '이 대전은 클럽 레이팅에 반영됩니다.',
   remoteInternet: '인터넷 대전 (베타)',
   remoteDisclosure:
     '모집, 참가, 재연결에는 Cloudflare 서비스를 사용합니다. 게임과 채팅 데이터는 플레이어 간에 직접 전송됩니다. 공개 IP 주소는 연결된 플레이어와 Cloudflare에 전달되지만 앱 화면에는 표시되지 않습니다.',

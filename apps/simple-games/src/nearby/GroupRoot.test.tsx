@@ -176,16 +176,40 @@ vi.mock('./groupController', async () => {
   return { GroupController: FakeController, ludoGroupGame: game };
 });
 
+const clubLaunch: import('./online').OnlineLaunchContext = {
+  id: 'launch',
+  clubId: 'club',
+  clubName: 'Club',
+  memberId: 'member',
+  displayName: 'Host',
+  gameId: 'ludo',
+  accessToken: 'token',
+  expires: Date.now() + 300000,
+  api: {
+    propose: vi.fn(),
+    ready: vi.fn(),
+    commit: vi.fn(),
+    cancel: vi.fn(),
+    get: vi.fn(),
+    result: vi.fn(),
+  },
+};
 const text = (key: keyof NearbyMessages, vars?: Record<string, string | number>) =>
   nearbyText('en', key, vars);
 const last = () => fixture.controllers.at(-1)!;
-async function mount(initial?: GroupSelection, strict = false, loadedGame?: NearbyGroupGame) {
+async function mount(
+  initial?: GroupSelection,
+  strict = false,
+  loadedGame?: NearbyGroupGame,
+  onlineLaunch?: import('./online').OnlineLaunchContext,
+) {
   const onExit = vi.fn();
   const onActiveChange = vi.fn();
   const props = {
     onExit,
     onActiveChange,
     initial,
+    onlineLaunch,
     gameId: loadedGame?.game.id ?? ('ludo' as const),
     loadedGame,
   };
@@ -260,9 +284,8 @@ afterEach(cleanup);
 describe('Ludo group room', () => {
   it('keeps one remote waiting banner outside the scroll area and unmounts it for hidden or playing rooms', async () => {
     fixture.platform = 'android';
-    const view = await mount();
-    expect(view.container.querySelector('.banner-slot')).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: text('remoteInternet') }));
+    const view = await mount(undefined, false, undefined, clubLaunch);
+    expect(screen.queryByRole('radio', { name: text('remoteInternet') })).toBeNull();
     const slot = view.container.querySelector('.banner-slot')!;
     expect(slot.parentElement).toHaveClass('nearby-ad-waiting');
     expect(view.container.querySelector('.nearby-content')!.contains(slot)).toBe(false);

@@ -24,7 +24,12 @@ function yachtView(session: Session) {
 }
 
 function pair(
-  options: { hostChatEnabled?: boolean; guestChatEnabled?: boolean; guestRoomName?: string } = {
+  options: {
+    hostChatEnabled?: boolean;
+    guestChatEnabled?: boolean;
+    guestRoomName?: string;
+    canStart?: (round: number) => boolean;
+  } = {
     hostChatEnabled: true,
   },
 ) {
@@ -38,6 +43,7 @@ function pair(
   const host = new Session({
     name: 'ホスト',
     host: true,
+    canStart: options.canStart,
     roomName: 'Yacht 1234',
     chatEnabled: options.hostChatEnabled,
     nonce: 'a'.repeat(32),
@@ -52,6 +58,7 @@ function pair(
   const guest = new Session({
     name: 'Guest',
     host: false,
+    canStart: options.canStart,
     roomName: options.guestRoomName,
     chatEnabled: options.guestChatEnabled,
     nonce: 'b'.repeat(32),
@@ -1002,5 +1009,42 @@ describe('Yacht legal moves', () => {
     m = apply(m, 1, { kind: 'score', category: 'ones' }, die)!;
     m = apply(m, 0, { kind: 'roll' }, die)!;
     expect(apply(m, 0, { kind: 'score', category: 'fours' }, die)).toBeNull();
+  });
+});
+
+describe('online start authorization and leaving the screen', () => {
+  it('does not start from both Ready messages until the start receipt is verified', () => {
+    let allowed = false;
+    const p = pair({ canStart: () => allowed });
+    p.admit();
+    p.host.proposeGame();
+    p.flush();
+    p.host.ready();
+    p.guest.ready();
+    p.flush();
+    expect(p.host.match).toBeNull();
+    expect(p.guest.match).toBeNull();
+    allowed = true;
+    p.host.continueStart();
+    p.flush();
+    expect(p.host.match?.round).toBe(1);
+    expect(p.guest.match?.round).toBe(1);
+  });
+  it('withdraws readiness before an arriving peer Ready can start the round', () => {
+    const p = pair();
+    p.admit();
+    p.host.proposeGame();
+    p.flush();
+    p.host.ready();
+    p.flush();
+    p.host.unready();
+    p.guest.ready();
+    p.flush();
+    expect(p.host.localReady).toBe(false);
+    expect(p.guest.peerReady).toBe(false);
+    expect(p.host.match).toBeNull();
+    p.host.ready();
+    p.flush();
+    expect(p.host.match?.round).toBe(1);
   });
 });

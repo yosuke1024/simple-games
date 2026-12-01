@@ -1,3 +1,9 @@
+import type {
+  OnlineCredentials,
+  OnlineListing,
+  OnlineLaunchContext,
+  OnlineStatusSnapshot,
+} from '../ui/clubOnlineBridge';
 import { Capacitor } from '@capacitor/core';
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import { isWithheldHere } from './iosWithheldGames';
@@ -7,6 +13,8 @@ import type { NearbyGameId } from '../nearby/gameTypes';
 export type { NearbyGameId } from '../nearby/gameTypes';
 type Root = ComponentType<{
   gameId: NearbyGameId | null;
+  onlineLaunch?: OnlineLaunchContext;
+  onOnlineStatusChange?: (status: OnlineStatusSnapshot) => void;
   remoteLink?: string | null;
   onRemoteLinkConsumed?: () => void;
   onGameSelected?: (gameId: NearbyGameId | null) => void;
@@ -32,6 +40,16 @@ export function getNearbyRoot(): LazyExoticComponent<Root> | null {
 }
 export function resetNearbyRoot() {
   root = null;
+}
+
+/** Explicit Club search; loading Core never initializes remote signaling. */
+export async function searchOnlineListings(
+  credentials: OnlineCredentials,
+  game: NearbyGameId | null,
+): Promise<OnlineListing[]> {
+  if (!nearbyDiscoveryAvailable()) return [];
+  const remote = await import('../nearby/remoteGate');
+  return remote.searchOnlineListings(credentials, game);
 }
 export async function clearNearbyLocalData(): Promise<void> {
   if (import.meta.env.MODE === 'web' || !Capacitor.isNativePlatform()) return;

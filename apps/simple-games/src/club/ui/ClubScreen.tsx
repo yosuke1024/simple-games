@@ -9,7 +9,7 @@
  * (change your name, Disconnect — §8-5, §9) live here, as panels over the same
  * data. Invite is hidden while Private Clubs are off.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createClient, REQUEST_TIMEOUT_MS, type ClubClient } from '../api/client';
 import { ClubApiError } from '../api/errors';
 import type { Challenge, Member, RankingMine, RankingSummary, ReportedMember } from '../api/types';
@@ -91,6 +91,7 @@ export function challengeTitle(challenge: Challenge, t: T): string {
 }
 
 export function ClubScreen({
+  navigation,
   connection,
   panel,
   cached,
@@ -110,6 +111,7 @@ export function ClubScreen({
   onAlbums,
   onAllClubs,
 }: {
+  navigation?: ReactNode;
   connection: ClubConnection;
   panel: ClubPanel;
   /** What this screen showed before a table or a daily was opened over it; undefined on a fresh open. */
@@ -368,6 +370,7 @@ export function ClubScreen({
         </span>
       }
     >
+      {navigation}
       {connection.autoSend === true ? null : (
         // A connection from before results were sent by themselves never saw the
         // disclosure, so nothing is sent until its owner accepts it here (club.md §4-1).

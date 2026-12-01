@@ -5,6 +5,15 @@ export interface Env {
   ADMISSION: DurableObjectNamespace;
   EDGE_RATE: RateLimit;
   DIRECTORY: DurableObjectNamespace;
+  ONLINE?: DurableObjectNamespace;
+  ONLINE_ENABLED?: string;
+  ONLINE_ENVIRONMENT?: string;
+  ONLINE_CLUB_ORIGINS?: string;
+  CLUB_VERIFICATION_SECRET?: string;
+  ADMOB_ANDROID_REWARDED_UNIT?: string;
+  ADMOB_IOS_REWARDED_UNIT?: string;
+  ADMOB_TEST_ANDROID_REWARDED_UNIT?: string;
+  ADMOB_TEST_IOS_REWARDED_UNIT?: string;
 }
 export function json(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {

@@ -189,11 +189,18 @@ export const es: NearbyMessages = {
   remotePublicError:
     'La partida puede estar llena o cerrada, o falló la conexión directa. Actualiza para probar otra partida.',
   remotePublicNote:
-    'Cualquiera puede unirse a una partida abierta. El juego, el número de jugadores y la configuración del chat son públicos. Puedes dejar de buscar jugadores cuando quieras.',
+    'Pueden unirse los miembros de este Club House. El juego, número de jugadores y ajuste de chat aparecen en el club. Puedes dejar de buscar en cualquier momento.',
   remotePrivate: 'Jugar con una invitación',
   remotePublicCpu: 'Puedes llenar los asientos vacíos con jugadores CPU y empezar.',
   remotePublicCooldown: 'Podrás actualizar en {seconds} s.',
   remotePublicBusy: 'Buscando partida o conectando…',
+  onlineStartError: 'Comprueba tus partidas en línea restantes y vuelve a marcar que estás listo.',
+  onlineResultError:
+    'No se ha enviado tu resultado. Todos deben comunicar el mismo resultado para confirmarlo.',
+  onlineResultRetry: 'Reenviar resultado',
+  onlineUnratedGame: 'Este juego no afecta a la valoración del club.',
+  onlineUnratedCpu: 'Las partidas con CPU no cuentan para la valoración.',
+  onlineRated: 'Esta partida cuenta para tu valoración del club.',
   remoteInternet: 'Juego por internet (beta)',
   remoteDisclosure:
     'Cloudflare ayuda a buscar jugadores, unirse y reconectar. Los datos del juego y del chat van directamente entre jugadores. Tu dirección IP pública se comparte con los jugadores conectados y Cloudflare, pero no se muestra en la app.',

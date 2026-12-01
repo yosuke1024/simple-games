@@ -4,6 +4,10 @@ export const zhHant: Messages = {
   findNearbyOpponents: '尋找附近的對手',
   findNearbyOpponentsNote: '藍牙或同一 Wi-Fi · 跨遊戲尋找',
 
+  onlinePlayEntry: '俱樂部線上對戰',
+  onlinePlayNote: '與 Club House 的成員對戰。',
+  onlineWaitingReturn: '返回對戰房間',
+  onlineArrivalReturn: '有玩家加入。準備好後請返回。',
   playTogether: '與他人一起玩',
   returnToTogether: '返回對戰',
   playTogetherNote: '連接附近的人，一起對戰。',

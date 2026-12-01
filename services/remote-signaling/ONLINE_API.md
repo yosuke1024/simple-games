@@ -1,0 +1,140 @@
+# Club House online API (development contract)
+
+This is the approved Club House boundary, not a deployed API. Games and chat remain
+direct P2P. Membership, match admission, credits, and agreed results use short server calls.
+The Core application never bootstraps an online account on launch.
+
+Wire types: `src/onlineTypes.ts`. Responses are JSON with `Cache-Control: no-store`.
+Errors use `{error: code}`. All client calls retain the existing native-origin CORS allowlist.
+
+## Identity and balance
+
+- `POST /v2/online/account` `{installationKey: <64 hex random secret>, timeZone: <IANA name>}`
+  returns `AccountResponse`. Persist the installation key before sending, so retries do not
+  create accounts. It identifies an anonymous installation, not a unique human.
+- `GET /v2/online/balance`, `Authorization: Bearer <accountToken>` returns `{v:1, account}`.
+- `POST /v2/online/session`, accountToken bearer, body
+  `{clubEndpoint, memberToken, consentVersion: 1}` returns `OnlineSessionResponse`.
+  The server verifies the member against an explicitly allowed Club deployment. The membership
+  is linked to the account. A membership already linked to a different account returns
+  `identity-conflict` (409); it does not copy or merge balances or overwrite the link.
+- `GET /v2/online/rankings`, club accessToken bearer, returns `OnlineLeaderboard` (up to 50).
+- `DELETE /v2/online/membership`, club accessToken bearer, revokes the online membership
+  link's current sessions. It does not delete its account balance or reset its rating.
+
+Account tokens have no time expiry (signing-secret rotation invalidates them); access tokens expire after 5 minutes and must be
+refreshed through session verification. The public participant token carries only club/member
+identity and expiry, never account credentials or a member token. Tokens stay out of URLs.
+The installation-key lookup uses a fixed domain-separated hash of the 256-bit random key,
+independent of the rotating signing secret. Re-bootstrap after rotation restores the same
+account, membership, balance and rating; it does not allocate a new account.
+The account's IANA zone is validated once (invalid values use UTC) and cannot be changed by
+subsequent bootstrap or balance requests. Server time determines the local calendar date.
+When that date advances, balance becomes `max(balance, 3)`, never balance + 3. The floor and
+every reward/debit are serialized atomically in the ledger. There is no separate free balance.
+All timestamps are epoch milliseconds. `membership.clubId` is a stable 32-hex hash of the
+verified endpoint and native Club ID; it is not the native `c_...` identifier. The native
+member ID stays stable. A restored private backup containing the same installation key
+bootstraps the same account and reads its server balance; it does not import credit values.
+New accounts have a separate beta admission budget of 200/hour, 1,000/day and 12/IP/hour;
+existing-key bootstrap never consumes that new-account budget. Bootstrap also uses the
+existing 4/IP/minute short request quota. These are service cost ceilings, not proof of a human.
+
+## Advertising
+
+- `POST /v2/online/rewards`, accountToken bearer, `{platform:'android'|'ios'}` returns
+  `RewardPreparation`. Set SDK SSV userId/customData from that response before showing an ad.
+- `GET /v2/online/rewards/:rewardId`, accountToken bearer, returns
+  `{v:1,status:'pending'|'granted'|'expired',account}`. Read on explicit completion/retry,
+  with a bounded foreground retry window in the client; no permanent polling.
+- Google callback: `GET /v2/online/rewards/admob/ssv?...`. It bypasses browser Origin checks
+  but requires Google's ECDSA signature, an allowed configured ad unit, amount `5`, item
+  `matches`, the prepared user/reward binding, and a unique transaction ID. Only this callback
+  adds 5. The client completion event does not add credit. Duplicate callbacks return success
+  without granting again. Preparation and SDK loading do not spend a match.
+
+Production ad-unit IDs are environment configuration. Test ad units require the separate
+test environment; there is no production test-grant route. Missing unit configuration means
+reward preparation is unavailable, not an automatic grant.
+Preparations expire after 24 hours and are limited to four per account per minute. Each
+preparation is a fresh nonce. A callback timestamp must be within the preceding 24 hours
+(up to five minutes of future clock skew) and within its preparation lifetime. Pending
+callbacks therefore cannot be turned into an unlimited delayed grant. Key caching is six
+hours; only Google's fixed verifier-key endpoint is fetched, with redirects rejected.
+An unknown key ID triggers one refresh before rejection, limited to once per minute with
+singleflight. A key-fetch failure returns retryable 503; an invalid signature returns 400.
+
+## Recruitment and connection
+
+`/v2/lobbies` mirrors `/v1/lobbies` request/response bodies. Every HTTP call carries the club
+accessToken in Authorization. Calls requiring an existing lobby/reservation ticket carry that
+ticket in `X-Lobby-Token`. WebSockets keep the two existing subprotocols; the signed ticket now
+also binds the club and member. No anonymous v2 calls are allowed. Creation/search/reservation
+all derive the club from the verified session, not a client-supplied club ID.
+
+Search accepts `game:null` to find up to three supported-game rooms within that one club.
+Directories are club-scoped; individual rooms and game-specific searches stay game-scoped.
+Room creation records the authenticated host/guest/member/seat mapping for match admission.
+Legacy anonymous creation is disabled when `ONLINE_ENABLED=1`; previously issued credentials
+can only resume their existing bounded connection, not open new anonymous play.
+
+## Round admission and results
+
+All routes below use a club accessToken. Members outside the exact round club/roster cannot
+read or change a round. The server derives participant identities from the registered
+signaling room IDs; it does not trust client member/account IDs.
+
+- `POST /v2/online/rounds` body `OnlineRoundProposal`, returns `OnlineRoundStatus`.
+  Host seat 0 has no roomId; each guest seat includes its connection roomId. Human seats and
+  CPU seats must be unique, disjoint, and cover the game's fixed capacity. Idempotency is
+  host + sessionId + round. The same pending body returns the same match; a changed body
+  conflicts until the proposal is cancelled. A cancelled proposal can be recreated.
+- `POST /v2/online/rounds/:matchId/ready` `{}` records only the caller's readiness.
+- `POST /v2/online/rounds/:matchId/commit` `{}` is host-only and requires every human ready.
+  One atomic transaction checks and subtracts 1 from every human account; insufficient
+  balance fails without charging anyone. It returns a committed status and signed receipt.
+  Repeated commit returns that receipt without a second charge.
+- `GET /v2/online/rounds/:matchId` returns status. A guest must verify the committed status
+  before starting after a P2P receipt. P2P messages alone cannot authorize server credits.
+- `POST /v2/online/rounds/:matchId/cancel` `{}` cancels an uncommitted proposal. There is no
+  charge to refund before commit. Commit is the round-start boundary; arbitrary refunds after
+  starting are not supported.
+  Any human participant can cancel a pending proposal; the host cannot override this consent.
+- `POST /v2/online/rounds/:matchId/result` body `OnlineRoundResult`, returns status. Every
+  human must submit the same digest, ranking, and eligibility for the result to settle.
+  Contradictions produce a disputed round with no rating change. Identical retries are safe.
+
+All-human rounds with 2–4 participants use one rating per member per club, shared across games.
+Initial rating 1000; pairwise Elo K=32 divided by opponent count. A game's official placements
+are used when supplied. A sole-winner result puts the winner first and all non-winners tied;
+raw scores never invent rankings. CPU rounds/substitutions are non-rated but human players
+still use the same match balance. The ledger validates membership, roster, consent, duplicate
+reports and result agreement; it is not an authoritative simulation and cannot prove that
+colluding clients played honestly.
+Blackjack and Spades are currently non-rated because their adapters do not provide an agreed
+individual ordering. They remain playable with the same credit rule.
+
+Pending proposals expire after 10 minutes (or earlier connection expiry). Committed results
+can settle for two hours from commit. A missing/conflicting/late result is non-rated; no
+automatic post-commit refund is issued, including a disconnect immediately after commit.
+Expired connection mappings are removed in bounded batches. Round receipts expire from
+storage after 90 days beyond their result window; reward nonces/transaction IDs after seven
+days beyond their preparation window. Signature timestamp checks make replay after reward
+retention invalid. Account balances and per-club ratings persist. No board, chat, input or
+per-turn telemetry is stored.
+
+## Deployment prerequisites
+
+`ONLINE_ENABLED=0` is the checked-in default. The new `OnlineLedger` SQLite Durable Object
+migration must be installed before opting in. `CLUB_VERIFICATION_SECRET` on this Worker
+must equal `CLUB_ONLINE_VERIFICATION_SECRET` on the allowlisted Club service (32+ random
+characters). The Club service exposes authenticated `GET /api/v1/online-membership` and
+secret-authenticated `POST /api/v1/online-membership/status` with at most 50 explicit IDs.
+Every access operation checks active membership, and commit/result check the entire roster.
+Member tokens are only exchanged for verification and are never persisted in the ledger.
+
+Production uses `ADMOB_ANDROID_REWARDED_UNIT` and `ADMOB_IOS_REWARDED_UNIT`; only the separate
+`ONLINE_ENVIRONMENT=test` uses `ADMOB_TEST_ANDROID_REWARDED_UNIT` / `ADMOB_TEST_IOS_REWARDED_UNIT`.
+Use an isolated Worker/namespace for tests. SSV callback configuration is the deployment's
+HTTPS origin plus `/v2/online/rewards/admob/ssv`, reward amount 5 and reward item `matches`.
+There is no client grant route, privileged owner bypass or production test-reward switch.

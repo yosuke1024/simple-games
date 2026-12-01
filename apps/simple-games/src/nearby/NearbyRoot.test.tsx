@@ -2,7 +2,7 @@ import { isGroupGameId } from '../app/nearbyGameIds';
 import type { ReactElement } from 'react';
 import type { Match } from './yacht';
 import type { GameAdapter } from './gameTypes';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { Setup } from './controller';
 import type { Gathering } from './history';
@@ -14,6 +14,24 @@ import { GAME_TITLES } from './games';
 import type { NearbyGameId } from './gameTypes';
 import { NearbyRoot } from './NearbyRoot';
 
+const clubLaunch: import('./online').OnlineLaunchContext = {
+  id: 'launch',
+  clubId: 'club',
+  clubName: 'Club',
+  memberId: 'member',
+  displayName: 'Host',
+  gameId: 'yacht',
+  accessToken: 'token',
+  expires: Date.now() + 300000,
+  api: {
+    propose: vi.fn(),
+    ready: vi.fn(),
+    commit: vi.fn(),
+    cancel: vi.fn(),
+    get: vi.fn(),
+    result: vi.fn(),
+  },
+};
 interface FixtureController {
   setup: Setup;
   state: string;
@@ -228,7 +246,12 @@ async function renderNearby(element: ReactElement) {
   await act(async () => {
     view = render(element);
   });
-  await screen.findByRole('button', { name: en.create });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: en.create }) ??
+        screen.queryByRole('button', { name: en.start }),
+    ).toBeTruthy(),
+  );
   return view;
 }
 
@@ -254,11 +277,9 @@ function hostRoom(chatEnabled = false) {
 describe('Nearby Play user flows', () => {
   it('reserves one remote waiting banner outside scrolling content and releases it when hidden or play begins', async () => {
     fixtures.platform = 'android';
-    const props = { gameId: 'yacht' as const, onExit: () => {} };
+    const props = { gameId: 'yacht' as const, onExit: () => {}, onlineLaunch: clubLaunch };
     const view = await renderNearby(<NearbyRoot {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: en.create }));
-    expect(view.container.querySelector('.banner-slot')).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: en.remoteInternet }));
+    expect(screen.queryByRole('radio', { name: en.remoteInternet })).toBeNull();
     let slot = view.container.querySelector('.banner-slot')!;
     expect(slot).not.toBeNull();
     expect(slot.parentElement).toHaveClass('nearby-ad-waiting');
@@ -304,9 +325,9 @@ describe('Nearby Play user flows', () => {
     const viewport = Object.assign(new EventTarget(), { height: 700 });
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
     try {
-      const view = await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
-      fireEvent.click(screen.getByRole('button', { name: en.create }));
-      fireEvent.click(screen.getByRole('radio', { name: en.remoteInternet }));
+      const view = await renderNearby(
+        <NearbyRoot gameId="yacht" onlineLaunch={clubLaunch} onExit={() => {}} />,
+      );
       const frame = view.container.querySelector('.nearby-ad-waiting')!;
       expect(frame).toHaveStyle({ maxHeight: '700px' });
       act(() => {
@@ -452,7 +473,7 @@ describe('Nearby Play user flows', () => {
     fireEvent.click(screen.getByRole('button', { name: en.create }));
     const roomName = screen.getByRole('textbox', { name: en.roomName });
     expect((roomName as HTMLInputElement).value).toMatch(/^Yacht \d{4}$/);
-    expect(screen.getAllByRole('radio')).toHaveLength(3); // BLE, LAN and Internet.
+    expect(screen.getAllByRole('radio')).toHaveLength(2); // Bluetooth and LAN only; online play starts in Club House.
     fireEvent.change(screen.getByRole('textbox', { name: en.name }), {
       target: { value: 'Yosuke' },
     });

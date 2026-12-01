@@ -8,6 +8,9 @@ preview_urls = false
 
 [vars]
 SERVICE_ENABLED = "1"
+ONLINE_ENABLED = "0"
+ONLINE_ENVIRONMENT = "production"
+ONLINE_CLUB_ORIGINS = "https://club.pixapps.ai"
 
 [observability]
 enabled = false
@@ -34,6 +37,14 @@ class_name = "PublicDirectory"
 [[migrations]]
 tag = "remote-public-v1"
 new_sqlite_classes = ["PublicDirectory"]
+
+[[durable_objects.bindings]]
+name = "ONLINE"
+class_name = "OnlineLedger"
+
+[[migrations]]
+tag = "clubhouse-online-v1"
+new_sqlite_classes = ["OnlineLedger"]
 
 # Unique namespace: do not reuse another product's namespace/counters.
 [[ratelimits]]

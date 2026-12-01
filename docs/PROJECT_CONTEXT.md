@@ -1,5 +1,7 @@
 # Simple Games — Project Context / Source of Truth
 
+2026-12-01 Club Houseオンライン案の実装承認: **Club Houseをオンラインの起点**にし、PixAppsClubとPrivate/Managed/5名Trialの会員同士で、記録・対戦・クラブごとの対人レートを競う。対戦回数は**全クラブ共通の単一残高**で、初期3回、日付変更時は `max(残高, 3)`、本人が選んだリワード広告のSSV検証で5回追加する。トップと各クラブの残高の近くに追加ボタンを置く。購入者・オーナー・メンバーも同じ回数ルール、既存のバナー免除は維持する。アプリ前景内では募集を続けながら別のソロ/CPUゲームを遊べ、参加者到着は状態表示と手動復帰で扱う。強制切替・自動開始なし、画面離脱で準備解除、応答なし120秒で募集一時停止、背景・ロックで募集停止。対戦と会話は直接P2Pを保ち、会員確認・残高・開始・結果には短いサーバー通信を使う。旧「リワードは検討のみ」「遠隔はCore」「対人レート禁止」よりこの承認を優先する。**実装中であり、新仕様の配布・公開・実機確認済みとは扱わない。** 正本は [Club Houseオンライン対戦](architecture/club-online-play.md) と [ADS_POLICY.md](ADS_POLICY.md)。
+
 2026-12-01 広告配置の追加指示: インターネット対戦の募集・待機画面にも既存バナーを表示し、1.8.7(10809)の内部テストへ含める。広告削除購入等を尊重し、操作・チャットに重ねず、広告待ちで接続を止めない。リワード広告の利用は相談・検討中であり、今回の実装対象には含めない。正文は `ADS_POLICY.md`。
 
 2026-12-01 公開募集の実装依頼: オーナーは1.8.7(10808)の実機確認項目がすべて通ったと報告した。その後、URL交換を減らすため、対応ゲームのインターネット対戦で公開募集から最大3件の候補を選んで参加する方式を採用し、実装からTestFlight／Google Play内部テスト配布まで指示した。募集待ち・候補検索・参加・復旧には専用サービスを使い、対戦・チャットは引き続き端末間の直接通信とする。候補にIPアドレスや個人名を表示しない。固定席ではhostが空席をCPUへ切り替えて開始できる。下の「招待制のみ・公開募集を作らない」はこの判断で改める。今回の新機能の実機確認と内部配布完了は、観測後に別途記録する。一般公開は1.9.x。
@@ -33,7 +35,7 @@
 
 2026-11-04: Nearby Playを8本追加して22本へ。対象のWebベータ7本もアプリに収録するというオーナーの承認により、正式72本。仕様は [近隣対戦の契約](architecture/nearby-multiplayer.md) と各RULES。ストア配布・実機検証は別途。
 
-Updated: 2026-11-05
+Updated: 2026-12-01
 
 2026-11-04: オーナーの公開後フィードバックで大富豪・七並べ・ババ抜きの対戦卓、カード、手番表示、
 手札操作と小画面での配置を改善。ゲーム規則・保存schemaは維持し、具体的な操作は各RULESに記録。
@@ -216,7 +218,8 @@ native の対応ゲームのトップに **「誰かと遊ぶ」** を置き、�
 遊ぶことを短く補足する。対応は1対1ターン制の13本（Yacht / Reversi / Connect Four / Gomoku / Checkers / Gin Rummy / Mancala / Dominoes / Dots and Boxes / Chess / Nested Tic-Tac-Toe / Scopa / Nim）に、2席のBackgammon / Ridge Cannons / Fleet Search / Chain Territoryと4席のLudo / Hearts / Daifugo / Sevens / Old Maidを加えた22本。コレクションには参加専用の「近くの対戦相手を探す」を置き、ゲーム未選択のまま全22本の募集を横断して探せる。
 入口はClub House直下に、Club Houseと同程度の控えめなテキスト行として配置する。
 探索画面の下部には「対戦サポートゲーム」と全22本のリンクを置き、探索を停止して対応する通常のゲームトップへ移動する。
-募集作成は各ゲームのトップから行い、Club House からは開始しない。他ゲームに未実装のボタンを置かない。
+近隣の募集作成は各ゲームのトップから行う。オンラインの募集は2026-12-01の承認でClub Houseへ集約する。
+他ゲームに未実装のボタンを置かない。
 
 2026-10-26、オーナーが「ゲームごとの席数の上限を固定し、人とCPUの割合を変える」設計を採用した。
 最初の混成対応はLudoで、2026-11-04にHearts / Daifugo / Sevens / Old Maidへ拡張した。
@@ -271,25 +274,29 @@ WAN切断LAN・電池なども未検証で、Epic の全完了や今回のスト
 
 ### 遠隔対戦 — 採用した方向
 
-Nearby Playと同じ対象ゲーム・席(Android 28本、iOS 26本、最大4席)のCoreの任意モード。
+2026-12-01の最終承認で、入口と会員・回数・レートはClub Houseの任意の層へ移す。
+以下は接続補助・公開候補についての経緯であり、新しい動線・全クラブ共通残高・
+クラブ別レート・別ゲーム中の募集継続は [club-online-play.md](architecture/club-online-play.md) を優先する。
+Nearby Playと同じ対象ゲーム・席(Android 28本、iOS 26本、最大4席)を使う。
 1.8.7(10808)で招待リンク方式を内部配布済み。オーナーは実機確認を完了したと報告した。
 2026-12-01の追加判断で、公開募集の最大3件の候補から選んで参加する方式を実装する。
 候補はゲームと通信版が一致し、参加可能な席を持つ募集に限る。人数が揃いやすい募集を優先し、
 同条件の候補をランダムに選ぶ。表示は勝手に入れ替えず、更新は本人の操作で行う。
 
-募集・候補検索・参加準備・復旧にはCloudflareの専用サービスを使う。募集を前面で開いている間だけ
+募集・候補検索・参加準備・復旧にはCloudflareの専用サービスを使う。アプリ前景内で本人が続けている募集だけ
 期限つきの生存確認を行い、開始・募集取消・背景化で掲載を止める。参加時に席を一時予約し、
 失敗や期限切れで返す。固定席ではhostが足りない席をCPUにして開始できる。
 対戦・チャットは端末間のWebRTC DataChannelだけを使い、TURNやサーバー中継を採らない。
 招待リンクによる参加も補助導線として残し、旧テスト版の招待・復旧を壊さない。
 
 IPは画面に表示しないが、直接接続した相手とCloudflareへ技術上伝わることは同意前に説明する。
-一覧へ招待の秘密・接続資格・個人名を公開しない。フレンド、連絡先保存、オンラインランキングは追加しない。
+一覧へ招待の秘密・接続資格・個人名を公開しない。フレンド、連絡先保存は追加しない。
+対人レートによる順位は、選んだクラブ内の「対戦順位」に限って追加する。
 ルール・hostによる確定・席と盤面の保持・CPU切替・任意チャット・端末内履歴は近隣と共通。
 Android／iOSアプリだけで、Web版と通常のソロ／CPU戦・近隣だけの利用へ通信処理を混入させない。
 実装・機械検証・実機確認・内部配布・1.9.xの一般公開を分けて記録する。
 
-Canonical: `PRODUCT_PRINCIPLES.md`「遠隔対戦」、`architecture/nearby-multiplayer.md`。
+Canonical: `architecture/club-online-play.md`、`PRODUCT_PRINCIPLES.md`「遠隔対戦」、`architecture/nearby-multiplayer.md`。
 
 ## 4. Non-negotiable product constraints
 
@@ -301,13 +308,13 @@ Club House(#161 / #164)は本人が明示的に参加したときだけ現れる
 `simple-games-club#1`)。公式 **Public**、利用者が建てる **Self-hosted** に、
 2026-10-23 にオーナー契約で PixApps が提供する **Managed** を加える判断をした。
 Club House を一度も触らない利用者にとって、以下は 1 つも変わらない。
-Club House の側の境界(ゲームは PixApps のサーバーを 1 つも必要としない・送るのは
-結果画面の事実だけ・順位はゲーム × モードごとの自己ベスト(同じ盤面で競うのはデイリーだけ)・Core の画面に現れる入口は 3 つまで・
+Club House の側の境界(通常のゲームは PixApps のサーバーを必要としない・記録の送信は
+結果画面の事実・記録の順位はゲーム × モードごとの自己ベスト(同じ盤面で競うのはデイリーだけ)・Core の画面に現れる入口は 3 つまで・
 公開デプロイの費用の上限・CI での証明)は `docs/PRODUCT_PRINCIPLES.md`「Club House」が定める。
-Nearby Play(2026-10-25、issue #268)と遠隔対戦(2026-11-14、issue #280)は Club House の層ではなく、
-Core の中の **任意モード**である。遠隔対戦は招待リンクでインターネット越しに遊ぶモードで、端末どうしが
-直接つながる。2026-12-01の選択で、公開募集の待機・検索・参加・復旧はPixAppsの専用サービスを使い、成立後は閉じる。対戦・チャットは中継しない
-(§3「遠隔対戦 — 採用した方向」、`docs/PRODUCT_PRINCIPLES.md`「遠隔対戦」)。
+Nearby Play(2026-10-25、issue #268)の近隣通信はCoreの任意モードのまま。
+オンラインはClub Houseに集約し、会員・共通残高・クラブ別対人レートを扱う。
+端末どうしは直接つながり、対戦・チャットをサーバー中継しない。
+この追加境界は `docs/architecture/club-online-play.md` を正とする。
 
 - ゲーム機能を課金または広告視聴で解放しない。
 - サブスクリプションを導入しない。
@@ -473,7 +480,7 @@ Canonical: `docs/ARCHITECTURE.md`, 各 game rules, tests
 | Review prompt                                                                              | `docs/REVIEW_PROMPT_POLICY.md`                      |
 | Backup / restore format and versioning                                                     | `docs/architecture/backup.md`                       |
 | Nearby Multiplayer — 近隣通信の境界と遠隔対戦の技術の契約、隔離 PoC、検証と製品化の門      | `docs/architecture/nearby-multiplayer.md`           |
-| 遠隔対戦 — 招待リンクの Core の任意モード(2026-11-14 に方針を採用、未実装)                 | `docs/PRODUCT_PRINCIPLES.md`「遠隔対戦」            |
+| Club Houseオンライン対戦 — 入口・クラブ会員・共通残高・任意広告・クラブ別対人レート        | `docs/architecture/club-online-play.md`             |
 | Club House (Public / Private) — Core との境界、費用の上限、順位の線、CI での証明           | `docs/PRODUCT_PRINCIPLES.md`「Club House」          |
 | Club House — クライアント側の契約(入口・保存・API・挑戦と結果・順位・招待・Host・発見導線) | `docs/architecture/club.md`                         |
 | Game-specific behavior                                                                     | `docs/<GAME>_RULES.md`                              |
@@ -505,8 +512,8 @@ Canonical: `docs/ARCHITECTURE.md`, 各 game rules, tests
 - game の変更: 対象 `*_RULES.md`
 - storage / migration: `ARCHITECTURE.md` + 対象 game rules
 - backup / restore: `architecture/backup.md`(保存領域の所有と復元の安全性)
-- nearby(`src/nearby/`、隔離実験の `prototypes/nearby/`): `PRODUCT_PRINCIPLES.md`「Nearby Play」+ `OFFLINE_POLICY.md` + `architecture/nearby-multiplayer.md`。各ゲーム変更では対応する `*_RULES.md` も読む。遠隔対戦(置き場所は `src/nearby/remote/`、未実装。WebRTC の語を書けるのはそこだけ — `.github/scripts/check-principles.sh` §1c)では、これに加えて `PRODUCT_PRINCIPLES.md`「遠隔対戦」と `architecture/nearby-multiplayer.md` 冒頭の 2026-11-14 節。
-- club house(`src/club/`、Public / Private、対応ゲームの `challenge/`): `PRODUCT_PRINCIPLES.md`「Club House」+ `architecture/club.md`
+- nearby(`src/nearby/`、隔離実験の `prototypes/nearby/`): `PRODUCT_PRINCIPLES.md`「Nearby Play」+ `OFFLINE_POLICY.md` + `architecture/nearby-multiplayer.md`。各ゲーム変更では対応する `*_RULES.md` も読む。遠隔対戦(置き場所は `src/nearby/remote/`。WebRTC の語を書けるのはそこだけ — `.github/scripts/check-principles.sh` §1c)では、これに加えて `architecture/club-online-play.md` と `PRODUCT_PRINCIPLES.md`「遠隔対戦」。
+- club house(`src/club/`、Public / Private、対応ゲームの `challenge/`): `PRODUCT_PRINCIPLES.md`「Club House」+ `architecture/club.md` + `architecture/club-online-play.md`。オンライン回数・広告では `ADS_POLICY.md` と `services/remote-signaling/ONLINE_API.md` も読む。
 - ads / purchase: `ADS_POLICY.md`
 - Android acquisition measurement (Meta, `android/app/src/metaOn` / `metaOff`, `.github/scripts/check-principles.sh` §8): `PRODUCT_PRINCIPLES.md`「Android の獲得計測(Meta)」+ `META_ANDROID_ACQUISITION.md`
 - Android の文字の倍率(`MainActivity` の `TEXT_ZOOM_CAP_PERCENT`、`.github/scripts/check-principles.sh` §9)と、盤を画面の高さから決めるゲームの上部バー・操作バーの見積もり(`--*-chrome` など): `PRODUCT_PRINCIPLES.md`「Android の文字の倍率」+ `ARCHITECTURE.md`「広告と課金」

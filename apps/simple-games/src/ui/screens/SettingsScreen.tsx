@@ -158,9 +158,15 @@ export interface SettingsScreenProps {
   /** Settings › Advanced › Club House: the shell loads the Club layer and opens it (club.md §2-1). */
   onOpenClub: () => void;
   onResetNearby?: () => Promise<void>;
+  onBeforeRestore?: () => Promise<void>;
 }
 
-export function SettingsScreen({ onBack, onOpenClub, onResetNearby }: SettingsScreenProps) {
+export function SettingsScreen({
+  onBack,
+  onOpenClub,
+  onResetNearby,
+  onBeforeRestore,
+}: SettingsScreenProps) {
   const { settings, updateSettings, replaceSettings, locale, t } = useSettings();
   const purchased = useAdRemovalPurchased();
   const purchasable = usePurchaseAvailable() && !purchased;
@@ -314,6 +320,7 @@ export function SettingsScreen({ onBack, onOpenClub, onResetNearby }: SettingsSc
     setBusy(true);
     try {
       const { applyBackup } = await loadBackupReader();
+      await onBeforeRestore?.();
       const outcome = await applyBackup(prepared);
       // On either outcome the store now holds what the player should see: the
       // backup's records, or — after a rollback — the ones they started with.
@@ -322,6 +329,8 @@ export function SettingsScreen({ onBack, onOpenClub, onResetNearby }: SettingsSc
       // the ad decision reads it again, as after a Reset.
       await initAdRemoval();
       setBackupNotice(outcome === 'restored' ? 'backupRestoreDone' : 'backupRestoreFailed');
+    } catch {
+      setBackupNotice('backupRestoreFailed');
     } finally {
       setBusy(false);
     }

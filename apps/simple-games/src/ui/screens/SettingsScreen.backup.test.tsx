@@ -58,10 +58,14 @@ function pickedFile(text: string): File {
   return { size: text.length, text: () => Promise.resolve(text) } as unknown as File;
 }
 
-function renderSettings() {
+function renderSettings(onBeforeRestore?: () => Promise<void>) {
   return render(
     <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
-      <SettingsScreen onBack={() => undefined} onOpenClub={() => undefined} />
+      <SettingsScreen
+        onBack={() => undefined}
+        onOpenClub={() => undefined}
+        onBeforeRestore={onBeforeRestore}
+      />
     </SettingsProvider>,
   );
 }
@@ -156,6 +160,34 @@ describe('exporting', () => {
 });
 
 describe('restoring', () => {
+  it('waits for a retained peer session to stop before applying a confirmed restore', async () => {
+    await saveRaw(SUDOKU_PROGRESS, JSON.stringify({ schemaVersion: 2, highestUnlocked: 40 }));
+    vi.mocked(pickBackupFile).mockResolvedValue(
+      pickedFile(
+        backupText({ data: { [SUDOKU_PROGRESS]: { schemaVersion: 2, highestUnlocked: 3 } } }),
+      ),
+    );
+    let release!: () => void;
+    const stop = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    renderSettings(stop);
+    await user.click(restoreButton());
+    const confirm = await screen.findByRole('alertdialog');
+    expect(stop).not.toHaveBeenCalled();
+    await user.click(within(confirm).getByRole('button', { name: 'Restore Backup' }));
+    await waitFor(() => expect(stop).toHaveBeenCalledOnce());
+    expect(await loadRaw(SUDOKU_PROGRESS)).toContain('"highestUnlocked":40');
+    release();
+    await waitFor(async () =>
+      expect(await loadRaw(SUDOKU_PROGRESS)).toContain('"highestUnlocked":3'),
+    );
+  });
+
   it('asks once, naming the day the backup was taken, before it writes', async () => {
     await saveRaw(SUDOKU_PROGRESS, JSON.stringify({ schemaVersion: 2, highestUnlocked: 40 }));
     vi.mocked(pickBackupFile).mockResolvedValue(

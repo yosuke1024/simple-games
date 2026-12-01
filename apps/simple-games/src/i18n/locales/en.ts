@@ -6,6 +6,10 @@ export const en = {
   findNearbyOpponents: 'Find nearby opponents',
   findNearbyOpponentsNote: 'Bluetooth or the same Wi-Fi · across games',
 
+  onlinePlayEntry: 'Club online play',
+  onlinePlayNote: 'Play with members of your Club House.',
+  onlineWaitingReturn: 'Return to the game room',
+  onlineArrivalReturn: 'A player joined. Return when ready.',
   playTogether: 'Play with someone',
   returnToTogether: 'Back to multiplayer',
   playTogetherNote: 'Connect with someone nearby for a match.',

@@ -175,11 +175,17 @@ export const zhHant: NearbyMessages = {
   remotePublicHostError: '無法確認招募更新，請在開始前重試。',
   remotePublicError: '可能已額滿、招募已結束或直接連線失敗。請重新整理並嘗試其他招募。',
   remotePublicNote:
-    '任何人都可以加入公開招募。遊戲、玩家人數和聊天設定會公開顯示。您可以隨時停止招募。',
+    '此 Club House 的成員可以加入。遊戲、玩家人數和聊天設定會顯示在俱樂部內。你可以隨時停止招募。',
   remotePrivate: '透過邀請連結遊玩',
   remotePublicCpu: '您也可以將空位設為CPU後開始。',
   remotePublicCooldown: '{seconds}秒後可重新整理。',
   remotePublicBusy: '正在尋找招募或連線…',
+  onlineStartError: '請檢查剩餘線上對戰次數，然後再次確認準備就緒。',
+  onlineResultError: '結果尚未傳送。所有人提交相同結果後才能確認。',
+  onlineResultRetry: '重新傳送結果',
+  onlineUnratedGame: '此遊戲不影響俱樂部等級分。',
+  onlineUnratedCpu: '有電腦玩家參與的對局不計入等級分。',
+  onlineRated: '此對局計入你的俱樂部等級分。',
   remoteInternet: '網際網路對戰（測試版）',
   remoteDisclosure:
     '招募、加入和重新連線使用Cloudflare服務。遊戲和聊天內容在玩家之間直接傳送。您的公用IP位址會提供給已連線的玩家和Cloudflare，但不會顯示在應用程式畫面上。',

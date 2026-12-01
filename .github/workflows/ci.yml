@@ -36,6 +36,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm --dir apps/simple-games build:native:check
       - run: pnpm build
 
       # The web-mode build (dist-web/, docs/WEB_VERSION.md) must keep building,

@@ -1,0 +1,720 @@
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import WebSocket from 'ws';
+import { build } from 'esbuild';
+import { Miniflare, Response as MiniflareResponse, convertV4MiniflareOptions } from 'miniflare';
+import type {
+  AccountResponse,
+  OnlineSessionResponse,
+  OnlineRoundStatus,
+} from '../src/onlineTypes.ts';
+import { verifyValue } from '../src/auth.ts';
+import type { OnlineActor } from '../src/onlineIdentity.ts';
+
+const secret = 'online-tests-signing-secret-at-least-32-characters';
+const serviceSecret = 'online-tests-membership-secret-at-least-32-characters';
+const unit = '1234567890';
+let mf: Miniflare, base: string, script: string;
+let configuration: Parameters<typeof convertV4MiniflareOptions>[0];
+let revoked: Set<string>, sequence: number;
+let allowedGames: string[] | null;
+let googleKeys: unknown, keyFetches: number, googleUnavailable: boolean;
+const sockets = new Set<WebSocket>();
+const registered = new Map<string, { memberId: string; club: string; nickname: string }>();
+type User = OnlineSessionResponse & { actor: OnlineActor; memberToken: string; club: string };
+before(async () => {
+  script = (
+    await build({
+      entryPoints: ['src/index.ts'],
+      bundle: true,
+      write: false,
+      format: 'esm',
+      target: 'es2022',
+      external: ['cloudflare:workers'],
+    })
+  ).outputFiles![0]!.text;
+});
+beforeEach(async () => {
+  revoked = new Set();
+  registered.clear();
+  sequence = 0;
+  allowedGames = null;
+  googleKeys = null;
+  keyFetches = 0;
+  googleUnavailable = false;
+  configuration = {
+    workers: [
+      {
+        name: 'online-test',
+        script,
+        modules: true,
+        compatibilityDate: '2026-11-01',
+        bindings: {
+          SIGNING_SECRET: secret,
+          SERVICE_ENABLED: '1',
+          ONLINE_ENABLED: '1',
+          ONLINE_ENVIRONMENT: 'test',
+          ONLINE_CLUB_ORIGINS: 'https://club.test',
+          CLUB_VERIFICATION_SECRET: serviceSecret,
+          ADMOB_TEST_ANDROID_REWARDED_UNIT: unit,
+        },
+        durableObjects: {
+          ROOMS: { className: 'SignalingRoom', useSQLite: true },
+          ADMISSION: { className: 'Admission', useSQLite: true },
+          DIRECTORY: { className: 'PublicDirectory', useSQLite: true },
+          ONLINE: { className: 'OnlineLedger', useSQLite: true },
+        },
+        ratelimits: {
+          EDGE_RATE: { namespace_id: 'online-tests', simple: { limit: 1000, period: 60 } },
+        },
+        outboundService: async (request) => {
+          const url = new URL(request.url),
+            club = /\/clubs\/(c_[^/]+)/.exec(url.pathname)?.[1] ?? 'c_public';
+          if (url.href === 'https://www.gstatic.com/admob/reward/verifier-keys.json') {
+            keyFetches++;
+            return googleUnavailable
+              ? new MiniflareResponse(null, { status: 503 })
+              : MiniflareResponse.json(googleKeys);
+          }
+          if (url.origin !== 'https://club.test')
+            return new MiniflareResponse(null, { status: 503 });
+          const token = request.headers.get('authorization')?.replace('Bearer ', '');
+          const common = { v: 1, club: { id: club }, allowedGameIds: allowedGames };
+          if (url.pathname.endsWith('/online-membership/status')) {
+            if (token !== serviceSecret) return new MiniflareResponse(null, { status: 401 });
+            const body = (await request.json()) as { memberIds: string[] };
+            const members = [...registered.values()]
+              .filter(
+                (m) =>
+                  m.club === club &&
+                  body.memberIds.includes(m.memberId) &&
+                  !revoked.has(m.memberId),
+              )
+              .map((m) => ({ id: m.memberId, nickname: m.nickname }));
+            return MiniflareResponse.json({ ...common, members });
+          }
+          const member = registered.get(token ?? '');
+          if (!member || member.club !== club || revoked.has(member.memberId))
+            return new MiniflareResponse(null, { status: 401 });
+          return MiniflareResponse.json({
+            ...common,
+            member: { id: member.memberId, nickname: member.nickname },
+          });
+        },
+      },
+    ],
+    unsafeInspectDurableObjects: true,
+  };
+  mf = new Miniflare(convertV4MiniflareOptions(configuration));
+  base = (await mf.ready).origin;
+});
+afterEach(async () => {
+  for (const socket of sockets) socket.terminate();
+  sockets.clear();
+  await mf?.dispose();
+});
+async function request(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  token?: string,
+  lobbyToken?: string,
+) {
+  return fetch(base + path, {
+    method,
+    headers: {
+      Origin: 'https://localhost',
+      'CF-Connecting-IP': `203.0.113.${(++sequence % 250) + 1}`,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(lobbyToken ? { 'X-Lobby-Token': lobbyToken } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+async function parsed<T = any>(
+  response: { json(): Promise<unknown>; status: number },
+  status = 200,
+): Promise<T> {
+  const body = await response.json();
+  assert.equal(response.status, status, JSON.stringify(body));
+  return body as T;
+}
+async function ledger(action: string, body: unknown) {
+  const namespace = await mf.getDurableObjectNamespace('ONLINE', 'online-test');
+  return namespace
+    .get(namespace.idFromName('clubhouse-ledger-v1:test'))
+    .fetch(`https://internal/${action}`, { method: 'POST', body: JSON.stringify(body) });
+}
+async function storage() {
+  return mf.unsafeGetDurableObjectStorage('online-test', 'OnlineLedger', {
+    name: 'clubhouse-ledger-v1:test',
+  });
+}
+async function user(club = 'c_public', existing?: User): Promise<User> {
+  const account: AccountResponse =
+    existing ??
+    (await parsed<AccountResponse>(
+      await request('/v2/online/account', 'POST', {
+        installationKey: randomBytes(32).toString('hex'),
+        timeZone: 'Asia/Tokyo',
+      }),
+    ));
+  const memberToken = randomBytes(24).toString('base64url'),
+    memberId = 'm_' + randomBytes(8).toString('hex');
+  registered.set(memberToken, { memberId, club, nickname: memberId });
+  const session = await parsed<OnlineSessionResponse>(
+    await request(
+      '/v2/online/session',
+      'POST',
+      {
+        clubEndpoint: club === 'c_public' ? 'https://club.test' : `https://club.test/clubs/${club}`,
+        memberToken,
+        consentVersion: 1,
+      },
+      account.accountToken,
+    ),
+  );
+  const value = (await verifyValue(session.accessToken, secret)) as OnlineActor;
+  return {
+    ...session,
+    memberToken,
+    club,
+    actor: {
+      accountId: value.accountId,
+      clubId: value.clubId,
+      memberId: value.memberId,
+      epoch: value.epoch,
+    },
+  };
+}
+async function balance(user: User) {
+  return (await parsed(await request('/v2/online/balance', 'GET', undefined, user.accountToken)))
+    .account.balance as number;
+}
+async function proposal(
+  users: User[],
+  game = 'ludo',
+  round = 1,
+  sessionId = randomBytes(8).toString('hex'),
+) {
+  const participants: Array<{ seat: number; roomId?: string }> = [{ seat: 0 }];
+  for (let seat = 1; seat < users.length; seat++) {
+    const roomId = randomBytes(16).toString('hex');
+    participants.push({ seat, roomId });
+    await parsed(
+      await ledger('connection', {
+        connection: {
+          roomId,
+          game,
+          clubId: users[0]!.actor.clubId,
+          host: users[0]!.actor,
+          guest: users[seat]!.actor,
+          seat,
+          expires: Date.now() + 3600000,
+        },
+      }),
+    );
+  }
+  const capacity = game === 'yacht' ? 2 : 4;
+  const cpuSeats = Array.from({ length: capacity - users.length }, (_, i) => i + users.length);
+  const body = { sessionId, round, game, participants, cpuSeats };
+  return {
+    body,
+    state: await parsed<OnlineRoundStatus>(
+      await request('/v2/online/rounds', 'POST', body, users[0]!.accessToken),
+      201,
+    ),
+  };
+}
+const roundPath = (state: OnlineRoundStatus) => `/v2/online/rounds/${state.matchId}`;
+async function readyAndCommit(users: User[], state: OnlineRoundStatus) {
+  for (const user of users)
+    await parsed(await request(roundPath(state) + '/ready', 'POST', {}, user.accessToken));
+  return parsed<OnlineRoundStatus>(
+    await request(roundPath(state) + '/commit', 'POST', {}, users[0]!.accessToken),
+  );
+}
+
+describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
+  for (const unavailable of [false, true])
+    it(`verifies the full SSV callback across a Google key rotation${unavailable ? ' and retries key-fetch failure' : ''}`, async () => {
+      const member = await user();
+      const callback = async (keyId: number) => {
+        const pair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+        googleKeys = {
+          keys: [
+            {
+              keyId,
+              base64: pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
+            },
+          ],
+        };
+        const prepared = await parsed(
+          await request('/v2/online/rewards', 'POST', { platform: 'android' }, member.accountToken),
+        );
+        const prefix = new URLSearchParams({
+          ad_network: '5450213213286189855',
+          ad_unit: unit,
+          custom_data: prepared.customData,
+          reward_amount: '5',
+          reward_item: 'matches',
+          timestamp: String(Date.now()),
+          transaction_id: `transaction_${keyId}`,
+          user_id: prepared.userId,
+        }).toString();
+        // Include percent-encoded DER base64 padding, as callbacks may contain it.
+        const signature = sign('sha256', Buffer.from(prefix), pair.privateKey)
+          .toString('base64')
+          .replaceAll('+', '-')
+          .replaceAll('/', '_');
+        return `${base}/v2/online/rewards/admob/ssv?${prefix}&signature=${encodeURIComponent(signature)}&key_id=${keyId}`;
+      };
+      const first = await callback(111);
+      assert.equal((await fetch(first)).status, 200);
+      assert.equal(await balance(member), 8);
+      assert.equal(keyFetches, 1);
+      assert.equal((await fetch(first)).status, 200);
+      assert.equal(await balance(member), 8);
+      const second = await callback(222);
+      googleUnavailable = unavailable;
+      assert.equal((await fetch(second)).status, unavailable ? 503 : 200);
+      assert.equal((await fetch(second)).status, unavailable ? 503 : 200);
+      assert.equal(await balance(member), unavailable ? 8 : 13);
+      assert.equal(keyFetches, 2);
+      if (!unavailable) {
+        assert.equal((await fetch(second.replace('key_id=222', 'key_id=999'))).status, 400);
+        assert.equal(keyFetches, 2);
+      }
+    });
+  it('restores the same account and membership after signing-secret rotation', async () => {
+    const installationKey = randomBytes(32).toString('hex');
+    const account = await parsed<AccountResponse>(
+      await request('/v2/online/account', 'POST', { installationKey, timeZone: 'Asia/Tokyo' }),
+    );
+    const memberToken = randomBytes(24).toString('base64url'),
+      memberId = 'm_rotation';
+    registered.set(memberToken, { memberId, club: 'c_public', nickname: 'Restored' });
+    const sessionBody = { clubEndpoint: 'https://club.test', memberToken, consentVersion: 1 };
+    const original = await parsed<OnlineSessionResponse>(
+      await request('/v2/online/session', 'POST', sessionBody, account.accountToken),
+    );
+    await (
+      await storage()
+    ).exec('UPDATE online_accounts SET balance=7 WHERE id=?', account.account.id);
+    await (
+      await storage()
+    ).exec('UPDATE online_memberships SET rating=1111,games=2 WHERE account=?', account.account.id);
+    const worker = (configuration as { workers: Array<{ bindings: Record<string, string> }> })
+      .workers[0]!;
+    worker.bindings.SIGNING_SECRET = 'rotated-signing-secret-at-least-32-characters';
+    await mf.setOptions(convertV4MiniflareOptions(configuration));
+    base = (await mf.ready).origin;
+    assert.equal(
+      (await request('/v2/online/balance', 'GET', undefined, account.accountToken)).status,
+      401,
+    );
+    const restored = await parsed<AccountResponse>(
+      await request('/v2/online/account', 'POST', { installationKey, timeZone: 'UTC' }),
+    );
+    assert.equal(restored.account.id, account.account.id);
+    assert.equal(restored.account.balance, 7);
+    assert.equal(restored.account.timeZone, 'Asia/Tokyo');
+    const session = await parsed<OnlineSessionResponse>(
+      await request('/v2/online/session', 'POST', sessionBody, restored.accountToken),
+    );
+    assert.equal(session.membership.clubId, original.membership.clubId);
+    assert.deepEqual(session.rating, { value: 1111, games: 2 });
+  });
+  it('bounds new anonymous accounts while an existing key can still be restored', async () => {
+    const installationKey = randomBytes(32).toString('hex'),
+      admissionKey = 'A'.repeat(43);
+    const first = await parsed(
+      await ledger('bootstrap', { installationKey, admissionKey, timeZone: 'UTC' }),
+    );
+    for (let i = 0; i < 11; i++)
+      await parsed(
+        await ledger('bootstrap', {
+          installationKey: randomBytes(32).toString('hex'),
+          admissionKey,
+          timeZone: 'UTC',
+        }),
+      );
+    assert.equal(
+      (
+        await ledger('bootstrap', {
+          installationKey: randomBytes(32).toString('hex'),
+          admissionKey,
+          timeZone: 'UTC',
+        })
+      ).status,
+      429,
+    );
+    assert.equal(
+      (await parsed(await ledger('bootstrap', { installationKey, admissionKey, timeZone: 'UTC' })))
+        .account.id,
+      first.account.id,
+    );
+  });
+  it('bootstraps once, fixes timezone, shares one balance and uses max(balance,3) on a new day', async () => {
+    const installationKey = randomBytes(32).toString('hex');
+    const a = await parsed(
+      await request('/v2/online/account', 'POST', { installationKey, timeZone: 'Asia/Tokyo' }),
+    );
+    const again = await parsed(
+      await request('/v2/online/account', 'POST', {
+        installationKey,
+        timeZone: 'America/New_York',
+      }),
+    );
+    assert.equal(a.account.id, again.account.id);
+    assert.equal(again.account.timeZone, 'Asia/Tokyo');
+    const first = await user(),
+      second = await user('c_private', first);
+    assert.equal(first.account.id, second.account.id);
+    for (const [previous, expected] of [
+      [2, 3],
+      [3, 3],
+      [5, 5],
+    ]) {
+      await (
+        await storage()
+      ).exec(
+        'UPDATE online_accounts SET balance=?,day=? WHERE id=?',
+        previous!,
+        '2000-01-01',
+        first.account.id,
+      );
+      assert.equal(await balance(second), expected);
+      assert.equal(await balance(first), expected);
+    }
+    assert.equal((await request('/v1/rooms', 'POST', {})).status, 426);
+    assert.equal((await request('/v1/lobbies/search', 'POST', {})).status, 426);
+    assert.equal(
+      (await request('/v2/lobbies/search', 'POST', { v: 1, game: null, protocol: 7, chat: null }))
+        .status,
+      401,
+    );
+  });
+  it('grants only one prepared SSV transaction and preserves credits across the daily floor race', async () => {
+    const a = await user(),
+      b = await user();
+    const prep = await parsed(
+      await request('/v2/online/rewards', 'POST', { platform: 'android' }, a.accountToken),
+    );
+    const reward = {
+      transactionId: 'ad_transaction_1',
+      userId: a.account.id,
+      rewardId: prep.rewardId,
+      adUnit: unit,
+      timestamp: Date.now(),
+      amount: 5,
+      item: 'matches',
+    };
+    await (
+      await storage()
+    ).exec('UPDATE online_accounts SET balance=2,day=? WHERE id=?', '2000-01-01', a.account.id);
+    const calls = await Promise.all([
+      ledger('grant-reward', { reward }),
+      ledger('grant-reward', { reward }),
+      request('/v2/online/balance', 'GET', undefined, a.accountToken),
+    ]);
+    assert.ok(calls.every((r) => r.ok));
+    assert.equal(await balance(a), 8);
+    assert.equal(
+      (await request(`/v2/online/rewards/${prep.rewardId}`, 'GET', undefined, b.accountToken))
+        .status,
+      404,
+    );
+    assert.equal(
+      (await ledger('grant-reward', { reward: { ...reward, transactionId: 'ad_transaction_2' } }))
+        .status,
+      409,
+    );
+    const another = await parsed(
+      await request('/v2/online/rewards', 'POST', { platform: 'android' }, a.accountToken),
+    );
+    assert.notEqual(prep.rewardId, another.rewardId);
+    assert.equal(
+      (await ledger('grant-reward', { reward: { ...reward, rewardId: another.rewardId } })).status,
+      409,
+    );
+    assert.equal((await request('/v2/online/rewards/admob/ssv?reward_amount=5')).status, 400);
+    assert.equal(await balance(a), 8);
+  });
+  it('requires every ready, commits all debits atomically once, and lets any participant cancel', async () => {
+    const users = [await user(), await user()];
+    const { state } = await proposal(users, 'yacht');
+    assert.equal(
+      (await request(roundPath(state) + '/commit', 'POST', {}, users[0]!.accessToken)).status,
+      409,
+    );
+    for (const u of users)
+      await parsed(await request(roundPath(state) + '/ready', 'POST', {}, u.accessToken));
+    await (
+      await storage()
+    ).exec('UPDATE online_accounts SET balance=0 WHERE id=?', users[1]!.account.id);
+    assert.equal(
+      (await request(roundPath(state) + '/commit', 'POST', {}, users[0]!.accessToken)).status,
+      409,
+    );
+    assert.equal(await balance(users[0]!), 3);
+    await (
+      await storage()
+    ).exec('UPDATE online_accounts SET balance=3 WHERE id=?', users[1]!.account.id);
+    const commits = await Promise.all([
+      request(roundPath(state) + '/commit', 'POST', {}, users[0]!.accessToken),
+      request(roundPath(state) + '/commit', 'POST', {}, users[0]!.accessToken),
+    ]);
+    assert.ok(commits.every((r) => r.ok));
+    assert.deepEqual(await Promise.all(users.map(balance)), [2, 2]);
+    assert.equal(
+      (await request(roundPath(state) + '/cancel', 'POST', {}, users[1]!.accessToken)).status,
+      409,
+    );
+    const next = await proposal(users, 'yacht');
+    assert.equal(
+      (
+        await parsed(
+          await request(roundPath(next.state) + '/cancel', 'POST', {}, users[1]!.accessToken),
+        )
+      ).status,
+      'cancelled',
+    );
+    assert.deepEqual(await Promise.all(users.map(balance)), [2, 2]);
+  });
+  it('rates four human results once, keeps clubs independent and rejects inconsistent outcomes', async () => {
+    const users = [await user(), await user(), await user(), await user()];
+    const other = await user('c_other', users[0]);
+    const { state } = await proposal(users);
+    await readyAndCommit(users, state);
+    const result = {
+      outcomeDigest: 'a'.repeat(64),
+      ratedEligible: true,
+      placements: users.map((u, i) => ({ memberId: u.membership.memberId, rank: i ? 2 : 1 })),
+    };
+    for (const u of users)
+      await parsed(await request(roundPath(state) + '/result', 'POST', result, u.accessToken));
+    await parsed(
+      await request(roundPath(state) + '/result', 'POST', result, users[0]!.accessToken),
+    );
+    const rankings = await parsed(
+      await request('/v2/online/rankings', 'GET', undefined, users[0]!.accessToken),
+    );
+    assert.equal(rankings.me.rating, 1016);
+    assert.equal(rankings.me.games, 1);
+    assert.equal(rankings.entries.length, 4);
+    assert.equal(
+      (await parsed(await request('/v2/online/rankings', 'GET', undefined, other.accessToken))).me
+        .rating,
+      1000,
+    );
+    assert.equal(
+      (await request(roundPath(state), 'GET', undefined, other.accessToken)).status,
+      404,
+    );
+    const next = await proposal(users);
+    await readyAndCommit(users, next.state);
+    await parsed(
+      await request(roundPath(next.state) + '/result', 'POST', result, users[0]!.accessToken),
+    );
+    assert.equal(
+      (
+        await parsed(
+          await request(
+            roundPath(next.state) + '/result',
+            'POST',
+            { ...result, outcomeDigest: 'b'.repeat(64) },
+            users[1]!.accessToken,
+          ),
+        )
+      ).status,
+      'disputed',
+    );
+    assert.equal(
+      (await parsed(await request('/v2/online/rankings', 'GET', undefined, users[0]!.accessToken)))
+        .me.games,
+      1,
+    );
+  });
+  it('charges CPU-mixed rounds without rating and rejects retired membership and forged room rosters', async () => {
+    const users = [await user(), await user()];
+    const { state, body } = await proposal(users);
+    assert.equal(state.rated, false);
+    await readyAndCommit(users, state);
+    const result = {
+      outcomeDigest: 'c'.repeat(64),
+      ratedEligible: true,
+      placements: users.map((u, i) => ({ memberId: u.membership.memberId, rank: i + 1 })),
+    };
+    for (const u of users)
+      await parsed(await request(roundPath(state) + '/result', 'POST', result, u.accessToken));
+    assert.equal(
+      (await parsed(await request('/v2/online/rankings', 'GET', undefined, users[0]!.accessToken)))
+        .me.games,
+      0,
+    );
+    assert.deepEqual(await Promise.all(users.map(balance)), [2, 2]);
+    assert.equal(
+      (
+        await request(
+          '/v2/online/rounds',
+          'POST',
+          {
+            ...body,
+            sessionId: 'forged-roster',
+            participants: [{ seat: 0 }, { seat: 1, roomId: 'a'.repeat(32) }],
+          },
+          users[0]!.accessToken,
+        )
+      ).status,
+      403,
+    );
+    const pending = await proposal(users);
+    for (const u of users)
+      await parsed(await request(roundPath(pending.state) + '/ready', 'POST', {}, u.accessToken));
+    revoked.add(users[1]!.membership.memberId);
+    assert.equal(
+      (await request(roundPath(pending.state) + '/commit', 'POST', {}, users[0]!.accessToken))
+        .status,
+      403,
+    );
+    assert.equal(
+      (await request('/v2/online/rankings', 'GET', undefined, users[1]!.accessToken)).status,
+      403,
+    );
+    assert.deepEqual(await Promise.all(users.map(balance)), [2, 2]);
+  });
+  it('scopes all-game discovery and tickets to the club and binds the real allocated room to its guest', async () => {
+    const host = await user(),
+      guest = await user(),
+      outsider = await user('c_other');
+    const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+      'sign',
+      'verify',
+    ])) as CryptoKeyPair;
+    const key = Buffer.from(await crypto.subtle.exportKey('raw', pair.publicKey)).toString(
+      'base64url',
+    );
+    const create = async (game: string, capacity: number) => {
+      const lobby = await parsed(
+        await request(
+          '/v2/lobbies',
+          'POST',
+          {
+            v: 1,
+            game,
+            protocol: 7,
+            capacity,
+            seats: Array.from({ length: capacity - 1 }, (_, i) => i + 1),
+            humans: 1,
+            chat: false,
+            hostKey: key,
+          },
+          host.accessToken,
+        ),
+        201,
+      );
+      const path = `/v2/lobbies/${game}/${lobby.id}`;
+      const socket = new WebSocket(
+        base.replace('http:', 'ws:') + path,
+        ['sg-lobby.v1', 'sg-token.' + lobby.hostToken],
+        { origin: 'https://localhost' },
+      );
+      sockets.add(socket);
+      await new Promise<void>((resolve, reject) => {
+        socket.once('open', resolve);
+        socket.once('error', reject);
+      });
+      return { ...lobby, path };
+    };
+    const yacht = await create('yacht', 2);
+    await create('ludo', 4);
+    await create('reversi', 2);
+    await create('hearts', 4);
+    const query = { v: 1, game: null, protocol: 7, chat: null };
+    const found = await parsed(
+      await request('/v2/lobbies/search', 'POST', query, guest.accessToken),
+    );
+    assert.equal(found.candidates.length, 3);
+    assert.ok(
+      found.candidates.every(
+        (c: Record<string, unknown>) => !('memberId' in c) && !('hostToken' in c),
+      ),
+    );
+    assert.equal(
+      (await parsed(await request('/v2/lobbies/search', 'POST', query, outsider.accessToken)))
+        .candidates.length,
+      0,
+    );
+    assert.equal(
+      (
+        await request(
+          yacht.path + '/reservations',
+          'POST',
+          { guestKey: key, exchangeKey: key },
+          outsider.accessToken,
+        )
+      ).status,
+      410,
+    );
+    assert.equal(
+      (
+        await request(
+          yacht.path + '/close',
+          'POST',
+          { keepRooms: [] },
+          guest.accessToken,
+          yacht.hostToken,
+        )
+      ).status,
+      401,
+    );
+    const reservation = await parsed(
+      await request(
+        yacht.path + '/reservations',
+        'POST',
+        { guestKey: key, exchangeKey: key },
+        guest.accessToken,
+      ),
+      201,
+    );
+    const room = await parsed(
+      await request(
+        yacht.path + `/reservations/${reservation.id}/room`,
+        'POST',
+        {},
+        host.accessToken,
+        yacht.hostToken,
+      ),
+      201,
+    );
+    const state = await parsed<OnlineRoundStatus>(
+      await request(
+        '/v2/online/rounds',
+        'POST',
+        {
+          sessionId: 'real-room-proposal',
+          round: 1,
+          game: 'yacht',
+          participants: [{ seat: 0 }, { seat: 1, roomId: room.id }],
+          cpuSeats: [],
+        },
+        host.accessToken,
+      ),
+      201,
+    );
+    assert.deepEqual(state.roster, [
+      { seat: 0, memberId: host.membership.memberId },
+      { seat: 1, memberId: guest.membership.memberId },
+    ]);
+    const decoded = (await verifyValue(room.guestToken, secret, 2048)) as { online: OnlineActor };
+    assert.equal(decoded.online.accountId, guest.account.id);
+    allowedGames = ['yacht'];
+    const filtered = await parsed(
+      await request('/v2/lobbies/search', 'POST', query, guest.accessToken),
+    );
+    assert.ok(filtered.candidates.every((c: { game: string }) => c.game === 'yacht'));
+  });
+});

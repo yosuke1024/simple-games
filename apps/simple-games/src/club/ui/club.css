@@ -474,3 +474,49 @@
   color: var(--accent);
   font-weight: 700;
 }
+.club-online-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border, #555);
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+.club-online-tabs button {
+  flex: 1;
+  padding: 0.75rem 0.25rem;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+}
+.club-online-tabs button[aria-selected='true'] {
+  border-bottom-color: currentColor;
+}
+.club-online-balance {
+  border: 1px solid var(--border, #777);
+  border-radius: 1rem;
+  padding: 1rem;
+  margin: 0 0 1rem;
+}
+.club-online-balance-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.club-online-balance .btn {
+  width: 100%;
+  white-space: normal;
+}
+.club-online-room {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+.club-online-ranking li {
+  padding: 0.75rem 0;
+}
+.club-online-ranking strong {
+  float: inline-end;
+  margin-inline-start: 1rem;
+}

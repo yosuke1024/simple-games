@@ -271,6 +271,18 @@ export class GroupSession {
     this.publish();
     return true;
   }
+  unready(peer = 'host') {
+    const seat = peer === 'host' ? 0 : this.members.get(peer);
+    if (
+      !this.joinOpen ||
+      seat === undefined ||
+      !this.seats[seat]?.ready ||
+      this.seats[seat]?.control !== 'human'
+    )
+      return;
+    this.seats[seat]!.ready = false;
+    this.publish();
+  }
   ready(peer = 'host') {
     const seat = peer === 'host' ? 0 : this.members.get(peer);
     if (
@@ -367,6 +379,7 @@ export class GroupSession {
             });
       this.options.changed();
     } else if (value.type === 'ready') this.ready(peer);
+    else if (value.type === 'unready') this.unready(peer);
     else if (
       value.type === 'action' &&
       integer(value.revision, 0, this.revision) &&

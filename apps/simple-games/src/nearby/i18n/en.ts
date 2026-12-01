@@ -183,11 +183,18 @@ export const en = {
   remotePublicError:
     'This game may be full or closed, or a direct connection failed. Refresh to try another game.',
   remotePublicNote:
-    'Anyone can join an open game. Its game, player count and chat setting are public. You can stop recruiting at any time.',
+    'Members of this Club House can join. The game, player count and chat setting appear in the club. You can stop recruiting at any time.',
   remotePrivate: 'Play with an invitation',
   remotePublicCpu: 'You can fill empty seats with CPU players and start.',
   remotePublicCooldown: 'Refresh available in {seconds}s.',
   remotePublicBusy: 'Finding a game or connecting…',
+  onlineStartError: 'Check your remaining online plays and try Ready again.',
+  onlineResultError:
+    'Your result has not been sent. Confirmation needs matching reports from everyone.',
+  onlineResultRetry: 'Send result again',
+  onlineUnratedGame: 'This game does not affect club ratings.',
+  onlineUnratedCpu: 'CPU participation makes this a non-rated game.',
+  onlineRated: 'This game counts toward your club rating.',
   remoteInternet: 'Internet play (beta)',
   remoteDisclosure:
     'Cloudflare helps with recruitment, joining and reconnecting. Game and chat data go directly between players. Your public IP address is shared with connected players and Cloudflare, but is not displayed in the app.',

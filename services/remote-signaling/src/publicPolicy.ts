@@ -1,4 +1,5 @@
 import { exactKeys, object, LIMITS } from './policy';
+import { actorValid, type OnlineActor } from './onlineIdentity';
 /** Must match the app's Session wire protocol; independent of signaling v2. */
 export const PUBLIC_GAME_PROTOCOL = 7;
 export const PUBLIC = {
@@ -74,14 +75,25 @@ export interface Ticket {
   lobby: string;
   created: number;
   expires: number;
+  online?: OnlineActor;
 }
 export function ticketValid(value: unknown, now: number, closeOnly = false): value is Ticket {
   if (
     !object(value) ||
-    !exactKeys(value, ['v', 'kind', 'game', 'id', 'lobby', 'created', 'expires'])
+    !exactKeys(value, [
+      'v',
+      'kind',
+      'game',
+      'id',
+      'lobby',
+      'created',
+      'expires',
+      ...(value.online === undefined ? [] : ['online']),
+    ])
   )
     return false;
   return (
+    (value.online === undefined || actorValid(value.online)) &&
     value.v === 1 &&
     (value.kind === 'lobby' || value.kind === 'reservation') &&
     typeof value.game === 'string' &&

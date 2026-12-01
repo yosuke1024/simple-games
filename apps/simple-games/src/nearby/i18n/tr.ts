@@ -185,11 +185,18 @@ export const tr: NearbyMessages = {
   remotePublicError:
     'Oyun dolmuş veya kapanmış olabilir ya da doğrudan bağlantı kurulamadı. Başka bir oyun denemek için yenileyin.',
   remotePublicNote:
-    'Açık bir oyuna herkes katılabilir. Oyun, oyuncu sayısı ve sohbet ayarı herkese açıktır. Oyuncu aramayı istediğiniz zaman durdurabilirsiniz.',
+    'Bu Club House üyeleri katılabilir. Oyun, oyuncu sayısı ve sohbet ayarı kulüpte görünür. İstediğiniz zaman oyuncu aramayı durdurabilirsiniz.',
   remotePrivate: 'Davetle oyna',
   remotePublicCpu: 'Boş koltukları CPU oyuncularıyla doldurup başlayabilirsiniz.',
   remotePublicCooldown: '{seconds} sn sonra yenileyebilirsiniz.',
   remotePublicBusy: 'Oyun aranıyor veya bağlanılıyor…',
+  onlineStartError:
+    'Kalan çevrimiçi oyun hakkınızı kontrol edip yeniden hazır olduğunuzu onaylayın.',
+  onlineResultError: 'Sonucunuz gönderilemedi. Onay için herkesin aynı sonucu bildirmesi gerekir.',
+  onlineResultRetry: 'Sonucu yeniden gönder',
+  onlineUnratedGame: 'Bu oyun kulüp puanını etkilemez.',
+  onlineUnratedCpu: 'CPU katılan oyunlar puana dahil edilmez.',
+  onlineRated: 'Bu oyun kulüp puanınıza dahil edilir.',
   remoteInternet: 'İnternetten oyna (beta)',
   remoteDisclosure:
     'Cloudflare oyuncu arama, katılma ve yeniden bağlanmaya yardımcı olur. Oyun ve sohbet verileri doğrudan oyuncular arasında iletilir. Genel IP adresiniz bağlı oyuncularla ve Cloudflare ile paylaşılır ancak uygulamada gösterilmez.',

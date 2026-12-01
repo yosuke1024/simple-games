@@ -481,7 +481,7 @@ function nearbyOffenders(imports: Import[]): Import[] {
     return !(
       entry.file === join(SRC, 'app', 'nearbyGate.ts') &&
       entry.kind === 'import()' &&
-      ['NearbyRoot', 'history'].some((name) => entry.resolved === join(root, name))
+      ['NearbyRoot', 'history', 'remoteGate'].some((name) => entry.resolved === join(root, name))
     );
   });
 }
@@ -556,6 +556,24 @@ describe('import boundaries (docs/ARCHITECTURE.md)', () => {
   it('loads Nearby Play only through its native entry or explicit reset gate', () => {
     expect(listed(nearbyOffenders(allImports))).toEqual([]);
     const probes: Probe[] = [
+      {
+        file: 'app/nearbyGate.ts',
+        specifier: '../nearby/remoteGate',
+        kind: 'import()',
+        verdict: 'ok',
+      },
+      {
+        file: 'app/nearbyGate.ts',
+        specifier: '../nearby/remoteGate',
+        kind: 'static',
+        verdict: 'offender',
+      },
+      {
+        file: 'club/online/api.ts',
+        specifier: '../../nearby/remoteGate',
+        kind: 'import()',
+        verdict: 'offender',
+      },
       {
         file: 'app/nearbyGate.ts',
         specifier: '../nearby/NearbyRoot',

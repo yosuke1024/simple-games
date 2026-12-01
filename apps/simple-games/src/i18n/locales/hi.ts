@@ -4,6 +4,10 @@ export const hi: Messages = {
   findNearbyOpponents: 'आसपास के प्रतिद्वंद्वी खोजें',
   findNearbyOpponentsNote: 'Bluetooth या एक ही Wi-Fi · सभी समर्थित गेम',
 
+  onlinePlayEntry: 'क्लब में ऑनलाइन खेलें',
+  onlinePlayNote: 'अपने Club House के सदस्यों के साथ खेलें।',
+  onlineWaitingReturn: 'मैच रूम में लौटें',
+  onlineArrivalReturn: 'एक खिलाड़ी जुड़ गया है। तैयार होने पर लौटें।',
   playTogether: 'किसी के साथ खेलें',
   returnToTogether: 'मल्टीप्लेयर पर लौटें',
   playTogetherNote: 'पास मौजूद किसी व्यक्ति से जुड़कर मुकाबला करें।',

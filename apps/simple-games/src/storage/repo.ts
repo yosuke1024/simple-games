@@ -215,7 +215,9 @@ export async function saveRaw(
   value: string | null,
   kv: KVStore = preferencesKV,
 ): Promise<void> {
-  if (value === null) noteRemoval(key);
+  // A full replacement invalidates outstanding credential work too: restoring
+  // another Club profile must not leave the previous online account active.
+  noteRemoval(key);
   await enqueue(key, async () => {
     try {
       if (value === null) await kv.remove(key);

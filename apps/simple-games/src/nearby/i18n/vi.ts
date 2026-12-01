@@ -186,11 +186,17 @@ export const vi: NearbyMessages = {
   remotePublicError:
     'Bàn chơi có thể đã đầy hoặc đóng, hoặc kết nối trực tiếp thất bại. Hãy làm mới để thử bàn khác.',
   remotePublicNote:
-    'Bất kỳ ai cũng có thể tham gia bàn chơi đang mở. Trò chơi, số người chơi và cài đặt chat được công khai. Bạn có thể dừng tìm người chơi bất cứ lúc nào.',
+    'Thành viên Club House này có thể tham gia. Trò chơi, số người và cài đặt chat hiển thị trong câu lạc bộ. Bạn có thể ngừng tuyển người bất cứ lúc nào.',
   remotePrivate: 'Chơi bằng lời mời',
   remotePublicCpu: 'Bạn có thể lấp chỗ trống bằng người chơi CPU rồi bắt đầu.',
   remotePublicCooldown: 'Có thể làm mới sau {seconds} giây.',
   remotePublicBusy: 'Đang tìm bàn chơi hoặc kết nối…',
+  onlineStartError: 'Kiểm tra số trận trực tuyến còn lại rồi xác nhận sẵn sàng lần nữa.',
+  onlineResultError: 'Chưa gửi được kết quả. Cần mọi người báo cáo cùng kết quả để xác nhận.',
+  onlineResultRetry: 'Gửi lại kết quả',
+  onlineUnratedGame: 'Trò chơi này không ảnh hưởng đến điểm xếp hạng câu lạc bộ.',
+  onlineUnratedCpu: 'Trận có CPU không được tính điểm xếp hạng.',
+  onlineRated: 'Trận này được tính vào điểm xếp hạng câu lạc bộ của bạn.',
   remoteInternet: 'Chơi qua Internet (beta)',
   remoteDisclosure:
     'Cloudflare hỗ trợ tìm người chơi, tham gia và kết nối lại. Dữ liệu trò chơi và chat được gửi trực tiếp giữa người chơi. Địa chỉ IP công khai của bạn được chia sẻ với người chơi đã kết nối và Cloudflare, nhưng không hiển thị trong ứng dụng.',

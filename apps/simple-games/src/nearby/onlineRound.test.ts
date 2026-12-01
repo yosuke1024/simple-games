@@ -1,0 +1,287 @@
+import { webcrypto } from 'node:crypto';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OnlineRound } from './onlineRound';
+import type { OnlineLaunchContext, OnlineRoundStatus, OnlineRoundResult } from './online';
+
+const status = (): OnlineRoundStatus => ({
+  matchId: 'a'.repeat(32),
+  sessionId: 'b'.repeat(32),
+  round: 1,
+  game: 'gomoku',
+  roster: [
+    { seat: 0, memberId: 'host' },
+    { seat: 1, memberId: 'guest' },
+  ],
+  cpuSeats: [],
+  status: 'pending',
+  ready: [],
+  expires: Date.now() + 120000,
+  rated: true,
+});
+function device(host = true) {
+  let current = status();
+  const value = {
+    sessionId: current.sessionId,
+    round: 1,
+    game: 'gomoku' as const,
+    participants: [{ seat: 0 }, { seat: 1, roomId: 'c'.repeat(32) }],
+    cpuSeats: [] as number[],
+    seat: host ? 0 : 1,
+    visible: true,
+  };
+  const api = {
+    propose: vi.fn(async () => structuredClone(current)),
+    ready: vi.fn(async () => {
+      current.ready.push(host ? 'host' : 'guest');
+      return structuredClone(current);
+    }),
+    commit: vi.fn(async () => {
+      current = { ...current, status: 'committed', receipt: 'proof' };
+      return structuredClone(current);
+    }),
+    get: vi.fn(async () => structuredClone(current)),
+    cancel: vi.fn(async () => ({ ...current, status: 'cancelled' as const })),
+    result: vi.fn(async (_matchId: string, _value: OnlineRoundResult) => ({
+      ...current,
+      status: 'finished' as const,
+    })),
+  };
+  const context: OnlineLaunchContext = {
+    id: 'launch',
+    clubId: 'club',
+    clubName: 'Club',
+    memberId: host ? 'host' : 'guest',
+    displayName: 'Player',
+    gameId: 'gomoku',
+    accessToken: 'token',
+    expires: Date.now() + 300000,
+    api,
+  };
+  const hooks = {
+    current: () => value,
+    send: vi.fn((message: Record<string, unknown>) => {
+      if (host && message.type === 'online-commit')
+        queueMicrotask(() => {
+          void round.receive({ type: 'online-commit-ack', matchId: message.matchId }, 1);
+        });
+    }),
+    changed: vi.fn(),
+    unready: vi.fn(),
+  };
+  const round = new OnlineRound(context, host, hooks);
+  return {
+    round,
+    value,
+    api,
+    hooks,
+    setStatus: (next: OnlineRoundStatus) => {
+      current = next;
+    },
+  };
+}
+beforeEach(() => vi.stubGlobal('crypto', webcrypto));
+describe('Club online start and result boundary', () => {
+  it('requires a verified commit, consumes once and reports only a summary once', async () => {
+    const d = device();
+    expect(await d.round.ready()).toBe(true);
+    expect(d.api.commit).not.toHaveBeenCalled();
+    expect(d.round.permitted(1)).toBe(false);
+    expect(await d.round.commit()).toBe(true);
+    expect(await d.round.commit()).toBe(true);
+    expect(d.api.commit).toHaveBeenCalledTimes(1);
+    await d.round.result(1, [1, 2], true);
+    await d.round.result(1, [1, 2], true);
+    expect(d.api.result).toHaveBeenCalledTimes(1);
+    expect(d.api.result.mock.calls[0]?.[1]).toEqual({
+      outcomeDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
+      placements: [
+        { memberId: 'host', rank: 1 },
+        { memberId: 'guest', rank: 2 },
+      ],
+      ratedEligible: true,
+    });
+  });
+  it('cannot ready or commit while another app screen is shown', async () => {
+    const d = device();
+    await d.round.ready();
+    d.value.visible = false;
+    d.round.invalidate();
+    expect(await d.round.ready()).toBe(false);
+    expect(await d.round.commit()).toBe(false);
+    expect(d.api.cancel).toHaveBeenCalledOnce();
+    expect(d.api.commit).not.toHaveBeenCalled();
+    expect(d.hooks.unready).toHaveBeenCalled();
+  });
+  it('ignores delayed Ready completion after leaving the screen', async () => {
+    const d = device();
+    let resolve!: (s: OnlineRoundStatus) => void;
+    d.api.ready.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+    );
+    const pending = d.round.ready();
+    await vi.waitFor(() => expect(d.api.ready).toHaveBeenCalledOnce());
+    d.value.visible = false;
+    d.round.invalidate();
+    resolve({ ...status(), ready: ['host'] });
+    expect(await pending).toBe(false);
+    expect(d.round.permitted(1)).toBe(false);
+  });
+  it('does not retry a failed proposal from render or observer notifications', async () => {
+    const d = device();
+    d.api.propose.mockRejectedValue(new Error('offline'));
+    await d.round.ready();
+    d.round.prepare();
+    d.round.prepare();
+    expect(d.api.propose).toHaveBeenCalledTimes(1);
+    expect(d.round.error).toBe(true);
+    await d.round.ready();
+    expect(d.api.propose).toHaveBeenCalledTimes(2);
+  });
+  it('rejects another member, seat, game or session in a received proposal', async () => {
+    for (const change of [
+      { roster: [{ seat: 0, memberId: 'guest' }] },
+      { game: 'chess' as const },
+      { sessionId: 'x'.repeat(32) },
+    ]) {
+      const d = device(false);
+      d.setStatus({ ...status(), ...change });
+      await expect(
+        d.round.receive({ type: 'online-proposal', matchId: 'a'.repeat(32) }),
+      ).rejects.toThrow('wrong-round');
+      expect(d.round.permitted(1)).toBe(false);
+    }
+  });
+  it('checks the server rather than accepting a peer claimed commit', async () => {
+    const d = device(false);
+    await d.round.receive({ type: 'online-proposal', matchId: 'a'.repeat(32) });
+    await expect(
+      d.round.receive({ type: 'online-commit', matchId: 'a'.repeat(32) }),
+    ).rejects.toThrow('not-committed');
+    expect(d.round.permitted(1)).toBe(false);
+    d.setStatus({ ...status(), status: 'committed', receipt: 'proof' });
+    await d.round.receive({ type: 'online-commit', matchId: 'a'.repeat(32) });
+    expect(d.round.permitted(1)).toBe(true);
+  });
+  it('keeps a failed result separate from start errors and retries only on a visible explicit action', async () => {
+    const d = device();
+    await d.round.ready();
+    await d.round.commit();
+    d.api.result.mockRejectedValueOnce(new Error('network'));
+    await d.round.result(1, [1, 2], true);
+    expect(d.round.resultError).toBe(true);
+    expect(d.round.error).toBe(false);
+    d.round.prepare();
+    await d.round.result(1, [1, 2], true);
+    expect(d.api.result).toHaveBeenCalledTimes(1);
+    d.value.visible = false;
+    await d.round.retryResults();
+    expect(d.api.result).toHaveBeenCalledTimes(1);
+    d.value.visible = true;
+    await d.round.retryResults();
+    expect(d.api.result).toHaveBeenCalledTimes(2);
+    expect(d.api.result.mock.calls[1]).toEqual(d.api.result.mock.calls[0]);
+    expect(d.round.resultError).toBe(false);
+  });
+  it('compresses human positions when CPUs finish ahead without changing their relative order', async () => {
+    const d = device();
+    d.setStatus({ ...status(), cpuSeats: [2, 3], rated: false });
+    await d.round.ready();
+    await d.round.commit();
+    await d.round.result(1, [3, 4, 1, 2], false);
+    expect(d.api.result.mock.calls[0]?.[1]).toMatchObject({
+      ratedEligible: false,
+      placements: [
+        { memberId: 'host', rank: 1 },
+        { memberId: 'guest', rank: 2 },
+      ],
+    });
+  });
+  it('keeps a CPU substitution non-rated after the human returns', async () => {
+    const d = device();
+    await d.round.ready();
+    await d.round.commit();
+    d.round.unrated();
+    await d.round.result(1, [1, 2], true);
+    expect(d.api.result.mock.calls[0]?.[1]).toMatchObject({ ratedEligible: false });
+  });
+  it('stopping during a proposal cancels it and never sends it to a peer', async () => {
+    const d = device();
+    let resolve!: (s: OnlineRoundStatus) => void;
+    d.api.propose.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+    );
+    d.round.prepare();
+    await vi.waitFor(() => expect(d.api.propose).toHaveBeenCalledOnce());
+    d.round.stop();
+    resolve(status());
+    await vi.waitFor(() => expect(d.api.cancel).toHaveBeenCalledOnce());
+    expect(d.hooks.send).not.toHaveBeenCalled();
+  });
+  it('uses the server clock for pending expiry when the device clock is ahead', async () => {
+    vi.useFakeTimers();
+    try {
+      const serverNow = Date.UTC(2026, 11, 1);
+      vi.setSystemTime(serverNow + 86400000);
+      const d = device();
+      d.round.context.now = () => serverNow;
+      d.setStatus({ ...status(), expires: serverNow + 120000 });
+      await d.round.ready();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(d.round.paused).toBe(false);
+      await vi.advanceTimersByTimeAsync(119001);
+      expect(d.round.paused).toBe(true);
+      d.round.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('expires unanswered readiness without automatically opening another proposal', async () => {
+    vi.useFakeTimers();
+    try {
+      const d = device();
+      await d.round.ready();
+      await vi.advanceTimersByTimeAsync(120001);
+      expect(d.round.paused).toBe(true);
+      expect(d.round.status).toBeNull();
+      d.round.prepare();
+      expect(d.api.propose).toHaveBeenCalledTimes(1);
+      expect(d.api.cancel).toHaveBeenCalledTimes(1);
+      d.setStatus({ ...status(), matchId: 'd'.repeat(32) });
+      expect(await d.round.ready()).toBe(true);
+      expect(d.api.propose).toHaveBeenCalledTimes(2);
+      d.round.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('requires each peer confirmation and does not spend again when confirmation is retried', async () => {
+    vi.useFakeTimers();
+    try {
+      const d = device();
+      d.hooks.send.mockImplementation(() => {});
+      await d.round.ready();
+      const first = d.round.commit();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(d.round.permitted(1)).toBe(false);
+      await vi.advanceTimersByTimeAsync(15001);
+      expect(await first).toBe(false);
+      const retry = d.round.commit();
+      await Promise.resolve();
+      await Promise.resolve();
+      await d.round.receive({ type: 'online-commit-ack', matchId: 'a'.repeat(32) }, 1);
+      expect(await retry).toBe(true);
+      expect(d.api.commit).toHaveBeenCalledTimes(1);
+      expect(d.round.permitted(1)).toBe(true);
+      d.round.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

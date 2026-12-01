@@ -9,6 +9,8 @@ import {
   seatsValid,
   type Ticket,
 } from './publicPolicy';
+import { actorValid, type OnlineActor } from './onlineIdentity';
+import { onlineLedger } from './onlineLedger';
 
 interface Lobby {
   id: string;
@@ -32,6 +34,7 @@ interface Lobby {
   messages: number;
   window: number;
   burst: number;
+  online?: OnlineActor;
 }
 interface Reservation {
   id: string;
@@ -46,6 +49,7 @@ interface Reservation {
   room?: { id: string; created: number; expires: number; inviteExpires: number };
   envelope?: string;
   hostExchangeKey?: string;
+  online?: OnlineActor;
 }
 interface Control {
   lobby: string;
@@ -264,6 +268,10 @@ export class PublicDirectory extends DurableObject<Env> {
         rid = request.headers.get('x-reservation')!,
         ticket = JSON.parse(request.headers.get('x-ticket') ?? 'null') as Ticket | null,
         body = request.method === 'GET' ? {} : ((await request.json()) as Record<string, unknown>);
+      const actorValue = JSON.parse(request.headers.get('x-online') ?? 'null');
+      const online = actorValid(actorValue) ? actorValue : null;
+      const allowedGames = JSON.parse(request.headers.get('x-allowed-games') ?? 'null') as
+        string[] | null;
       if (action === 'create') {
         if (
           !exactKeys(body, [
@@ -318,6 +326,7 @@ export class PublicDirectory extends DurableObject<Env> {
           messages: 0,
           window: now,
           burst: 0,
+          ...(online ? { online } : {}),
         };
         this.save(lobby);
         await this.schedule();
@@ -330,6 +339,7 @@ export class PublicDirectory extends DurableObject<Env> {
             lobby: lobby.id,
             created: now,
             expires: lobby.expires,
+            ...(online ? { online } : {}),
           } satisfies Ticket,
           this.env.SIGNING_SECRET,
         );
@@ -339,19 +349,23 @@ export class PublicDirectory extends DurableObject<Env> {
         if (
           !exactKeys(body, ['v', 'game', 'protocol', 'chat']) ||
           body.v !== 1 ||
-          body.game !== game ||
+          (body.game !== game && !(online && body.game === null && game === '')) ||
           body.protocol !== PUBLIC_GAME_PROTOCOL ||
           (body.chat !== null && typeof body.chat !== 'boolean')
         )
           return failure('body', 400);
         const rows = this.ctx.storage.sql
           .exec<{ body: string; available: number }>(
-            'SELECT body,available FROM lobbies WHERE protocol=? AND open=1 AND presence>? AND expires>? AND available>0 AND (? IS NULL OR chat=?) ORDER BY occupied DESC,random() LIMIT 3',
+            "SELECT body,available FROM lobbies WHERE protocol=? AND open=1 AND presence>? AND expires>? AND available>0 AND (? IS NULL OR chat=?) AND (? = '' OR json_extract(body,'$.game')=?) AND (? IS NULL OR json_extract(body,'$.game') IN (SELECT value FROM json_each(?))) ORDER BY occupied DESC,random() LIMIT 3",
             PUBLIC_GAME_PROTOCOL,
             now,
             now,
             body.chat === null ? null : body.chat ? 1 : 0,
             body.chat === null ? null : body.chat ? 1 : 0,
+            game,
+            game,
+            allowedGames === null ? null : JSON.stringify(allowedGames),
+            allowedGames === null ? null : JSON.stringify(allowedGames),
           )
           .toArray();
         return json({
@@ -373,6 +387,12 @@ export class PublicDirectory extends DurableObject<Env> {
       }
       const lobby = this.lobby(id);
       if (!lobby) return failure('expired', 410);
+      if (
+        lobby.game !== game ||
+        (online && lobby.online?.clubId !== online.clubId) ||
+        (!online && lobby.online)
+      )
+        return failure('credential', 401);
       if (action === 'close') {
         if (!exactKeys(body, ['keepRooms']) || !this.keepValid(body.keepRooms))
           return failure('body', 400);
@@ -401,6 +421,12 @@ export class PublicDirectory extends DurableObject<Env> {
         if (!exactKeys(body, ['guestKey', 'exchangeKey'])) return failure('body', 400);
         if (!lobby.open || !this.control(lobby)) return failure('closed', 410);
         const active = this.reservations(id);
+        if (
+          online &&
+          (lobby.online?.accountId === online.accountId ||
+            active.some((r) => r.online?.accountId === online.accountId))
+        )
+          return failure('occupied', 409);
         if (active.some((r) => r.guestKey === body.guestKey)) return failure('occupied', 409);
         const seat = lobby.seats.find((s) => !active.some((r) => r.seat === s));
         if (seat === undefined) return failure('full', 409);
@@ -414,6 +440,7 @@ export class PublicDirectory extends DurableObject<Env> {
           created: now,
           expires: Math.min(lobby.expires, now + PUBLIC.reservation),
           confirmed: false,
+          ...(online ? { online } : {}),
         };
         this.saveReservation(r);
         lobby.reservations++;
@@ -428,6 +455,7 @@ export class PublicDirectory extends DurableObject<Env> {
             lobby: id,
             created: now,
             expires: r.expires,
+            ...(online ? { online } : {}),
           } satisfies Ticket,
           this.env.SIGNING_SECRET,
         );
@@ -486,8 +514,19 @@ export class PublicDirectory extends DurableObject<Env> {
           created: r.room.created,
           expires: r.room.expires,
         };
-        const host: Credential = { ...base, v: 2, role: 'host' },
-          guest: Credential = { ...base, v: 3, role: 'guest', guestKey: r.guestKey };
+        const host: Credential = {
+            ...base,
+            v: 2,
+            role: 'host',
+            ...(lobby.online ? { online: lobby.online } : {}),
+          },
+          guest: Credential = {
+            ...base,
+            v: 3,
+            role: 'guest',
+            guestKey: r.guestKey,
+            ...(r.online ? { online: r.online } : {}),
+          };
         const response = await this.env.ROOMS.get(this.env.ROOMS.idFromName(r.room.id)).fetch(
           new Request('https://internal/init', {
             headers: {
@@ -498,6 +537,20 @@ export class PublicDirectory extends DurableObject<Env> {
           }),
         );
         if (!response.ok && response.status !== 404) return failure('room', 503);
+        if (lobby.online && r.online) {
+          const registered = await onlineLedger(this.env, 'connection', {
+            connection: {
+              roomId: r.room.id,
+              game,
+              clubId: lobby.online.clubId,
+              host: lobby.online,
+              guest: r.online,
+              seat: r.seat,
+              expires: r.room.expires,
+            },
+          });
+          if (!registered.ok) return failure('membership', 403);
+        }
         return json(
           {
             v: 2,

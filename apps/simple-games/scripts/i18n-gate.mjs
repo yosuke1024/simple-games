@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import ts from 'typescript';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const I18N = join(HERE, '../src/i18n');
@@ -82,6 +83,39 @@ function readCatalog(locale) {
       const raw = match[2] ?? match[3];
       out[match[1]] = raw.replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\\\/g, '\\');
     }
+  }
+  // The online floor keeps all locales in one feature-owned module. Read only
+  // the selected literal with the TS parser; never evaluate application code.
+  const onlinePath = join(CLUB, '../online/i18n.ts');
+  if (existsSync(onlinePath)) {
+    const source = ts.createSourceFile(
+      onlinePath,
+      readFileSync(onlinePath, 'utf8'),
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const binding = { 'pt-br': 'ptBr', 'zh-hans': 'zhHans', 'zh-hant': 'zhHant' }[locale] ?? locale;
+    let found = false;
+    for (const statement of source.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const declaration of statement.declarationList.declarations) {
+        if (declaration.name.getText(source) !== binding || !declaration.initializer) continue;
+        let object = declaration.initializer;
+        while (ts.isAsExpression(object) || ts.isSatisfiesExpression(object))
+          object = object.expression;
+        if (!ts.isObjectLiteralExpression(object))
+          throw new Error(`Online catalog ${locale} is not a literal`);
+        found = true;
+        for (const property of object.properties) {
+          if (!ts.isPropertyAssignment(property) || !ts.isStringLiteral(property.initializer))
+            throw new Error(`Invalid online catalog property in ${locale}`);
+          const key = property.name.getText(source).replace(/^['"]|['"]$/g, '');
+          if (key in out) throw new Error(`Duplicate online key ${locale}.${key}`);
+          out[key] = property.initializer.text;
+        }
+      }
+    }
+    if (!found) throw new Error(`Missing online catalog ${locale}`);
   }
   return out;
 }

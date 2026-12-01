@@ -191,11 +191,18 @@ export const de: NearbyMessages = {
   remotePublicError:
     'Das Spiel ist möglicherweise voll oder geschlossen, oder die direkte Verbindung ist fehlgeschlagen. Aktualisiere, um ein anderes Spiel zu versuchen.',
   remotePublicNote:
-    'Jeder kann einem offenen Spiel beitreten. Spiel, Spielerzahl und Chat-Einstellung sind öffentlich. Du kannst die Spielersuche jederzeit beenden.',
+    'Mitglieder dieses Club House können beitreten. Spiel, Spielerzahl und Chateinstellung erscheinen im Club. Du kannst die Suche jederzeit beenden.',
   remotePrivate: 'Mit Einladung spielen',
   remotePublicCpu: 'Du kannst freie Plätze mit CPU-Spielern besetzen und starten.',
   remotePublicCooldown: 'Aktualisieren in {seconds} s möglich.',
   remotePublicBusy: 'Spielsuche oder Verbindungsaufbau…',
+  onlineStartError: 'Prüfe deine übrigen Online-Spiele und bestätige erneut, dass du bereit bist.',
+  onlineResultError:
+    'Dein Ergebnis wurde noch nicht gesendet. Zur Bestätigung müssen alle dasselbe Ergebnis melden.',
+  onlineResultRetry: 'Ergebnis erneut senden',
+  onlineUnratedGame: 'Dieses Spiel beeinflusst die Club-Wertung nicht.',
+  onlineUnratedCpu: 'Spiele mit CPU-Spielern zählen nicht für die Wertung.',
+  onlineRated: 'Dieses Spiel zählt für deine Club-Wertung.',
   remoteInternet: 'Internetspiel (Beta)',
   remoteDisclosure:
     'Cloudflare unterstützt Spielersuche, Beitritt und Wiederverbindung. Spiel- und Chatdaten werden direkt zwischen Spielern übertragen. Deine öffentliche IP-Adresse wird mit verbundenen Spielern und Cloudflare geteilt, aber nicht in der App angezeigt.',

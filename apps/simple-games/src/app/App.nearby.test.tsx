@@ -1,5 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { OnlinePlayContext } from '../ui/onlinePlayBridge';
+import type { OnlineLaunchContext, OnlineStatusSnapshot } from '../ui/clubOnlineBridge';
+import type { ClubRootProps } from '../ui/clubBridge';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameRootProps } from './registry';
 import type { NearbyGameId } from './nearbyGate';
@@ -13,6 +16,14 @@ const state = vi.hoisted(() => ({
   cleared: vi.fn(async () => {}),
   stopBarrier: null as Promise<void> | null,
   shouldPromptReview: vi.fn(() => false),
+  onlineStatus: null as null | ((value: OnlineStatusSnapshot) => void),
+}));
+vi.mock('./clubGate', async (original) => ({
+  ...(await original<typeof import('./clubGate')>()),
+  loadClubForEntry: async () => ({
+    ClubRoot: OnlineClub,
+    createBridge: () => ({ sendResult: async () => [] }),
+  }),
 }));
 vi.mock('@capacitor/core', async (original) => {
   const actual = await original<typeof import('@capacitor/core')>();
@@ -75,9 +86,11 @@ import { App } from './App';
 import { getRecentGames, resetRecentGamesForTesting } from './recentGames';
 
 function GameHome({ onExit, onPlayTogether, playTogetherActive }: GameRootProps) {
+  const openOnline = useContext(OnlinePlayContext);
   return (
     <>
       <h1>Game home</h1>
+      {openOnline && <button onClick={openOnline.open}>Club online play</button>}
       {onPlayTogether && (
         <button onClick={onPlayTogether}>
           {playTogetherActive ? 'Return to match' : 'Play with someone'}
@@ -85,6 +98,38 @@ function GameHome({ onExit, onPlayTogether, playTogetherActive }: GameRootProps)
       )}
       <button onClick={onExit}>All games</button>
     </>
+  );
+}
+const onlineLaunch: OnlineLaunchContext = {
+  id: 'launch',
+  clubId: 'scope-club',
+  clubName: 'Test Club',
+  clubEndpoint: 'https://club.pixapps.ai/clubs/test',
+  memberId: 'member',
+  displayName: 'Member',
+  gameId: 'yacht',
+  accessToken: 'secret',
+  expires: Date.now() + 300000,
+  api: {
+    propose: vi.fn(),
+    ready: vi.fn(),
+    commit: vi.fn(),
+    cancel: vi.fn(),
+    get: vi.fn(),
+    result: vi.fn(),
+  },
+};
+function OnlineClub({ onlineGame, onlineEndpoint, onPlayOnline, onBack }: ClubRootProps) {
+  return (
+    <section>
+      <h1>Club online browser</h1>
+      <p data-testid="club-game-filter">{onlineGame ?? 'all'}</p>
+      <p data-testid="club-endpoint">{onlineEndpoint ?? ''}</p>
+      <button onClick={() => onPlayOnline?.({ ...onlineLaunch, gameId: onlineGame ?? 'yacht' })}>
+        Start club room
+      </button>
+      <button onClick={onBack}>Leave club</button>
+    </section>
   );
 }
 
@@ -98,6 +143,8 @@ function RetainedPeer({
   onExit,
   onActiveChange,
   onRegisterStop,
+  onlineLaunch: online,
+  onOnlineStatusChange,
 }: {
   gameId: NearbyGameId | null;
   onGameSelected?: (gameId: NearbyGameId) => void;
@@ -106,6 +153,8 @@ function RetainedPeer({
   onExit: () => void;
   onActiveChange: (active: boolean) => void;
   onRegisterStop: (stop: (() => Promise<void>) | null) => void;
+  onlineLaunch?: OnlineLaunchContext;
+  onOnlineStatusChange?: (value: OnlineStatusSnapshot) => void;
 }) {
   const [active, setActive] = useState(false);
   const [turn, setTurn] = useState(1);
@@ -122,7 +171,18 @@ function RetainedPeer({
   }, []);
   useEffect(() => {
     onActiveChange(active);
-  }, [active, onActiveChange]);
+    if (online && active)
+      onOnlineStatusChange?.({
+        clubId: online.clubId,
+        gameId: online.gameId,
+        phase: 'recruiting',
+        arrived: 0,
+        needsAttention: false,
+      });
+  }, [active, onActiveChange, online, onOnlineStatusChange]);
+  useEffect(() => {
+    state.onlineStatus = onOnlineStatusChange ?? null;
+  }, [onOnlineStatusChange]);
   useEffect(() => {
     onRegisterStop(stop);
     return () => {
@@ -192,6 +252,36 @@ afterEach(() => {
 });
 
 describe('multiplayer entrances retain one session', () => {
+  it('enters online play through the selected Club game and retains it while playing solo', async () => {
+    renderShell();
+    chooseYacht();
+    fireEvent.click(screen.getByRole('button', { name: 'Club online play' }));
+    await flush();
+    expect(screen.getByTestId('club-game-filter')).toHaveTextContent('yacht');
+    fireEvent.click(screen.getByRole('button', { name: 'Start club room' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
+    expect(screen.getByTestId('club-endpoint')).toHaveTextContent(onlineLaunch.clubEndpoint!);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
+    expect(screen.queryByRole('button', { name: /Find nearby opponents/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Chess' }).at(-1)!);
+    expect(screen.queryByRole('button', { name: 'Play with someone' })).not.toBeInTheDocument();
+    act(() =>
+      state.onlineStatus?.({
+        clubId: 'scope-club',
+        gameId: 'yacht',
+        phase: 'waiting',
+        arrived: 1,
+        needsAttention: true,
+      }),
+    );
+    expect(screen.getByRole('heading', { name: 'Game home' })).toBeVisible();
+    expect(screen.getByTestId('peer')).toHaveAttribute('data-visible', 'false');
+    fireEvent.click(screen.getByRole('button', { name: /A player joined/ }));
+    expect(screen.getByRole('heading', { name: 'yacht with someone' })).toBeVisible();
+    expect(state.mounted).toHaveBeenCalledTimes(1);
+    expect(state.stopped).not.toHaveBeenCalled();
+  });
   it('shows the all-game discovery door without loading the feature on paint', () => {
     renderShell();
     expect(screen.getByRole('button', { name: /Find nearby opponents/ })).toBeVisible();

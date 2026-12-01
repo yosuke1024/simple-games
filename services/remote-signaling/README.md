@@ -116,6 +116,13 @@ No active timers prevent hibernation: waiting uses DO socket attachments and ala
 
 ## Privacy and operations
 
+Club House v2 adds an opt-in account/credit/result ledger. Its exact routes, token lifetimes,
+retention, membership verification and deployment gates are in [ONLINE_API.md](ONLINE_API.md).
+`ONLINE_ENABLED=0` remains the default. The metadata-only retention below describes the
+legacy signaling records, not the persistent Club balance and rating ledger. AdMob SSV is
+the one signed server callback that necessarily carries Google callback fields in its URL;
+application account/member credentials never go in URLs and request logging stays disabled.
+
 Application logging is absent, Workers observability is disabled, and no analytics,
 tail consumer, storage export, or request-body capture is configured. Do not enable
 request/header/body logging or tail debugging against real invitations. Credentials

@@ -537,6 +537,31 @@ describe('the Club House in a backup (2026-10-24)', () => {
     expect(JSON.parse((await loadRaw(STORAGE_KEYS.club, device))!)).toEqual(club());
   });
 
+  it('carries the online key to the same ledger without consent or pending ad operations', async () => {
+    const installationKey = 'ab'.repeat(32);
+    const record = {
+      ...club(),
+      online: {
+        installationKey,
+        consentVersion: 1,
+        pendingRewards: [{ id: 'reward_1', expires: 123 }],
+      },
+    };
+    const backup = await createBackup(
+      META,
+      createMemoryKV({ [STORAGE_KEYS.club]: JSON.stringify(record) }),
+    );
+    expect(backup.data[STORAGE_KEYS.club]).toEqual({ ...club(), online: { installationKey } });
+    const read = await readBackup(serializeBackup(backup));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const target = createMemoryKV();
+    expect(await applyBackup(read.prepared, target)).toBe('restored');
+    expect(JSON.parse((await loadRaw(STORAGE_KEYS.club, target))!).online).toEqual({
+      installationKey,
+    });
+  });
+
   it('drops an owner benefit a file carries anyway', async () => {
     const backup = await createBackup(META, createMemoryKV());
     const file = serializeBackup({

@@ -71,9 +71,16 @@ export function RemotePanel({
     )
       return;
     searched.current = plugin;
-    void run(() => plugin.searchPublic({}));
+    const selected = plugin.online?.initialListing;
+    if (selected)
+      void run(async () => {
+        plugin.selectListing(selected);
+        const result = await plugin.joinPublic(selected.id);
+        if (result.peerId) await onJoin(result.peerId);
+      });
+    else void run(() => plugin.searchPublic({}));
     // The player already chose Search in setup. Later refreshes are explicit.
-  }, [host, incomingLink, reconnecting, plugin]);
+  }, [host, incomingLink, reconnecting, plugin, onJoin]);
 
   const publicState = plugin.publicStatus;
   const publicSeatKey = publicSeats.join(',');
@@ -233,7 +240,7 @@ export function RemotePanel({
               )}
             </div>
           )}
-          {!publicWaiting && publicState !== 'joining' && (
+          {!plugin.online && !publicWaiting && publicState !== 'joining' && (
             <details
               open={privateOpen || outputs.length > 0}
               onToggle={(event) => setPrivateOpen(event.currentTarget.open)}

@@ -3926,3 +3926,36 @@ button:disabled {
   align-items: center;
   gap: 10px;
 }
+
+/* A retained club waiting room has a compact return row, outside game controls and ads. */
+.online-session-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.online-session-main {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.retained-peer-root {
+  height: 100%;
+}
+.online-session-return {
+  flex: 0 0 auto;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 4px
+    max(8px, env(safe-area-inset-left, 0px));
+  background: var(--surface, Canvas);
+}
+.online-session-return .btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 0.8rem;
+}
+.online-session-return + .online-session-main .screen {
+  padding-top: 0;
+}

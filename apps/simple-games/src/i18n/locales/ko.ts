@@ -4,6 +4,10 @@ export const ko: Messages = {
   findNearbyOpponents: '주변 모집 찾기',
   findNearbyOpponentsNote: 'Bluetooth 또는 같은 Wi-Fi · 여러 게임에서 찾기',
 
+  onlinePlayEntry: '클럽 온라인 대전',
+  onlinePlayNote: 'Club House 회원과 대전합니다.',
+  onlineWaitingReturn: '대전 방으로 돌아가기',
+  onlineArrivalReturn: '참가자가 왔습니다. 준비되면 돌아오세요.',
   playTogether: '다른 사람과 플레이',
   returnToTogether: '함께 플레이로 돌아가기',
   playTogetherNote: '가까운 사람과 연결해 대결하세요.',

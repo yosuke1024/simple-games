@@ -58,9 +58,18 @@ import { MemberScreen } from './MemberScreen';
 import { MembersScreen } from './MembersScreen';
 import { RankingScreen, type RankingRead } from './RankingScreen';
 import './club.css';
+import { onlineAvailable } from '../online/api';
+import { useOnline } from '../online/useOnline';
+import {
+  OnlineBalance,
+  OnlineClubScreen,
+  OnlineTabs,
+  type OnlineTab,
+} from '../online/OnlineScreens';
 
 interface ClubStep {
   kind: 'club';
+  tab?: OnlineTab;
   endpoint: string;
   panel: ClubPanel;
   /** What the Club screen last read; absent until it has, and on a fresh open. */
@@ -125,7 +134,8 @@ type Screen =
     };
 
 /** What the first screen is, given who this device has joined (club.md §9「入口」). */
-function rootFor(connections: readonly ClubConnection[]): Screen[] {
+function rootFor(connections: readonly ClubConnection[], online = false): Screen[] {
+  if (online) return [{ kind: 'all' }];
   if (connections.length === 0) return [{ kind: 'discover' }];
   if (connections.length === 1) {
     return [{ kind: 'club', endpoint: connections[0]!.endpoint, panel: 'none' }];
@@ -134,6 +144,9 @@ function rootFor(connections: readonly ClubConnection[]): Screen[] {
 }
 
 export function ClubRoot({
+  onlineGame,
+  onlineEndpoint,
+  onPlayOnline,
   entry,
   invite,
   focus,
@@ -142,6 +155,8 @@ export function ClubRoot({
   onConnectionsChanged,
 }: ClubRootProps) {
   const { t } = useSettings();
+  const onlineEnabled = onlineAvailable() && onPlayOnline !== undefined;
+  const online = useOnline(onlineEnabled);
   const [connections, setConnections] = useState<ClubConnection[] | null>(null);
   const [pending, setPending] = useState<PendingClubJoin[]>([]);
   const [stack, setStack] = useState<Screen[]>([]);
@@ -149,7 +164,10 @@ export function ClubRoot({
 
   /** The door that opened the Club decides the first screen (club.md §9「入口」). */
   const firstScreens = (loaded: ClubConnection[], requests: PendingClubJoin[]): Screen[] => {
-    const root = rootFor(loaded);
+    const root = rootFor(loaded, onlineEnabled);
+    if (onlineEnabled && onlineEndpoint && loaded.some((c) => c.endpoint === onlineEndpoint)) {
+      return [...root, { kind: 'club', endpoint: onlineEndpoint, panel: 'none', tab: 'play' }];
+    }
     // Only a configured Managed service may resume its explicit owner screen.
     if (entry === 'managed' && MANAGED_CLUB_ORIGIN) return [...root, { kind: 'managed' }];
     // The home's "Join a new Club House": the ways in, over the Clubs already joined.
@@ -455,8 +473,13 @@ export function ClubRoot({
     const next = await addClubConnection(connection);
     if (!alive.current) return;
     apply(next);
-    const club: Screen = { kind: 'club', endpoint: connection.endpoint, panel: 'none' };
-    setStack(next.length >= 2 ? [{ kind: 'all' }, club] : [club]);
+    const club: Screen = {
+      kind: 'club',
+      endpoint: connection.endpoint,
+      panel: 'none',
+      ...(onlineGame ? { tab: 'play' as const } : {}),
+    };
+    setStack(onlineEnabled || next.length >= 2 ? [{ kind: 'all' }, club] : [club]);
   };
 
   const refreshPending = async () => {
@@ -475,16 +498,22 @@ export function ClubRoot({
     const previous = connections?.find(
       (c) => c.endpoint === connection.endpoint && c.memberId === connection.memberId,
     );
-    await joined(previous ? { ...previous, ...connection } : connection);
+    const { autoSend: _autoSend, ...newConnection } = connection;
+    await joined(
+      previous ? { ...connection, ...previous } : onlineEnabled ? newConnection : connection,
+    );
   };
 
   const disconnect = async (endpoint: string) => {
+    const connection = connections?.find((c) => c.endpoint === endpoint);
+    // Losing the network must never prevent a local disconnect or stop sending.
+    if (onlineEnabled && connection) void online.client.revoke(connection).catch(() => undefined);
     // The credentials stay as a departed entry: joining again returns the same member (§4-1).
     const next = await departClubConnection(endpoint);
     // Nothing could send them any more (club.md §4-2).
     await dropOutboxFor(endpoint);
     apply(next);
-    setStack(rootFor(next));
+    setStack(rootFor(next, onlineEnabled));
   };
 
   const connectionOf = (endpoint: string) => connections?.find((c) => c.endpoint === endpoint);
@@ -554,13 +583,30 @@ export function ClubRoot({
 
     case 'all':
       return (
-        <ScreenFrame title={t('clubAllClubs')} onBack={stepBack} t={t}>
+        <ScreenFrame
+          title={t(onlineEnabled ? 'clubOnlineTitle' : 'clubAllClubs')}
+          onBack={stepBack}
+          t={t}
+        >
+          {onlineEnabled ? (
+            <>
+              <p className="club-quiet">{t('clubOnlineLead')}</p>
+              <OnlineBalance model={online} />
+            </>
+          ) : null}
           {connections.map((c) => (
             <button
               key={c.endpoint}
               type="button"
               className="settings-row club-line"
-              onClick={() => push({ kind: 'club', endpoint: c.endpoint, panel: 'none' })}
+              onClick={() =>
+                push({
+                  kind: 'club',
+                  endpoint: c.endpoint,
+                  panel: 'none',
+                  ...(onlineGame ? { tab: 'play' } : {}),
+                })
+              }
             >
               <span className="settings-row-label">{c.clubName}</span>
               <span className="settings-row-chevron" aria-hidden="true">
@@ -612,6 +658,7 @@ export function ClubRoot({
           endpoint={top.endpoint}
           clubName={top.clubName}
           connectionCount={connections.length}
+          online={onlineEnabled}
           t={t}
           onBack={stepBack}
           onJoined={joined}
@@ -685,8 +732,36 @@ export function ClubRoot({
     case 'club': {
       const connection = connectionOf(top.endpoint);
       if (!connection) return null;
+      const selectTab = (tab: OnlineTab) =>
+        replaceTop((screen) =>
+          screen.kind === 'club' ? { ...screen, tab, panel: 'none' } : screen,
+        );
+      const tab = top.tab ?? 'records';
+      if (onlineEnabled && onPlayOnline && tab !== 'records')
+        return (
+          <OnlineClubScreen
+            key={`${connection.endpoint}:${tab}`}
+            connection={connection}
+            model={online}
+            tab={tab}
+            game={onlineGame}
+            onTab={selectTab}
+            onBack={stepBack}
+            onSwitch={() => push({ kind: 'all' })}
+            onPublic={() => {
+              const joined = connections.find((c) => c.endpoint === PUBLIC_CLUB_ENDPOINT);
+              if (joined)
+                push({ kind: 'club', endpoint: joined.endpoint, panel: 'none', tab: 'play' });
+              else push({ kind: 'join', invite: null, publicClub: true });
+            }}
+            onLaunch={onPlayOnline}
+          />
+        );
       return (
         <ClubScreen
+          navigation={
+            onlineEnabled ? <OnlineTabs selected="records" onSelect={selectTab} /> : undefined
+          }
           key={connection.endpoint}
           connection={connection}
           panel={top.panel}

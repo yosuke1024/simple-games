@@ -1,6 +1,6 @@
 import { PROTOCOL_VERSION } from '../session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { signaling, SIGNAL_ORIGIN } from './signaling';
+import { signaling, SIGNAL_ORIGIN, createOnlineSignaling, searchOnlineListings } from './signaling';
 import { INVITATION_MS, RESUME_MS } from './invitation';
 class Socket {
   static OPEN = 1;
@@ -114,6 +114,114 @@ describe('bounded signaling API boundary', () => {
 });
 
 describe('public directory boundary', () => {
+  it('scopes club operations with a member bearer and separate short-lived lobby credential', async () => {
+    const credentials = {
+      clubId: 'club',
+      memberId: 'member',
+      accessToken: 'member-access',
+      expires: Date.now() + 300000,
+    };
+    const request = vi.fn(
+      async (_url: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(JSON.stringify({ closed: true, kept: [] })),
+    );
+    vi.stubGlobal('fetch', request);
+    const api = createOnlineSignaling(credentials);
+    await api.public!.close('ludo', { id, hostToken: token, expires: Date.now() + 600000 }, []);
+    expect(request.mock.calls[0]?.[0]).toBe(SIGNAL_ORIGIN + `/v2/lobbies/ludo/${id}/close`);
+    expect(request.mock.calls[0]?.[1]?.headers).toEqual({
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer member-access',
+      'X-Lobby-Token': token,
+    });
+    await expect(api.createRoom(1, new AbortController().signal)).rejects.toThrow(
+      'club-invitation-required',
+    );
+    expect(request).toHaveBeenCalledOnce();
+  });
+  it('searches all club games without extra requests and shares one refresh for expiring credentials', async () => {
+    const refresh = vi.fn(async () => ({
+      clubId: 'club',
+      memberId: 'member',
+      accessToken: 'fresh',
+      expires: Date.now() + 300000,
+    }));
+    const credentials = {
+      clubId: 'club',
+      memberId: 'member',
+      accessToken: 'old',
+      expires: Date.now() + 1000,
+      refresh,
+    };
+    const request = vi.fn(
+      async (_url: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(JSON.stringify({ candidates: [] })),
+    );
+    vi.stubGlobal('fetch', request);
+    const api = createOnlineSignaling(credentials).public!;
+    await Promise.all([
+      api.search(null, null, new AbortController().signal),
+      api.search('ludo', null, new AbortController().signal),
+    ]);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
+      v: 1,
+      game: null,
+      protocol: PROTOCOL_VERSION,
+      chat: null,
+    });
+    expect(request.mock.calls[0]?.[1]?.headers).toMatchObject({ Authorization: 'Bearer fresh' });
+  });
+  it('uses the verified server clock for club credentials, listings and signaling deadlines', async () => {
+    const serverNow = Date.now() - 86400000;
+    const api = createOnlineSignaling({
+      clubId: 'club',
+      memberId: 'member',
+      accessToken: 'access',
+      expires: serverNow + 300000,
+      now: () => serverNow,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ id, hostToken: token, expires: serverNow + INVITATION_MS }),
+          ),
+      ),
+    );
+    const lobby = await api.public!.create(
+      'ludo',
+      { capacity: 4, seats: [1, 2, 3], humans: 1, chat: false, hostKey: 'public-key' },
+      new AbortController().signal,
+    );
+    expect(lobby.expires).toBe(serverNow + INVITATION_MS);
+    const callbacks = { ready: vi.fn(), signal: vi.fn(), failed: vi.fn() };
+    const exchange = api.open(id, token, 'host', 60000, callbacks);
+    Socket.sockets.at(-1)!.receive({ ...ready(), expires: serverNow + 60000 });
+    expect(callbacks.ready).toHaveBeenCalledOnce();
+    expect(callbacks.failed).not.toHaveBeenCalled();
+    exchange.close();
+  });
+  it('refuses refreshed credentials for a different member or club before any network request', async () => {
+    const request = vi.fn();
+    vi.stubGlobal('fetch', request);
+    const credentials = {
+      clubId: 'club',
+      memberId: 'member',
+      accessToken: 'old',
+      expires: Date.now(),
+      refresh: async () => ({
+        clubId: 'other',
+        memberId: 'member',
+        accessToken: 'fresh',
+        expires: Date.now() + 300000,
+      }),
+    };
+    await expect(searchOnlineListings(credentials, null)).rejects.toThrow('club-session-expired');
+    expect(request).not.toHaveBeenCalled();
+  });
   it('authenticates public guest challenges before ready and keeps proof out of URLs', async () => {
     const proof = vi.fn(async () => 's'.repeat(86));
     const callbacks = { ready: vi.fn(), signal: vi.fn(), failed: vi.fn() };

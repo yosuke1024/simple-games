@@ -1,3 +1,6 @@
+import type { OnlineLaunchContext, OnlineStatusSnapshot } from '../ui/clubOnlineBridge';
+import { OnlinePlayContext } from '../ui/onlinePlayBridge';
+import { useSettings } from '../state/SettingsContext';
 /**
  * The collection shell: which surface is on screen — the game list, the
  * shared settings, or one game. Games mount exclusively (battery: an
@@ -66,7 +69,7 @@ import {
   noteClubConnections,
   takeInviteFromLocation,
 } from './clubGate';
-import { isAvailableGameId } from './gameChannel';
+import { findAvailableGame, isAvailableGameId } from './gameChannel';
 import { applyGameOrientation } from './gameOrientation';
 import { getLazyRoot, resetLazyRoot } from './lazyRoots';
 import {
@@ -104,6 +107,8 @@ type View =
     }
   | {
       kind: 'club';
+      onlineGame?: NearbyGameId;
+      onlineEndpoint?: string;
       entry: ClubEntry;
       invite?: ClubInvite | null;
       focus?: ClubFocus | null;
@@ -185,6 +190,10 @@ function initialView(): View {
 }
 
 export function App() {
+  const { t } = useSettings();
+  const [onlineLaunch, setOnlineLaunch] = useState<OnlineLaunchContext | null>(null);
+  const onlineLaunchRef = useRef<OnlineLaunchContext | null>(null);
+  const [onlineStatus, setOnlineStatus] = useState<OnlineStatusSnapshot | null>(null);
   const [view, setView] = useState<View>(initialView);
   const [reviewPromptOpen, setReviewPromptOpen] = useState(false);
   // Bumped by the error screen's retry so the game subtree remounts and the
@@ -202,7 +211,7 @@ export function App() {
   const nearbyStop = useRef<(() => Promise<void>) | null>(null);
   const nearbyReset = useRef<Promise<void> | null>(null);
   const [nearbyResetting, setNearbyResetting] = useState(false);
-  const nearbyOrigin = useRef<Extract<View, { kind: 'game' | 'collection' }> | null>(null);
+  const nearbyOrigin = useRef<Extract<View, { kind: 'game' | 'collection' | 'club' }> | null>(null);
   const [nearbyNonce, setNearbyNonce] = useState(0);
 
   const orientationGame =
@@ -253,6 +262,34 @@ export function App() {
     nearbyActiveRef.current = active;
     setNearbyActive(active);
   }, []);
+  const noteOnlineStatus = useCallback((status: OnlineStatusSnapshot) => {
+    if (status.clubId === onlineLaunchRef.current?.clubId) setOnlineStatus(status);
+  }, []);
+  const launchOnline = useCallback(
+    (launch: OnlineLaunchContext) => {
+      if (nearbyReset.current || !nearbyAvailable(launch.gameId)) return;
+      if (nearbyActiveRef.current) {
+        show({ kind: 'nearby' });
+        return;
+      }
+      const current = viewRef.current;
+      nearbyOrigin.current =
+        current.kind === 'club'
+          ? { ...current, onlineEndpoint: launch.clubEndpoint ?? current.onlineEndpoint }
+          : { kind: 'club', entry: 'home', onlineEndpoint: launch.clubEndpoint };
+      onlineLaunchRef.current = launch;
+      setOnlineLaunch(launch);
+      setOnlineStatus(null);
+      setRemoteLink(null);
+      remoteOffer.current = null;
+      setNearbyBrowsing(false);
+      setNearbyGame(launch.gameId);
+      setNearbyNonce((n) => n + 1);
+      releaseSound();
+      show({ kind: 'nearby' });
+    },
+    [show],
+  );
   const registerNearbyStop = useCallback((stop: (() => Promise<void>) | null) => {
     nearbyStop.current = stop;
   }, []);
@@ -266,6 +303,9 @@ export function App() {
       show({ kind: 'nearby' });
       return;
     }
+    onlineLaunchRef.current = null;
+    setOnlineLaunch(null);
+    setOnlineStatus(null);
     nearbyOrigin.current = { ...current, entry: 'collection' };
     setRemoteLink(null);
     remoteOffer.current = null;
@@ -278,6 +318,9 @@ export function App() {
     if (nearbyReset.current || !nearbyDiscoveryAvailable()) return;
     releaseSound();
     if (!nearbyActiveRef.current) {
+      onlineLaunchRef.current = null;
+      setOnlineLaunch(null);
+      setOnlineStatus(null);
       nearbyOrigin.current = { kind: 'collection' };
       setRemoteLink(null);
       remoteOffer.current = null;
@@ -293,12 +336,27 @@ export function App() {
     releaseSound();
     show(nearbyOrigin.current ?? { kind: 'collection' });
     if (!nearbyActiveRef.current) {
+      onlineLaunchRef.current = null;
+      setOnlineLaunch(null);
+      setOnlineStatus(null);
       setRemoteLink(null);
       remoteOffer.current = null;
       setNearbyGame(null);
       setNearbyBrowsing(false);
     }
   }, [show]);
+  const stopBeforeRestore = useCallback(async () => {
+    const stop = nearbyStop.current;
+    noteNearbyActive(false);
+    onlineLaunchRef.current = null;
+    setOnlineLaunch(null);
+    setOnlineStatus(null);
+    setRemoteLink(null);
+    remoteOffer.current = null;
+    setNearbyGame(null);
+    setNearbyBrowsing(false);
+    await stop?.();
+  }, [noteNearbyActive]);
   const resetNearbyData = useCallback(() => {
     if (nearbyReset.current) return nearbyReset.current;
     // Stop before the history deletion barrier; no retained session may
@@ -307,6 +365,9 @@ export function App() {
     // including when Settings is left during the bounded native stop.
     const stop = nearbyStop.current;
     noteNearbyActive(false);
+    onlineLaunchRef.current = null;
+    setOnlineLaunch(null);
+    setOnlineStatus(null);
     setRemoteLink(null);
     remoteOffer.current = null;
     setNearbyGame(null);
@@ -473,6 +534,19 @@ export function App() {
     },
     [show],
   );
+  const openOnlineFromGame = useCallback(() => {
+    const current = viewRef.current;
+    if (current.kind !== 'game' || !nearbyAvailable(current.gameId)) return;
+    if (onlineLaunchRef.current && nearbyActiveRef.current) {
+      show({ kind: 'nearby' });
+      return;
+    }
+    void loadClubForEntry().then((module) => {
+      if (!module || viewRef.current !== current) return;
+      setClubModule(module);
+      show({ kind: 'club', entry: 'home', onlineGame: current.gameId as NearbyGameId });
+    });
+  }, [show]);
   const openClubFromSettings = useCallback(() => openClub('settings'), [openClub]);
 
   /**
@@ -493,10 +567,28 @@ export function App() {
     [enterGame],
   );
 
-  const onClubConnectionsChanged = useCallback((next: readonly ClubConnectionSummary[]) => {
-    noteClubConnections(next);
-    setConnections(next);
-  }, []);
+  const onClubConnectionsChanged = useCallback(
+    (next: readonly ClubConnectionSummary[]) => {
+      noteClubConnections(next);
+      setConnections(next);
+      const active = onlineLaunchRef.current;
+      if (
+        active?.clubEndpoint &&
+        !next.some((connection) => connection.endpoint === active.clubEndpoint)
+      ) {
+        const stop = nearbyStop.current;
+        onlineLaunchRef.current = null;
+        setOnlineLaunch(null);
+        setOnlineStatus(null);
+        noteNearbyActive(false);
+        setNearbyGame(null);
+        setNearbyBrowsing(false);
+        void stop?.();
+        if (viewRef.current.kind === 'nearby') show({ kind: 'club', entry: 'home' });
+      }
+    },
+    [noteNearbyActive, show],
+  );
 
   // The send function is the layer's, made once per module; it reads the
   // joined Clubs at call time, so a Club joined or left since needs no new one.
@@ -586,21 +678,7 @@ export function App() {
     (url: string | null) => {
       const target = remoteGameTarget(url);
       if (!target || !url || !nearbyDiscoveryAvailable() || nearbyReset.current) return false;
-      // The OS may replay its cold-start URL after mounting the consent screen.
-      // Preserve the name/consent already being entered instead of remounting it.
-      if (
-        target.kind === 'offer' &&
-        viewRef.current.kind === 'nearby' &&
-        remoteOffer.current === url
-      )
-        return true;
-      if (!nearbyActiveRef.current) {
-        if (target.kind !== 'offer' || !nearbyAvailable(target.gameId)) return true;
-        nearbyOrigin.current = { kind: 'collection' };
-        setNearbyBrowsing(false);
-        setNearbyGame(target.gameId);
-        setNearbyNonce((n) => n + 1);
-      }
+      if (!onlineLaunchRef.current || !nearbyActiveRef.current) return true;
       if (target.kind === 'offer') remoteOffer.current = url;
       setRemoteLink(url);
       releaseSound();
@@ -731,39 +809,78 @@ export function App() {
   const nearbyVisible = view.kind === 'nearby';
   return (
     <ClubBridgeContext.Provider value={bridge}>
-      {nearbyVisible ? null : renderView()}
-      {NearbyRoot && (
-        <div hidden={!nearbyVisible} inert={!nearbyVisible}>
-          <GameErrorBoundary
-            key={nearbyNonce}
-            active={nearbyVisible}
-            onExit={returnFromNearby}
-            onRetry={() => {
-              noteNearbyActive(false);
-              if (nearbyBrowsing) setNearbyGame(null);
-              resetNearbyRoot();
-              setNearbyNonce((n) => n + 1);
-            }}
-          >
-            <Suspense
-              fallback={<GameLoadingFallback onExit={returnFromNearby} active={nearbyVisible} />}
-            >
-              <NearbyRoot
-                key={nearbyBrowsing ? 'browser' : nearbyGame}
-                gameId={nearbyGame}
-                remoteLink={remoteLink}
-                onRemoteLinkConsumed={() => setRemoteLink(null)}
-                onGameSelected={setNearbyGame}
-                onOpenGame={openGameFromNearby}
-                visible={nearbyVisible}
-                onExit={returnFromNearby}
-                onActiveChange={noteNearbyActive}
-                onRegisterStop={registerNearbyStop}
-              />
-            </Suspense>
-          </GameErrorBoundary>
+      <OnlinePlayContext.Provider
+        value={
+          view.kind === 'game' && nearbyAvailable(view.gameId)
+            ? { open: openOnlineFromGame, active: !!onlineLaunch && nearbyActive }
+            : null
+        }
+      >
+        <div className="online-session-shell">
+          {onlineLaunch &&
+            onlineStatus &&
+            onlineStatus.phase !== 'ended' &&
+            !nearbyVisible &&
+            nearbyActive && (
+              <aside className="online-session-return" role="status">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    releaseSound();
+                    show({ kind: 'nearby' });
+                  }}
+                >
+                  <strong>
+                    {onlineLaunch.clubName} · {findAvailableGame(onlineLaunch.gameId)?.title}
+                  </strong>
+                  <span>
+                    {t(onlineStatus.needsAttention ? 'onlineArrivalReturn' : 'onlineWaitingReturn')}
+                  </span>
+                </button>
+              </aside>
+            )}
+          <div className="online-session-main">
+            {nearbyVisible ? null : renderView()}
+            {NearbyRoot && (
+              <div className="retained-peer-root" hidden={!nearbyVisible} inert={!nearbyVisible}>
+                <GameErrorBoundary
+                  key={nearbyNonce}
+                  active={nearbyVisible}
+                  onExit={returnFromNearby}
+                  onRetry={() => {
+                    noteNearbyActive(false);
+                    if (nearbyBrowsing) setNearbyGame(null);
+                    resetNearbyRoot();
+                    setNearbyNonce((n) => n + 1);
+                  }}
+                >
+                  <Suspense
+                    fallback={
+                      <GameLoadingFallback onExit={returnFromNearby} active={nearbyVisible} />
+                    }
+                  >
+                    <NearbyRoot
+                      key={nearbyBrowsing ? 'browser' : nearbyGame}
+                      gameId={nearbyGame}
+                      onlineLaunch={onlineLaunch ?? undefined}
+                      onOnlineStatusChange={noteOnlineStatus}
+                      remoteLink={remoteLink}
+                      onRemoteLinkConsumed={() => setRemoteLink(null)}
+                      onGameSelected={setNearbyGame}
+                      onOpenGame={openGameFromNearby}
+                      visible={nearbyVisible}
+                      onExit={returnFromNearby}
+                      onActiveChange={noteNearbyActive}
+                      onRegisterStop={registerNearbyStop}
+                    />
+                  </Suspense>
+                </GameErrorBoundary>
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </OnlinePlayContext.Provider>
     </ClubBridgeContext.Provider>
   );
 
@@ -793,7 +910,7 @@ export function App() {
               <LazyRoot
                 onExit={exitGame}
                 entry={view.entry}
-                {...(!nearbyResetting && nearbyAvailable(gameId)
+                {...(!nearbyResetting && !(onlineLaunch && nearbyActive) && nearbyAvailable(gameId)
                   ? {
                       onPlayTogether: openPlayTogether,
                       playTogetherActive: nearbyActive,
@@ -811,6 +928,7 @@ export function App() {
           onBack={backFromSettings}
           onOpenClub={openClubFromSettings}
           onResetNearby={resetNearbyData}
+          onBeforeRestore={stopBeforeRestore}
         />
       );
     }
@@ -825,6 +943,9 @@ export function App() {
           // A new invite is a new door: the Club decides its first screen once per mount.
           key={view.invite ? `invite:${view.invite.token}:${view.opened ?? 0}` : 'club'}
           entry={view.entry}
+          onlineGame={view.onlineGame}
+          onlineEndpoint={view.onlineEndpoint}
+          onPlayOnline={launchOnline}
           invite={view.invite}
           focus={view.focus}
           onBack={goCollection}
@@ -839,7 +960,9 @@ export function App() {
           onOpenGame={openGame}
           onOpenSettings={openSettings}
           onFindOpponent={
-            !nearbyResetting && nearbyDiscoveryAvailable() ? findNearbyOpponent : undefined
+            !nearbyResetting && !(onlineLaunch && nearbyActive) && nearbyDiscoveryAvailable()
+              ? findNearbyOpponent
+              : undefined
           }
           nearbyActive={nearbyActive}
           dismissReviewPrompt={reviewPromptOpen ? closeReviewPrompt : null}

@@ -62,7 +62,12 @@ src/
   native の対応28本(iOS アプリは26本 — 下の「ゲームレジストリの契約」の `unavailableOn`)にcallbackを渡す。ゲームからNearbyをimportせず、シェルの
   `app/nearbyGate.ts` からのdynamic importだけで `nearby/` を読み込む。
   コレクションの参加専用入口「近くの対戦相手を探す」は、Club House直下に同程度の控えめなテキスト行で置き、
-  ゲーム未選択で同じgateを開く。Club Houseの内部からは開始しない。例外として
+  ゲーム未選択で同じgateを開く。近隣対戦はClub Houseの内部からは開始しない。
+  Club Houseのオンライン対戦は同じP2P表示・controllerを再利用するが、会員認証・共通残高・
+  クラブ別レートは `club/online/` が所有する。候補検索は `app/nearbyGate.ts` の
+  `searchOnlineListings` から `nearby/remoteGate.ts` を明示的に遅延ロードする。
+  両層で共有する型は副作用のない `ui/clubOnlineBridge.ts`、画面を開くcallbackは
+  `ui/onlinePlayBridge.ts` に置き、ClubからNearby実装を直接importしない。例外として
   `nearby/games/<id>` のadapter/Viewが自身の純粋な規則と表示部品を共有できる。
   対象28本の境界は `src/test/importBoundaries.test.ts` と成果物のisolation検査で固定する。
   通常GameContext/storage/Clubへの到達、ゲームからNearbyへの参照は許容しない。
@@ -324,7 +329,13 @@ Vite で静的 Web アプリとしてビルドし、Capacitor で Android / iOS 
 
 ## Club House(Public / Private)
 
-Core の外にある任意の層(#176 の境界、#161 の設計、`simple-games-club#1` の Public 化。サーバは 2 実装が契約を通し、クライアントは 2026-10-02 に入った)。デプロイは 2 つ — PixApps が運用する **Public**(誰でも参加、固定費は限りなくゼロが条件)と、利用者が建てる **Private**(招待制)。**ゲーム体験は同じもの**で、差は持ち主・入り方・宣伝枠・LP への露出だけ。「同じ」とは API 契約のことで、実装は 2 つあってよい(Public は Cloudflare、Private は Node + SQLite)。Core が受け取る変更は 3 つの入口だけ — 設定 > Advanced の行 1 つ、参加済みの端末に限るホームの入口 1 つと対応ゲームの結果画面の状態 1 行(結果は参加中に自動で送られ、ボタンは無い。2026-10-02)、未参加の端末のホームの静かな `Play together` 1 行 — で、どれも数字・バッジ・通信を持たず、**Public ができても増えない**。コードは `src/club/` 1 か所、到達経路は `src/app/clubGate.ts` の動的 `import()` だけ、チャンクは `club` として独立。接続は shell-owned の `sg.club`(バックアップに入れない・削除で消える)。送るのは結果画面が表示した事実だけ。**Challenge になるのは、全員同じ盤面のデイリーだけ**(2026-10-02 に 21 本、2026-11-15 に 27 本。club.md 判断 57。日付から seed を導くので世界中で同じ 1 盤面になり、`Today` に並ぶ。1 人 1 回、最初に完了した結果が数える。Minesweeper と Number Recall のデイリーは同じ盤面でないのでランキングへ)で、それ以外の局は**ゲーム × モードの表**に各メンバーの自己ベスト 1 行として入る(ランキング。盤面は揃わなくてよい)。挑戦や表をまたいで積み上げる順位は無い。対応ゲームはレジストリに `challenge`(import ゼロの葉 — params の検査・`paramsKey`・並べる軸と向き)を宣言する。ゲームは挑戦を受け取らない — `Today` の `Play` はゲームを普通の入口で開き、シェルは Club の挑戦へ戻る印だけを覚える(結果の送り先は結果画面が決める)(spike の club モードと 4 つ目の中断スロットは 2026-10-02、出荷前に取り除いた。club.md §16-3)。
+2026-12-01: 以下の記録機能に加え、nativeのClub Houseをオンライン対戦の起点にする。
+共通残高・任意リワード・クラブ別の対人レート・foreground募集の正本は
+[Club Houseオンライン対戦](architecture/club-online-play.md)。記録の自動送信はオンライン加入と
+別の明示選択にする。下記の「ゲームやモードをまたぐ順位なし」は従来の記録タブについての規則で、
+対人レートは各クラブ内で対応ゲームをまたぐ。実装・内部配布・一般公開の状態は区別する。
+
+Core の外にある任意の層(#176 の境界、#161 の設計、`simple-games-club#1` の Public 化。サーバは 2 実装が契約を通し、クライアントは 2026-10-02 に入った)。デプロイは 2 つ — PixApps が運用する **Public**(誰でも参加、固定費は限りなくゼロが条件)と、利用者が建てる **Private**(招待制)。**ゲーム体験は同じもの**で、差は持ち主・入り方・宣伝枠・LP への露出だけ。「同じ」とは API 契約のことで、実装は 2 つあってよい(Public は Cloudflare、Private は Node + SQLite)。Core が受け取る変更は 3 つの入口だけ — 設定 > Advanced の行 1 つ、参加済みの端末に限るホームの入口 1 つと対応ゲームの結果画面の状態 1 行(結果は参加中に自動で送られ、ボタンは無い。2026-10-02)、未参加の端末のホームの静かな `Play together` 1 行 — で、どれも数字・バッジ・通信を持たず、**Public ができても増えない**。コードは `src/club/` 1 か所、到達経路は `src/app/clubGate.ts` の動的 `import()` だけ、チャンクは `club` として独立。接続は shell-owned の `sg.club`(2026-10-24以降は明示的なバックアップに鍵を含める。詳細は[バックアップの契約](architecture/backup.md))。送るのは結果画面が表示した事実だけ。**Challenge になるのは、全員同じ盤面のデイリーだけ**(2026-10-02 に 21 本、2026-11-15 に 27 本。club.md 判断 57。日付から seed を導くので世界中で同じ 1 盤面になり、`Today` に並ぶ。1 人 1 回、最初に完了した結果が数える。Minesweeper と Number Recall のデイリーは同じ盤面でないのでランキングへ)で、それ以外の局は**ゲーム × モードの表**に各メンバーの自己ベスト 1 行として入る(ランキング。盤面は揃わなくてよい)。挑戦や表をまたいで積み上げる順位は無い。対応ゲームはレジストリに `challenge`(import ゼロの葉 — params の検査・`paramsKey`・並べる軸と向き)を宣言する。ゲームは挑戦を受け取らない — `Today` の `Play` はゲームを普通の入口で開き、シェルは Club の挑戦へ戻る印だけを覚える(結果の送り先は結果画面が決める)(spike の club モードと 4 つ目の中断スロットは 2026-10-02、出荷前に取り除いた。club.md §16-3)。
 
 → 全文: [architecture/club.md](architecture/club.md)、段取り: [plans/2026-09-30-public-club-house.md](plans/2026-09-30-public-club-house.md)
 

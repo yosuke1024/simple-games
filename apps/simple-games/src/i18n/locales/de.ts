@@ -4,6 +4,10 @@ export const de: Messages = {
   findNearbyOpponents: 'Mitspieler in der Nähe finden',
   findNearbyOpponentsNote: 'Bluetooth oder dasselbe WLAN · spielübergreifend',
 
+  onlinePlayEntry: 'Online im Club spielen',
+  onlinePlayNote: 'Spiele mit Mitgliedern deines Club House.',
+  onlineWaitingReturn: 'Zum Spielraum zurück',
+  onlineArrivalReturn: 'Ein Spieler ist beigetreten. Kehre zurück, wenn du bereit bist.',
   playTogether: 'Mit jemandem spielen',
   returnToTogether: 'Zurück zum Mehrspieler',
   playTogetherNote: 'Verbinde dich mit jemandem in der Nähe für eine Partie.',

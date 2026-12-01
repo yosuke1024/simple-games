@@ -1,3 +1,5 @@
+import type { OnlineCredentials } from '../online';
+import { isNearbyGameId } from '../../app/nearbyGameIds';
 import { PROTOCOL_VERSION } from '../session';
 import { REMOTE_SIGNAL_ORIGIN } from '../../app/remoteLinkFormat';
 import { hex, INVITATION_MS, RESUME_MS, validToken } from './invitation';
@@ -27,6 +29,7 @@ export interface SignalCallbacks {
   failed(): void;
 }
 export interface Signaling {
+  now?(): number;
   public?: PublicSignaling;
   createRoom(seat: number, signal: AbortSignal): Promise<SignalRoom>;
   open(
@@ -79,6 +82,7 @@ export const signaling: Signaling = {
     return room;
   },
   open(id, token, role, waitMs, callbacks, proof) {
+    const clock = () => this.now?.() ?? Date.now();
     if (!validToken(token)) throw new Error('invalid-token');
     const socket = new WebSocket(SIGNAL_ORIGIN.replace('https:', 'wss:') + roomPath(id), [
       'sg-signal.v2',
@@ -90,7 +94,7 @@ export const signaling: Signaling = {
     let received = false;
     let challenged = false;
     let authenticated = !proof;
-    const deadline = Date.now() + Math.min(Math.max(waitMs, 1), INVITATION_MS);
+    const deadline = clock() + Math.min(Math.max(waitMs, 1), INVITATION_MS);
     const close = () => {
       if (ended) return;
       ended = true;
@@ -104,7 +108,7 @@ export const signaling: Signaling = {
         callbacks.failed();
       }
     };
-    let timer = setTimeout(fail, deadline - Date.now());
+    let timer = setTimeout(fail, deadline - clock());
     socket.onmessage = (event) => {
       if (ended) return;
       try {
@@ -137,14 +141,14 @@ export const signaling: Signaling = {
           !ready &&
           hex(value.attempt, 32) &&
           typeof value.expires === 'number' &&
-          value.expires > Date.now() &&
-          value.expires <= Date.now() + 65000
+          value.expires > clock() &&
+          value.expires <= clock() + 65000
         ) {
           ready = true;
           clearTimeout(timer);
           timer = setTimeout(
             fail,
-            Math.max(0, Math.min(60000, value.expires - Date.now(), deadline - Date.now())),
+            Math.max(0, Math.min(60000, value.expires - clock(), deadline - clock())),
           );
           callbacks.ready(value.attempt);
         } else if (
@@ -250,7 +254,11 @@ export interface PublicSignaling {
     value: Omit<PublicPresence, 'keepRooms'> & { capacity: number; chat: boolean; hostKey: string },
     signal: AbortSignal,
   ): Promise<PublicLobby>;
-  search(game: NearbyGameId, chat: boolean | null, signal: AbortSignal): Promise<PublicCandidate[]>;
+  search(
+    game: NearbyGameId | null,
+    chat: boolean | null,
+    signal: AbortSignal,
+  ): Promise<PublicCandidate[]>;
   open(
     game: NearbyGameId,
     lobby: PublicLobby,
@@ -298,6 +306,7 @@ async function publicRequest(
   body?: unknown,
   token?: string,
   signal?: AbortSignal,
+  accessToken?: string,
 ): Promise<Record<string, unknown>> {
   const abort = new AbortController();
   const cancel = () => abort.abort();
@@ -309,7 +318,11 @@ async function publicRequest(
       method,
       headers: {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(accessToken
+          ? { Authorization: `Bearer ${accessToken}`, ...(token ? { 'X-Lobby-Token': token } : {}) }
+          : token
+            ? { Authorization: `Bearer ${token}` }
+            : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
       signal: abort.signal,
@@ -329,208 +342,257 @@ async function publicRequest(
     signal?.removeEventListener('abort', cancel);
   }
 }
-const validExpiry = (value: unknown, max: number) =>
-  typeof value === 'number' &&
-  Number.isSafeInteger(value) &&
-  value > Date.now() &&
-  value <= Date.now() + max + 10000;
 const validSeat = (seat: unknown): seat is number =>
   Number.isInteger(seat) && Number(seat) >= 1 && Number(seat) <= 3;
-const publicSignaling: PublicSignaling = {
-  async create(game, value, signal) {
-    const result = await publicRequest(
-      '/v1/lobbies',
-      'POST',
-      { v: 1, game, protocol: PROTOCOL_VERSION, ...value },
-      undefined,
-      signal,
-    );
-    if (
-      !hex(result.id, 32) ||
-      !validToken(result.hostToken) ||
-      !validExpiry(result.expires, INVITATION_MS)
-    )
-      throw new Error('invalid-lobby');
-    return result as unknown as PublicLobby;
-  },
-  async search(game, chat, signal) {
-    const result = await publicRequest(
-      '/v1/lobbies/search',
-      'POST',
-      { v: 1, game, protocol: PROTOCOL_VERSION, chat },
-      undefined,
-      signal,
-    );
-    if (!Array.isArray(result.candidates) || result.candidates.length > 3)
-      throw new Error('invalid-lobbies');
-    return result.candidates.map((item: Record<string, unknown>) => {
+function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
+  const prefix = credentials ? '/v2/lobbies' : '/v1/lobbies';
+  const path = (game: string, id: string, reservation?: string) =>
+    lobbyPath(game, id, reservation).replace('/v1/lobbies', prefix);
+  let current = credentials;
+  const clock = () => current?.now?.() ?? credentials?.now?.() ?? Date.now();
+  const validExpiry = (value: unknown, max: number) =>
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value > clock() &&
+    value <= clock() + max + 10000;
+  let refreshing: Promise<OnlineCredentials> | null = null;
+  const request: typeof publicRequest = async (url, method, body, token, signal) => {
+    if (current && current.expires <= clock() + 30000 && credentials?.refresh) {
+      refreshing ??= credentials.refresh().finally(() => {
+        refreshing = null;
+      });
+      const next = await refreshing;
       if (
-        !item ||
-        !hex(item.id, 32) ||
-        item.game !== game ||
-        item.protocol !== PROTOCOL_VERSION ||
-        ![2, 4].includes(Number(item.capacity)) ||
-        !Number.isInteger(item.occupied) ||
-        Number(item.occupied) < 1 ||
-        Number(item.occupied) >= Number(item.capacity) ||
-        typeof item.chat !== 'boolean' ||
-        (chat !== null && item.chat !== chat) ||
-        !validPublicKey(item.hostKey) ||
-        !validExpiry(item.expires, INVITATION_MS)
+        next.clubId !== credentials.clubId ||
+        next.memberId !== credentials.memberId ||
+        next.expires <= clock() ||
+        !next.accessToken
+      )
+        throw new Error('club-session-expired');
+      current = next;
+    }
+    if (current && (!current.accessToken || current.expires <= clock()))
+      throw new Error('club-session-expired');
+    return publicRequest(url, method, body, token, signal, current?.accessToken);
+  };
+  return {
+    async create(game, value, signal) {
+      const result = await request(
+        prefix,
+        'POST',
+        { v: 1, game, protocol: PROTOCOL_VERSION, ...value },
+        undefined,
+        signal,
+      );
+      if (
+        !hex(result.id, 32) ||
+        !validToken(result.hostToken) ||
+        !validExpiry(result.expires, INVITATION_MS)
       )
         throw new Error('invalid-lobby');
-      return {
-        id: item.id,
-        game,
-        protocol: PROTOCOL_VERSION,
-        capacity: Number(item.capacity),
-        humans: Number(item.occupied),
-        chatEnabled: item.chat,
-        hostKey: item.hostKey,
-        expires: Number(item.expires),
-      };
-    });
-  },
-  open(game, lobby, reserved, failed) {
-    const socket = new WebSocket(
-      SIGNAL_ORIGIN.replace('https:', 'wss:') + lobbyPath(game, lobby.id),
-      ['sg-lobby.v1', `sg-token.${lobby.hostToken}`],
-    );
-    let ended = false;
-    let pending: PublicPresence | null = null;
-    const close = () => {
-      if (ended) return;
-      ended = true;
-      clearTimeout(timer);
-      socket.onmessage = socket.onerror = socket.onclose = socket.onopen = null;
-      socket.close(1000);
-    };
-    const fail = () => {
-      if (!ended) {
-        close();
-        failed();
-      }
-    };
-    const timer = setTimeout(fail, Math.max(1, lobby.expires - Date.now()));
-    const presence = (value: PublicPresence) => {
-      if (ended) throw new Error('public-closed');
-      pending = value;
-      if (socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: 'presence', ...value }));
-        pending = null;
-      }
-    };
-    socket.onopen = () => {
-      if (pending) presence(pending);
-    };
-    socket.onmessage = (event) => {
-      try {
-        if (typeof event.data !== 'string' || event.data.length > 1024)
-          throw new Error('invalid-reservation');
-        const value = JSON.parse(event.data) as { type: string; reservation: PublicReservation };
-        const r = value.reservation;
+      return result as unknown as PublicLobby;
+    },
+    async search(game, chat, signal) {
+      const result = await request(
+        prefix + '/search',
+        'POST',
+        { v: 1, game, protocol: PROTOCOL_VERSION, chat },
+        undefined,
+        signal,
+      );
+      if (!Array.isArray(result.candidates) || result.candidates.length > 3)
+        throw new Error('invalid-lobbies');
+      return result.candidates.map((item: Record<string, unknown>) => {
         if (
-          value.type !== 'reserved' ||
-          !r ||
-          !hex(r.id, 32) ||
-          !validSeat(r.seat) ||
-          !validPublicKey(r.guestKey) ||
-          !validPublicKey(r.exchangeKey) ||
-          !validExpiry(r.expires, 90000)
+          !item ||
+          !hex(item.id, 32) ||
+          !isNearbyGameId(item.game) ||
+          (game !== null && item.game !== game) ||
+          item.protocol !== PROTOCOL_VERSION ||
+          ![2, 4].includes(Number(item.capacity)) ||
+          !Number.isInteger(item.occupied) ||
+          Number(item.occupied) < 1 ||
+          Number(item.occupied) >= Number(item.capacity) ||
+          typeof item.chat !== 'boolean' ||
+          (chat !== null && item.chat !== chat) ||
+          !validPublicKey(item.hostKey) ||
+          !validExpiry(item.expires, INVITATION_MS)
         )
-          throw new Error('invalid-reservation');
-        reserved(r);
-      } catch {
-        fail();
-      }
-    };
-    socket.onerror = socket.onclose = fail;
-    return { presence, close };
-  },
-  async reserve(game, id, guestKey, exchangeKey, signal) {
-    const value = await publicRequest(
-      lobbyPath(game, id) + '/reservations',
-      'POST',
-      { guestKey, exchangeKey },
-      undefined,
-      signal,
-    );
-    if (
-      !hex(value.id, 32) ||
-      !validToken(value.reservationToken) ||
-      !validSeat(value.seat) ||
-      !validExpiry(value.expires, 90000)
-    )
-      throw new Error('invalid-reservation');
-    return value as unknown as GuestReservation;
-  },
-  async room(game, lobby, reservation, signal) {
-    const room = await publicRequest(
-      lobbyPath(game, lobby.id, reservation) + '/room',
-      'POST',
-      {},
-      lobby.hostToken,
-      signal,
-    );
-    if (
-      room.v !== 2 ||
-      !hex(room.id, 32) ||
-      !validToken(room.hostToken) ||
-      !validToken(room.guestToken) ||
-      room.hostToken === room.guestToken ||
-      !validExpiry(room.inviteExpires, 90000) ||
-      !validExpiry(room.expires, RESUME_MS) ||
-      Number(room.expires) < Number(room.inviteExpires)
-    )
-      throw new Error('invalid-room');
-    return room as unknown as SignalRoom;
-  },
-  async fulfill(game, lobby, reservation, envelope, exchangeKey, signal) {
-    await publicRequest(
-      lobbyPath(game, lobby.id, reservation) + '/fulfill',
-      'POST',
-      { envelope, exchangeKey },
-      lobby.hostToken,
-      signal,
-    );
-  },
-  async read(game, lobby, reservation, signal) {
-    const value = await publicRequest(
-      lobbyPath(game, lobby, reservation.id),
-      'GET',
-      undefined,
-      reservation.reservationToken,
-      signal,
-    );
-    if (
-      value.seat !== reservation.seat ||
-      !validExpiry(value.expires, 90000) ||
-      Number(value.expires) > reservation.expires ||
-      (value.state !== 'pending' && value.state !== 'ready')
-    )
-      throw new Error('invalid-reservation');
-    if (
-      value.state === 'ready' &&
-      (typeof value.envelope !== 'string' ||
-        !/^[A-Za-z0-9_-]{1,8192}$/.test(value.envelope) ||
-        !validPublicKey(value.exchangeKey) ||
-        !validPublicKey(value.hostKey))
-    )
-      throw new Error('invalid-public-invite');
-    return value as unknown as ReservationResult;
-  },
-  async release(game, lobby, reservation, token) {
-    await publicRequest(lobbyPath(game, lobby, reservation), 'DELETE', undefined, token);
-  },
-  async close(game, lobby, keepRooms) {
-    const value = await publicRequest(
-      lobbyPath(game, lobby.id) + '/close',
-      'POST',
-      { keepRooms },
-      lobby.hostToken,
-    );
-    const kept = value.kept;
-    if (value.closed !== true || !Array.isArray(kept) || keepRooms.some((id) => !kept.includes(id)))
-      throw new Error('public-close-failed');
-  },
-};
+          throw new Error('invalid-lobby');
+        return {
+          id: item.id,
+          game: item.game as NearbyGameId,
+          protocol: PROTOCOL_VERSION,
+          capacity: Number(item.capacity),
+          humans: Number(item.occupied),
+          chatEnabled: item.chat,
+          hostKey: item.hostKey,
+          expires: Number(item.expires),
+        };
+      });
+    },
+    open(game, lobby, reserved, failed) {
+      const socket = new WebSocket(SIGNAL_ORIGIN.replace('https:', 'wss:') + path(game, lobby.id), [
+        'sg-lobby.v1',
+        `sg-token.${lobby.hostToken}`,
+      ]);
+      let ended = false;
+      let pending: PublicPresence | null = null;
+      const close = () => {
+        if (ended) return;
+        ended = true;
+        clearTimeout(timer);
+        socket.onmessage = socket.onerror = socket.onclose = socket.onopen = null;
+        socket.close(1000);
+      };
+      const fail = () => {
+        if (!ended) {
+          close();
+          failed();
+        }
+      };
+      const timer = setTimeout(fail, Math.max(1, lobby.expires - clock()));
+      const presence = (value: PublicPresence) => {
+        if (ended) throw new Error('public-closed');
+        pending = value;
+        if (socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({ type: 'presence', ...value }));
+          pending = null;
+        }
+      };
+      socket.onopen = () => {
+        if (pending) presence(pending);
+      };
+      socket.onmessage = (event) => {
+        try {
+          if (typeof event.data !== 'string' || event.data.length > 1024)
+            throw new Error('invalid-reservation');
+          const value = JSON.parse(event.data) as { type: string; reservation: PublicReservation };
+          const r = value.reservation;
+          if (
+            value.type !== 'reserved' ||
+            !r ||
+            !hex(r.id, 32) ||
+            !validSeat(r.seat) ||
+            !validPublicKey(r.guestKey) ||
+            !validPublicKey(r.exchangeKey) ||
+            !validExpiry(r.expires, 90000)
+          )
+            throw new Error('invalid-reservation');
+          reserved(r);
+        } catch {
+          fail();
+        }
+      };
+      socket.onerror = socket.onclose = fail;
+      return { presence, close };
+    },
+    async reserve(game, id, guestKey, exchangeKey, signal) {
+      const value = await request(
+        path(game, id) + '/reservations',
+        'POST',
+        { guestKey, exchangeKey },
+        undefined,
+        signal,
+      );
+      if (
+        !hex(value.id, 32) ||
+        !validToken(value.reservationToken) ||
+        !validSeat(value.seat) ||
+        !validExpiry(value.expires, 90000)
+      )
+        throw new Error('invalid-reservation');
+      return value as unknown as GuestReservation;
+    },
+    async room(game, lobby, reservation, signal) {
+      const room = await request(
+        path(game, lobby.id, reservation) + '/room',
+        'POST',
+        {},
+        lobby.hostToken,
+        signal,
+      );
+      if (
+        room.v !== 2 ||
+        !hex(room.id, 32) ||
+        !validToken(room.hostToken) ||
+        !validToken(room.guestToken) ||
+        room.hostToken === room.guestToken ||
+        !validExpiry(room.inviteExpires, 90000) ||
+        !validExpiry(room.expires, RESUME_MS) ||
+        Number(room.expires) < Number(room.inviteExpires)
+      )
+        throw new Error('invalid-room');
+      return room as unknown as SignalRoom;
+    },
+    async fulfill(game, lobby, reservation, envelope, exchangeKey, signal) {
+      await request(
+        path(game, lobby.id, reservation) + '/fulfill',
+        'POST',
+        { envelope, exchangeKey },
+        lobby.hostToken,
+        signal,
+      );
+    },
+    async read(game, lobby, reservation, signal) {
+      const value = await request(
+        path(game, lobby, reservation.id),
+        'GET',
+        undefined,
+        reservation.reservationToken,
+        signal,
+      );
+      if (
+        value.seat !== reservation.seat ||
+        !validExpiry(value.expires, 90000) ||
+        Number(value.expires) > reservation.expires ||
+        (value.state !== 'pending' && value.state !== 'ready')
+      )
+        throw new Error('invalid-reservation');
+      if (
+        value.state === 'ready' &&
+        (typeof value.envelope !== 'string' ||
+          !/^[A-Za-z0-9_-]{1,8192}$/.test(value.envelope) ||
+          !validPublicKey(value.exchangeKey) ||
+          !validPublicKey(value.hostKey))
+      )
+        throw new Error('invalid-public-invite');
+      return value as unknown as ReservationResult;
+    },
+    async release(game, lobby, reservation, token) {
+      await request(path(game, lobby, reservation), 'DELETE', undefined, token);
+    },
+    async close(game, lobby, keepRooms) {
+      const value = await request(
+        path(game, lobby.id) + '/close',
+        'POST',
+        { keepRooms },
+        lobby.hostToken,
+      );
+      const kept = value.kept;
+      if (
+        value.closed !== true ||
+        !Array.isArray(kept) ||
+        keepRooms.some((id) => !kept.includes(id))
+      )
+        throw new Error('public-close-failed');
+    },
+  };
+}
+const publicSignaling = makePublicSignaling();
+export function createOnlineSignaling(credentials: OnlineCredentials): Signaling {
+  return {
+    ...signaling,
+    now: () => credentials.now?.() ?? Date.now(),
+    public: makePublicSignaling(credentials),
+    createRoom: async () => {
+      throw new Error('club-invitation-required');
+    },
+  };
+}
+export async function searchOnlineListings(
+  credentials: OnlineCredentials,
+  game: NearbyGameId | null,
+) {
+  return makePublicSignaling(credentials).search(game, null, new AbortController().signal);
+}

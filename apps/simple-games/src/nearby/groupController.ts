@@ -1,3 +1,4 @@
+import { OnlineRound } from './onlineRound';
 import type { RemoteConnection } from './remoteGate';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { Channel } from './channel';
@@ -106,6 +107,9 @@ export class GroupController {
   private retryTimer?: ReturnType<typeof setTimeout>;
   /** Host: last recruiting state the radio accepted; null until the radio is up. */
   private visible: boolean | null = null;
+  readonly onlineRound?: OnlineRound;
+  private screenVisible = true;
+  private awayTimer?: ReturnType<typeof setTimeout>;
   private publicPrepared = false;
   private startingPublic = false;
   private listingTimer?: ReturnType<typeof setTimeout>;
@@ -155,7 +159,74 @@ export class GroupController {
     private readonly changed: () => void,
     private readonly plugin: NearbyPlugin = nearbyPlugin,
     readonly game: GroupGame = ludoGroupGame,
-  ) {}
+  ) {
+    const online = (plugin as Partial<RemoteConnection>).online;
+    if (online && setup.transport === 'remote')
+      this.onlineRound = new OnlineRound(online, setup.host, {
+        current: () => {
+          const snapshot = this.snapshot;
+          if (
+            !this.active ||
+            !snapshot ||
+            (snapshot.state !== null && !this.game.finished(snapshot.state))
+          )
+            return null;
+          const participants = snapshot.seats.flatMap((seat, index) => {
+            if (seat.control !== 'human') return [];
+            const peer = this.hostSession
+              ? [...this.hostSession.members].find(([, held]) => held === index)?.[0]
+              : undefined;
+            return [
+              {
+                seat: index,
+                ...(index === 0 ? {} : { roomId: (plugin as RemoteConnection).onlineRoomId(peer) }),
+              },
+            ];
+          });
+          if (participants.length < 2) return null;
+          if (this.setup.host && participants.some((p) => p.seat !== 0 && !p.roomId)) return null;
+          return {
+            sessionId: snapshot.room,
+            round: snapshot.round + 1,
+            game: this.game.id,
+            participants,
+            cpuSeats: snapshot.seats.flatMap((seat, index) =>
+              seat.control === 'human' ? [] : [index],
+            ),
+            seat: snapshot.you,
+            visible: this.screenVisible && this.foreground,
+          };
+        },
+        send: (value) => {
+          if (this.hostSession)
+            for (const peer of this.hostSession.members.keys())
+              this.send(peer, { ...value, group: 1, room: this.hostSession.options.room });
+          else this.command(value);
+        },
+        changed: () => this.observe(),
+        visible: () => this.screenVisible && this.foreground,
+        pause: () => {
+          void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
+        },
+        unready: () => {
+          if (this.hostSession) this.hostSession.unready();
+          else this.command({ type: 'unready' });
+        },
+      });
+  }
+  setScreenVisible(visible: boolean) {
+    this.screenVisible = visible;
+    clearTimeout(this.awayTimer);
+    if (!visible && this.onlineRound) {
+      if (this.hostSession) this.hostSession.unready();
+      else this.command({ type: 'unready' });
+      this.onlineRound.invalidate();
+      this.awayTimer = setTimeout(() => {
+        void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
+      }, 120000);
+    }
+    this.changed();
+  }
 
   async start(autoJoinLabel = '') {
     if (this.active || this.status !== 'idle') return;
@@ -474,6 +545,15 @@ export class GroupController {
       throw new Error('Oversized group message');
     const value: unknown = JSON.parse(raw);
     if (!record(value) || value.group !== 1) throw new Error('Invalid group message');
+    if (this.onlineRound && typeof value.type === 'string' && value.type.startsWith('online-')) {
+      if (
+        value.room !== this.snapshot?.room ||
+        (this.hostSession ? !this.hostSession.members.has(peer) : !this.hostVerified)
+      )
+        throw new Error('Unapproved online round');
+      await this.onlineRound.receive(value, this.hostSession?.members.get(peer) ?? 0);
+      return;
+    }
     if (typeof value.type === 'string' && value.type.startsWith('chat-')) {
       if (!this.chatEnabled || !this.snapshot || value.room !== this.snapshot.room)
         throw new Error('Chat is not enabled');
@@ -650,6 +730,12 @@ export class GroupController {
           (this.status === 'reconnecting' && value.you !== this.snapshot.you)))
     )
       throw new Error('Invalid room state');
+    if (
+      this.onlineRound &&
+      value.round > (this.snapshot?.round ?? 0) &&
+      !this.onlineRound.permitted(value.round)
+    )
+      throw new Error('Unauthorized round');
     const returning = this.status === 'reconnecting';
     this.snapshot = value;
     this.permittedRevision = -1;
@@ -840,6 +926,7 @@ export class GroupController {
     const session = this.hostSession;
     return (
       !!session &&
+      (!this.onlineRound || this.screenVisible) &&
       !this.startingPublic &&
       (session.canStart ||
         (this.publicPrepared &&
@@ -873,7 +960,15 @@ export class GroupController {
       this.changed();
     }
   }
-  ready() {
+  async ready() {
+    if (this.onlineRound && (!this.screenVisible || !this.foreground)) return;
+    if (
+      this.onlineRound &&
+      this.snapshot!.seats.filter((s) => s.control === 'human').length > 1 &&
+      !(await this.onlineRound.ready())
+    )
+      return;
+    if (!this.active || (this.onlineRound && (!this.screenVisible || !this.foreground))) return;
     if (this.hostSession) this.hostSession.ready();
     else this.command({ type: 'ready' });
   }
@@ -892,7 +987,16 @@ export class GroupController {
       for (let seat = 1; seat < session.seats.length; seat++)
         if (session.seats[seat]?.control === 'open' && !session.isHeld(seat))
           session.control(seat, 'cpu');
-      if (session.canStart) session.start();
+      if (
+        this.onlineRound &&
+        session.seats.filter((s) => s.control === 'human').length > 1 &&
+        !(await this.onlineRound.commit())
+      ) {
+        session.unready();
+        return;
+      }
+      if (session.canStart && (!this.onlineRound || (this.screenVisible && this.foreground)))
+        session.start();
     } catch {
       this.reason = 'connectionError';
     } finally {
@@ -937,6 +1041,11 @@ export class GroupController {
   }
   setForeground(active: boolean) {
     this.foreground = active;
+    if (!active && this.onlineRound) {
+      if (this.hostSession) this.hostSession.unready();
+      else this.command({ type: 'unready' });
+      this.onlineRound.invalidate();
+    }
     clearTimeout(this.searchTimer);
     clearTimeout(this.retryTimer);
     this.retryTimer = undefined;
@@ -1013,6 +1122,21 @@ export class GroupController {
       this.cpuTimer = setTimeout(() => {
         if (!session.automaticStep()) session.cpuStep();
       }, 450);
+    if (this.onlineRound && this.active && s) {
+      if (s.state !== null && s.seats.some((seat) => seat.control === 'cpu'))
+        this.onlineRound.unrated();
+      if (s.state !== null && this.game.finished(s.state)) {
+        const result = this.game.result?.(s.state);
+        if (result)
+          void this.onlineRound.result(
+            s.round,
+            onlineGroupRanks(this.game.id, result),
+            !['blackjack', 'spades'].includes(this.game.id) &&
+              !(this.game.id === 'ludo' && result.winner === null),
+          );
+      }
+      this.onlineRound.prepare();
+    }
     this.recordHistory();
     this.changed();
   }
@@ -1200,6 +1324,8 @@ export class GroupController {
     return this.stopping;
   }
   private async finish(reason: string) {
+    clearTimeout(this.awayTimer);
+    this.onlineRound?.stop();
     if (this.active) {
       if (this.hostSession) this.hostSession.end();
       else this.command({ type: 'leave' });
@@ -1247,4 +1373,20 @@ export class GroupController {
     this.reason = reason;
     this.changed();
   }
+}
+
+/** Only completed rules-defined positions are compared; Ludo has no loser order. */
+export function onlineGroupRanks(
+  game: GroupGame['id'],
+  result: { scores: number[]; winner: number | null },
+): number[] {
+  if (game === 'ludo' || game === 'durak')
+    return result.scores.map((_, seat) =>
+      result.winner === null || seat === result.winner ? 1 : 2,
+    );
+  const descending = ['texas-holdem', 'blackjack', 'spades'].includes(game);
+  return result.scores.map(
+    (score) =>
+      1 + result.scores.filter((other) => (descending ? other > score : other < score)).length,
+  );
 }

@@ -86,6 +86,7 @@ export async function openPublicInvitation(
   hostExchangeKey: string,
   identity: GuestIdentity,
   binding: PublicBinding,
+  now = Date.now(),
 ): Promise<Invitation> {
   if (envelope.length > 8192 || !/^[A-Za-z0-9_-]+$/.test(envelope))
     throw new Error('invalid-public-invite');
@@ -95,7 +96,7 @@ export async function openPublicInvitation(
     await envelopeKey(identity.exchange.privateKey, hostExchangeKey, binding.reservationId),
     bytes.slice(12),
   );
-  const invite = decodeLink(new TextDecoder('utf-8', { fatal: true }).decode(plain));
+  const invite = decodeLink(new TextDecoder('utf-8', { fatal: true }).decode(plain), now);
   if (invite.seat !== binding.seat || invite.hostKey !== binding.hostKey)
     throw new Error('wrong-public-invite');
   return invite;

@@ -1,3 +1,4 @@
+import { OnlineRound } from './onlineRound';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { isNearbyGameId } from '../app/nearbyGameIds';
 import type { GameAdapter, NearbyGameId, Random } from './gameTypes';
@@ -25,7 +26,7 @@ import {
   type NearbyPlugin,
   type Transport,
 } from './native';
-import { isPlayerName, isRoomName, Session } from './session';
+import { isPlayerName, isRoomName, Session, PROTOCOL_VERSION } from './session';
 import { radioOwners as owners } from './ownership';
 import type { RemoteConnection } from './remoteGate';
 
@@ -62,6 +63,11 @@ export class NearbyController {
   storageFailed = false;
   gathering: Gathering | null = null;
   private data: HistoryData | null = null;
+  readonly onlineRound?: OnlineRound;
+  private screenVisible = true;
+  private onlineIncoming = Promise.resolve();
+  private committingOnline = false;
+  private awayTimer?: ReturnType<typeof setTimeout>;
   private active = false;
   private listener: PluginListenerHandle | null = null;
   private channel: Channel | null = null;
@@ -85,7 +91,7 @@ export class NearbyController {
   private selectedRoomName: string | undefined;
   private selectingPeer: DiscoveredPeer | null = null;
   private delivery = new Delivery(
-    (plain) => this.session?.receive(plain),
+    (plain) => this.receivePlain(plain),
     () => this.observe(),
   );
 
@@ -94,7 +100,77 @@ export class NearbyController {
     private readonly changed: () => void,
     private readonly plugin: NearbyPlugin = nearbyPlugin,
     private adapter?: GameAdapter,
-  ) {}
+  ) {
+    const online = (plugin as Partial<RemoteConnection>).online;
+    if (online && currentSetup.transport === 'remote')
+      this.onlineRound = new OnlineRound(online, currentSetup.host, {
+        current: () => {
+          const session = this.session;
+          const roomId = (this.plugin as RemoteConnection).onlineRoomId();
+          if (!this.active || !session?.paired || !session.gameProposed || !roomId) return null;
+          return {
+            sessionId: session.sid,
+            round: session.proposedRound,
+            game: session.gameId,
+            participants: [{ seat: 0 }, { seat: 1, roomId }],
+            cpuSeats: [],
+            seat: session.seat,
+            visible: this.screenVisible && !this.background,
+          };
+        },
+        send: (value) => {
+          if (this.session?.paired)
+            this.delivery.send({
+              ...value,
+              v: PROTOCOL_VERSION,
+              sid: this.session.sid,
+              gameId: this.session.gameId,
+            });
+        },
+        changed: () => this.observe(),
+        visible: () => this.screenVisible && !this.background,
+        pause: () => {
+          void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
+        },
+        unready: () => this.session?.unready(),
+      });
+  }
+  private receivePlain(plain: string) {
+    if (!this.onlineRound) {
+      this.session?.receive(plain);
+      return;
+    }
+    this.onlineIncoming = this.onlineIncoming
+      .then(async () => {
+        if (!this.active) return;
+        const value = JSON.parse(plain) as Record<string, unknown>;
+        if (typeof value.type === 'string' && value.type.startsWith('online-')) {
+          if (
+            value.sid !== this.session?.sid ||
+            value.gameId !== this.gameId ||
+            !this.session?.paired
+          )
+            throw new Error('wrong-round');
+          await this.onlineRound!.receive(value, this.setup.host ? 1 : 0);
+        } else this.session?.receive(plain);
+      })
+      .catch(() => {
+        this.reason = 'connectionError';
+        this.changed();
+      });
+  }
+  setScreenVisible(visible: boolean) {
+    this.screenVisible = visible;
+    clearTimeout(this.awayTimer);
+    if (!visible && this.onlineRound) {
+      this.session?.unready();
+      this.onlineRound.invalidate();
+      this.awayTimer = setTimeout(() => {
+        void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
+      }, 120000);
+    }
+    this.changed();
+  }
 
   get setup(): Setup | DiscoverySetup {
     return this.currentSetup;
@@ -268,6 +344,9 @@ export class NearbyController {
       random,
       send: (wire) => this.delivery.send(wire),
       changed: () => this.observe(),
+      ...(this.onlineRound
+        ? { canStart: (round: number) => this.onlineRound!.permitted(round) }
+        : {}),
     });
     return true;
   }
@@ -484,6 +563,10 @@ export class NearbyController {
     if (event.type === 'lifecycle') {
       this.background = !event.active;
       if (this.background) {
+        if (this.onlineRound) {
+          this.session?.unready();
+          this.onlineRound.invalidate();
+        }
         this.clearTimers();
         clearTimeout(this.retryTimer);
         this.retryTimer = undefined;
@@ -588,7 +671,7 @@ export class NearbyController {
         this.session = null;
         this.delivery.detach();
         this.delivery = new Delivery(
-          (plain) => this.session?.receive(plain),
+          (plain) => this.receivePlain(plain),
           () => this.observe(),
         );
         this.generation++;
@@ -632,7 +715,9 @@ export class NearbyController {
   }
   async ready() {
     const session = this.session;
-    if (!session || !this.active) return;
+    if (!session || !this.active || (this.onlineRound && (!this.screenVisible || this.background)))
+      return;
+    if (this.onlineRound && !(await this.onlineRound.ready())) return;
     if (this.setup.transport === 'remote' && this.setup.host) {
       try {
         await (this.plugin as RemoteConnection).closePublic?.();
@@ -642,7 +727,12 @@ export class NearbyController {
         return;
       }
     }
-    if (this.active && this.session === session) session.ready();
+    if (
+      this.active &&
+      this.session === session &&
+      (!this.onlineRound || (this.screenVisible && !this.background))
+    )
+      session.ready();
   }
   private observe() {
     const session = this.session;
@@ -704,6 +794,44 @@ export class NearbyController {
         this.watch('state', session.pending);
         this.watch('chat', session.chatPending);
         this.watch('approval', session.approvalPending);
+      }
+    }
+    if (this.onlineRound && this.active) {
+      this.onlineRound.prepare();
+      if (
+        this.setup.host &&
+        session.gameProposed &&
+        session.localReady &&
+        session.peerReady &&
+        !this.committingOnline &&
+        !this.onlineRound.permitted(session.proposedRound)
+      ) {
+        this.committingOnline = true;
+        void this.onlineRound
+          .commit()
+          .then((ok) => {
+            if (!ok) session.unready();
+            if (
+              ok &&
+              this.active &&
+              this.screenVisible &&
+              !this.background &&
+              this.session === session
+            )
+              session.continueStart();
+          })
+          .finally(() => {
+            this.committingOnline = false;
+            this.changed();
+          });
+      }
+      if (session.matchComplete && session.match && session.result) {
+        const winner = session.result.winner;
+        void this.onlineRound.result(
+          session.match.round,
+          winner === 'draw' ? [1, 1] : winner === 0 ? [1, 2] : [2, 1],
+          true,
+        );
       }
     }
     this.capture();
@@ -789,6 +917,8 @@ export class NearbyController {
     const flush =
       flushRejection || (!!this.session?.sid && !this.session.closed && !this.session.suspended);
     this.active = false;
+    clearTimeout(this.awayTimer);
+    this.onlineRound?.stop();
     this.flushing = flush;
     this.reason = reason;
     this.state = 'ended';

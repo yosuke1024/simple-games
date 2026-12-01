@@ -188,11 +188,18 @@ export const id: NearbyMessages = {
   remotePublicError:
     'Permainan mungkin penuh atau ditutup, atau koneksi langsung gagal. Segarkan untuk mencoba permainan lain.',
   remotePublicNote:
-    'Siapa pun dapat bergabung ke permainan terbuka. Jenis permainan, jumlah pemain, dan pengaturan chat bersifat publik. Anda dapat berhenti mencari pemain kapan saja.',
+    'Anggota Club House ini dapat bergabung. Game, jumlah pemain, dan pengaturan chat muncul di klub. Anda dapat berhenti mencari kapan saja.',
   remotePrivate: 'Main dengan undangan',
   remotePublicCpu: 'Anda dapat mengisi kursi kosong dengan pemain CPU lalu mulai.',
   remotePublicCooldown: 'Dapat disegarkan dalam {seconds} dtk.',
   remotePublicBusy: 'Mencari permainan atau menghubungkan…',
+  onlineStartError: 'Periksa sisa permainan online, lalu konfirmasikan siap lagi.',
+  onlineResultError:
+    'Hasil belum terkirim. Konfirmasi memerlukan laporan hasil yang sama dari semua pemain.',
+  onlineResultRetry: 'Kirim ulang hasil',
+  onlineUnratedGame: 'Game ini tidak memengaruhi rating klub.',
+  onlineUnratedCpu: 'Permainan dengan CPU tidak dihitung dalam rating.',
+  onlineRated: 'Permainan ini dihitung untuk rating klub Anda.',
   remoteInternet: 'Main lewat internet (beta)',
   remoteDisclosure:
     'Cloudflare membantu pencarian pemain, bergabung, dan menghubungkan ulang. Data permainan dan chat dikirim langsung antar pemain. Alamat IP publik Anda dibagikan dengan pemain yang terhubung dan Cloudflare, tetapi tidak ditampilkan di aplikasi.',

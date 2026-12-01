@@ -1,3 +1,4 @@
+import { actorValid, type OnlineActor } from './onlineIdentity';
 export const LIMITS = {
   roomMs: 2 * 60 * 60_000,
   inviteMs: 10 * 60_000,
@@ -23,6 +24,7 @@ export interface Credential {
   created: number;
   expires: number;
   guestKey?: string;
+  online?: OnlineActor;
 }
 export interface Pair {
   id: string;
@@ -63,10 +65,12 @@ export function validCredential(value: unknown, now: number): value is Credentia
       'created',
       'expires',
       ...(value.v === 3 ? ['guestKey'] : []),
+      ...(value.online === undefined ? [] : ['online']),
     ])
   )
     return false;
   return (
+    (value.online === undefined || actorValid(value.online)) &&
     (value.v === 2 ||
       (value.v === 3 &&
         value.role === 'guest' &&

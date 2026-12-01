@@ -19,6 +19,7 @@ import type { ClubInvite } from '@/ui/clubBridge';
 import { errorText, NICKNAME_MAX, ScreenFrame, type T } from './common';
 
 export function JoinScreen({
+  online = false,
   invite,
   publicClub = false,
   endpoint,
@@ -29,6 +30,7 @@ export function JoinScreen({
   onJoined,
   onPending,
 }: {
+  online?: boolean;
   /** Opened from an invite link: the paste field stays hidden. */
   invite: ClubInvite | null;
   /** The Public Club House: no link, a nickname alone — and the disclosure comes first (PRODUCT_PRINCIPLES「公開されることを、参加の前に言う」). */
@@ -43,6 +45,7 @@ export function JoinScreen({
   onPending?: (request: PendingClubJoin) => Promise<void>;
 }) {
   const [link, setLink] = useState('');
+  const [shareRecords, setShareRecords] = useState(false);
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -161,6 +164,7 @@ export function JoinScreen({
         inviteToken: parsed?.token ?? null,
         nickname: name,
         allowPending: true,
+        autoSend: online ? shareRecords : true,
       });
       // Closing this screen withdraws the local join action. In particular,
       // a later network reply must not repopulate credentials after Reset.
@@ -199,8 +203,26 @@ export function JoinScreen({
         {publicClub ? <p className="club-disclosure">{t('clubPublicDisclosure')}</p> : null}
         {/* Every way in says it, before the button: results are sent by themselves from here on. */}
         <p className="club-disclosure">
-          {t(managed ? 'clubManagedJoinDisclosure' : 'clubAutoSendDisclosure')}
+          {t(
+            online
+              ? 'clubOnlineJoinDisclosure'
+              : managed
+                ? 'clubManagedJoinDisclosure'
+                : 'clubAutoSendDisclosure',
+          )}
         </p>
+        {online ? (
+          <label className="club-field">
+            <span>
+              <input
+                type="checkbox"
+                checked={shareRecords}
+                onChange={(event) => setShareRecords(event.target.checked)}
+              />{' '}
+              {t('clubOnlineShareRecords')}
+            </span>
+          </label>
+        ) : null}
         {admission?.approvalRequired ? (
           <p className="club-quiet">{t('clubApprovalRequired')}</p>
         ) : null}

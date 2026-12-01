@@ -19,6 +19,8 @@ function connection() {
     availableAt: number;
   } = { status: 'idle', links: [], publicStatus: 'idle', listings: [], availableAt: 0 };
   const plugin: RemoteConnection = {
+    selectListing: vi.fn(),
+    onlineRoomId: () => undefined,
     get publicStatus() {
       return state.publicStatus;
     },

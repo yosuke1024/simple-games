@@ -40,11 +40,11 @@ export async function verifyCredential(
   secret: string,
   now = Date.now(),
 ): Promise<Credential | null> {
-  const value = await verifyValue(token, secret);
+  const value = await verifyValue(token, secret, 2048);
   return validCredential(value, now) ? value : null;
 }
-export async function verifyValue(token: string, secret: string): Promise<unknown> {
-  if (token.length > 700 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
+export async function verifyValue(token: string, secret: string, maximum = 700): Promise<unknown> {
+  if (token.length > maximum || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
   try {
     const [body, signature] = token.split('.') as [string, string];
     if (

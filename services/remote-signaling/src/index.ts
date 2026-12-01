@@ -3,9 +3,17 @@ import { failure, json, type Env } from './env';
 import { exactKeys, LIMITS, object, ORIGINS, PROTOCOL, type Credential } from './policy';
 import { invitePage } from './invite';
 import { publicRoute } from './publicRoutes';
+import {
+  onlineRoute,
+  rewardCallbackRoute,
+  onlineEnabled,
+  verifyOnlineActor,
+  OnlineAccessError,
+} from './onlineRoutes';
 export { Admission } from './admission';
 export { SignalingRoom } from './room';
 export { PublicDirectory } from './directory';
+export { OnlineLedger } from './onlineLedger';
 
 async function limitedBody(request: Request): Promise<unknown> {
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json' || !request.body)
@@ -45,12 +53,15 @@ function tokenFor(request: Request, socket: boolean): string | null {
 }
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  const reward = await rewardCallbackRoute(request, env);
+  if (reward) return reward;
   if (request.method === 'GET' && url.pathname === '/invite' && !url.search) return invitePage();
   if (request.method === 'GET' && url.pathname === '/health' && !url.search) {
     return json({
       service: 'simple-games-remote-beta',
-      version: 2,
+      version: 3,
       enabled: env.SERVICE_ENABLED === '1',
+      onlineEnabled: onlineEnabled(env),
     });
   }
   const origin = request.headers.get('origin');
@@ -61,7 +72,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       status: 204,
       headers: {
         'Access-Control-Allow-Methods': 'POST, GET, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Lobby-Token',
         'Access-Control-Max-Age': '600',
       },
     });
@@ -71,9 +82,12 @@ async function route(request: Request, env: Env): Promise<Response> {
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
   const ipKey = await admissionKey(ip, env.SIGNING_SECRET, Math.floor(now / 3_600_000));
   if (!(await env.EDGE_RATE.limit({ key: ipKey })).success) return failure('rate', 429);
+  const onlineResponse = await onlineRoute(request, env, ipKey);
+  if (onlineResponse) return onlineResponse;
   const publicResponse = await publicRoute(request, env, ipKey);
   if (publicResponse) return publicResponse;
   if (url.pathname === '/v1/rooms') {
+    if (env.ONLINE_ENABLED === '1') return failure('club-required', 426);
     if (request.method !== 'POST') return failure('method', 405);
     let body: unknown;
     try {
@@ -138,6 +152,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   const token = tokenFor(request, socket);
   const credential = token ? await verifyCredential(token, env.SIGNING_SECRET, now) : null;
   if (!credential || credential.room !== id) return failure('credential', 401);
+  if (credential.online) await verifyOnlineActor(credential.online, env);
   if (!socket && credential.role !== 'host') return failure('role', 403);
   return env.ROOMS.get(env.ROOMS.idFromName(id)).fetch(
     new Request(`https://internal/${socket ? 'connect' : 'end'}`, {
@@ -153,8 +168,11 @@ export default {
     let response: Response;
     try {
       response = await route(request, env);
-    } catch {
-      response = failure('unavailable', 503);
+    } catch (error) {
+      response =
+        error instanceof OnlineAccessError
+          ? failure(error.code, error.status)
+          : failure('unavailable', 503);
     }
     const origin = request.headers.get('origin');
     if (origin && ORIGINS.has(origin) && response.status !== 101) {

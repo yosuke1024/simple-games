@@ -1,3 +1,4 @@
+import type { OnlineStatusSnapshot } from './online';
 import { BannerSlot } from '../ui/components/BannerSlot';
 import { useWaitingViewport } from './useWaitingViewport';
 import { createRemotePlugin, RemotePanel, type RemoteConnection } from './remoteGate';
@@ -41,6 +42,8 @@ export default function GroupRoot({
   loadedGame,
   remoteLink,
   onRemoteLinkConsumed,
+  onlineLaunch,
+  onOnlineStatusChange,
 }: NearbyRootProps & { initial?: GroupSelection; loadedGame?: NearbyGroupGame }) {
   const n = useNearbyText();
   const game = loadedGame?.game ?? ludoGroupGame;
@@ -48,11 +51,11 @@ export default function GroupRoot({
   const { locale, t } = useSettings();
   const title = t(GAME_NAME_KEYS[game.id]);
   const [setup, setSetup] = useState<GroupSetup>(() => ({
-    host: !initial && !remoteLink,
-    name: initial?.name ?? '',
+    host: !initial && !remoteLink && !onlineLaunch?.initialListing,
+    name: onlineLaunch?.displayName ?? initial?.name ?? '',
     roomName:
       initial?.roomName ?? `${title} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
-    transport: initial?.transport ?? (remoteLink ? 'remote' : 'ble'),
+    transport: initial?.transport ?? (onlineLaunch || remoteLink ? 'remote' : 'ble'),
     chatEnabled: false,
   }));
   const [controller, setController] = useState<GroupController | null>(null);
@@ -63,7 +66,7 @@ export default function GroupRoot({
   const shown = useRef(visible);
   shown.current = visible;
   const historyRequest = useRef(0);
-  const nameEdited = useRef(!!initial);
+  const nameEdited = useRef(!!initial || !!onlineLaunch);
   const [, render] = useState(0);
   const [accepted, setAccepted] = useState(!!initial);
   const [question, setQuestion] = useState<
@@ -78,6 +81,7 @@ export default function GroupRoot({
   const [busy, setBusy] = useState(false);
   const [remoteUnavailable, setRemoteUnavailable] = useState(false);
   const [remote, setRemote] = useState<RemoteConnection | null>(null);
+  useEffect(() => remote?.subscribe?.(() => render((v) => v + 1)), [remote]);
   const [history, setHistory] = useState<SavedGroup[] | null>(null);
   const [error, setError] = useState(false);
   const active = !!controller && controller.status !== 'ended';
@@ -122,7 +126,8 @@ export default function GroupRoot({
       setHiddenListings(new Set());
       setError(false);
       setRemoteUnavailable(false);
-      const remotePlugin = setup.transport === 'remote' ? await createRemotePlugin() : undefined;
+      const remotePlugin =
+        setup.transport === 'remote' ? await createRemotePlugin(onlineLaunch) : undefined;
       if (!live.current || attempt !== startAttempt.current) return;
       setRemote(remotePlugin ?? null);
       const next = new GroupController(
@@ -229,6 +234,42 @@ export default function GroupRoot({
   useEffect(() => {
     onActiveChange?.(retainedRoom);
   }, [retainedRoom, onActiveChange]);
+  useEffect(() => {
+    controller?.setScreenVisible?.(visible);
+  }, [controller, visible]);
+  const onlineStatus = onlineLaunch
+    ? JSON.stringify({
+        clubId: onlineLaunch.clubId,
+        gameId: game.id,
+        phase:
+          controller?.status === 'ended'
+            ? 'ended'
+            : state != null && !game.finished(state)
+              ? 'playing'
+              : controller?.onlineRound?.paused
+                ? 'paused'
+                : remote?.publicStatus === 'waiting'
+                  ? 'recruiting'
+                  : snapshot
+                    ? 'waiting'
+                    : controller
+                      ? 'paused'
+                      : 'setup',
+        arrived: Math.max(
+          0,
+          (snapshot?.seats.filter((seat) => seat.control === 'human' && seat.connected).length ??
+            1) - 1,
+        ),
+        needsAttention:
+          !visible &&
+          (state == null || game.finished(state)) &&
+          (snapshot?.seats.filter((seat) => seat.control === 'human' && seat.connected).length ??
+            1) > 1,
+      } satisfies OnlineStatusSnapshot)
+    : '';
+  useEffect(() => {
+    if (onlineStatus) onOnlineStatusChange?.(JSON.parse(onlineStatus) as OnlineStatusSnapshot);
+  }, [onlineStatus, onOnlineStatusChange]);
   const leaveView = useCallback(async () => {
     const generation = ++historyRequest.current;
     startAttempt.current++;
@@ -407,6 +448,7 @@ export default function GroupRoot({
               {n('name')}
               <input
                 value={setup.name}
+                readOnly={!!onlineLaunch}
                 maxLength={48}
                 onChange={(e) => {
                   nameEdited.current = true;
@@ -442,25 +484,23 @@ export default function GroupRoot({
                 </p>
               </>
             )}
-            <fieldset className="nearby-choices">
-              <legend>{n('chooseConnection')}</legend>
-              {(['ble', 'lan', 'remote'] as const).map((transport) => (
-                <label key={transport}>
-                  <input
-                    type="radio"
-                    name="group-transport"
-                    checked={setup.transport === transport}
-                    onChange={() => {
-                      setSetup((s) => ({ ...s, transport }));
-                      if (transport === 'remote') setAccepted(false);
-                    }}
-                  />
-                  {transport === 'remote'
-                    ? n('remoteInternet')
-                    : n(transport === 'ble' ? 'bluetooth' : 'wifi')}
-                </label>
-              ))}
-            </fieldset>
+            {!onlineLaunch && (
+              <fieldset className="nearby-choices">
+                <legend>{n('chooseConnection')}</legend>
+                {(['ble', 'lan'] as const).map((transport) => (
+                  <label key={transport}>
+                    <input
+                      type="radio"
+                      name="group-transport"
+                      checked={setup.transport === transport}
+                      onChange={() => setSetup((s) => ({ ...s, transport }))}
+                    />
+                    {n(transport === 'ble' ? 'bluetooth' : 'wifi')}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {onlineLaunch && <p className="nearby-note">{onlineLaunch.clubName}</p>}
             {remoteUnavailable && <p role="alert">{n('remoteUnavailable')}</p>}
             {setup.transport === 'remote' && (
               <>
@@ -510,6 +550,32 @@ export default function GroupRoot({
           </form>
         ) : (
           <>
+            {controller.onlineRound?.error && <p role="alert">{n('onlineStartError')}</p>}
+            {controller.onlineRound?.resultError && (
+              <div role="alert">
+                <p>{n('onlineResultError')}</p>
+                <button
+                  className="btn btn-secondary"
+                  disabled={controller.onlineRound.resultsBusy}
+                  onClick={() => {
+                    void controller.onlineRound?.retryResults();
+                  }}
+                >
+                  {n('onlineResultRetry')}
+                </button>
+              </div>
+            )}
+            {onlineLaunch && (
+              <p className="nearby-note">
+                {n(
+                  ['blackjack', 'spades'].includes(game.id)
+                    ? 'onlineUnratedGame'
+                    : snapshot?.seats.some((seat) => seat.control !== 'human')
+                      ? 'onlineUnratedCpu'
+                      : 'onlineRated',
+                )}
+              </p>
+            )}
             {remote &&
               controller.status !== 'ended' &&
               (!state || game.finished(state) || controller.status === 'reconnecting') && (
@@ -708,7 +774,7 @@ export default function GroupRoot({
                         snapshot.seats[snapshot.you]?.control !== 'human' ||
                         (!host && controller.status !== 'room')
                       }
-                      onClick={() => controller.ready()}
+                      onClick={() => void controller.ready()}
                     >
                       {n('ready')}
                     </button>

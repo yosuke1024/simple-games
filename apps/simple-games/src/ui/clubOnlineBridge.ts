@@ -1,0 +1,76 @@
+import type { NearbyGameId } from '../app/nearbyGate';
+
+/** Listing metadata exposed through the shell's explicit online search gate. */
+export interface PublicListing {
+  id: string;
+  game: NearbyGameId;
+  protocol: number;
+  capacity: number;
+  humans: number;
+  chatEnabled: boolean;
+}
+
+/** Club owns authentication and HTTP. Nearby only receives this in-memory capability. */
+export interface OnlineRoundStatus {
+  matchId: string;
+  sessionId: string;
+  round: number;
+  game: NearbyGameId;
+  roster: { seat: number; memberId: string }[];
+  cpuSeats: number[];
+  status: 'pending' | 'committed' | 'cancelled' | 'finished' | 'disputed';
+  ready: string[];
+  expires: number;
+  receipt?: string;
+  rated: boolean;
+}
+export interface OnlineRoundProposal {
+  sessionId: string;
+  round: number;
+  game: NearbyGameId;
+  participants: { seat: number; roomId?: string }[];
+  cpuSeats: number[];
+}
+export interface OnlineRoundResult {
+  outcomeDigest: string;
+  placements: { memberId: string; rank: number }[];
+  ratedEligible: boolean;
+}
+export interface OnlineRoundApi {
+  propose(value: OnlineRoundProposal): Promise<OnlineRoundStatus>;
+  ready(matchId: string): Promise<OnlineRoundStatus>;
+  commit(matchId: string): Promise<OnlineRoundStatus>;
+  cancel(matchId: string): Promise<OnlineRoundStatus>;
+  get(matchId: string): Promise<OnlineRoundStatus>;
+  result(matchId: string, value: OnlineRoundResult): Promise<OnlineRoundStatus>;
+}
+export interface OnlineCredentials {
+  clubId: string;
+  memberId: string;
+  accessToken: string;
+  expires: number;
+  /** Server clock estimated with a monotonic timer, independent of device clock changes. */
+  now?: () => number;
+  refresh?: () => Promise<OnlineCredentials>;
+}
+/** Public keys are not credentials; keep the selected, bounded candidate in memory. */
+export interface OnlineListing extends PublicListing {
+  hostKey: string;
+  expires: number;
+}
+export interface OnlineLaunchContext extends OnlineCredentials {
+  id: string;
+  clubName: string;
+  clubEndpoint?: string;
+  displayName: string;
+  gameId: NearbyGameId;
+  initialListing?: OnlineListing;
+  api: OnlineRoundApi;
+}
+export interface OnlineStatusSnapshot {
+  clubId: string;
+  gameId: NearbyGameId;
+  phase: 'setup' | 'recruiting' | 'waiting' | 'playing' | 'paused' | 'ended';
+  arrived: number;
+  needsAttention: boolean;
+}
