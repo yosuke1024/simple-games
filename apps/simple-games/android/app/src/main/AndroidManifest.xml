@@ -49,6 +49,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.pixapps.simplegames" android:host="share" />
+                <data android:scheme="com.pixapps.simplegames" android:host="remote" />
             </intent-filter>
         </activity>
 

@@ -87,7 +87,8 @@ export const en = {
   room: 'Gathering',
   chat: 'Chat',
   useChat: 'Use chat',
-  chatSettingHint: 'This setting applies to both players and cannot change after starting.',
+  chatSettingHint:
+    'This setting applies to everyone in this gathering and cannot change after starting.',
   chatOn: 'Chat enabled',
   chatOff: 'Chat disabled',
   game: 'Game',
@@ -166,5 +167,25 @@ export const en = {
   bigStraight: 'Big Straight',
   choice: 'Choice',
   yacht: 'Yacht',
+  remoteInternet: 'Internet play (beta)',
+  remoteDisclosure:
+    'Cloudflare helps exchange temporary connection information only when starting or reconnecting. Game and chat data go directly between players. Your public IP address is shared with the other players and Cloudflare. Invitations expire after 10 minutes and can be used once; anyone with the link may take the seat.',
+  remoteBetaNotice:
+    'Beta: some networks may not connect or reconnect. Keep the app open while playing.',
+  remoteConnected: 'Connected',
+  remoteCreate: 'Create invitation',
+  remoteShare: 'Share link',
+  remoteInput: 'Paste an invitation',
+  remoteOpen: 'Open link',
+  remoteRetry: 'Reconnect',
+  remoteInvite:
+    'Send this invitation to one player, then return to this app. They can open it to join; no reply link is needed.',
+  remoteWaiting: 'Waiting for a connection. All players need to keep the app open.',
+  remoteError:
+    'The invitation is invalid, expired, or from an older version, or the connection failed. Check that everyone has the latest test version and try again.',
+  remoteCreateSeat: 'Invite seat {seat}',
+  remoteCopied: 'Copied',
+  remoteCopy: 'Copy link',
+  remoteUnavailable: 'Internet play is not available on this device.',
 };
 export type NearbyMessages = { [K in keyof typeof en]: string };

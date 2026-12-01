@@ -1,5 +1,10 @@
 # ワイド画面のレイアウト
 
+2026-12-01: 選択的なnative回転を追加した([platforms.md](platforms.md)「選択的な横画面対応」)。
+Crazy Eights / Durak / Spades / Texas Hold’em / Blackjack / Indian Rummy は既存の
+600px以上の横画面配置を使う。Maze Escapeは560px以上で盤面と操作を左右に置く。
+以下の基本段階に対するゲーム固有の例外であり、未対応ゲームを一括で回転可能にはしない。
+
 docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約は [../ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 スマホ縦持ちを基準(Compact)に、広い画面では CSS media query だけで段階的に

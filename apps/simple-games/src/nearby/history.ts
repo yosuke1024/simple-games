@@ -1,6 +1,7 @@
 import { nearbyPlugin, randomId, type NearbyPlugin, type Transport } from './native';
 import { isNearbyGameId, isGroupGameId, NEARBY_CAPACITY } from '../app/nearbyGameIds';
 import type { GameResult, NearbyGameId } from './gameTypes';
+import type { GroupChatMessage } from './groupChat';
 
 export interface SavedMessage {
   id: string;
@@ -48,6 +49,7 @@ export interface HistoryData {
   groups?: SavedGroup[];
 }
 export interface SavedGroup {
+  messages?: GroupChatMessage[];
   gameId?: NearbyGameId; // Absent in legacy Ludo history.
   id: string;
   at: number;
@@ -109,7 +111,22 @@ export function validateHistory(v: unknown): HistoryData | null {
           integer(g.at) &&
           (g.endedAt === undefined || integer(g.endedAt)) &&
           strictName(g.roomName) &&
-          (g.transport === 'ble' || g.transport === 'lan') &&
+          (g.transport === 'ble' || g.transport === 'lan' || g.transport === 'remote') &&
+          (g.messages === undefined ||
+            (Array.isArray(g.messages) &&
+              g.messages.length <= 1000 &&
+              g.messages.every(
+                (m: unknown) =>
+                  object(m) &&
+                  integer(m.id) &&
+                  m.id > 0 &&
+                  m.id <= 1000 &&
+                  integer(m.seat) &&
+                  m.seat < NEARBY_CAPACITY[(g.gameId ?? 'ludo') as NearbyGameId] &&
+                  strictName(m.name) &&
+                  text(m.text, 640) &&
+                  integer(m.at),
+              ))) &&
           Array.isArray(g.rounds) &&
           g.rounds.length <= 10000 &&
           g.rounds.every(
@@ -147,7 +164,7 @@ export function validateHistory(v: unknown): HistoryData | null {
       (g.endedAt !== undefined && !integer(g.endedAt)) ||
       !text(g.label, 32) ||
       (g.roomName !== undefined && !strictName(g.roomName)) ||
-      (g.transport !== 'ble' && g.transport !== 'lan') ||
+      (g.transport !== 'ble' && g.transport !== 'lan' && g.transport !== 'remote') ||
       typeof g.host !== 'boolean' ||
       !Array.isArray(g.names) ||
       g.names.length !== 2 ||
@@ -204,10 +221,17 @@ interface PendingSave {
   task: Promise<void>;
 }
 let pendingSaves = new WeakMap<HistoryIO, Map<string, PendingSave>>();
+let pendingGroupSaves = new WeakMap<
+  HistoryIO,
+  Map<string, { snapshot: SavedGroup; task: Promise<void> }>
+>();
 function queue<T>(operation: () => Promise<T>, barrier = true): Promise<T> {
   // Reads and explicit mutations observe call order. In particular, a later
   // save must not replace a snapshot queued before a delete or reset.
-  if (barrier) pendingSaves = new WeakMap();
+  if (barrier) {
+    pendingSaves = new WeakMap();
+    pendingGroupSaves = new WeakMap();
+  }
   const task = operations.then(operation, operation);
   operations = task.catch(() => undefined);
   return task;
@@ -280,14 +304,30 @@ export function deleteGathering(gatheringId: string, io: HistoryIO = nearbyPlugi
 }
 export function saveGroup(group: SavedGroup, io: HistoryIO = nearbyPlugin): Promise<void> {
   const snapshot = JSON.parse(JSON.stringify(group)) as SavedGroup;
-  return queue(async () => {
+  let pending = pendingGroupSaves.get(io);
+  if (!pending) {
+    pending = new Map();
+    pendingGroupSaves.set(io, pending);
+  }
+  const existing = pending.get(snapshot.id);
+  if (existing) {
+    existing.snapshot = snapshot;
+    return existing.task;
+  }
+  const batch = { snapshot, task: Promise.resolve() };
+  pending.set(snapshot.id, batch);
+  const index = pending;
+  batch.task = queue(async () => {
+    index.delete(snapshot.id);
+    const latest = batch.snapshot;
     const data = await read(io);
     data.groups ??= [];
-    const index = data.groups.findIndex((g) => g.id === snapshot.id);
-    if (index < 0) data.groups.unshift(snapshot);
-    else data.groups[index] = snapshot;
+    const position = data.groups.findIndex((g) => g.id === latest.id);
+    if (position < 0) data.groups.unshift(latest);
+    else data.groups[position] = latest;
     await write(data, io);
-  });
+  }, false);
+  return batch.task;
 }
 export function deleteGroup(groupId: string, io: HistoryIO = nearbyPlugin): Promise<void> {
   return queue(async () => {

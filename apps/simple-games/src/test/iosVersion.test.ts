@@ -15,7 +15,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildNumberFor,
+  internalReleaseErrors,
   pbxprojErrors,
+  releaseForTag,
   validateVersion,
   versionErrors,
 } from '../../scripts/ios-version.mjs';
@@ -48,6 +50,8 @@ describe('iOS の版', () => {
     expect(validateVersion('1.2')).not.toBeNull();
     expect(validateVersion('1.100.0')).not.toBeNull();
     expect(validateVersion('1.0.100')).not.toBeNull();
+    expect(validateVersion('0.0.0')).not.toBeNull();
+    expect(validateVersion('999999999999999999.0.0')).not.toBeNull();
   });
 
   it('Debug と Release が食い違っていたら落ちる', () => {
@@ -67,5 +71,43 @@ describe('iOS の版', () => {
     const source = pbxproj('1.2.0', '10200');
     expect(versionErrors(source, 'v1.2.0')).toEqual([]);
     expect(versionErrors(source, 'v1.2.1')).toHaveLength(1);
+  });
+
+  const internal = { channel: 'internal' as const, version: '1.8.6', build: 10807 };
+
+  it('内部版は同じ表示版と新buildをmanifest・タグ・両OSで一致させる', () => {
+    expect(internalReleaseErrors(internal)).toEqual([]);
+    expect(releaseForTag('v1.8.6-internal.10807', internal)).toEqual(internal);
+    const source = `${pbxproj('1.8.6', '10807')}\n${pbxproj('1.8.6', '10807')}`;
+    expect(versionErrors(source, 'v1.8.6-internal.10807', internal)).toEqual([]);
+    expect(versionErrors(source, undefined, internal)).toEqual([]);
+    expect(versionErrors(pbxproj('1.8.6', '10806'), undefined, internal)).not.toEqual([]);
+    expect(versionErrors(pbxproj('1.8.5', '10807'), undefined, internal)).not.toEqual([]);
+  });
+
+  it('内部版を通常タグで作らず、manifestなし・タグ不一致も拒否する', () => {
+    expect(() => releaseForTag('v1.8.6', internal)).toThrow();
+    expect(() => releaseForTag('v1.8.6-internal.10807')).toThrow();
+    expect(() => releaseForTag('v1.8.6-internal.10808', internal)).toThrow();
+    expect(() => releaseForTag('v1.8.5-internal.10807', internal)).toThrow();
+    expect(() => releaseForTag('v1.8.6-internal.010807', internal)).toThrow();
+    expect(() => releaseForTag('v1.8.6-beta.10807', internal)).toThrow();
+    expect(versionErrors(pbxproj('1.8.6', '10807'), 'v1.8.6', internal)).not.toEqual([]);
+    expect(releaseForTag('v1.9.0')).toEqual({ version: '1.9.0', build: 10900, channel: 'release' });
+  });
+
+  it('使用済みの通常番号や将来のminor版へ及ぶ内部採番を拒否する', () => {
+    for (const build of [10806, 10805, 10900, 10807.5, '10807', NaN, Infinity]) {
+      expect(internalReleaseErrors({ ...internal, build })).not.toEqual([]);
+    }
+    for (const manifest of [
+      null,
+      [],
+      {},
+      { ...internal, channel: 'production' },
+      { ...internal, version: '1.08.6' },
+    ]) {
+      expect(internalReleaseErrors(manifest)).not.toEqual([]);
+    }
   });
 });

@@ -89,7 +89,7 @@ export const ko: NearbyMessages = {
   room: '모임',
   chat: '채팅',
   useChat: '채팅 사용',
-  chatSettingHint: '이 설정은 두 플레이어 모두에게 적용되며 시작 후에는 변경할 수 없습니다.',
+  chatSettingHint: '이 설정은 모임의 모든 사람에게 적용되며 시작 후에는 변경할 수 없습니다.',
   chatOn: '채팅 사용함',
   chatOff: '채팅 사용 안 함',
   game: '게임',
@@ -167,4 +167,24 @@ export const ko: NearbyMessages = {
   bigStraight: '라지 스트레이트',
   choice: '선택',
   yacht: '요트',
+  remoteInternet: '인터넷 대전 (베타)',
+  remoteDisclosure:
+    'Cloudflare는 연결 시작이나 재연결 시에만 임시 연결 정보를 교환합니다. 게임과 채팅 내용은 기기 간에 직접 전송됩니다. 공개 IP 주소는 다른 플레이어와 Cloudflare에 전달됩니다. 초대는 10분 동안 유효하며 한 번만 사용할 수 있습니다. 링크를 가진 사람이 해당 자리에 참가할 수 있습니다.',
+  remoteBetaNotice:
+    '베타 기능입니다. 네트워크에 따라 연결하거나 재연결하지 못할 수 있습니다. 게임 중에는 앱을 열어 두세요.',
+  remoteConnected: '연결됨',
+  remoteCreate: '초대 만들기',
+  remoteShare: '링크 공유',
+  remoteInput: '초대 붙여넣기',
+  remoteOpen: '링크 열기',
+  remoteRetry: '다시 연결',
+  remoteInvite:
+    '이 초대를 한 사람에게 보낸 뒤 앱으로 돌아오세요. 상대는 링크를 열어 참가할 수 있으며 답장 링크는 필요하지 않습니다.',
+  remoteWaiting: '연결을 기다리고 있습니다. 모두 앱을 열어 두세요.',
+  remoteError:
+    '초대가 유효하지 않거나 만료되었거나 이전 버전의 초대이거나 연결에 실패했습니다. 모두 최신 테스트 버전을 사용하는지 확인한 뒤 다시 시도하세요.',
+  remoteCreateSeat: '{seat}번 자리 초대',
+  remoteCopied: '복사됨',
+  remoteCopy: '링크 복사',
+  remoteUnavailable: '이 기기에서는 인터넷 대전을 이용할 수 없습니다.',
 };

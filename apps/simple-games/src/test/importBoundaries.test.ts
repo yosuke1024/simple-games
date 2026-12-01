@@ -486,6 +486,27 @@ function nearbyOffenders(imports: Import[]): Import[] {
   });
 }
 
+function remoteOffenders(imports: Import[]): Import[] {
+  const root = join(SRC, 'nearby', 'remote');
+  const directory = root + sep;
+  return imports.filter((entry) => {
+    if (!entry.resolved || entry.file.startsWith(directory)) return false;
+    const head = entry.kind === 'glob' ? globHead(entry.resolved) : entry.resolved;
+    const reaches =
+      head === root ||
+      head.startsWith(directory) ||
+      (entry.kind === 'glob' && directory.startsWith(head));
+    return (
+      reaches &&
+      !(
+        entry.file === join(SRC, 'nearby', 'remoteGate.ts') &&
+        entry.kind === 'import()' &&
+        entry.resolved === join(root, 'index')
+      )
+    );
+  });
+}
+
 /** Follow runtime imports and re-exports, including directory barrels. Type-only
  * GameContext/LastMove references disappear at build time and are not runtime edges. */
 function nearbyRuntimeOffenders(imports: Import[], roots: string[]): string[] {
@@ -609,6 +630,46 @@ describe('import boundaries (docs/ARCHITECTURE.md)', () => {
     expect(nearbyRuntimeOffenders(imports, [join(SRC, 'nearby/remote/peer.ts')])).toEqual([
       'nearby/remote/peer.ts -> club/api/client',
     ]);
+  });
+  it('loads remote connections through one dynamic gate only, even within Nearby', () => {
+    const probes: Probe[] = [
+      {
+        file: 'nearby/remoteGate.ts',
+        specifier: './remote/index',
+        kind: 'import()',
+        verdict: 'ok',
+      },
+      {
+        file: 'nearby/remoteGate.ts',
+        specifier: './remote/index',
+        kind: 'static',
+        verdict: 'offender',
+      },
+      {
+        file: 'nearby/controller.ts',
+        specifier: './remote/plugin',
+        kind: 'static',
+        verdict: 'offender',
+      },
+      {
+        file: 'nearby/controller.ts',
+        specifier: './remote/index',
+        kind: 'import()',
+        verdict: 'offender',
+      },
+      { file: 'nearby/remote/plugin.ts', specifier: './invitation', kind: 'static', verdict: 'ok' },
+      { file: 'nearby/example.ts', specifier: './**/index.ts', kind: 'glob', verdict: 'offender' },
+    ];
+    expect(listed(remoteOffenders(probeImports(probes)))).toEqual(expectedOffenders(probes));
+    expect(listed(remoteOffenders(allImports))).toEqual([]);
+    expect(
+      allImports.filter(
+        (entry) =>
+          entry.kind === 'import()' &&
+          entry.file === join(SRC, 'nearby/remoteGate.ts') &&
+          entry.resolved === join(SRC, 'nearby/remote/index'),
+      ),
+    ).toHaveLength(1);
   });
   it('limits each Nearby adapter to its own pure rules and visual surface', () => {
     const probes: Probe[] = [

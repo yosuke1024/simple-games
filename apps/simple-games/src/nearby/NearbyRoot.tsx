@@ -27,6 +27,7 @@ import { ReportDialog } from './ReportDialog';
 import { listingKey, type ReportTarget } from './report';
 import './nearby.css';
 import type { GroupSelection } from './GroupRoot';
+import { createRemotePlugin, RemotePanel, type RemoteConnection } from './remoteGate';
 const GroupRoot = lazy(() => import('./GroupRoot'));
 
 type Screen = 'home' | 'setup' | 'active' | 'history' | 'detail';
@@ -34,6 +35,8 @@ type Question = 'leave' | 'delete' | 'clear' | 'block' | 'blockHistory' | null;
 
 export interface NearbyRootProps {
   gameId: NearbyGameId | null;
+  remoteLink?: string | null;
+  onRemoteLinkConsumed?: () => void;
   onGameSelected?: (gameId: NearbyGameId | null) => void;
   onOpenGame?: (gameId: NearbyGameId) => void;
   onExit: () => void;
@@ -158,12 +161,16 @@ function NearbyGameRoot({
   onRegisterStop,
   initialController,
   onReturnToBrowser,
+  remoteLink,
+  onRemoteLinkConsumed,
 }: GameRootProps & { game: NearbyGame }) {
   const n = useNearbyText();
   const { locale, t } = useSettings();
   const gameTitle = t(GAME_NAME_KEYS[gameId]);
   const [boardSize, setBoardSize] = useState<3 | 4 | 5>(3);
-  const [screen, setScreen] = useState<Screen>(initialController ? 'active' : 'home');
+  const [screen, setScreen] = useState<Screen>(
+    initialController ? 'active' : remoteLink ? 'setup' : 'home',
+  );
   const [setup, setSetup] = useState<Setup>(() =>
     initialController?.setup.gameId
       ? {
@@ -172,11 +179,11 @@ function NearbyGameRoot({
         }
       : {
           gameId,
-          host: true,
+          host: !remoteLink,
           name: '',
           // A public, editable title, not a connection secret or identity.
           roomName: `${[...gameTitle].slice(0, 19).join('')} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
-          transport: 'ble',
+          transport: remoteLink ? 'remote' : 'ble',
           chatEnabled: false,
         },
   );
@@ -195,6 +202,8 @@ function NearbyGameRoot({
   const [detail, setDetail] = useState<Gathering | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [remoteUnavailable, setRemoteUnavailable] = useState(false);
+  const [remote, setRemote] = useState<RemoteConnection | null>(null);
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [blocked, setBlocked] = useState<string[]>([]);
   const [hiddenListings, setHiddenListings] = useState<Set<string>>(new Set());
@@ -372,7 +381,7 @@ function NearbyGameRoot({
     chatButtonRef.current?.focus();
   };
 
-  const begin = () => {
+  const begin = async () => {
     if (
       !visible ||
       active ||
@@ -382,13 +391,28 @@ function NearbyGameRoot({
       busy
     )
       return;
+    setBusy(true);
+    setRemoteUnavailable(false);
+    let remotePlugin: RemoteConnection | undefined;
+    try {
+      if (setup.transport === 'remote') remotePlugin = await createRemotePlugin();
+    } catch {
+      setBusy(false);
+      setRemoteUnavailable(true);
+      return;
+    }
+    if (!live.current) {
+      setBusy(false);
+      return;
+    }
+    setRemote(remotePlugin ?? null);
     const adapter = game.makeAdapter ? game.makeAdapter(boardSize) : game.adapter;
     const next = new NearbyController(
       { ...setup, name: setup.name.trim(), roomName: setup.host ? setup.roomName.trim() : '' },
       () => {
         if (live.current) render((v) => v + 1);
       },
-      undefined,
+      remotePlugin,
       adapter,
     );
     controllerRef.current = next;
@@ -400,6 +424,7 @@ function NearbyGameRoot({
     setPanel('game');
     setScreen('active');
     void next.start();
+    if (live.current) setBusy(false);
   };
   const readHistory = async () => {
     setBusy(true);
@@ -632,7 +657,7 @@ function NearbyGameRoot({
               </>
             )}
             <fieldset className="nearby-choices">
-              <legend>{n('connectionHint')}</legend>
+              <legend>{n('chooseConnection')}</legend>
               <label>
                 <input
                   type="radio"
@@ -651,7 +676,26 @@ function NearbyGameRoot({
                 />
                 {n('wifi')}
               </label>
+              <label>
+                <input
+                  type="radio"
+                  name="transport"
+                  checked={setup.transport === 'remote'}
+                  onChange={() => {
+                    setSetup({ ...setup, transport: 'remote' });
+                    setAccepted(false);
+                  }}
+                />
+                {n('remoteInternet')}
+              </label>
             </fieldset>
+            {remoteUnavailable && <p role="alert">{n('remoteUnavailable')}</p>}
+            {setup.transport === 'remote' && (
+              <>
+                <p className="nearby-note">{n('remoteBetaNotice')}</p>
+                <p className="nearby-note">{n('remoteDisclosure')}</p>
+              </>
+            )}
             <p className="nearby-note">{n('conduct')}</p>
             <label className="nearby-check">
               <input
@@ -666,7 +710,8 @@ function NearbyGameRoot({
               disabled={
                 !isPlayerName(setup.name.trim()) ||
                 (setup.host && !isPlayerName(setup.roomName.trim())) ||
-                !accepted
+                !accepted ||
+                busy
               }
             >
               {n(setup.host ? 'start' : 'search')}
@@ -675,6 +720,19 @@ function NearbyGameRoot({
         )}
         {screen === 'active' && controller && (
           <main className={`nearby-stack ${showingBoard ? 'nearby-playing' : ''}`}>
+            {remote && controller.state !== 'ended' && (!session?.paired || session.suspended) && (
+              <Suspense fallback={null}>
+                <RemotePanel
+                  plugin={remote}
+                  host={setup.host}
+                  incomingLink={remoteLink}
+                  onLinkConsumed={onRemoteLinkConsumed}
+                  onJoin={(id) => controller.connect(id)}
+                  reconnecting={controller.state === 'reconnecting'}
+                  onReconnect={() => controller.retryRemote()}
+                />
+              </Suspense>
+            )}
             {(controller.storageFailed || storageError) && (
               <p className="nearby-warning" role="alert">
                 {n('storageError')}
@@ -884,17 +942,19 @@ function NearbyGameRoot({
             ) : (
               <>
                 <h2>
-                  {session?.peerName
-                    ? setup.host
-                      ? n('request', { name: session.peerName })
-                      : n('awaiting')
-                    : n(
-                        controller.state === 'discovering'
-                          ? setup.host
-                            ? 'hosting'
-                            : 'searching'
-                          : 'connecting',
-                      )}
+                  {setup.transport === 'remote' && !session?.peerName
+                    ? n('remoteWaiting')
+                    : session?.peerName
+                      ? setup.host
+                        ? n('request', { name: session.peerName })
+                        : n('awaiting')
+                      : n(
+                          controller.state === 'discovering'
+                            ? setup.host
+                              ? 'hosting'
+                              : 'searching'
+                            : 'connecting',
+                        )}
                 </h2>
                 {setup.host && (
                   <section className="nearby-card">

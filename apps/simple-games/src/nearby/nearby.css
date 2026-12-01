@@ -347,3 +347,10 @@
 .nearby-report a[aria-disabled='true'] {
   opacity: 0.5;
 }
+.group-chat-messages {
+  max-height: min(20rem, 40dvh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.group-chat summary { cursor: pointer; font-weight: 700; }
+.group-chat form { display: grid; gap: 0.5rem; }

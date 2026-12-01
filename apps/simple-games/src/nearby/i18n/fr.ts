@@ -94,7 +94,7 @@ export const fr: NearbyMessages = {
   chat: 'Discussion',
   useChat: 'Utiliser le chat',
   chatSettingHint:
-    'Ce réglage s’applique aux deux joueurs et ne peut plus être modifié après le début.',
+    'Ce réglage s’applique à toutes les personnes du groupe et ne peut plus être modifié après le début.',
   chatOn: 'Chat activé',
   chatOff: 'Chat désactivé',
   game: 'Jeu',
@@ -174,4 +174,24 @@ export const fr: NearbyMessages = {
   bigStraight: 'Grande suite',
   choice: 'Choix',
   yacht: 'Yacht',
+  remoteInternet: 'Jeu en ligne (bêta)',
+  remoteDisclosure:
+    'Cloudflare échange des informations de connexion temporaires uniquement au démarrage ou à la reconnexion. Les données de jeu et de discussion passent directement entre les appareils. Votre adresse IP publique est communiquée aux autres joueurs et à Cloudflare. Les invitations sont valables 10 minutes et utilisables une seule fois ; toute personne ayant le lien peut prendre la place.',
+  remoteBetaNotice:
+    'Bêta : certains réseaux ne permettent pas la connexion ou la reconnexion. Gardez l’application ouverte pendant la partie.',
+  remoteConnected: 'Connecté',
+  remoteCreate: 'Créer une invitation',
+  remoteShare: 'Partager le lien',
+  remoteInput: 'Coller une invitation',
+  remoteOpen: 'Ouvrir le lien',
+  remoteRetry: 'Se reconnecter',
+  remoteInvite:
+    'Envoyez cette invitation à une personne, puis revenez dans l’application. Elle peut ouvrir le lien pour rejoindre la partie, sans renvoyer de lien de réponse.',
+  remoteWaiting: 'Connexion en attente. Tous les joueurs doivent garder l’application ouverte.',
+  remoteError:
+    'L’invitation est invalide, expirée ou issue d’une ancienne version, ou la connexion a échoué. Vérifiez que tout le monde utilise la dernière version de test, puis réessayez.',
+  remoteCreateSeat: 'Inviter à la place {seat}',
+  remoteCopied: 'Copié',
+  remoteCopy: 'Copier le lien',
+  remoteUnavailable: 'Le jeu par Internet n’est pas disponible sur cet appareil.',
 };

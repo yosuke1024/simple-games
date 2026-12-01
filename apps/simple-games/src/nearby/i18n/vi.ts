@@ -91,7 +91,7 @@ export const vi: NearbyMessages = {
   room: 'Buổi gặp',
   chat: 'Trò chuyện',
   useChat: 'Dùng trò chuyện',
-  chatSettingHint: 'Cài đặt này áp dụng cho cả hai người chơi và không thể đổi sau khi bắt đầu.',
+  chatSettingHint: 'Cài đặt này áp dụng cho mọi người trong nhóm và không thể đổi sau khi bắt đầu.',
   chatOn: 'Có trò chuyện',
   chatOff: 'Không trò chuyện',
   game: 'Trò chơi',
@@ -170,4 +170,24 @@ export const vi: NearbyMessages = {
   bigStraight: 'Sảnh lớn',
   choice: 'Tự chọn',
   yacht: 'Yacht',
+  remoteInternet: 'Chơi qua Internet (beta)',
+  remoteDisclosure:
+    'Cloudflare chỉ trao đổi thông tin kết nối tạm thời khi bắt đầu hoặc kết nối lại. Dữ liệu trò chơi và trò chuyện được gửi trực tiếp giữa các thiết bị. Địa chỉ IP công khai của bạn được chia sẻ với người chơi khác và Cloudflare. Lời mời có hiệu lực trong 10 phút và chỉ dùng một lần; bất kỳ ai có liên kết đều có thể vào vị trí đó.',
+  remoteBetaNotice:
+    'Tính năng beta: một số mạng có thể không kết nối hoặc kết nối lại được. Hãy giữ ứng dụng mở khi chơi.',
+  remoteConnected: 'Đã kết nối',
+  remoteCreate: 'Tạo lời mời',
+  remoteShare: 'Chia sẻ liên kết',
+  remoteInput: 'Dán lời mời',
+  remoteOpen: 'Mở liên kết',
+  remoteRetry: 'Kết nối lại',
+  remoteInvite:
+    'Gửi lời mời này cho một người rồi quay lại ứng dụng. Họ có thể mở liên kết để tham gia mà không cần gửi liên kết trả lời.',
+  remoteWaiting: 'Đang chờ kết nối. Tất cả người chơi cần giữ ứng dụng mở.',
+  remoteError:
+    'Lời mời không hợp lệ, hết hạn, thuộc phiên bản cũ hoặc kết nối thất bại. Hãy kiểm tra xem mọi người có dùng bản thử nghiệm mới nhất không rồi thử lại.',
+  remoteCreateSeat: 'Mời vào chỗ {seat}',
+  remoteCopied: 'Đã sao chép',
+  remoteCopy: 'Sao chép liên kết',
+  remoteUnavailable: 'Thiết bị này không hỗ trợ chơi qua Internet.',
 };

@@ -1,5 +1,26 @@
 # Maze Escape — canonical rules
 
+**2026-12-01 — exploration and landscape:** The maze starts under opaque fog.
+Only the start cell and its orthogonal neighbours are visible. Every visited cell
+reveals itself and its immediate orthogonal neighbours, including the walls
+around that small area. Distant passages stay hidden. The flag remains visible as
+a destination landmark without revealing its approaches. Newly revealed fog fades
+out in 260ms, with no ongoing animation and no transition under reduced motion.
+Exploration is remembered for the whole attempt: Undo changes the route and move
+count but never puts fog back. Hint reveals no extra area. Finishing reveals the
+whole maze; retry/new game reset exploration. All three sizes use this rule.
+
+Native rotation is enabled for this game. At landscape widths of at least 560px,
+the maze sits left of its move count, position, and four 44px direction buttons.
+Undo and Hint remain below. The board's height budget includes safe areas and the
+actual native banner reservation; short windows remain scrollable above the ad.
+Rotation changes CSS only and does not recreate the game or clear its history.
+
+`me.saveGame` moves to schema 2 with a bounded `explored` cell list (at most 81).
+Version-1 saves migrate from their validated route, retaining seed, size, history,
+elapsed time, cleared flag and saved time. Already-undone paths cannot be recovered
+from a version-1 record and are not invented. Stats, prefs and flags stay at version 1.
+
 **2026-10-29 更新(正式収録、v1.7.0):** 製品オーナーの判断で Web 先行公開(ベータ)から正式収録した(registry の `channel` を外した — アプリのホーム・検索・ショートカットにも出る)。保存スキーマはこの収録で凍結し、以後は移行だけで変える — 公開中の Web ビルドが実際に書いた保存を `storage/releasedRecords.test.ts` が今の読み込み経路へ通す([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) §0 と 2026-10-29 の節)。以下の「正式収録まで凍結しない」「アプリには出ない」などのベータ段階の記述は当時の記録である。収録は 2 週間の安定稼働・滞在時間の確認・実機での確認を満たしたという意味ではない。
 
 2026-10-23. New Web beta title; no native release or Club House registration (Club House: see “Club House” below).
@@ -117,9 +138,9 @@ excluded from the 3:1.
 
 ## Storage, statistics and lifecycle
 
-Four isolated version-1 records: `me.saveGame`, `me.stats`, `me.flags`, `me.prefs`.
+Four isolated records: `me.saveGame` version 2, and version-1 `me.stats`, `me.flags`, `me.prefs`.
 One suspended slot, no daily. Saved data contains size, unsigned seed, steps,
-elapsedSeconds, cleared and savedAt. Loading deterministically reconstructs the
+elapsedSeconds, cleared, explored cells and savedAt. Loading deterministically reconstructs the
 maze and checks every step against its passages; it does not solve the maze.
 Finished, malformed and future-version saves are rejected, unknown fields
 stripped. Saved action count has no fixed limit, matching unlimited play and

@@ -38,53 +38,21 @@ for f in apps/*/android/app/build.gradle \
   [ -f "$f" ] && native_ad_ids+=("$f")
 done
 
-# 1. 通信しないこと ------------------------------------------------------------
-# Core(apps/simple-games/src/club/ を除く全ソース)は fetch 系の API(fetch( /
-# XMLHttpRequest / WebSocket / sendBeacon / EventSource)で通信しない。ネットワークの
-# 用途はオンライン判定と広告 SDK / 課金 SDK / レビュー SDK だけで、Core 自身の
-# コードが fetch 系で通信することはない。遠隔対戦の WebRTC / STUN(方針は採用済み・
-# 未実装、issue #280)は fetch 系の語彙に入らず、§1c が見る(下の段落)。
-#
-# fetch 系の例外は 1 つだけ、パスで宣言する。2026-09-09、issue #176 で「Club House」
-# (2026-09-09 時点の名は Shared / Private Game Club)という任意加入のレイヤーを
-# 認めた: 利用者が明示的に
-# 接続した端末だけが、利用者または友人が自前で立てたサーバーへ挑戦の結果
-# (結果画面が表示した事実)だけを送る。PixApps 自身はサーバーを一切運用しない(詳細は
-# docs/PRODUCT_PRINCIPLES.md「Club House」)。2026-09-30 に PixApps が運用する
-# Public デプロイを 1 つ認めたが、**この例外は 1 ディレクトリのまま**である —
-# fetch 系で通信するのは端末側の `club/` だけで、相手が誰のサーバかは関係しない
-# (issue simple-games-club#1)。実装は issue #161 で apps/simple-games/src/club/
-# に着地した(ゲートは先に宣言してあり、docs/architecture/club.md §12 が機械で
-# 示す項目の一覧)。club/ の中で許すのは `fetch(` / XMLHttpRequest だけで、
-# WebSocket / EventSource / sendBeacon と `setInterval(` は club/ でも禁止する
-# (下の §1b)。
-#
-# 「有効化しない限り送信しない」は grep では示せない性質なので、reachability で
-# 示す: src/test/importBoundaries.test.ts のルール 5 が、club/ の外から届くのは
-# src/app/ からの動的 import() だけであることを強制し(静的 import・
-# import type・`import('x').T` 型・import.meta.glob はすべて拒否)、サイズゲートが
-# club/ をエントリの静的グラフから締め出す。サーバー実装自体は
-# apps/*/src / packages/*/src の下に置かれない(別リポジトリ)ので、§1 のパスの例外は
-# これ 1 つで尽きる。
-#
-# WebRTC は fetch 系の語彙に入らないので、§1 は見ない。別の語彙として §1c が見て、
-# その例外は apps/simple-games/src/nearby/remote/ の 1 ディレクトリだけである(遠隔対戦、
-# issue #280。未実装で、club/ のときと同じくゲートを先に宣言してある)。club/ の例外は
-# WebRTC に及ばず、remote/ は §1 の例外ではない(remote/ にも fetch( / WebSocket は書けない)。
-#
-# 成果物(ビルド後のファイル)に対する fetch( の grep はわざと採用していない:
-# ネイティブビルドには Vite の modulepreload polyfill、@capacitor/core
-# (CapacitorHttp)、@capacitor/filesystem がそれぞれ fetch( を含むことを
-# 2026-09-09 に確認済みで、成果物からは Core 由来か SDK 由来かを区別できない。
-# ここで証明しているのは「トークンが無いこと」ではなく「到達できる経路が無い
-# こと」である。
+# 1. 通信 API の境界 ------------------------------------------------------------
+# 通常の Core は通信 API を持たない。例外は本人が利用した Club の HTTP と、
+# 遠隔対戦の接続開始・復旧だけを担当する remote/signaling.ts の HTTP/WSS。
+# シグナリングは接続情報だけを交換し、対戦/会話を運ばず、成立後は閉じる。
+# ソース上の許可をこのファイルと専用テストだけへ限定し、通常起動/近隣/Webへ
+# 到達しないことは importBoundaries と nearby:isolation、寿命は接続テストで見る。
+# TURN と通信SDKの禁止は §1c で維持する。Clubへ常時接続の例外は広げない。
 net_api='\bfetch\(|XMLHttpRequest|\bWebSocket\b|sendBeacon|EventSource'
-net_allowed='^apps/simple-games/src/club/'
+signal_allowed='^apps/simple-games/src/nearby/remote/signaling(\.test)?\.ts:'
+net_allowed="^apps/simple-games/src/club/|$signal_allowed"
 hits="$(grep -rnE "$net_api" "${src_dirs[@]}" | grep -vE "$net_allowed" || true)"
 if [ -n "$hits" ]; then
-  report "Core のソースにネットワーク API があります(fetch 系の通信 API を書けるのは apps/simple-games/src/club/ だけです — docs/PRODUCT_PRINCIPLES.md「Club House」)" "$hits"
+  report "許可した Club / remote/signaling.ts 以外に通信 API があります" "$hits"
 else
-  ok "fetch 系の通信 API なし(Core。例外は apps/simple-games/src/club/ のみ。WebRTC は §1c)"
+  ok "通信 API は Club / remote/signaling.ts に限定(WebRTC は §1c)"
 fi
 
 # 位置情報は Club House でも使わない。除外なしの独立した検査にする。
@@ -142,18 +110,18 @@ fi
 # §1 の例外は「club/ は `fetch(` で、人が押したときに 1 回だけ訊く」ためのものであって、
 # 常時接続や裏での送信を認めるものではない(docs/architecture/club.md §12、
 # docs/PRODUCT_PRINCIPLES.md「機械で示すこと」)。
-#   - WebSocket / EventSource / sendBeacon: club/ を含む**全ソース**で禁止。
+#   - WebSocket: remote/signaling.ts だけ。EventSource / sendBeacon は全ソースで禁止。
 #     push・常時接続・ページを閉じる瞬間の送信は、この製品が約束していない通信である。
 #   - setInterval(: club/ の中で禁止。順位表の更新は画面を開いたとき・押したときだけで、
 #     時計で回さない(ポーリングは「接続していない端末は 0 件」の次に破れやすい約束)。
 persistent_net='\bWebSocket\b|EventSource|sendBeacon'
 club_dir='apps/simple-games/src/club/'
 club_timer='\bsetInterval\('
-hits="$(grep -rnE "$persistent_net" "${src_dirs[@]}" || true)"
+hits="$(grep -rnE "$persistent_net" "${src_dirs[@]}" | grep -vE "$signal_allowed" || true)"
 if [ -n "$hits" ]; then
-  report "WebSocket / EventSource / sendBeacon があります(club/ を含め、いかなる経路でも使いません — docs/architecture/club.md §12)" "$hits"
+  report "接続補助の専用ファイル以外に WebSocket / EventSource / sendBeacon があります" "$hits"
 else
-  ok "WebSocket / EventSource / sendBeacon なし(club/ にも例外なし)"
+  ok "常時通信 API なし(接続開始・復旧の専用ファイルだけ WebSocket を許可)"
 fi
 if [ -d "$club_dir" ]; then
   hits="$(grep -rnE "$club_timer" "$club_dir" || true)"
@@ -188,12 +156,44 @@ else
   ok "§1b の自己検査(通信トークン ${#probe_persistent_lines[@]} 本 + setInterval( 1 本 + setTimeout( を拾わないこと)"
 fi
 
+# 接続補助の例外でも、背景送信/購読/周期タイマーは許可しない。
+signal_files=(apps/simple-games/src/nearby/remote/signaling.ts apps/simple-games/src/nearby/remote/signaling.test.ts)
+signal_forbidden='XMLHttpRequest|EventSource|sendBeacon|\bsetInterval\('
+hits="$(grep -nE "$signal_forbidden" "${signal_files[@]}" /dev/null 2>/dev/null || true)"
+if [ -n "$hits" ]; then
+  report "接続補助に許可されていない通信 API / 周期タイマーがあります" "$hits"
+else
+  ok "接続補助の例外は HTTP/WSS の有限試行だけ"
+fi
+# パス先頭・拡張子・隣接名を確かめ、remote全体を通信可にしない。
+dead=""
+for probe in \
+  'apps/simple-games/src/nearby/remote/signaling.ts:1: new WebSocket(url)' \
+  'apps/simple-games/src/nearby/remote/signaling.test.ts:1: fetch(url)'; do
+  printf '%s' "$probe" | grep -qE "$signal_allowed" || dead="${dead}接続補助ファイルが許可されません: $probe"$'\n'
+done
+for probe in \
+  'apps/simple-games/src/nearby/remote/plugin.ts:1: new WebSocket(url)' \
+  'apps/simple-games/src/nearby/remote/signalingExtra.ts:1: fetch(url)' \
+  'apps/simple-games/src/nearby/remote/signaling.tsx:1: fetch(url)' \
+  'apps/simple-games/src/club/live.ts:1: new WebSocket(url)' \
+  'apps/simple-games/src/ui/x.ts:1: // apps/simple-games/src/nearby/remote/signaling.ts: fetch(url)'; do
+  if printf '%s' "$probe" | grep -qE "$signal_allowed"; then
+    dead="${dead}接続補助の例外が広がっています: $probe"$'\n'
+  fi
+done
+if [ -n "$dead" ]; then
+  report "接続補助の許可境界が壊れています" "$dead"
+else
+  ok "接続補助の許可境界の自己検査(許可2本・拒否5本)"
+fi
+
 # 1c. WebRTC は nearby/remote/ だけ、STUN は Cloudflare の 1 つだけ、TURN は置かない ------
 # 2026-11-14 のオーナー判断(issue #280)で、Nearby Play の対象ゲームを招待リンクで
 # インターネット越しに遊ぶ遠隔対戦を、Core の任意モードとして採った。方針の採用であって、
 # 実装も出荷もしていない。経路は WebView 標準の RTCPeerConnection の DataChannel だけで、
-# 招待のリンクは本人が自分のメッセンジャーで渡し、相手が返事のリンクを返す(シグナリング
-# サーバーは持たない)。STUN は Cloudflare の 1 社だけを使い、TURN(中継)は使わない。
+# 招待のリンクは本人が共有し、接続準備だけを専用サーバーで自動化する。
+# STUN は Cloudflare の 1 社だけを使い、TURN(中継)は使わない。
 # WebRTC の SDK・第三者の通信 SDK・native の実装は足さない
 # (docs/PRODUCT_PRINCIPLES.md「遠隔対戦」7・8、docs/architecture/nearby-multiplayer.md)。
 #

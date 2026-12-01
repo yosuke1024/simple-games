@@ -27,6 +27,7 @@ import {
 } from './native';
 import { isPlayerName, isRoomName, Session } from './session';
 import { radioOwners as owners } from './ownership';
+import type { RemoteConnection } from './remoteGate';
 
 export interface Setup {
   host: boolean;
@@ -140,6 +141,29 @@ export class NearbyController {
       if (this.setup.host && !(await this.prepareSession())) return;
       const listener = await this.plugin.addListener('nearbyEvent', (event) => {
         if (!this.active) return;
+        if (
+          event.type === 'connected' &&
+          this.setup.transport === 'remote' &&
+          this.session?.suspended
+        ) {
+          // Switch generations synchronously at the transport boundary. Incoming
+          // key frames must wait for fresh ECDH instead of reaching the old channel
+          // while WebCrypto is still preparing its replacement.
+          const ready = this.prepareChannel(true);
+          const generation = this.generation;
+          this.incomingCount = 1;
+          this.incoming = ready
+            .then(() => {
+              if (generation === this.generation && this.active) return this.event(event);
+            })
+            .catch(() => {
+              if (generation === this.generation) this.interrupted('connectionError');
+            })
+            .finally(() => {
+              if (generation === this.generation) this.incomingCount--;
+            });
+          return;
+        }
         // Lifecycle cannot wait behind a stalled native send/WebCrypto job.
         // Buffered data remains ordered; restored ACK timers get a fresh window.
         if (event.type === 'lifecycle') {
@@ -212,7 +236,8 @@ export class NearbyController {
       }
       // Start completion begins this JS deadline. The OS also bounds native
       // discovery; a delayed first permission response may require a retry.
-      if (this.state === 'discovering') this.limit(60000);
+      if (this.state === 'discovering')
+        this.limit(this.setup.transport === 'remote' ? 600000 : 60000);
     } catch {
       await this.stop('connectionError');
     }
@@ -280,7 +305,7 @@ export class NearbyController {
     };
     this.label = peer.name;
     this.state = 'connecting';
-    this.limit(15000);
+    this.limit(this.setup.transport === 'remote' ? 600000 : 15000);
     this.changed();
     try {
       if (!(await this.prepareSession())) return false;
@@ -386,7 +411,7 @@ export class NearbyController {
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
   }
-  private interrupted(reason: EndReason) {
+  private interrupted(reason: EndReason, restartTransport = true) {
     if (!this.active) return;
     if (!this.session?.sid || !this.reconnectKey) {
       void this.stop(reason);
@@ -403,10 +428,17 @@ export class NearbyController {
     this.incoming = Promise.resolve();
     this.incomingCount = 0;
     this.session.suspend();
+    if (restartTransport && this.setup.transport === 'remote')
+      void (this.plugin as RemoteConnection).retryConnections(undefined, false, true);
     this.scheduleRetry();
     this.changed();
   }
+  async retryRemote() {
+    if (this.setup.transport === 'remote')
+      await (this.plugin as RemoteConnection).retryConnections();
+  }
   private scheduleRetry(delay = 3000) {
+    if (this.setup.transport === 'remote') return;
     if (!this.active || this.background || this.retryTimer || this.restarting) return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = undefined;
@@ -429,8 +461,12 @@ export class NearbyController {
         role: this.setup.host ? 'advertise' : 'browse',
         label: this.label,
         resume: true,
+        ...(this.setup.transport === 'remote' && this.setup.host && this.gameId
+          ? { listing: serializeListing(this.label, this.session.roomName, this.gameId)! }
+          : {}),
       });
-      if (this.active && this.session.suspended) this.limit(60000);
+      if (this.active && this.session.suspended && this.setup.transport !== 'remote')
+        this.limit(60000);
     } catch {
       // A radio that is off is a waiting state, not an ended game.
       if (this.active) this.scheduleRetryAfterAttempt = true;
@@ -455,7 +491,14 @@ export class NearbyController {
       else if (this.session?.paired) {
         this.session.checkConnection();
         this.observe();
-      } else this.limit(this.state === 'discovering' ? 60000 : 15000);
+      } else
+        this.limit(
+          this.setup.transport === 'remote' && !this.connected
+            ? 600000
+            : this.state === 'discovering'
+              ? 60000
+              : 15000,
+        );
       return;
     }
     if (event.type === 'peerLost') {
@@ -484,7 +527,7 @@ export class NearbyController {
         // can resume this gathering, even when another device copies the label.
         if (!this.setup.host && !this.connected && name === this.label) {
           this.connected = true;
-          this.limit(15000);
+          this.limit(this.setup.transport === 'remote' ? 600000 : 15000);
           try {
             await this.plugin.connect({ peerId: event.id });
           } catch {
@@ -535,7 +578,7 @@ export class NearbyController {
       await this.channel?.receive(event.data);
     } else if (event.type === 'error' || event.type === 'disconnected') {
       if (this.restarting) return; // plugin.stop() during a deliberate physical retry
-      this.interrupted(event.type === 'error' ? 'connectionError' : 'ended');
+      this.interrupted(event.type === 'error' ? 'connectionError' : 'ended', false);
     }
   }
   private removePeer(id: string) {
@@ -582,6 +625,14 @@ export class NearbyController {
       );
       return;
     }
+    if (
+      this.active &&
+      this.setup.transport === 'remote' &&
+      this.setup.host &&
+      session.admission === 'pending' &&
+      (this.plugin as RemoteConnection).authenticated()
+    )
+      session.approve();
     if (this.active) {
       // Only the first hello transitions to approval waiting. A later changed()
       // must not extend a deadline or a lost ACK could wait forever.

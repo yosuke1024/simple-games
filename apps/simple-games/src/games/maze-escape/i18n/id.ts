@@ -7,7 +7,8 @@ export const id: MazeEscapeMessages = {
   mazeEscapeBoard: 'Labirin',
   mazeEscapeClear: 'Jalan ditemukan!',
   mazeEscapeClearBody: 'Kamu mencapai bendera.',
-  mazeEscapeRule1: 'Pindahkan titik dari kiri atas ke bendera di kanan bawah.',
+  mazeEscapeRule1:
+    'Pindahkan titik dari kiri atas ke bendera di kanan bawah. Kabut menghilang di sekitar jalan yang kamu jelajahi.',
   mazeEscapeRule2: 'Ketuk lorong di sebelah, usap, atau gunakan panah untuk bergerak.',
   mazeEscapeRule3:
     'Urungkan langkah atau gunakan Petunjuk untuk langkah berikutnya; tanpa batas waktu.',

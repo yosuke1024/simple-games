@@ -2,8 +2,8 @@
  * One fixed step of 1/120 s for one racer (docs/OVERTAKE_RULES.md §1 "1 ステップの
  * 順序", §4). The player and the rivals share it: steer → speed → advance →
  * resolve overlaps with traffic (a head-on hit is a Bump, a scrape along a
- * side is not) → cones → timers. Racers never touch each other (§4), so a
- * step only ever reads the course and the car itself. Sand, cones and scrapes
+ * side is not) → cones → timers. Player/rival contact is resolved by the race
+ * after these independent car steps (§4). Sand, cones and scrapes
  * only cap the target speed at SHOULDER_SPEED: they are never a Bump (§4).
  *
  * Integers only (§1): positions in units, speeds in px/s, brake in ‰, and the

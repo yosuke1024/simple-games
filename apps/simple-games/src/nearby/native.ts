@@ -1,6 +1,6 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-export type Transport = 'ble' | 'lan';
+export type Transport = 'ble' | 'lan' | 'remote';
 export type NativeEvent =
   | { type: 'peer'; id: string; name: string; listing?: string }
   | { type: 'peerLost'; id: string }

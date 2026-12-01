@@ -92,7 +92,7 @@ export const id: NearbyMessages = {
   chat: 'Obrolan',
   useChat: 'Gunakan obrolan',
   chatSettingHint:
-    'Pengaturan ini berlaku untuk kedua pemain dan tidak dapat diubah setelah dimulai.',
+    'Pengaturan ini berlaku untuk semua orang dalam grup ini dan tidak dapat diubah setelah dimulai.',
   chatOn: 'Obrolan aktif',
   chatOff: 'Obrolan nonaktif',
   game: 'Permainan',
@@ -172,4 +172,24 @@ export const id: NearbyMessages = {
   bigStraight: 'Straight Besar',
   choice: 'Pilihan',
   yacht: 'Yacht',
+  remoteInternet: 'Main lewat internet (beta)',
+  remoteDisclosure:
+    'Cloudflare bertukar informasi koneksi sementara hanya saat memulai atau menyambung ulang. Data permainan dan obrolan dikirim langsung antarperangkat pemain. Alamat IP publik Anda dibagikan kepada pemain lain dan Cloudflare. Undangan berlaku 10 menit dan hanya dapat digunakan sekali; siapa pun yang memiliki tautan dapat menempati kursi tersebut.',
+  remoteBetaNotice:
+    'Beta: beberapa jaringan mungkin tidak dapat terhubung atau tersambung kembali. Biarkan aplikasi terbuka saat bermain.',
+  remoteConnected: 'Terhubung',
+  remoteCreate: 'Buat undangan',
+  remoteShare: 'Bagikan tautan',
+  remoteInput: 'Tempel undangan',
+  remoteOpen: 'Buka tautan',
+  remoteRetry: 'Sambungkan ulang',
+  remoteInvite:
+    'Kirim undangan ini kepada satu orang, lalu kembali ke aplikasi. Mereka dapat membuka tautan untuk bergabung tanpa mengirim tautan balasan.',
+  remoteWaiting: 'Menunggu koneksi. Semua pemain perlu membiarkan aplikasi terbuka.',
+  remoteError:
+    'Undangan tidak valid, kedaluwarsa, berasal dari versi lama, atau koneksi gagal. Pastikan semua orang menggunakan versi uji terbaru, lalu coba lagi.',
+  remoteCreateSeat: 'Undang ke kursi {seat}',
+  remoteCopied: 'Disalin',
+  remoteCopy: 'Salin tautan',
+  remoteUnavailable: 'Permainan melalui Internet tidak tersedia di perangkat ini.',
 };

@@ -91,7 +91,8 @@ export const tr: NearbyMessages = {
   room: 'Buluşma',
   chat: 'Sohbet',
   useChat: 'Sohbeti kullan',
-  chatSettingHint: 'Bu ayar her iki oyuncu için de geçerlidir ve başladıktan sonra değiştirilemez.',
+  chatSettingHint:
+    'Bu ayar bu gruptaki herkes için geçerlidir ve başladıktan sonra değiştirilemez.',
   chatOn: 'Sohbet açık',
   chatOff: 'Sohbet kapalı',
   game: 'Oyun',
@@ -169,4 +170,24 @@ export const tr: NearbyMessages = {
   bigStraight: 'Büyük Straight',
   choice: 'Seçim',
   yacht: 'Yacht',
+  remoteInternet: 'İnternetten oyna (beta)',
+  remoteDisclosure:
+    'Cloudflare yalnızca bağlantı kurulurken veya yeniden bağlanırken geçici bağlantı bilgilerini aktarır. Oyun ve sohbet verileri oyuncuların cihazları arasında doğrudan iletilir. Genel IP adresiniz diğer oyuncularla ve Cloudflare ile paylaşılır. Davetler 10 dakika geçerlidir ve bir kez kullanılabilir; bağlantıya sahip olan kişi o koltuğa katılabilir.',
+  remoteBetaNotice:
+    'Beta: Bazı ağlarda bağlantı veya yeniden bağlantı kurulamayabilir. Oynarken uygulamayı açık tutun.',
+  remoteConnected: 'Bağlandı',
+  remoteCreate: 'Davet oluştur',
+  remoteShare: 'Bağlantıyı paylaş',
+  remoteInput: 'Daveti yapıştır',
+  remoteOpen: 'Bağlantıyı aç',
+  remoteRetry: 'Yeniden bağlan',
+  remoteInvite:
+    'Bu daveti bir kişiye gönderip uygulamaya dönün. Katılmak için bağlantıyı açabilir; yanıt bağlantısı göndermesi gerekmez.',
+  remoteWaiting: 'Bağlantı bekleniyor. Tüm oyuncular uygulamayı açık tutmalıdır.',
+  remoteError:
+    'Davet geçersiz, süresi dolmuş veya eski bir sürümden olabilir ya da bağlantı başarısız olmuştur. Herkesin en son test sürümünü kullandığını kontrol edip tekrar deneyin.',
+  remoteCreateSeat: '{seat}. koltuğa davet et',
+  remoteCopied: 'Kopyalandı',
+  remoteCopy: 'Bağlantıyı kopyala',
+  remoteUnavailable: 'Bu cihazda internet üzerinden oynanamaz.',
 };

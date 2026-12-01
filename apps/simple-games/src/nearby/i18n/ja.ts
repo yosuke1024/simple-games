@@ -86,7 +86,7 @@ export const ja: NearbyMessages = {
   room: '集まり',
   chat: 'チャット',
   useChat: 'チャットを使う',
-  chatSettingHint: 'この設定は相手にも適用されます。開始後は変更できません。',
+  chatSettingHint: 'この設定は集まりの全員に適用されます。開始後は変更できません。',
   chatOn: 'チャットあり',
   chatOff: 'チャットなし',
   game: 'ゲーム',
@@ -162,4 +162,24 @@ export const ja: NearbyMessages = {
   bigStraight: 'ビッグストレート',
   choice: 'チョイス',
   yacht: 'ヨット',
+  remoteInternet: 'インターネット対戦（ベータ）',
+  remoteDisclosure:
+    '接続開始・再接続時だけ、Cloudflareのサービスで一時的な接続情報を交換します。対戦・チャットの内容は端末間で直接送ります。公開IPアドレスは相手とCloudflareに伝わります。招待は10分間有効で1回限り使え、リンクを持つ人がその席に参加できます。',
+  remoteBetaNotice:
+    'ベータ機能です。回線によっては接続・再接続できないことがあります。対戦中はアプリを開いたままにしてください。',
+  remoteConnected: '接続しました',
+  remoteCreate: '招待を作成',
+  remoteShare: 'リンクを共有',
+  remoteInput: '招待を貼り付ける',
+  remoteOpen: 'リンクを開く',
+  remoteRetry: '再接続',
+  remoteInvite:
+    'この招待を1人に送り、このアプリに戻ってください。相手はリンクを開くと参加できます。返事のリンクは不要です。',
+  remoteWaiting: '接続を待っています。全員がアプリを開いてください。',
+  remoteError:
+    '招待が無効・期限切れ・旧バージョンのものか、接続できませんでした。全員が最新のテスト版を使っているか確認して、もう一度お試しください。',
+  remoteCreateSeat: '席{seat}に招待',
+  remoteCopied: 'コピーしました',
+  remoteCopy: 'リンクをコピー',
+  remoteUnavailable: 'この端末ではインターネット対戦を利用できません。',
 };

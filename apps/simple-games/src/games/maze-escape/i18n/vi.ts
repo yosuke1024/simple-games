@@ -7,7 +7,8 @@ export const vi: MazeEscapeMessages = {
   mazeEscapeBoard: 'Mê cung',
   mazeEscapeClear: 'Đã tìm được đường!',
   mazeEscapeClearBody: 'Bạn đã tới lá cờ.',
-  mazeEscapeRule1: 'Di chuyển chấm từ góc trên trái đến lá cờ ở góc dưới phải.',
+  mazeEscapeRule1:
+    'Di chuyển chấm từ góc trên trái đến lá cờ ở góc dưới phải. Sương mù tan dần quanh những con đường bạn khám phá.',
   mazeEscapeRule2: 'Chạm lối đi liền kề, vuốt hoặc dùng mũi tên để di chuyển.',
   mazeEscapeRule3:
     'Hoàn tác bất kỳ bước nào hoặc dùng Gợi ý để xem bước tiếp theo; không giới hạn thời gian.',

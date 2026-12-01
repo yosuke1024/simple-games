@@ -29,6 +29,7 @@ public class MainActivity extends BridgeActivity {
         // not here. The packaged plugins load from capacitor.plugins.json on
         // their own.
         registerPlugin(HomeShortcutPlugin.class);
+        registerPlugin(GameOrientationPlugin.class);
         registerPlugin(MetaInstallPlugin.class);
         // Registration is idle: Nearby Play starts radio work only on explicit UI action.
         registerPlugin(com.pixapps.simplegames.nearby.NearbyPlayPlugin.class);

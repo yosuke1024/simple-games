@@ -67,6 +67,7 @@ import {
   takeInviteFromLocation,
 } from './clubGate';
 import { isAvailableGameId } from './gameChannel';
+import { applyGameOrientation } from './gameOrientation';
 import { getLazyRoot, resetLazyRoot } from './lazyRoots';
 import {
   clearNearbyLocalData,
@@ -80,6 +81,7 @@ import { recordGameOpened } from './recentGames';
 import { type GameEntry, type GameId } from './registry';
 import { shortcutLaunchGame, shortcutLaunchUrl } from './shortcutLaunch';
 import { nativeGameTarget } from './nativeGameLink';
+import { remoteGameTarget } from './remoteGameLink';
 import {
   currentRouteGame,
   popRoute,
@@ -190,6 +192,9 @@ export function App() {
   const [gameNonce, setGameNonce] = useState(0);
   // Mount this feature only after a supported game's explicit request. Keep
   // that one instance across navigation so Back does not end a peer session.
+  const [remoteLink, setRemoteLink] = useState<string | null>(null);
+  const remoteLaunchHandled = useRef(false);
+  const remoteOffer = useRef<string | null>(null);
   const [nearbyGame, setNearbyGame] = useState<NearbyGameId | null>(null);
   const [nearbyBrowsing, setNearbyBrowsing] = useState(false);
   const [nearbyActive, setNearbyActive] = useState(false);
@@ -199,6 +204,18 @@ export function App() {
   const [nearbyResetting, setNearbyResetting] = useState(false);
   const nearbyOrigin = useRef<Extract<View, { kind: 'game' | 'collection' }> | null>(null);
   const [nearbyNonce, setNearbyNonce] = useState(0);
+
+  const orientationGame =
+    view.kind === 'game' ? view.gameId : view.kind === 'nearby' ? nearbyGame : null;
+  useEffect(() => {
+    void applyGameOrientation(orientationGame);
+  }, [orientationGame]);
+  useEffect(
+    () => () => {
+      void applyGameOrientation(null);
+    },
+    [],
+  );
 
   /**
    * The Club House layer, once something asked for it (app/clubGate.ts) —
@@ -250,6 +267,8 @@ export function App() {
       return;
     }
     nearbyOrigin.current = { ...current, entry: 'collection' };
+    setRemoteLink(null);
+    remoteOffer.current = null;
     releaseSound();
     setNearbyBrowsing(false);
     setNearbyGame(current.gameId);
@@ -260,6 +279,8 @@ export function App() {
     releaseSound();
     if (!nearbyActiveRef.current) {
       nearbyOrigin.current = { kind: 'collection' };
+      setRemoteLink(null);
+      remoteOffer.current = null;
       setNearbyGame(null);
       setNearbyBrowsing(true);
       // A previously joined match may have ended while this view was hidden.
@@ -272,6 +293,8 @@ export function App() {
     releaseSound();
     show(nearbyOrigin.current ?? { kind: 'collection' });
     if (!nearbyActiveRef.current) {
+      setRemoteLink(null);
+      remoteOffer.current = null;
       setNearbyGame(null);
       setNearbyBrowsing(false);
     }
@@ -284,6 +307,8 @@ export function App() {
     // including when Settings is left during the bounded native stop.
     const stop = nearbyStop.current;
     noteNearbyActive(false);
+    setRemoteLink(null);
+    remoteOffer.current = null;
     setNearbyGame(null);
     setNearbyBrowsing(false);
     setNearbyResetting(true);
@@ -557,9 +582,42 @@ export function App() {
       launchInviteToken.current = null;
     }
   }, [view]);
+  const openRemoteLink = useCallback(
+    (url: string | null) => {
+      const target = remoteGameTarget(url);
+      if (!target || !url || !nearbyDiscoveryAvailable() || nearbyReset.current) return false;
+      // The OS may replay its cold-start URL after mounting the consent screen.
+      // Preserve the name/consent already being entered instead of remounting it.
+      if (
+        target.kind === 'offer' &&
+        viewRef.current.kind === 'nearby' &&
+        remoteOffer.current === url
+      )
+        return true;
+      if (!nearbyActiveRef.current) {
+        if (target.kind !== 'offer' || !nearbyAvailable(target.gameId)) return true;
+        nearbyOrigin.current = { kind: 'collection' };
+        setNearbyBrowsing(false);
+        setNearbyGame(target.gameId);
+        setNearbyNonce((n) => n + 1);
+      }
+      if (target.kind === 'offer') remoteOffer.current = url;
+      setRemoteLink(url);
+      releaseSound();
+      show({ kind: 'nearby' });
+      return true;
+    },
+    [show],
+  );
+  useEffect(() => {
+    if (remoteLaunchHandled.current) return;
+    remoteLaunchHandled.current = true;
+    openRemoteLink(shortcutLaunchUrl());
+  }, [openRemoteLink]);
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const handle = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+      if (openRemoteLink(url)) return;
       // An invite link while the app runs: its Join screen, over whatever was showing.
       // The cold-start replay of the same link finds that screen already up.
       const invite = inviteFromAppLink(url);
@@ -598,7 +656,7 @@ export function App() {
     return () => {
       void handle.then((h) => h.remove()).catch(() => undefined);
     };
-  }, [enterGame, leaveGame, show]);
+  }, [enterGame, leaveGame, openRemoteLink, show]);
 
   /**
    * Back and Forward, browser only. The address is the truth here: whatever
@@ -693,6 +751,8 @@ export function App() {
               <NearbyRoot
                 key={nearbyBrowsing ? 'browser' : nearbyGame}
                 gameId={nearbyGame}
+                remoteLink={remoteLink}
+                onRemoteLinkConsumed={() => setRemoteLink(null)}
                 onGameSelected={setNearbyGame}
                 onOpenGame={openGameFromNearby}
                 visible={nearbyVisible}

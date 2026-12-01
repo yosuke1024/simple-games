@@ -49,11 +49,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # v1.2.3 → versionName 1.2.3, versionCode 10203.
-      # versionCode must increase forever, so it is derived, not hand-kept:
-      # major * 10000 + minor * 100 + patch — which means minor and patch have
-      # to stay below 100. Re-uploading a build to Play needs a new versionCode,
-      # which means a new tag — that is deliberate.
+      # v1.2.3 → versionName 1.2.3, versionCode 10203. Internal test rebuilds
+      # use v1.8.6-internal.10807 and the checked-in internal-release.json.
+      # This keeps the display version while giving both stores a fresh number;
+      # the shared iOS checker rejects missing/mismatched manifests and refuses
+      # a normal release tag while an internal manifest is present.
       # A manual dispatch has no tag and builds an unpublishable 0.0.0 / 1.
       - name: Resolve version from tag
         id: version
@@ -63,39 +63,22 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$REF_TYPE" = "tag" ]; then
-            name="${REF_NAME#v}"
-            # Components must be canonical (no leading zeros): 1.01.0 and 1.1.0
-            # derive the same versionCode, and Play never lets a versionCode be
-            # reused, so the second tag would be permanently unpublishable.
-            # A loose `v*` tag (v1, v2.0-rc1) lands here and is refused, so the
-            # cost of the short pattern is a red run, never a wrong build.
-            if [[ ! "$name" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-              echo "::error::タグは vMAJOR.MINOR.PATCH の形にしてください(先頭ゼロなし。受け取った値: ${REF_NAME})"
-              exit 1
-            fi
-            major="${name%%.*}"
-            rest="${name#*.}"
-            minor="${rest%%.*}"
-            patch="${rest#*.}"
-            # 1.0.100 and 1.1.0 would both be 10100 — same permanent collision.
-            if [ "$minor" -ge 100 ] || [ "$patch" -ge 100 ]; then
-              echo "::error::minor / patch は 100 未満にしてください(${REF_NAME} は versionCode が別の版と衝突します)"
-              exit 1
-            fi
-            code=$(( major * 10000 + minor * 100 + patch ))
-            # Play requires versionCode >= 1, so v0.0.0 is not a release.
-            if [ "$code" -lt 1 ]; then
-              echo "::error::${REF_NAME} は versionCode 0 になり、Play にアップロードできません。"
-              exit 1
-            fi
+            node apps/simple-games/scripts/ios-version.mjs resolve --tag "$REF_NAME" >> "$GITHUB_OUTPUT"
           else
-            name="0.0.0"
-            code=1
+            printf 'name=0.0.0\ncode=1\nchannel=development\n' >> "$GITHUB_OUTPUT"
           fi
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "### Android release" >> "$GITHUB_STEP_SUMMARY"
-          echo "- versionName: \`$name\` / versionCode: \`$code\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record build identity
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
+        run: |
+          {
+            echo "### Android release"
+            echo "- versionName: \`$VERSION_NAME\` / versionCode: \`$VERSION_CODE\`"
+            echo "- channel: \`$CHANNEL\` (artifact build only; no Play upload)"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # A tag means "I intend to publish this". An unsigned artifact cannot be
       # published, so fail here rather than handing over a file that looks
@@ -334,7 +317,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: simple-games-${{ steps.version.outputs.name }}
+          name: simple-games-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}-${{ steps.version.outputs.channel }}
           path: |
             apps/simple-games/android/app/build/outputs/bundle/release/*.aab
             apps/simple-games/android/app/build/outputs/apk/release/*.apk

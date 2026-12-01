@@ -7,6 +7,8 @@ import type { NearbyGameId } from '../nearby/gameTypes';
 export type { NearbyGameId } from '../nearby/gameTypes';
 type Root = ComponentType<{
   gameId: NearbyGameId | null;
+  remoteLink?: string | null;
+  onRemoteLinkConsumed?: () => void;
   onGameSelected?: (gameId: NearbyGameId | null) => void;
   onOpenGame?: (gameId: NearbyGameId) => void;
   visible?: boolean;

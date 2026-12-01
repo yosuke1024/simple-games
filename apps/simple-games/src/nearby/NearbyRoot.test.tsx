@@ -369,7 +369,7 @@ describe('Nearby Play user flows', () => {
     fireEvent.click(screen.getByRole('button', { name: en.create }));
     const roomName = screen.getByRole('textbox', { name: en.roomName });
     expect((roomName as HTMLInputElement).value).toMatch(/^Yacht \d{4}$/);
-    expect(screen.getAllByRole('radio')).toHaveLength(2); // Transport only.
+    expect(screen.getAllByRole('radio')).toHaveLength(3); // BLE, LAN and Internet.
     fireEvent.change(screen.getByRole('textbox', { name: en.name }), {
       target: { value: 'Yosuke' },
     });

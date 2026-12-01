@@ -122,6 +122,24 @@ jobs:
           ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }}
           --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
+  signaling:
+    name: Signaling service
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/remote-signaling
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/remote-signaling/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
   verify:
     # The main-branch ruleset requires this check by name (and "Brand
     # principles"), so it stays `verify` and must be red whenever any other job
@@ -130,16 +148,17 @@ jobs:
     # `if: always()` plus an explicit verdict on every result. `principles`
     # is required on its own too; it is in the list so that `verify` means
     # "everything is green" even if the ruleset changes.
-    needs: [checks, test, principles]
+    needs: [checks, test, principles, signaling]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - name: Every other job must have succeeded
         run: |
-          echo "checks=${{ needs.checks.result }} test=${{ needs.test.result }} principles=${{ needs.principles.result }}"
+          echo "checks=${{ needs.checks.result }} test=${{ needs.test.result }} principles=${{ needs.principles.result }} signaling=${{ needs.signaling.result }}"
           test "${{ needs.checks.result }}" = success
           test "${{ needs.test.result }}" = success
           test "${{ needs.principles.result }}" = success
+          test "${{ needs.signaling.result }}" = success
 
   # Runs without installing anything: it only greps the source. Kept separate so a
   # broken promise is reported as a broken promise, not as "the build failed".

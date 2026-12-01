@@ -1,7 +1,8 @@
+import { createRemotePlugin, RemotePanel, type RemoteConnection } from './remoteGate';
 import { GAME_TITLES, GAME_NAME_KEYS } from './games';
 import type { NearbyGameId } from './gameTypes';
 import type { NearbyGroupGame } from './groupGames';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { isWithheldHere } from '../app/iosWithheldGames';
@@ -20,6 +21,7 @@ import type { NearbyRootProps } from './NearbyRoot';
 import type { Transport } from './native';
 import { ReportDialog } from './ReportDialog';
 import { listingKey, type ReportTarget } from './report';
+import { GroupChatPanel } from './GroupChatPanel';
 
 export interface GroupSelection {
   gameId?: NearbyGameId;
@@ -35,6 +37,8 @@ export default function GroupRoot({
   onRegisterStop,
   initial,
   loadedGame,
+  remoteLink,
+  onRemoteLinkConsumed,
 }: NearbyRootProps & { initial?: GroupSelection; loadedGame?: NearbyGroupGame }) {
   const n = useNearbyText();
   const game = loadedGame?.game ?? ludoGroupGame;
@@ -42,11 +46,12 @@ export default function GroupRoot({
   const { locale, t } = useSettings();
   const title = t(GAME_NAME_KEYS[game.id]);
   const [setup, setSetup] = useState<GroupSetup>(() => ({
-    host: !initial,
+    host: !initial && !remoteLink,
     name: initial?.name ?? '',
     roomName:
       initial?.roomName ?? `${title} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
-    transport: initial?.transport ?? 'ble',
+    transport: initial?.transport ?? (remoteLink ? 'remote' : 'ble'),
+    chatEnabled: false,
   }));
   const [controller, setController] = useState<GroupController | null>(null);
   const current = useRef<GroupController | null>(null);
@@ -69,6 +74,8 @@ export default function GroupRoot({
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [hiddenListings, setHiddenListings] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
+  const [remoteUnavailable, setRemoteUnavailable] = useState(false);
+  const [remote, setRemote] = useState<RemoteConnection | null>(null);
   const [history, setHistory] = useState<SavedGroup[] | null>(null);
   const [error, setError] = useState(false);
   const active = !!controller && controller.status !== 'ended';
@@ -109,19 +116,26 @@ export default function GroupRoot({
       setHistory(null);
       setHiddenListings(new Set());
       setError(false);
+      setRemoteUnavailable(false);
+      const remotePlugin = setup.transport === 'remote' ? await createRemotePlugin() : undefined;
+      if (!live.current || attempt !== startAttempt.current) return;
+      setRemote(remotePlugin ?? null);
       const next = new GroupController(
         { ...setup, name: setup.name.trim(), roomName: setup.roomName.trim() },
         () => {
           if (live.current) render((v) => v + 1);
         },
-        undefined,
+        remotePlugin,
         game,
       );
       current.current = next;
       setController(next);
       await next.start(label);
     } catch {
-      if (live.current) setError(true);
+      if (live.current) {
+        if (setup.transport === 'remote') setRemoteUnavailable(true);
+        else setError(true);
+      }
     } finally {
       starting.current = false;
       if (live.current) setBusy(false);
@@ -321,6 +335,12 @@ export default function GroupRoot({
                     </p>
                   </div>
                 ))}
+                {!!entry.messages?.length && (
+                  <GroupChatPanel
+                    messages={entry.messages}
+                    onReport={(content) => setReport({ title, content })}
+                  />
+                )}
                 <button
                   className="btn btn-ghost"
                   disabled={busy}
@@ -400,23 +420,48 @@ export default function GroupRoot({
                   />
                 </label>
                 <p className="nearby-note">{n('roomNameHint')}</p>
+                <label className="nearby-check">
+                  <input
+                    type="checkbox"
+                    checked={setup.chatEnabled === true}
+                    aria-describedby="group-chat-setting-hint"
+                    onChange={(event) =>
+                      setSetup((s) => ({ ...s, chatEnabled: event.target.checked }))
+                    }
+                  />
+                  {n('useChat')}
+                </label>
+                <p id="group-chat-setting-hint" className="nearby-note">
+                  {n('chatSettingHint')}
+                </p>
               </>
             )}
             <fieldset className="nearby-choices">
               <legend>{n('chooseConnection')}</legend>
-              {(['ble', 'lan'] as const).map((transport) => (
+              {(['ble', 'lan', 'remote'] as const).map((transport) => (
                 <label key={transport}>
                   <input
                     type="radio"
                     name="group-transport"
                     checked={setup.transport === transport}
-                    onChange={() => setSetup((s) => ({ ...s, transport }))}
+                    onChange={() => {
+                      setSetup((s) => ({ ...s, transport }));
+                      if (transport === 'remote') setAccepted(false);
+                    }}
                   />
-                  {n(transport === 'ble' ? 'bluetooth' : 'wifi')}
+                  {transport === 'remote'
+                    ? n('remoteInternet')
+                    : n(transport === 'ble' ? 'bluetooth' : 'wifi')}
                 </label>
               ))}
             </fieldset>
-            <p className="nearby-note">{n('groupNoChat', { game: title })}</p>
+            {remoteUnavailable && <p role="alert">{n('remoteUnavailable')}</p>}
+            {setup.transport === 'remote' && (
+              <>
+                <p className="nearby-note">{n('remoteBetaNotice')}</p>
+                <p className="nearby-note">{n('remoteDisclosure')}</p>
+              </>
+            )}
             <p className="nearby-note">{n('conduct')}</p>
             <label className="nearby-check">
               <input
@@ -450,9 +495,29 @@ export default function GroupRoot({
           </form>
         ) : (
           <>
+            {remote && controller.status !== 'ended' && (
+              <Suspense fallback={null}>
+                <RemotePanel
+                  plugin={remote}
+                  host={setup.host}
+                  incomingLink={remoteLink}
+                  onLinkConsumed={onRemoteLinkConsumed}
+                  onJoin={(id) => controller.join(id)}
+                  reconnecting={controller.status === 'reconnecting'}
+                  onReconnect={() => controller.retryRemote()}
+                  seats={
+                    snapshot?.seats.flatMap((seat, i) =>
+                      i > 0 && !seat.connected && host?.joinOpen && !host.isHeld(i) ? [i] : [],
+                    ) ?? []
+                  }
+                />
+              </Suspense>
+            )}
             {controller.status === 'searching' && (
               <>
-                <p role="status">{n('searching')}</p>
+                <p role="status">
+                  {n(setup.transport === 'remote' ? 'remoteWaiting' : 'searching')}
+                </p>
                 {controller.peers
                   .filter((peer) => !hiddenListings.has(listingKey(peer)))
                   .map((peer) => (
@@ -527,6 +592,7 @@ export default function GroupRoot({
               ))}
             {snapshot && (
               <>
+                <p className="nearby-note">{n(snapshot.chatEnabled ? 'chatOn' : 'chatOff')}</p>
                 <details
                   className="group-seat-controls"
                   key={state ? `round-${snapshot.round}` : 'lobby'}
@@ -643,6 +709,19 @@ export default function GroupRoot({
                       ? n('groupFinished')
                       : n('groupWinner', { name: resultNames[result.winner]! })}
                   </p>
+                )}
+                {snapshot.chatEnabled && (
+                  <GroupChatPanel
+                    messages={controller.messages}
+                    ownSeat={snapshot.you}
+                    canSend={controller.canChat && visible && !busy && !question && !report}
+                    pending={controller.pendingChatText}
+                    pendingStatus={controller.status === 'room' ? 'sending' : 'failed'}
+                    onSend={(text) => controller.sendChat(text)}
+                    onReport={(content) =>
+                      setReport({ title, content: `${snapshot.title}\n${content}` })
+                    }
+                  />
                 )}
               </>
             )}

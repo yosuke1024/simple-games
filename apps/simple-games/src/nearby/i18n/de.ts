@@ -95,7 +95,7 @@ export const de: NearbyMessages = {
   chat: 'Chat',
   useChat: 'Chat verwenden',
   chatSettingHint:
-    'Diese Einstellung gilt für beide Spieler und kann nach dem Start nicht geändert werden.',
+    'Diese Einstellung gilt für alle in dieser Runde und kann nach dem Start nicht geändert werden.',
   chatOn: 'Chat aktiviert',
   chatOff: 'Chat deaktiviert',
   game: 'Spiel',
@@ -175,4 +175,24 @@ export const de: NearbyMessages = {
   bigStraight: 'Große Straße',
   choice: 'Freie Wahl',
   yacht: 'Yacht',
+  remoteInternet: 'Internetspiel (Beta)',
+  remoteDisclosure:
+    'Cloudflare tauscht nur beim Verbindungsaufbau oder Wiederverbinden vorübergehende Verbindungsdaten aus. Spiel- und Chatdaten werden direkt zwischen den Geräten übertragen. Deine öffentliche IP-Adresse wird den Mitspielern und Cloudflare mitgeteilt. Einladungen gelten 10 Minuten und sind einmal nutzbar; wer den Link hat, kann den Platz einnehmen.',
+  remoteBetaNotice:
+    'Beta: In manchen Netzwerken ist keine Verbindung oder Wiederverbindung möglich. Lass die App beim Spielen geöffnet.',
+  remoteConnected: 'Verbunden',
+  remoteCreate: 'Einladung erstellen',
+  remoteShare: 'Link teilen',
+  remoteInput: 'Einladung einfügen',
+  remoteOpen: 'Link öffnen',
+  remoteRetry: 'Erneut verbinden',
+  remoteInvite:
+    'Sende diese Einladung an eine Person und kehre zur App zurück. Sie kann den Link zum Beitreten öffnen. Ein Antwortlink ist nicht nötig.',
+  remoteWaiting: 'Verbindung wird hergestellt. Alle müssen die App geöffnet lassen.',
+  remoteError:
+    'Die Einladung ist ungültig, abgelaufen oder aus einer älteren Version, oder die Verbindung ist fehlgeschlagen. Prüft, ob alle die neueste Testversion nutzen, und versucht es erneut.',
+  remoteCreateSeat: 'Platz {seat} einladen',
+  remoteCopied: 'Kopiert',
+  remoteCopy: 'Link kopieren',
+  remoteUnavailable: 'Internetspiele sind auf diesem Gerät nicht verfügbar.',
 };

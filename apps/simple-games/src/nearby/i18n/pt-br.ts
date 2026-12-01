@@ -92,7 +92,8 @@ export const ptBR: NearbyMessages = {
   room: 'Encontro',
   chat: 'Conversa',
   useChat: 'Usar chat',
-  chatSettingHint: 'Esta opção vale para os dois jogadores e não pode ser alterada após o início.',
+  chatSettingHint:
+    'Esta opção vale para todas as pessoas da sala e não pode ser alterada após o início.',
   chatOn: 'Chat ativado',
   chatOff: 'Chat desativado',
   game: 'Jogo',
@@ -172,4 +173,24 @@ export const ptBR: NearbyMessages = {
   bigStraight: 'Sequência maior',
   choice: 'Escolha',
   yacht: 'Yacht',
+  remoteInternet: 'Jogo pela internet (beta)',
+  remoteDisclosure:
+    'A Cloudflare troca informações temporárias de conexão apenas ao conectar ou reconectar. Os dados do jogo e do chat são enviados diretamente entre os dispositivos. Seu endereço IP público é compartilhado com os outros jogadores e a Cloudflare. Os convites valem por 10 minutos e só podem ser usados uma vez; qualquer pessoa com o link pode ocupar a vaga.',
+  remoteBetaNotice:
+    'Beta: algumas redes podem não permitir a conexão ou reconexão. Mantenha o aplicativo aberto enquanto joga.',
+  remoteConnected: 'Conectado',
+  remoteCreate: 'Criar convite',
+  remoteShare: 'Compartilhar link',
+  remoteInput: 'Colar um convite',
+  remoteOpen: 'Abrir link',
+  remoteRetry: 'Reconectar',
+  remoteInvite:
+    'Envie este convite para uma pessoa e volte ao aplicativo. Ela pode abrir o link para entrar, sem enviar um link de resposta.',
+  remoteWaiting: 'Aguardando conexão. Todos devem manter o aplicativo aberto.',
+  remoteError:
+    'O convite é inválido, expirou ou é de uma versão antiga, ou a conexão falhou. Verifiquem se todos usam a versão de teste mais recente e tentem novamente.',
+  remoteCreateSeat: 'Convidar para o lugar {seat}',
+  remoteCopied: 'Copiado',
+  remoteCopy: 'Copiar link',
+  remoteUnavailable: 'O jogo pela Internet não está disponível neste dispositivo.',
 };

@@ -32,6 +32,8 @@ export interface GroupSnapshot {
   you: number;
   seats: GroupSeat[];
   state: unknown | null;
+  /** Missing in older hosts means chat is disabled. Fixed for the gathering. */
+  chatEnabled?: boolean;
   /** The seats as this round finished; absent until it does (and from hosts before 1.6.2). */
   final?: GroupSeat[];
 }
@@ -40,6 +42,7 @@ interface Options {
   title: string;
   room: string;
   game: GroupGame;
+  chatEnabled?: boolean;
   send(peer: string, message: unknown): void;
   changed(): void;
 }
@@ -123,6 +126,7 @@ export class GroupSession {
       round: this.round,
       you: peer === 'host' ? 0 : (this.members.get(peer) ?? -1),
       seats: this.seats.map((s) => ({ ...s })),
+      chatEnabled: this.options.chatEnabled === true,
       state: JSON.parse(
         JSON.stringify(
           this.state === null
@@ -390,6 +394,7 @@ export function validGroupSnapshot(value: unknown, game: GroupGame): value is Gr
     !integer(value.revision, 0, 1000000) ||
     !integer(value.round, 0, 10000) ||
     !integer(value.you, 0, game.capacity - 1) ||
+    (value.chatEnabled !== undefined && typeof value.chatEnabled !== 'boolean') ||
     !Array.isArray(value.seats) ||
     value.seats.length !== game.capacity ||
     (value.state !== null && !game.valid(value.state, value.you as number)) ||

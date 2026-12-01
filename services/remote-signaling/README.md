@@ -1,0 +1,117 @@
+# Simple Games remote signaling beta
+
+Dedicated Cloudflare Worker + SQLite Durable Objects for connection setup/recovery.
+The intended beta origin is `https://simple-games-remote-beta.snapmeal.workers.dev`.
+It has no routes, resources, migrations or secrets shared with `simple-games-club`,
+the PixApps site or any Snapmeal Worker. The `.snapmeal.workers.dev` suffix is the
+existing Cloudflare account's namespace, not a dependency on that app.
+
+The [API contract](API.md) is agreed with the native client. This service exchanges
+at most one encrypted offer and answer per pair attempt. It never accepts gameplay,
+chat, history or ongoing-relay message types. It cannot decrypt or inspect the
+encrypted bundle; its one-message/role limit, role ordering and short deadline are
+the enforcement boundary. There are no runtime dependencies.
+
+## Development and checks
+
+This package deliberately sits outside the app pnpm workspace. Use its own npm lock.
+
+```sh
+cd services/remote-signaling
+npm ci
+npm run typecheck
+npm test
+WRANGLER_SEND_METRICS=false WRANGLER_LOG_PATH=/tmp/sg-remote-build.log npm run build
+```
+
+Tests use real localhost HTTP and WebSocket clients against Miniflare/workerd,
+including full process restart with persisted lifecycle metadata, hibernation,
+authentication/role isolation, cancellation, malformed/duplicate/oversized frames,
+creation/attempt caps and an actual 60-second alarm. Expect roughly 70 seconds.
+The Node test client's TCP close wait is bounded to 1 second. A received server Close
+frame is still required for each expected code; missing Close frames fail with 1006.
+This does not certify native WebView close timing or cross-network connectivity.
+
+For the local UI, create an ignored `.dev.vars` with a fresh development-only
+`SIGNING_SECRET` (at least 32 random bytes). Do not copy the deployed secret.
+`npm run dev -- --port 8792` serves `/invite` and `/health`. The static invitation
+page never opens the API, has no remote resources, and moves the URL fragment only
+when the user explicitly opens the app or copies the link.
+
+## Deployment and isolation
+
+Deployment must be coordinated with the release owner. The checked-in account ID
+was verified read-only against the existing account, and the dedicated Worker name
+must remain `simple-games-remote-beta`. Do not point this config at the Club Worker,
+edit its migrations, add a zone route, or copy its secrets. No DNS/site change is
+needed for this workers.dev beta. The namespace ID for edge rate limits is dedicated.
+
+1. Run the checks above. `npm run build` is dry-run only.
+2. Read `wrangler whoami` and check the account ID against `wrangler.toml`.
+3. Deploy this package with `WRANGLER_SEND_METRICS=false npm run deploy:beta`.
+   Without `SIGNING_SECRET`, mutation/connection API requests fail closed with 503.
+4. Provision a new random signing secret directly through stdin; never print it,
+   put it in a command argument, commit it, or reuse an app/invitation/Club secret:
+
+   ```sh
+   node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' |
+     WRANGLER_SEND_METRICS=false npm exec -- wrangler secret put SIGNING_SECRET
+   ```
+
+5. Verify `/health` and `/invite`, then run authenticated host/guest signaling smoke
+   checks at the fixed HTTPS/WSS origin. Check rejected guest deletion, duplicate
+   role, invalid frame, normal completion and same-room recovery. No tokens or SDP
+   should be printed by these checks. Keep beta app URLs pinned to this one origin.
+   Run `node scripts/smoke.mjs https://simple-games-remote-beta.snapmeal.workers.dev`.
+   It admits one room, exercises three attempts, then revokes it; its test bundles
+   are opaque random bytes, so it checks transport/authentication and not actual ICE.
+6. Record Worker version, test outcome, and the rollout time in the release plan.
+   API health is not proof of an iOS/Android DataChannel working on different networks.
+
+Every deployment is a separate Worker version. Rolling back this dedicated Worker
+does not roll back games or the Club/site. Credential secret rotation invalidates
+pending setup/recovery credentials immediately; direct games already established
+continue. Do not rotate casually during a beta test session.
+
+## Shutdown, expiry and resource bounds
+
+The operational kill switch is `SERVICE_ENABLED = "0"` followed by a deployment of
+this package. This denies new requests. Existing setup sockets still expire within
+their current deadline; direct matches are independent. There is no live game relay
+to turn off. To stop an individual room, the host sends the authenticated DELETE.
+Never remove another service's Worker or namespace to disable this beta.
+
+The API lists fixed limits. Admission is globally serialized and capped at 200 new
+rooms/hour and 1,000/day, plus 12/source-IP/hour. Two live roles and at most 18 accepted
+sockets / 6 paired attempts bound each room. A nonresponsive client's closing TCP
+connection may outlast the logical attempt; it cannot exchange another bundle or
+obtain another role, and the total accepted-socket cap remains in force. The separate
+edge limit is approximate per Cloudflare location, not an account-wide cost guarantee.
+Rejected requests and service attacks can still incur provider request charges.
+
+Room lifecycle metadata is at most one record per admitted room and is deleted
+after two hours; revocation keeps only a tombstone until that original expiry.
+Admission stores bounded counts and rotating HMAC IP pseudonyms, expiring daily.
+An initial invite never becomes a recovery credential unless both roles report their
+authenticated direct connection opened. Reconnection carries no board or chat state.
+No active timers prevent hibernation: waiting uses DO socket attachments and alarms.
+
+## Privacy and operations
+
+Application logging is absent, Workers observability is disabled, and no analytics,
+tail consumer, storage export, or request-body capture is configured. Do not enable
+request/header/body logging or tail debugging against real invitations. Credentials
+use HTTP Authorization / WebSocket subprotocol headers, never URL query parameters.
+The E2E invitation secret and host private key stay client-side. Encrypted bundles
+are forwarded only while both peers are present and are never durably stored.
+
+Cloudflare necessarily handles request IPs and connection metadata as infrastructure;
+this config is not a promise that the provider retains none. Provider policies and
+account-level settings remain separate from application storage/logging controls.
+Use provider aggregate counts for operational review; never add gameplay telemetry.
+
+Implementation references:
+[hibernating sockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/),
+[DO state and alarms](https://developers.cloudflare.com/durable-objects/api/state/),
+[rate limit accuracy](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/),
+[WebSocket close semantics](https://developers.cloudflare.com/workers/runtime-apis/websockets/).

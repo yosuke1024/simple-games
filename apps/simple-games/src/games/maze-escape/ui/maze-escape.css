@@ -36,6 +36,8 @@
   --me-tray-alpha: 0.18;
   --me-gloss: var(--surface);
   --me-gloss-alpha: 0.6;
+  --me-fog: #bcb8b0;
+  --me-fog-cloud: #c9c5bd;
 }
 
 :root[data-theme='dark'] {
@@ -53,6 +55,8 @@
   --me-tray-alpha: 0.35;
   --me-gloss: var(--ink);
   --me-gloss-alpha: 0.6;
+  --me-fog: #454640;
+  --me-fog-cloud: #4b4d46;
 }
 
 .me-screen .game-content {
@@ -169,6 +173,27 @@
 }
 .me-floor {
   fill: var(--me-floor);
+}
+.me-fog {
+  pointer-events: none;
+  transition: opacity 260ms ease-out;
+}
+.me-fog rect {
+  fill: var(--me-fog);
+}
+.me-fog-cloud-center {
+  stop-color: var(--me-fog-cloud);
+}
+.me-fog-cloud-edge {
+  stop-color: var(--me-fog);
+}
+@media (prefers-reduced-motion: reduce) {
+  .me-fog {
+    transition: none;
+  }
+}
+:root[data-reduced-motion='true'] .me-fog {
+  transition: none;
 }
 /* A wall is three strokes of the same path: the shadow it casts on the floor,
    its darker side face (offset down and right, so the lit top face looks
@@ -382,5 +407,91 @@
   }
   .me-position {
     min-height: 40px;
+  }
+}
+
+/* A sideways phone gives the maze the left side and keeps movement beside it.
+   Height includes the actual native banner reservation, not a portrait estimate. */
+@media (min-width: 560px) and (orientation: landscape) {
+  .me-screen {
+    --me-web-reserve: 0px;
+    --me-landscape-board: max(
+      140px,
+      min(
+        390px,
+        calc(
+          100vh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom) -
+            var(--sg-app-banner-reserve, 0px) - var(--me-web-reserve)
+        )
+      )
+    );
+  }
+  :root[data-sg-web-ads] .me-screen {
+    --me-web-reserve: 116px;
+  }
+  .me-screen .game-topbar {
+    padding-block: 4px;
+  }
+  .me-body {
+    display: grid;
+    grid-template-columns: var(--me-landscape-board) minmax(180px, 230px);
+    grid-template-rows: auto auto 1fr;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 24px;
+    max-width: 760px;
+    padding: 4px 14px;
+  }
+  .me-board {
+    grid-column: 1;
+    grid-row: 1 / 4;
+  }
+  .me-metrics {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .me-position {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    min-height: 0;
+  }
+  .me-directions {
+    grid-column: 2;
+    grid-row: 3;
+    grid-template-columns: repeat(3, 48px);
+    grid-template-rows: repeat(2, 44px);
+    margin: 0 auto;
+  }
+  .me-up {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .me-left {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .me-down {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .me-right {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  @supports (height: 100svh) {
+    .me-screen {
+      --me-landscape-board: max(
+        140px,
+        min(
+          390px,
+          calc(
+            100svh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom) -
+              var(--sg-app-banner-reserve, 0px) - var(--me-web-reserve)
+          )
+        )
+      );
+    }
   }
 }

@@ -93,7 +93,7 @@ export const es: NearbyMessages = {
   chat: 'Chat',
   useChat: 'Usar chat',
   chatSettingHint:
-    'Esta opción se aplica a ambos jugadores y no se puede cambiar después de empezar.',
+    'Esta opción se aplica a todas las personas de la sala y no se puede cambiar después de empezar.',
   chatOn: 'Chat activado',
   chatOff: 'Chat desactivado',
   game: 'Juego',
@@ -173,4 +173,24 @@ export const es: NearbyMessages = {
   bigStraight: 'Escalera mayor',
   choice: 'Elección',
   yacht: 'Yacht',
+  remoteInternet: 'Juego por internet (beta)',
+  remoteDisclosure:
+    'Cloudflare intercambia información temporal de conexión solo al conectar o reconectar. Los datos del juego y del chat se envían directamente entre dispositivos. Tu dirección IP pública se comparte con los demás jugadores y Cloudflare. Las invitaciones duran 10 minutos y solo se pueden usar una vez; cualquiera que tenga el enlace puede ocupar el asiento.',
+  remoteBetaNotice:
+    'Beta: algunas redes no permiten conectar o reconectar. Mantén la aplicación abierta mientras juegas.',
+  remoteConnected: 'Conectado',
+  remoteCreate: 'Crear invitación',
+  remoteShare: 'Compartir enlace',
+  remoteInput: 'Pegar una invitación',
+  remoteOpen: 'Abrir enlace',
+  remoteRetry: 'Reconectar',
+  remoteInvite:
+    'Envía esta invitación a una persona y vuelve a la aplicación. Puede abrir el enlace para unirse, sin enviar un enlace de respuesta.',
+  remoteWaiting: 'Esperando conexión. Todos deben mantener la aplicación abierta.',
+  remoteError:
+    'La invitación no es válida, caducó o es de una versión anterior, o falló la conexión. Comprueben que todos usan la última versión de prueba e inténtenlo de nuevo.',
+  remoteCreateSeat: 'Invitar al asiento {seat}',
+  remoteCopied: 'Copiado',
+  remoteCopy: 'Copiar enlace',
+  remoteUnavailable: 'El juego por Internet no está disponible en este dispositivo.',
 };
