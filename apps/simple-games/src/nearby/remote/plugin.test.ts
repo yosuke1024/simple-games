@@ -829,6 +829,7 @@ function clubLedger(game: 'yacht' | 'ludo', count: number) {
   const contexts: OnlineLaunchContext[] = Array.from({ length: count }, (_, member) => ({
     id: `launch${member}`,
     clubId: 'club',
+    onlineDisclosureAccepted: true,
     clubName: 'Club',
     memberId: `member${member}`,
     displayName: `Player${member}`,
@@ -991,9 +992,10 @@ describe('club member ledger with actual encrypted controllers', () => {
     await vi.waitFor(() =>
       expect(rooms.every((r) => r.onlineRound?.status?.roster.length === 4)).toBe(true),
     );
-    await Promise.all(rooms.map((r) => r.ready()));
-    await vi.waitFor(() => expect(host.canStartRound).toBe(true));
-    await host.startRound();
+    await Promise.all(rooms.slice(1).map((r) => r.ready()));
+    await vi.waitFor(() => expect(host.canReadyAndStart).toBe(true));
+    expect(host.snapshot!.seats[0]!.ready).toBe(false);
+    await host.readyAndStart();
     await vi.waitFor(() => expect(rooms.every((r) => r.snapshot?.round === 1)).toBe(true));
     expect(ledger.balance).toEqual([2, 2, 2, 2]);
     await vi.waitFor(() => expect(host.canAct).toBe(true));
@@ -1010,9 +1012,10 @@ describe('club member ledger with actual encrypted controllers', () => {
     await vi.waitFor(() =>
       expect(rooms.every((r) => r.onlineRound?.status?.round === 2)).toBe(true),
     );
-    await Promise.all(rooms.map((r) => r.ready()));
-    await vi.waitFor(() => expect(host.canStartRound).toBe(true));
-    await host.startRound();
+    await Promise.all(rooms.slice(1).map((r) => r.ready()));
+    await vi.waitFor(() => expect(host.canReadyAndStart).toBe(true));
+    expect(host.snapshot!.seats[0]!.ready).toBe(false);
+    await host.readyAndStart();
     await vi.waitFor(() => expect(rooms.every((r) => r.snapshot?.round === 2)).toBe(true));
     expect(ledger.balance).toEqual([1, 1, 1, 1]);
     expect(ledger.results).toHaveLength(4);

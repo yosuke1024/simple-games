@@ -17,7 +17,7 @@ export const tr: NearbyMessages = {
   groupSwitch: '{seat}. yerin kontrolü',
   groupWaiting:
     'Oyuncuların hazır olması veya yeniden bağlanması bekleniyor. Ev sahibi bir yeri CPU’ya devredebilir.',
-  groupStart: 'Oyunu başlat',
+  groupStart: 'Bu oyuncularla başla',
   groupJoinSeat: '{seat}. yer için onayla',
   groupHostLeft: 'Ev sahibinin bağlantısı kesildi veya buluşmayı sonlandırdı.',
   groupBackToSetup: 'Kuruluma dön',

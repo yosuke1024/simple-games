@@ -1,5 +1,12 @@
 # コレクションホーム
 
+2026-12-02のオーナー承認: Club House欄はゲームカテゴリと同じ開閉操作で折りたためる。
+`sg.categoryDisclosure`の予約ID `club-house`（gameIdsは空）に開閉状態を保存し、
+参加クラブがあるときは「すべて開く・閉じる」にも含める。各クラブ名からそのクラブへ
+直接進み、オンライン対応アプリでは各行の対戦操作から同じクラブの対戦タブへ進む。
+複数参加時にも中間のクラブ選択画面を挟まない。Club Houseトップと新しいクラブへの
+参加導線を保ち、未参加時の表示や通信を増やさない。documentスクロール契約は維持する。
+
 docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約は [../ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 収録数が増えても使えることを設計条件にする(`ui/screens/CollectionHomeScreen.tsx`)。

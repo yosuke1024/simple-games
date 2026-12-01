@@ -18,6 +18,14 @@ import {
 import { onlineErrorKey, type OnlineModel } from './useOnline';
 
 export type OnlineTab = 'records' | 'play' | 'ranking';
+/** An in-memory view snapshot. Back/tab changes never silently rotate the candidates. */
+export interface OnlineRoomRead {
+  filter: NearbyGameId | '';
+  listings: OnlineListing[] | null;
+  searched: boolean;
+  error?: ReturnType<typeof onlineErrorKey> | null;
+}
+
 export function OnlineTabs({
   selected,
   onSelect,
@@ -232,11 +240,13 @@ export function OnlineClubScreen({
   onPublic,
   onSwitch,
   onLaunch,
+  read,
 }: {
   connection: ClubConnection;
   model: OnlineModel;
   tab: 'play' | 'ranking';
   game?: NearbyGameId;
+  read?: OnlineRoomRead;
   onTab: (tab: OnlineTab) => void;
   onBack: () => void;
   onPublic: () => void;
@@ -246,8 +256,11 @@ export function OnlineClubScreen({
   const { t } = useSettings();
   const [session, setSession] = useState<OnlineSession | null>(null);
   const [board, setBoard] = useState<Leaderboard | null>(null);
-  const [listings, setListings] = useState<OnlineListing[] | null>(null);
-  const [filter, setFilter] = useState<NearbyGameId | ''>(game ?? '');
+  const saved = useRef<OnlineRoomRead>(
+    read ?? { filter: game ?? '', listings: null, searched: false },
+  );
+  const [listings, setListings] = useState<OnlineListing[] | null>(saved.current.listings);
+  const [filter, setFilter] = useState<NearbyGameId | ''>(saved.current.filter);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState<ReturnType<typeof onlineErrorKey> | null>(null);
@@ -274,32 +287,65 @@ export function OnlineClubScreen({
   useEffect(() => {
     let active = true;
     const pending = request.current;
-    pending.id++;
+    const requestId = ++pending.id;
     pending.busy = model.consent;
     setSession(null);
     setBoard(null);
-    setListings(null);
     setError(null);
     if (!model.consent) {
       setBusy(false);
       return;
     }
     setBusy(true);
+    const current = () => active && pending.id === requestId;
     void model.client
       .session(connection)
       .then(async (value) => {
-        if (!active) return;
+        if (!current()) return;
         setSession(value);
         if (tab === 'ranking') {
           const result = await model.client.rankings(connection);
-          if (active) setBoard(result);
+          if (current()) setBoard(result);
+        } else if (
+          !saved.current.searched &&
+          !model.rewardBusy &&
+          document.visibilityState === 'visible'
+        ) {
+          // Entering Play or explicitly changing the filter is the search gesture.
+          // Keep the bounded result on return; only Refresh replaces it.
+          saved.current.filter = filter;
+          saved.current.error = null;
+          try {
+            const credentials = await model.client.credentials(connection);
+            if (!current() || document.visibilityState !== 'visible') return;
+            const results = await searchOnlineListings(credentials, filter || null);
+            if (!current()) return;
+            const games = availableGames().filter(
+              (g) =>
+                isNearbyGameId(g.id) &&
+                (!value.membership.allowedGameIds ||
+                  value.membership.allowedGameIds.includes(g.id)),
+            );
+            const next = results.filter((row) => games.some((g) => g.id === row.game)).slice(0, 3);
+            saved.current.searched = true;
+            saved.current.listings = next;
+            setListings(next);
+          } catch (error) {
+            if (!current()) return;
+            const key = onlineErrorKey(error);
+            saved.current.searched = true;
+            saved.current.error = key;
+            setError(key);
+          }
+        } else {
+          setError(saved.current.error ?? null);
         }
       })
       .catch((error: unknown) => {
-        if (active) setError(onlineErrorKey(error));
+        if (current()) setError(onlineErrorKey(error));
       })
       .finally(() => {
-        if (active) {
+        if (current()) {
           pending.busy = false;
           setBusy(false);
         }
@@ -307,28 +353,12 @@ export function OnlineClubScreen({
     return () => {
       active = false;
     };
-  }, [connection, model.client, model.consent, tab, reload]);
-  const find = async () => {
-    const pending = request.current;
-    if (pending.busy || !session || !model.consent || model.rewardBusy) return;
-    pending.busy = true;
-    const id = ++pending.id;
-    setBusy(true);
-    setError(null);
-    setListings(null);
-    try {
-      const credentials = await model.client.credentials(connection);
-      const results = await searchOnlineListings(credentials, filter || null);
-      if (alive.current && pending.id === id)
-        setListings(results.filter((row) => choices.some((g) => g.id === row.game)).slice(0, 3));
-    } catch (error) {
-      if (alive.current && pending.id === id) setError(onlineErrorKey(error));
-    } finally {
-      if (alive.current && pending.id === id) {
-        pending.busy = false;
-        setBusy(false);
-      }
-    }
+  }, [connection, model.client, model.consent, model.rewardBusy, tab, reload, filter]);
+  const refreshRooms = () => {
+    if (request.current.busy || model.rewardBusy || document.visibilityState !== 'visible') return;
+    saved.current.searched = false;
+    saved.current.error = null;
+    setReload((value) => value + 1);
   };
   const launch = async (id: NearbyGameId, listing?: OnlineListing) => {
     const pending = request.current;
@@ -337,6 +367,7 @@ export function OnlineClubScreen({
       !session ||
       !model.consent ||
       model.rewardBusy ||
+      document.visibilityState !== 'visible' ||
       !choices.some((g) => g.id === id)
     )
       return;
@@ -346,7 +377,8 @@ export function OnlineClubScreen({
     setError(null);
     try {
       const launch = await model.client.launch(connection, id, listing);
-      if (alive.current && pending.id === requestId) onLaunch(launch);
+      if (alive.current && pending.id === requestId && document.visibilityState === 'visible')
+        onLaunch(launch);
     } catch (error) {
       if (alive.current && pending.id === requestId) setError(onlineErrorKey(error));
     } finally {
@@ -359,13 +391,18 @@ export function OnlineClubScreen({
   return (
     <ScreenFrame title={connection.clubName} onBack={onBack} t={t}>
       <OnlineTabs selected={tab} onSelect={onTab} />
-      <p className="club-quiet">{t('clubOnlineBeta')}</p>
+      <div className="club-online-context">
+        <span className="club-quiet">{t('clubOnlineBeta')}</span>
+        <button className="club-text-btn" type="button" onClick={onSwitch}>
+          {t('clubOnlineSwitch')}
+        </button>
+      </div>
       {tab === 'play' ? (
         <OnlineBalance
           model={model}
           onRefresh={() => {
             void model.refresh();
-            if (error) setReload((value) => value + 1);
+            if (error) refreshRooms();
           }}
         />
       ) : null}
@@ -373,6 +410,10 @@ export function OnlineClubScreen({
         model.account ? (
           <div className="club-consent">
             <p className="club-disclosure">{t('clubOnlineDisclosure')}</p>
+            <p className="club-disclosure">{t('clubOnlineConnectionDisclosure')}</p>
+            <p className="club-disclosure">{t('clubOnlinePublication')}</p>
+            <p className="club-disclosure">{t('clubOnlineConnectionBeta')}</p>
+            <p className="club-disclosure">{t('clubOnlineConduct')}</p>
             <button
               className="btn btn-primary"
               disabled={model.busy}
@@ -399,7 +440,12 @@ export function OnlineClubScreen({
                   value={filter}
                   disabled={busy || model.rewardBusy}
                   onChange={(event) => {
-                    setFilter(isNearbyGameId(event.target.value) ? event.target.value : '');
+                    const selected = isNearbyGameId(event.target.value) ? event.target.value : '';
+                    saved.current.filter = selected;
+                    saved.current.listings = null;
+                    saved.current.searched = false;
+                    saved.current.error = null;
+                    setFilter(selected);
                     setListings(null);
                   }}
                 >
@@ -411,24 +457,6 @@ export function OnlineClubScreen({
                   ))}
                 </select>
               </label>
-              <button
-                className="btn btn-primary"
-                disabled={busy || !session || model.rewardBusy}
-                onClick={() => void find()}
-              >
-                {t('clubOnlineFind')}
-              </button>
-              <button
-                className="btn btn-ghost"
-                disabled={
-                  busy || !session || !filter || model.rewardBusy || model.account?.balance === 0
-                }
-                onClick={() => {
-                  if (filter) void launch(filter);
-                }}
-              >
-                {t('clubOnlineRecruit')}
-              </button>
               {listings?.map((listing) => (
                 <button
                   key={listing.id}
@@ -452,6 +480,25 @@ export function OnlineClubScreen({
                   </button>
                 </>
               ) : null}
+              <button
+                className="club-text-btn"
+                disabled={busy || !session || model.rewardBusy}
+                type="button"
+                onClick={refreshRooms}
+              >
+                {t('clubOnlineFind')}
+              </button>
+              <button
+                className="btn btn-ghost"
+                disabled={
+                  busy || !session || !filter || model.rewardBusy || model.account?.balance === 0
+                }
+                onClick={() => {
+                  if (filter) void launch(filter);
+                }}
+              >
+                {t('clubOnlineRecruit')}
+              </button>
               <p className="club-quiet">{t('clubOnlineUnrated')}</p>
             </>
           ) : (
@@ -480,15 +527,12 @@ export function OnlineClubScreen({
             type="button"
             className="btn btn-ghost"
             disabled={busy || model.rewardBusy}
-            onClick={() => setReload((value) => value + 1)}
+            onClick={refreshRooms}
           >
             {t('clubOnlineReload')}
           </button>
         </>
       ) : null}
-      <button className="btn btn-ghost" onClick={onSwitch}>
-        {t('clubOnlineSwitch')}
-      </button>
     </ScreenFrame>
   );
 }

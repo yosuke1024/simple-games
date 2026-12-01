@@ -6,7 +6,7 @@ import { nextOnlineDayDelay, useOnline } from './useOnline';
 const mock = vi.hoisted(() => ({
   generation: 0,
   visible: true,
-  identity: { installationKey: 'persisted-key', consentVersion: 1 },
+  identity: { installationKey: 'persisted-key', consentVersion: 2 },
   account: vi.fn(),
   resume: vi.fn(),
   prepare: vi.fn(),
@@ -29,6 +29,7 @@ vi.mock('./api', () => ({
   },
 }));
 vi.mock('./storage', () => ({
+  ONLINE_DISCLOSURE_VERSION: 2,
   onlineGeneration: () => mock.generation,
   readOnlineIdentity: async () => mock.identity,
   ensureOnlineIdentity: mock.ensure,
@@ -63,6 +64,7 @@ async function flush() {
 beforeEach(() => {
   vi.useFakeTimers();
   mock.generation = 0;
+  mock.identity.consentVersion = 2;
   mock.visible = true;
   mock.publish = null;
   mock.account.mockReset().mockImplementation(async () => {
@@ -86,6 +88,18 @@ afterEach(() => {
 });
 
 describe('online credit and reward lifecycle', () => {
+  it('asks once for the combined disclosure when upgrading an earlier online consent', async () => {
+    mock.identity.consentVersion = 1;
+    const { result } = renderHook(() => useOnline(true));
+    await flush();
+    expect(result.current.consent).toBe(false);
+    await act(async () => {
+      await result.current.accept();
+    });
+    expect(mock.change.mock.calls[0]![0](mock.identity)).toMatchObject({ consentVersion: 2 });
+    expect(result.current.consent).toBe(true);
+  });
+
   it('does no work while disabled or hidden and refreshes only on foreground return', async () => {
     const { result, rerender } = renderHook(({ enabled }) => useOnline(enabled), {
       initialProps: { enabled: false },

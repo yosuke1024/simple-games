@@ -55,7 +55,7 @@ const session = () => ({
 });
 async function consent() {
   await ensureOnlineIdentity();
-  await changeOnlineIdentity((current) => ({ ...current!, consentVersion: 1 }));
+  await changeOnlineIdentity((current) => ({ ...current!, consentVersion: 2 }));
 }
 beforeEach(() => {
   store.clear();
@@ -188,6 +188,28 @@ describe('Club online client', () => {
     );
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+  it('does not skip the combined disclosure for an older consent', async () => {
+    await ensureOnlineIdentity();
+    await changeOnlineIdentity((current) => ({ ...current!, consentVersion: 1 }));
+    const fetchImpl = vi.fn();
+    const client = new OnlineClient(fetchImpl);
+    await expect(client.launch(connection, 'reversi')).rejects.toThrow('consent-required');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+  it('still allows a previously consented membership to be revoked before accepting v2', async () => {
+    await ensureOnlineIdentity();
+    await changeOnlineIdentity((current) => ({ ...current!, consentVersion: 1 }));
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockResolvedValueOnce(reply(session()))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await new OnlineClient(fetchImpl).revoke(connection);
+    expect(fetchImpl).toHaveBeenLastCalledWith(
+      expect.stringContaining('/membership'),
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
   it('checks member identity and preserves the server-scoped club identity', async () => {
     await consent();
     const fetchImpl = vi
@@ -197,6 +219,11 @@ describe('Club online client', () => {
     const launch = await new OnlineClient(fetchImpl).launch(connection, 'reversi');
     expect(launch.clubId).toBe('opaque-club-scope');
     expect(launch.displayName).toBe('Sam');
+    expect(launch.onlineDisclosureAccepted).toBe(true);
+    expect(JSON.parse(String(fetchImpl.mock.calls[1]![1]!.body))).toMatchObject({
+      consentVersion: 1,
+    });
+    expect(JSON.parse(store.get('sg.club')!).online.lastClubEndpoint).toBe(connection.endpoint);
     expect(launch).not.toHaveProperty('memberToken');
     expect(launch).not.toHaveProperty('accountToken');
     const second = vi

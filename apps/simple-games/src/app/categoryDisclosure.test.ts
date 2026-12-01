@@ -4,16 +4,35 @@ import { clearLocalData, loadRecord } from '../storage/repo';
 import { categoryDisclosureSchema, STORAGE_KEYS } from '../storage/schemas';
 import {
   getCollapsedCategories,
+  CLUB_DISCLOSURE_ID,
   initCategoryDisclosure,
   resetCategoryDisclosureForTesting,
   setAllCategoriesCollapsed,
   toggleCategory,
+  toggleClubDisclosure,
 } from './categoryDisclosure';
 import { GAME_CATEGORIES } from './registry';
 
 beforeEach(resetCategoryDisclosureForTesting);
 
 describe('category layout persistence', () => {
+  it('remembers Club House independently and includes it in explicit home-wide folding', async () => {
+    const kv = createMemoryKV();
+    await initCategoryDisclosure(kv);
+    toggleClubDisclosure();
+    toggleCategory('cards');
+    await initCategoryDisclosure(kv);
+    expect(getCollapsedCategories()).toContainEqual({ id: CLUB_DISCLOSURE_ID, gameIds: [] });
+    toggleClubDisclosure();
+    expect(getCollapsedCategories().map((entry) => entry.id)).toEqual(['cards']);
+    setAllCategoriesCollapsed(true, true);
+    expect(getCollapsedCategories()).toHaveLength(GAME_CATEGORIES.length + 1);
+    expect(getCollapsedCategories()).toContainEqual({ id: CLUB_DISCLOSURE_ID, gameIds: [] });
+    setAllCategoriesCollapsed(false, true);
+    await initCategoryDisclosure(kv);
+    expect(getCollapsedCategories()).toEqual([]);
+  });
+
   it('starts open and remembers independent choices after a fresh load', async () => {
     const kv = createMemoryKV();
     await initCategoryDisclosure(kv);

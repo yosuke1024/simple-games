@@ -14,7 +14,7 @@ export const ja: NearbyMessages = {
     '最大{count}人。人とCPUを組み合わせて遊べます。ホストと同じ接続方法を選んでください。',
   groupSwitch: '席 {seat} の操作担当',
   groupWaiting: '参加者の準備完了または再接続を待っています。ホストは席の担当をCPUに変更できます。',
-  groupStart: 'ゲームを始める',
+  groupStart: 'このメンバーで開始',
   groupJoinSeat: '席 {seat} への参加を承認',
   groupHostLeft: 'ホストとの接続が切れたか、ホストが募集を終了しました。',
   groupBackToSetup: '設定に戻る',

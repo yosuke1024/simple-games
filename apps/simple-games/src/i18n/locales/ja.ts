@@ -4,11 +4,14 @@ export const ja: Messages = {
   findNearbyOpponents: '近くの対戦相手を探す',
   findNearbyOpponentsNote: 'Bluetooth・同じWi-Fiで対戦',
 
+  clubPlayShortcut: '対戦',
+  clubOverview: 'Club Houseトップ',
+
   onlinePlayEntry: 'クラブでネット対戦',
   onlinePlayNote: 'Club House のメンバーと対戦します。',
   onlineWaitingReturn: '対戦ルームに戻る',
   onlineArrivalReturn: '参加者が来ました。準備ができたら戻ってください。',
-  playTogether: '誰かと遊ぶ',
+  playTogether: '近くの人と対戦',
   returnToTogether: '対戦に戻る',
   playTogetherNote: '近くの人と接続して対戦',
   playTogetherAppOnlyNote: 'アプリ専用の機能です',

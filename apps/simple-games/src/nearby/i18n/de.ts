@@ -17,7 +17,7 @@ export const de: NearbyMessages = {
   groupSwitch: 'Steuerung für Platz {seat}',
   groupWaiting:
     'Warten, bis die Spieler bereit oder wieder verbunden sind. Der Host kann einen Platz auf CPU umstellen.',
-  groupStart: 'Spiel starten',
+  groupStart: 'Mit diesen Spielern starten',
   groupJoinSeat: 'Für Platz {seat} zulassen',
   groupHostLeft: 'Der Host hat die Verbindung getrennt oder die Runde beendet.',
   groupBackToSetup: 'Zurück zur Einrichtung',

@@ -4,11 +4,14 @@ export const es: Messages = {
   findNearbyOpponents: 'Buscar rivales cercanos',
   findNearbyOpponentsNote: 'Bluetooth o la misma Wi-Fi · entre juegos',
 
+  clubPlayShortcut: 'Jugar',
+  clubOverview: 'Inicio de Club House',
+
   onlinePlayEntry: 'Jugar en línea en el club',
   onlinePlayNote: 'Juega con miembros de tu Club House.',
   onlineWaitingReturn: 'Volver a la sala de juego',
   onlineArrivalReturn: 'Se unió un jugador. Vuelve cuando estés listo.',
-  playTogether: 'Jugar con alguien',
+  playTogether: 'Jugar con personas cercanas',
   returnToTogether: 'Volver al multijugador',
   playTogetherNote: 'Conecta con alguien cercano para jugar una partida.',
   playTogetherAppOnlyNote: 'Solo disponible en la app.',

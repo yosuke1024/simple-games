@@ -17,7 +17,7 @@ export const vi: NearbyMessages = {
   groupSwitch: 'Điều khiển vị trí {seat}',
   groupWaiting:
     'Đang chờ người chơi sẵn sàng hoặc kết nối lại. Chủ phòng có thể chuyển một vị trí sang CPU.',
-  groupStart: 'Bắt đầu ván',
+  groupStart: 'Bắt đầu với những người chơi này',
   groupJoinSeat: 'Duyệt vào vị trí {seat}',
   groupHostLeft: 'Chủ phòng đã mất kết nối hoặc kết thúc nhóm.',
   groupBackToSetup: 'Quay lại thiết lập',

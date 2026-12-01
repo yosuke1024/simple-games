@@ -156,6 +156,61 @@ afterEach(async () => {
 });
 
 describe('nearby controller with the real encrypted channel', () => {
+  it.each([
+    ['host', 'none'],
+    ['guest', 'none'],
+    ['host', 'hidden'],
+    ['guest', 'hidden'],
+    ['host', 'background'],
+    ['guest', 'background'],
+  ] as const)(
+    'uses %s rematch action as Ready only while present (%s)',
+    async (initiator, away) => {
+      const adapter: GameAdapter = {
+        id: 'yacht',
+        create: () => false,
+        project: (s) => s,
+        isView: (s) => typeof s === 'boolean',
+        isAction: (a) => a === true,
+        turn: () => 0,
+        finished: (s) => s === true,
+        apply: () => true,
+        result: (s) => ({ scores: [1, 0], winner: s === true ? 0 : null }),
+      };
+      const { a, b, host, guest, pump, drain } = await pair(false, adapter);
+      host.session!.approve();
+      await pump(() => host.state === 'room' && guest.state === 'room');
+      host.session!.proposeGame();
+      await pump(() => guest.session!.gameProposed && !host.session!.pending);
+      await host.ready();
+      await guest.ready();
+      await pump(() => !!guest.session!.match && !host.session!.pending);
+      host.session!.act(true);
+      await pump(() => guest.session!.matchComplete && !host.session!.pending);
+      await drain();
+      const actor = initiator === 'host' ? host : guest;
+      const other = initiator === 'host' ? guest : host;
+      actor.requestRematch();
+      if (away === 'hidden') actor.setScreenVisible(false);
+      if (away === 'background')
+        (initiator === 'host' ? a : b).emit({ type: 'lifecycle', active: false });
+      await pump(() => other.session!.gameProposed && !actor.session!.pending);
+      await drain();
+      expect(actor.session!.match!.round).toBe(1);
+      expect(other.session!.localReady).toBe(false);
+      if (away !== 'none') {
+        actor.setScreenVisible(true);
+        (initiator === 'host' ? a : b).emit({ type: 'lifecycle', active: true });
+        await drain();
+        expect(actor.session!.localReady).toBe(false);
+      } else {
+        await pump(() => actor.session!.localReady && other.session!.peerReady);
+        await other.ready();
+        await pump(() => host.session!.match!.round === 2 && guest.session!.match!.round === 2);
+      }
+    },
+  );
+
   it('selects a private-hand game from global discovery, then resumes a lost guest command without redealing or replacing either projection', async () => {
     // Dealer zero makes the guest act first; all shuffling remains host-owned.
     const create = vi.fn(() => ginAdapter.create(() => 0.25));

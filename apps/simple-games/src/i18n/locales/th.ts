@@ -4,11 +4,14 @@ export const th: Messages = {
   findNearbyOpponents: 'ค้นหาคู่แข่งใกล้ตัว',
   findNearbyOpponentsNote: 'Bluetooth หรือ Wi-Fi เดียวกัน · ค้นหาข้ามเกม',
 
+  clubPlayShortcut: 'แข่งขัน',
+  clubOverview: 'หน้าแรก Club House',
+
   onlinePlayEntry: 'เล่นออนไลน์ในคลับ',
   onlinePlayNote: 'เล่นกับสมาชิก Club House ของคุณ',
   onlineWaitingReturn: 'กลับไปยังห้องเกม',
   onlineArrivalReturn: 'มีผู้เล่นเข้าร่วมแล้ว กลับมาเมื่อพร้อม',
-  playTogether: 'เล่นกับคนอื่น',
+  playTogether: 'เล่นกับคนใกล้ๆ',
   returnToTogether: 'กลับไปเล่นด้วยกัน',
   playTogetherNote: 'เชื่อมต่อกับคนที่อยู่ใกล้เพื่อแข่งขัน',
   playTogetherAppOnlyNote: 'ใช้งานได้ในแอปเท่านั้น',

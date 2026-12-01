@@ -60,6 +60,8 @@ export interface OnlineListing extends PublicListing {
 }
 export interface OnlineLaunchContext extends OnlineCredentials {
   id: string;
+  /** Club verified the current one-time connection and conduct disclosure. */
+  onlineDisclosureAccepted: true;
   clubName: string;
   clubEndpoint?: string;
   displayName: string;

@@ -101,6 +101,7 @@ function GameHome({ onExit, onPlayTogether, playTogetherActive }: GameRootProps)
   );
 }
 const onlineLaunch: OnlineLaunchContext = {
+  onlineDisclosureAccepted: true,
   id: 'launch',
   clubId: 'scope-club',
   clubName: 'Test Club',
@@ -119,14 +120,26 @@ const onlineLaunch: OnlineLaunchContext = {
     result: vi.fn(),
   },
 };
-function OnlineClub({ onlineGame, onlineEndpoint, onPlayOnline, onBack }: ClubRootProps) {
+function OnlineClub({
+  onlineGame,
+  onlineEndpoint,
+  clubEndpoint,
+  clubTab,
+  onPlayOnline,
+  onBack,
+}: ClubRootProps) {
   return (
     <section>
       <h1>Club online browser</h1>
       <p data-testid="club-game-filter">{onlineGame ?? 'all'}</p>
       <p data-testid="club-endpoint">{onlineEndpoint ?? ''}</p>
+      <p data-testid="club-direct-endpoint">{clubEndpoint ?? ''}</p>
+      <p data-testid="club-direct-tab">{clubTab ?? ''}</p>
       <button onClick={() => onPlayOnline?.({ ...onlineLaunch, gameId: onlineGame ?? 'yacht' })}>
         Start club room
+      </button>
+      <button onClick={() => onPlayOnline?.({ ...onlineLaunch, gameId: 'gomoku' })}>
+        Start changed club room
       </button>
       <button onClick={onBack}>Leave club</button>
     </section>
@@ -252,6 +265,18 @@ afterEach(() => {
 });
 
 describe('multiplayer entrances retain one session', () => {
+  it('returns to the game actually selected in the Club instead of the original game filter', async () => {
+    renderShell();
+    chooseYacht();
+    fireEvent.click(screen.getByRole('button', { name: 'Club online play' }));
+    await flush();
+    expect(screen.getByTestId('club-game-filter')).toHaveTextContent('yacht');
+    fireEvent.click(screen.getByRole('button', { name: 'Start changed club room' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
+    expect(screen.getByTestId('club-game-filter')).toHaveTextContent('gomoku');
+    expect(screen.getByTestId('club-direct-tab')).toHaveTextContent('play');
+  });
   it('enters online play through the selected Club game and retains it while playing solo', async () => {
     renderShell();
     chooseYacht();
@@ -262,6 +287,10 @@ describe('multiplayer entrances retain one session', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
     expect(screen.getByTestId('club-endpoint')).toHaveTextContent(onlineLaunch.clubEndpoint!);
+    expect(screen.getByTestId('club-direct-endpoint')).toHaveTextContent(
+      onlineLaunch.clubEndpoint!,
+    );
+    expect(screen.getByTestId('club-direct-tab')).toHaveTextContent('play');
     fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
     expect(screen.queryByRole('button', { name: /Find nearby opponents/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Chess' }).at(-1)!);

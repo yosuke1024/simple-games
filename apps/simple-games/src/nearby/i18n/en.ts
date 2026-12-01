@@ -13,7 +13,7 @@ export const en = {
     'Up to {count} players. Humans and CPUs can play together. Choose the same connection option as the host.',
   groupSwitch: 'Control for slot {seat}',
   groupWaiting: 'Waiting for players to be ready or reconnect. The host can switch a slot to CPU.',
-  groupStart: 'Start game',
+  groupStart: 'Start with these players',
   groupJoinSeat: 'Approve for slot {seat}',
   groupHostLeft: 'The host disconnected or ended the gathering.',
   groupBackToSetup: 'Back to setup',

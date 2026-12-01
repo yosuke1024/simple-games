@@ -14,6 +14,8 @@ const strictKV: KVStore = {
   },
 };
 export const onlineGeneration = () => recordRemovalVersion(clubConnectionsSchema.key);
+/** Local UI consent includes the existing connection and conduct disclosures. Wire API stays v1. */
+export const ONLINE_DISCLOSURE_VERSION = 2;
 
 export async function readOnlineIdentity(
   kv: KVStore = strictKV,

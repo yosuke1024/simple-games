@@ -578,3 +578,22 @@
   float: inline-end;
   margin-inline-start: 1rem;
 }
+
+/* Club identity and the direct Play entry stay visible without a second screen. */
+.club-entry-row,
+.club-online-context {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.club-entry-row > .club-line {
+  flex: 1;
+  min-width: 0;
+}
+.club-entry-play {
+  flex: 0 0 auto;
+}
+.club-online-context {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}

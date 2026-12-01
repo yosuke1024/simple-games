@@ -49,6 +49,7 @@ function device(host = true) {
   const context: OnlineLaunchContext = {
     id: 'launch',
     clubId: 'club',
+    onlineDisclosureAccepted: true,
     clubName: 'Club',
     memberId: host ? 'host' : 'guest',
     displayName: 'Player',

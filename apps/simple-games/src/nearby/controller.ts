@@ -67,6 +67,7 @@ export class NearbyController {
   private screenVisible = true;
   private onlineIncoming = Promise.resolve();
   private committingOnline = false;
+  private rematchIntent: { session: Session; round: number } | null = null;
   private awayTimer?: ReturnType<typeof setTimeout>;
   private active = false;
   private listener: PluginListenerHandle | null = null;
@@ -161,9 +162,12 @@ export class NearbyController {
   }
   setScreenVisible(visible: boolean) {
     this.screenVisible = visible;
+    if (!visible) {
+      this.rematchIntent = null;
+      this.session?.unready();
+    }
     clearTimeout(this.awayTimer);
     if (!visible && this.onlineRound) {
-      this.session?.unready();
       this.onlineRound.invalidate();
       this.awayTimer = setTimeout(() => {
         void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
@@ -562,9 +566,10 @@ export class NearbyController {
     if (!this.active) return;
     if (event.type === 'lifecycle') {
       this.background = !event.active;
+      if (this.background) this.rematchIntent = null;
       if (this.background) {
+        this.session?.unready();
         if (this.onlineRound) {
-          this.session?.unready();
           this.onlineRound.invalidate();
         }
         this.clearTimers();
@@ -713,6 +718,21 @@ export class NearbyController {
       this.timers.delete(key);
     }
   }
+  requestRematch() {
+    const session = this.session;
+    if (
+      !this.active ||
+      !this.screenVisible ||
+      this.background ||
+      !session?.matchComplete ||
+      session.pending ||
+      session.suspended ||
+      session.gameProposed
+    )
+      return;
+    this.rematchIntent = { session, round: (session.match?.round ?? 0) + 1 };
+    session.proposeGame();
+  }
   async ready() {
     const session = this.session;
     if (!session || !this.active || (this.onlineRound && (!this.screenVisible || this.background)))
@@ -795,6 +815,22 @@ export class NearbyController {
         this.watch('chat', session.chatPending);
         this.watch('approval', session.approvalPending);
       }
+    }
+    const intent = this.rematchIntent;
+    if (
+      intent &&
+      this.active &&
+      this.screenVisible &&
+      !this.background &&
+      session === intent.session &&
+      session.gameProposed &&
+      session.proposedRound === intent.round &&
+      !session.pending &&
+      !session.suspended &&
+      (!this.onlineRound || this.onlineRound.status?.round === intent.round)
+    ) {
+      this.rematchIntent = null;
+      void this.ready();
     }
     if (this.onlineRound && this.active) {
       this.onlineRound.prepare();

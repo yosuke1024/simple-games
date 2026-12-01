@@ -112,6 +112,8 @@ export class GroupController {
   private awayTimer?: ReturnType<typeof setTimeout>;
   private publicPrepared = false;
   private startingPublic = false;
+  private readyingStart = false;
+  private startIntentGeneration = 0;
   private listingTimer?: ReturnType<typeof setTimeout>;
   private readonly guestChat = new GroupChatGuest();
   private readonly hostChat = new GroupChatHost((peer, value) => {
@@ -216,6 +218,7 @@ export class GroupController {
   }
   setScreenVisible(visible: boolean) {
     this.screenVisible = visible;
+    if (!visible) this.startIntentGeneration++;
     clearTimeout(this.awayTimer);
     if (!visible && this.onlineRound) {
       if (this.hostSession) this.hostSession.unready();
@@ -922,11 +925,52 @@ export class GroupController {
       if (!session.isHeld(seat) && session.seats[seat]?.control === 'cpu')
         session.control(seat, 'open');
   }
+  /** The host's single Start action is its Ready; every guest still readies separately. */
+  get canReadyAndStart() {
+    const session = this.hostSession;
+    return (
+      !!session &&
+      this.active &&
+      this.screenVisible &&
+      this.foreground &&
+      !this.readyingStart &&
+      !this.startingPublic &&
+      session.joinOpen &&
+      session.seats.every(
+        (seat, index) =>
+          seat.control === 'cpu' ||
+          (this.publicPrepared && seat.control === 'open' && !session.isHeld(index)) ||
+          (seat.control === 'human' && seat.connected && (index === 0 || seat.ready)),
+      )
+    );
+  }
+  async readyAndStart() {
+    if (!this.canReadyAndStart) return;
+    const session = this.hostSession;
+    const generation = this.startIntentGeneration;
+    this.readyingStart = true;
+    this.changed();
+    try {
+      await this.ready();
+      if (
+        this.active &&
+        this.hostSession === session &&
+        generation === this.startIntentGeneration &&
+        this.screenVisible &&
+        this.foreground
+      )
+        await this.startRound();
+    } finally {
+      this.readyingStart = false;
+      this.changed();
+    }
+  }
   get canStartRound() {
     const session = this.hostSession;
     return (
       !!session &&
-      (!this.onlineRound || this.screenVisible) &&
+      this.screenVisible &&
+      this.foreground &&
       !this.startingPublic &&
       (session.canStart ||
         (this.publicPrepared &&
@@ -1041,6 +1085,7 @@ export class GroupController {
   }
   setForeground(active: boolean) {
     this.foreground = active;
+    if (!active) this.startIntentGeneration++;
     if (!active && this.onlineRound) {
       if (this.hostSession) this.hostSession.unready();
       else this.command({ type: 'unready' });

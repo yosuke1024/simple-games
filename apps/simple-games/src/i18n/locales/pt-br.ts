@@ -4,11 +4,14 @@ export const ptBR: Messages = {
   findNearbyOpponents: 'Encontrar adversários por perto',
   findNearbyOpponentsNote: 'Bluetooth ou o mesmo Wi-Fi · entre jogos',
 
+  clubPlayShortcut: 'Jogar',
+  clubOverview: 'Início do Club House',
+
   onlinePlayEntry: 'Jogar online no clube',
   onlinePlayNote: 'Jogue com membros do seu Club House.',
   onlineWaitingReturn: 'Voltar à sala de jogo',
   onlineArrivalReturn: 'Um jogador entrou. Volte quando estiver pronto.',
-  playTogether: 'Jogar com alguém',
+  playTogether: 'Jogar com pessoas próximas',
   returnToTogether: 'Voltar ao multijogador',
   playTogetherNote: 'Conecte-se com alguém por perto para uma partida.',
   playTogetherAppOnlyNote: 'Disponível apenas no aplicativo.',

@@ -15,7 +15,7 @@ export const zhHant: NearbyMessages = {
   groupConnection: '最多{count}名玩家。真人和CPU可以一起玩。請選擇與房主相同的連線方式。',
   groupSwitch: '席位 {seat} 的操作者',
   groupWaiting: '正在等待玩家準備好或重新連線。房主可以將席位交給CPU。',
-  groupStart: '開始遊戲',
+  groupStart: '與這些成員開始',
   groupJoinSeat: '批准加入席位 {seat}',
   groupHostLeft: '房主已中斷連線或結束聚會。',
   groupBackToSetup: '返回設定',

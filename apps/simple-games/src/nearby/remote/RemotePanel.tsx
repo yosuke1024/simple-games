@@ -6,6 +6,7 @@ import type { RemotePanelProps } from '../remoteGate';
 export function RemotePanel({
   plugin,
   host,
+  launching = false,
   onJoin,
   onReconnect,
   reconnecting,
@@ -46,7 +47,7 @@ export function RemotePanel({
     }
   };
   useEffect(() => {
-    if (!incomingLink || busy || consumed.current === incomingLink) return;
+    if (!incomingLink || launching || busy || consumed.current === incomingLink) return;
     consumed.current = incomingLink;
     searched.current = plugin;
     setPrivateOpen(true);
@@ -60,10 +61,11 @@ export function RemotePanel({
     }, 'private');
     // Consume once even when controller callbacks change while joining.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [incomingLink, plugin, busy]);
+  }, [incomingLink, plugin, busy, launching]);
   useEffect(() => {
     if (
       host ||
+      launching ||
       incomingLink ||
       reconnecting ||
       searched.current === plugin ||
@@ -80,7 +82,7 @@ export function RemotePanel({
       });
     else void run(() => plugin.searchPublic({}));
     // The player already chose Search in setup. Later refreshes are explicit.
-  }, [host, incomingLink, reconnecting, plugin, onJoin]);
+  }, [host, launching, incomingLink, reconnecting, plugin, onJoin]);
 
   const publicState = plugin.publicStatus;
   const publicSeatKey = publicSeats.join(',');
@@ -100,7 +102,8 @@ export function RemotePanel({
   const outputs = plugin.outgoingLinks;
   const status = plugin.connectionStatus;
   const publicWaiting = publicState === 'waiting';
-  const publicBusy = busy || ['publishing', 'searching', 'joining'].includes(publicState);
+  const publicBusy =
+    launching || busy || ['publishing', 'searching', 'joining'].includes(publicState);
   const connected = plugin.authenticated();
   const failed = error || status === 'failed' || publicState === 'failed';
   if (
@@ -115,7 +118,7 @@ export function RemotePanel({
   return (
     <section className="nearby-card nearby-stack" aria-label={n('remoteInternet')}>
       <h3>{n('remoteInternet')}</h3>
-      <p className="nearby-note">{n('remoteBetaNotice')}</p>
+      {!plugin.online && <p className="nearby-note">{n('remoteBetaNotice')}</p>}
       {reconnecting ? (
         <>
           <button
@@ -132,10 +135,10 @@ export function RemotePanel({
         <>
           {!incomingLink && (!connected || host) && (
             <div className="nearby-stack remote-public">
-              <h4>{n('remotePublicTitle')}</h4>
+              {!plugin.online && <h4>{n('remotePublicTitle')}</h4>}
               {host ? (
                 <>
-                  <p className="nearby-note">{n('remotePublicNote')}</p>
+                  {!plugin.online && <p className="nearby-note">{n('remotePublicNote')}</p>}
                   {seats.length > 1 && <p className="nearby-note">{n('remotePublicCpu')}</p>}
                   {publicWaiting ? (
                     <>
@@ -168,6 +171,26 @@ export function RemotePanel({
                       }
                     >
                       {n('remotePublicStart')}
+                    </button>
+                  )}
+                </>
+              ) : plugin.online?.initialListing ? (
+                <>
+                  {failed && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={publicBusy}
+                      onClick={() =>
+                        void run(async () => {
+                          const selected = plugin.online!.initialListing!;
+                          plugin.selectListing(selected);
+                          const result = await plugin.joinPublic(selected.id);
+                          if (result.peerId) await onJoin(result.peerId);
+                        })
+                      }
+                    >
+                      {n('remoteRetry')}
                     </button>
                   )}
                 </>

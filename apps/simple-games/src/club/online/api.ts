@@ -16,6 +16,8 @@ import {
   readOnlineIdentity,
   savePendingReward,
   forgetPendingReward,
+  ONLINE_DISCLOSURE_VERSION,
+  changeOnlineIdentity,
 } from './storage';
 
 export interface OnlineAccount {
@@ -327,7 +329,10 @@ export class OnlineClient {
     if (existing) return existing;
     const task = (async () => {
       const identity = await readOnlineIdentity();
-      if (identity?.consentVersion !== 1) throw new OnlineApiError('consent-required');
+      // Both versions accepted this HTTP membership exchange. v2 is additionally
+      // required by launch() before Nearby may skip its old setup disclosure.
+      if (identity?.consentVersion !== 1 && identity?.consentVersion !== ONLINE_DISCLOSURE_VERSION)
+        throw new OnlineApiError('consent-required');
       const raw = await this.request('/session', await this.token(), {
         clubEndpoint: connection.endpoint,
         memberToken: connection.memberToken,
@@ -425,7 +430,8 @@ export class OnlineClient {
     const key = this.sessionKey(connection);
     try {
       const identity = await readOnlineIdentity();
-      if (identity?.consentVersion !== 1) return;
+      if (identity?.consentVersion !== 1 && identity?.consentVersion !== ONLINE_DISCLOSURE_VERSION)
+        return;
       const session = await this.session(connection);
       await this.request('/membership', session.accessToken, undefined, 'DELETE');
     } finally {
@@ -456,6 +462,10 @@ export class OnlineClient {
     gameId: NearbyGameId,
     initialListing?: OnlineListing,
   ): Promise<OnlineLaunchContext> {
+    // A cached session is not a substitute for the current disclosure after restore/reset.
+    const identity = await readOnlineIdentity();
+    if (identity?.consentVersion !== ONLINE_DISCLOSURE_VERSION)
+      throw new OnlineApiError('consent-required');
     const key = this.sessionKey(connection);
     const version = this.sessionVersion(key);
     const account = await this.account();
@@ -492,9 +502,18 @@ export class OnlineClient {
       get: (id) => call(matchPath(id), undefined, id),
       result: (id, value) => call(`${matchPath(id)}/result`, value, id),
     };
+    if (identity.lastClubEndpoint !== connection.endpoint) {
+      // This local shortcut is optional; failure does not invalidate the verified session.
+      await changeOnlineIdentity((current) => {
+        if (!current) throw new Error('online-storage');
+        return { ...current, lastClubEndpoint: connection.endpoint };
+      }).catch(() => undefined);
+      this.checkSessionVersion(key, version);
+    }
     return {
       ...(await this.credentials(connection)),
       id: crypto.randomUUID(),
+      onlineDisclosureAccepted: true,
       clubEndpoint: connection.endpoint,
       clubName: connection.clubName,
       displayName: session.membership.nickname,

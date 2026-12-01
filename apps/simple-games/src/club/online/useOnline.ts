@@ -7,6 +7,7 @@ import {
   ensureOnlineIdentity,
   onlineGeneration,
   readOnlineIdentity,
+  ONLINE_DISCLOSURE_VERSION,
 } from './storage';
 import './i18n';
 
@@ -83,7 +84,7 @@ export function useOnline(enabled: boolean, activeSession = false) {
       if (!foreground()) return;
       const identity = await readOnlineIdentity();
       if (!foreground()) return;
-      setConsent(identity?.consentVersion === 1);
+      setConsent(identity?.consentVersion === ONLINE_DISCLOSURE_VERSION);
       await client.resumeRewards(foreground);
     } catch (error) {
       if (active()) setNotice(onlineErrorKey(error));
@@ -142,7 +143,7 @@ export function useOnline(enabled: boolean, activeSession = false) {
       if (!active() || generation !== onlineGeneration()) return;
       await changeOnlineIdentity((identity) => {
         if (!identity) throw new Error('online-storage');
-        return { ...identity, consentVersion: 1 };
+        return { ...identity, consentVersion: ONLINE_DISCLOSURE_VERSION };
       }, generation);
       if (active() && generation === onlineGeneration()) setConsent(true);
     } catch (error) {

@@ -16,6 +16,7 @@ import { NearbyRoot } from './NearbyRoot';
 
 const clubLaunch: import('./online').OnlineLaunchContext = {
   id: 'launch',
+  onlineDisclosureAccepted: true,
   clubId: 'club',
   clubName: 'Club',
   memberId: 'member',
@@ -57,6 +58,7 @@ const fixtures = vi.hoisted(() => ({
   platform: 'web' as 'web' | 'android' | 'ios',
   peerChatEnabled: false,
   adsRemoved: false,
+  publishPublic: vi.fn(async () => {}),
   addListener: vi.fn(),
   radio: { start: vi.fn(), connect: vi.fn(), send: vi.fn(), stop: vi.fn() },
 }));
@@ -76,7 +78,7 @@ vi.mock('../services/ads/banner', () => ({
 }));
 vi.mock('../monetization/useAdRemoval', () => ({ useAdRemovalActive: () => fixtures.adsRemoved }));
 vi.mock('./remoteGate', () => ({
-  createRemotePlugin: async () => ({ publicStatus: 'idle' }),
+  createRemotePlugin: async () => ({ publicStatus: 'idle', publishPublic: fixtures.publishPublic }),
   RemotePanel: () => null,
 }));
 
@@ -179,6 +181,11 @@ vi.mock('./controller', async () => {
     });
     block = vi.fn(async () => this.stop());
     ready = vi.fn(async () => this.session.ready());
+    private rematchPending = false;
+    requestRematch() {
+      this.rematchPending = true;
+      this.session.proposeGame();
+    }
     establish() {
       this.state = 'connecting';
       this.session.start();
@@ -191,6 +198,11 @@ vi.mock('./controller', async () => {
         if (++count > 100) throw new Error('Unexpected protocol loop');
         const next = this.queue.shift()!;
         (next.receiver === 'local' ? this.session : this.peer).receive(JSON.stringify(next.wire));
+      }
+      if (this.rematchPending && this.session.gameProposed && !this.session.pending) {
+        this.rematchPending = false;
+        this.session.ready();
+        this.flush();
       }
       this.changed();
     }
@@ -249,14 +261,15 @@ async function renderNearby(element: ReactElement) {
   await waitFor(() =>
     expect(
       screen.queryByRole('button', { name: en.create }) ??
-        screen.queryByRole('button', { name: en.start }),
+        screen.queryByRole('button', { name: en.start }) ??
+        screen.queryByRole('button', { name: en.remotePublicStart }),
     ).toBeTruthy(),
   );
   return view;
 }
 
 function begin(host = true, chatEnabled = false) {
-  fireEvent.click(screen.getByRole('button', { name: host ? en.create : en.join }));
+  fireEvent.click(screen.getByRole('radio', { name: host ? en.create : en.join }));
   fireEvent.change(screen.getByRole('textbox', { name: en.name }), {
     target: { value: '  Player  ' },
   });
@@ -294,10 +307,10 @@ describe('Nearby Play user flows', () => {
     expect(view.container.querySelector('.banner-slot')).toBeNull();
     fixtures.adsRemoved = false;
     view.rerender(<NearbyRoot {...props} visible />);
-    fireEvent.change(screen.getByRole('textbox', { name: en.name }), { target: { value: 'Host' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: en.accept }));
+    expect(screen.queryByRole('textbox', { name: en.name })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: en.accept })).toBeNull();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: en.start }));
+      fireEvent.click(screen.getByRole('button', { name: en.remotePublicStart }));
     });
     const controller = fixtures.controllers.at(-1)!;
     act(() => {
@@ -319,6 +332,53 @@ describe('Nearby Play user flows', () => {
     expect(slot).toBeNull();
     expect(document.documentElement).not.toHaveAttribute('data-sg-app-banner');
   });
+  it('uses the Club-selected guest room directly without a role, name, consent, or search step', async () => {
+    const selected = {
+      id: 'selected-room',
+      game: 'yacht' as const,
+      protocol: 7,
+      capacity: 2,
+      humans: 1,
+      chatEnabled: false,
+      hostKey: 'key',
+      expires: Date.now() + 10000,
+    };
+    await act(async () => {
+      render(
+        <NearbyRoot
+          gameId="yacht"
+          onExit={() => {}}
+          onlineLaunch={{ ...clubLaunch, initialListing: selected }}
+        />,
+      );
+    });
+    await waitFor(() => expect(fixtures.controllers).toHaveLength(1));
+    expect(fixtures.controllers[0]!.setup).toMatchObject({
+      host: false,
+      name: 'Host',
+      transport: 'remote',
+    });
+    expect(fixtures.controllers[0]!.start).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('textbox', { name: en.name })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: en.accept })).toBeNull();
+    expect(screen.queryByRole('button', { name: en.remotePublicSearch })).toBeNull();
+    expect(fixtures.publishPublic).not.toHaveBeenCalled();
+  });
+  it('publishes a Club host from one action while preserving its chat setting', async () => {
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} onlineLaunch={clubLaunch} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: en.useChat }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: en.remotePublicStart }));
+    });
+    expect(fixtures.publishPublic).toHaveBeenCalledExactlyOnceWith({
+      language: 'en',
+      chatEnabled: true,
+      seats: [1],
+      humans: 1,
+    });
+    expect(fixtures.controllers[0]!.session.match).toBeNull();
+  });
+
   it('shrinks the waiting content viewport for a keyboard without removing the reserved slot', async () => {
     fixtures.platform = 'android';
     const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
@@ -470,10 +530,10 @@ describe('Nearby Play user flows', () => {
 
   it('generates an editable gathering name and keeps it separate from player names', async () => {
     await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: en.create }));
+    fireEvent.click(screen.getByRole('radio', { name: en.create }));
     const roomName = screen.getByRole('textbox', { name: en.roomName });
     expect((roomName as HTMLInputElement).value).toMatch(/^Yacht \d{4}$/);
-    expect(screen.getAllByRole('radio')).toHaveLength(2); // Bluetooth and LAN only; online play starts in Club House.
+    expect(screen.getAllByRole('radio')).toHaveLength(4); // Role and Bluetooth/LAN share one setup screen; online still starts in Club House.
     fireEvent.change(screen.getByRole('textbox', { name: en.name }), {
       target: { value: 'Yosuke' },
     });
@@ -498,7 +558,7 @@ describe('Nearby Play user flows', () => {
     fixtures.load.mockResolvedValue({ displayName: 'Remembered player', gatherings: [] });
     await renderNearby(<NearbyRoot gameId="nim" onExit={() => {}} />);
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: host ? en.create : en.join }));
+      fireEvent.click(screen.getByRole('radio', { name: host ? en.create : en.join }));
     });
     expect(screen.getByRole('textbox', { name: en.name })).toHaveValue('Remembered player');
     expect(fixtures.controllers).toHaveLength(0);
@@ -513,7 +573,7 @@ describe('Nearby Play user flows', () => {
         }),
     );
     await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: en.create }));
+    fireEvent.click(screen.getByRole('radio', { name: en.create }));
     const name = screen.getByRole('textbox', { name: en.name });
     fireEvent.change(name, { target: { value: 'New player' } });
     fireEvent.change(name, { target: { value: '' } });
@@ -564,7 +624,7 @@ describe('Nearby Play user flows', () => {
     const exit = vi.fn();
     await renderNearby(<NearbyRoot gameId="yacht" onExit={exit} />);
     expect(fixtures.controllers).toHaveLength(0);
-    expect(fixtures.load).not.toHaveBeenCalled();
+    expect(fixtures.load).toHaveBeenCalledOnce(); // Saved display name is restored without opening a radio.
     fireEvent.click(screen.getByRole('button', { name: en.history }));
     fireEvent.click(await screen.findByRole('button', { name: /Saved host · Saved guest/ }));
     expect(screen.getByText('Saved locally')).toBeInTheDocument();
@@ -584,7 +644,7 @@ describe('Nearby Play user flows', () => {
     'requires a valid name and conduct consent before %s host setup starts',
     async (host) => {
       await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
-      fireEvent.click(screen.getByRole('button', { name: host ? en.create : en.join }));
+      fireEvent.click(screen.getByRole('radio', { name: host ? en.create : en.join }));
       const start = screen.getByRole('button', { name: host ? en.start : en.search });
       expect(start).toBeDisabled();
       expect(screen.getAllByRole('textbox')).toHaveLength(host ? 2 : 1);
@@ -616,7 +676,7 @@ describe('Nearby Play user flows', () => {
 
   it('defaults hosting to no chat, keeps that policy fixed, and still prepares and plays Yacht', async () => {
     await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: en.create }));
+    fireEvent.click(screen.getByRole('radio', { name: en.create }));
     const toggle = screen.getByRole('checkbox', { name: en.useChat });
     expect(toggle).not.toBeChecked();
     expect(toggle).toHaveAccessibleDescription(en.chatSettingHint);
@@ -664,7 +724,7 @@ describe('Nearby Play user flows', () => {
     async (chatEnabled) => {
       fixtures.peerChatEnabled = chatEnabled;
       await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
-      fireEvent.click(screen.getByRole('button', { name: en.join }));
+      fireEvent.click(screen.getByRole('radio', { name: en.join }));
       expect(screen.queryByRole('checkbox', { name: en.useChat })).not.toBeInTheDocument();
       expect(screen.queryByText(en.chatSettingHint)).not.toBeInTheDocument();
       fireEvent.change(screen.getByRole('textbox', { name: en.name }), {
@@ -821,7 +881,7 @@ describe('Nearby Play user flows', () => {
     fireEvent.click(screen.getByRole('button', { name: en.closeChat }));
     fireEvent.click(screen.getByRole('button', { name: en.rematch }));
     act(() => controller.flush());
-    fireEvent.click(screen.getByRole('button', { name: en.ready }));
+    expect(screen.getByRole('button', { name: en.waitingReady })).toBeDisabled();
     expect(controller.session.match!.round).toBe(1);
     act(() => {
       controller.peer.ready();
@@ -929,7 +989,9 @@ describe('Nearby Play user flows', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Roll/ }));
     act(() => controller.flush());
     const before = structuredClone(controller.session.match);
-    const oldBack = fixtures.addListener.mock.calls[0]![1] as () => void;
+    const oldBack = fixtures.addListener.mock.calls
+      .filter(([event]) => event === 'backButton')
+      .at(-1)![1] as () => void;
     fireEvent.click(screen.getByRole('button', { name: en.chat }));
     act(oldBack);
     expect(screen.queryByRole('log')).not.toBeInTheDocument();
@@ -1076,7 +1138,7 @@ describe('Nearby Play user flows', () => {
     fixtures.load.mockResolvedValue({ displayName: 'Old player', gatherings: [] });
     await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: en.create }));
+      fireEvent.click(screen.getByRole('radio', { name: en.create }));
     });
     expect(screen.getByRole('textbox', { name: en.name })).toHaveValue('Old player');
     fireEvent.click(screen.getByRole('button', { name: en.back }));
@@ -1096,7 +1158,7 @@ describe('Nearby Play user flows', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: en.back }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: en.create }));
+      fireEvent.click(screen.getByRole('radio', { name: en.create }));
     });
     expect(screen.getByRole('textbox', { name: en.name })).toHaveValue('');
   });
@@ -1192,7 +1254,9 @@ describe('a title the iOS app leaves out', () => {
       await act(async () => {
         render(<NearbyRoot gameId={gameId} onExit={() => {}} onOpenGame={() => {}} />);
       });
-      expect(await screen.findByRole('button', { name: en.create })).toBeVisible();
+      expect(
+        await screen.findByRole('radio', { name: en.create }, { timeout: 3000 }),
+      ).toBeVisible();
       expect(
         screen.queryByRole('heading', { name: 'Find nearby opponents' }),
       ).not.toBeInTheDocument();

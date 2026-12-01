@@ -17,7 +17,7 @@ export const th: NearbyMessages = {
   groupSwitch: 'ผู้ควบคุมที่นั่ง {seat}',
   groupWaiting:
     'กำลังรอให้ผู้เล่นพร้อมหรือเชื่อมต่อใหม่ โฮสต์สามารถเปลี่ยนที่นั่งให้ CPU เล่นแทนได้',
-  groupStart: 'เริ่มเกม',
+  groupStart: 'เริ่มกับผู้เล่นเหล่านี้',
   groupJoinSeat: 'อนุมัติให้เข้าที่นั่ง {seat}',
   groupHostLeft: 'โฮสต์ขาดการเชื่อมต่อหรือจบกลุ่มแล้ว',
   groupBackToSetup: 'กลับไปตั้งค่า',

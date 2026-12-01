@@ -4,11 +4,14 @@ export const zhHans: Messages = {
   findNearbyOpponents: '寻找附近的对手',
   findNearbyOpponentsNote: '蓝牙或同一 Wi-Fi · 跨游戏查找',
 
+  clubPlayShortcut: '对战',
+  clubOverview: 'Club House首页',
+
   onlinePlayEntry: '俱乐部在线对战',
   onlinePlayNote: '与 Club House 的成员对战。',
   onlineWaitingReturn: '返回对战房间',
   onlineArrivalReturn: '有玩家加入。准备好后请返回。',
-  playTogether: '和他人一起玩',
+  playTogether: '与附近的人对战',
   returnToTogether: '返回对战',
   playTogetherNote: '连接附近的人，一起对战。',
   playTogetherAppOnlyNote: '仅在应用中可用。',

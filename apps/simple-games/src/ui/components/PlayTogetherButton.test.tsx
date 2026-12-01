@@ -20,7 +20,7 @@ it.each(['en', 'ja'] as const)('shows a disabled app-only notice in Web (%s)', (
   );
   const button = screen.getByRole('button');
   expect(button).toBeDisabled();
-  expect(button).toHaveTextContent(language === 'ja' ? '誰かと遊ぶ' : 'Play with someone');
+  expect(button).toHaveTextContent(language === 'ja' ? '近くの人と対戦' : 'Play nearby');
   expect(button).toHaveTextContent(
     language === 'ja' ? 'アプリ専用の機能です' : 'Available in the app only.',
   );
@@ -53,7 +53,7 @@ it('offers only the explicit Club return while an online session is retained', (
       </OnlinePlayContext.Provider>
     </SettingsProvider>,
   );
-  expect(screen.queryByRole('button', { name: /Play with someone/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Play nearby/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Return to the game room/ }));
   expect(open).toHaveBeenCalledOnce();
 });

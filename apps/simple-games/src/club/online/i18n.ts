@@ -1,6 +1,18 @@
 import type { Locale } from '@/i18n';
 
+// Connection/conduct disclosures below are verbatim from nearby/i18n/* as of
+// 1.8.10. Club owns their one-time acceptance; copying avoids loading Nearby
+// runtime into the Club layer. Their original translation review status remains.
+
 export const en = {
+  clubOnlineConnectionDisclosure:
+    'Cloudflare helps with recruitment, joining and reconnecting. Game and chat data go directly between players. Your public IP address is shared with connected players and Cloudflare, but is not displayed in the app.',
+  clubOnlineConnectionBeta:
+    'Beta: some networks may not connect or reconnect. Keep the app open while playing.',
+  clubOnlinePublication:
+    'Members of this Club House can join. The game, player count and chat setting appear in the club. You can stop recruiting at any time.',
+  clubOnlineConduct:
+    'Gathering names, display names and messages must not contain harassment, threats, hateful or sexual content, or personal information. You can report, block or leave. When chat is enabled, you can hide incoming messages.',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'Compare records, play together, and compete in your Club.',
   clubOnlineBeta: 'Online play · Beta',
@@ -60,6 +72,14 @@ export const en = {
 } as const;
 export type OnlineMessages = Record<keyof typeof en, string>;
 export const ja: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    '募集・参加・再接続にはCloudflareのサービスを使います。対戦・チャットの内容は端末間で直接送ります。公開IPアドレスは接続相手とCloudflareに伝わりますが、アプリの画面には表示しません。',
+  clubOnlineConnectionBeta:
+    'ベータ機能です。回線によっては接続・再接続できないことがあります。対戦中はアプリを開いたままにしてください。',
+  clubOnlinePublication:
+    'このClub Houseのメンバーが参加できます。ゲーム・参加人数・チャット設定がクラブ内に出ます。募集はいつでも止められます。',
+  clubOnlineConduct:
+    '募集名・表示名・メッセージに、嫌がらせ、脅迫、差別、性的な内容、個人情報を含めないでください。通報・ブロック・退出ができます。会話が有効な場合、受信内容を非表示にできます。',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: '記録を競う・対戦する・クラブのレートを競う',
   clubOnlineBeta: 'インターネット対戦・ベータ',
@@ -117,6 +137,14 @@ export const ja: OnlineMessages = {
   clubOnlineDeletionCopied: 'コードをコピーしました',
 };
 const hi: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    'Cloudflare खिलाड़ियों को खोजने, शामिल होने और दोबारा कनेक्ट करने में मदद करता है। गेम और चैट का डेटा सीधे खिलाड़ियों के बीच जाता है। आपका सार्वजनिक IP पता जुड़े हुए खिलाड़ियों और Cloudflare के साथ साझा होता है, लेकिन ऐप में दिखाई नहीं देता।',
+  clubOnlineConnectionBeta:
+    'बीटा: कुछ नेटवर्क पर कनेक्शन या दोबारा कनेक्शन नहीं हो सकता। खेलते समय ऐप खुला रखें।',
+  clubOnlinePublication:
+    'इस Club House के सदस्य शामिल हो सकते हैं। गेम, खिलाड़ियों की संख्या और चैट सेटिंग क्लब में दिखती हैं। आप किसी भी समय भर्ती रोक सकते हैं।',
+  clubOnlineConduct:
+    'बैठक के नाम, दिखाई देने वाले नाम और संदेशों में उत्पीड़न, धमकियाँ, घृणा फैलाने वाली या यौन सामग्री, या निजी जानकारी नहीं होनी चाहिए। आप रिपोर्ट कर सकते हैं, ब्लॉक कर सकते हैं या बैठक छोड़ सकते हैं। चैट चालू होने पर आने वाले संदेश छिपा सकते हैं।',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'रिकॉर्ड की तुलना करें, साथ खेलें और अपने क्लब में मुकाबला करें।',
   clubOnlineBeta: 'ऑनलाइन खेल · बीटा',
@@ -177,6 +205,14 @@ const hi: OnlineMessages = {
   clubOnlineDeletionCopied: 'कोड कॉपी हो गया',
 };
 const th: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    'Cloudflare ช่วยในการรับผู้เล่น เข้าร่วม และเชื่อมต่อใหม่ ข้อมูลเกมและแชทส่งตรงระหว่างผู้เล่น ที่อยู่ IP สาธารณะของคุณจะถูกส่งให้ผู้เล่นที่เชื่อมต่อและ Cloudflare แต่จะไม่แสดงในแอป',
+  clubOnlineConnectionBeta:
+    'ฟีเจอร์เบต้า บางเครือข่ายอาจเชื่อมต่อหรือเชื่อมต่อใหม่ไม่ได้ โปรดเปิดแอปไว้ระหว่างเล่น',
+  clubOnlinePublication:
+    'สมาชิก Club House นี้สามารถเข้าร่วมได้ เกม จำนวนผู้เล่น และการตั้งค่าแชตจะแสดงในคลับ คุณหยุดรับผู้เล่นได้ทุกเมื่อ',
+  clubOnlineConduct:
+    'ชื่อวงพบปะ ชื่อที่แสดง และข้อความต้องไม่มีการคุกคาม การข่มขู่ เนื้อหาที่แสดงความเกลียดชังหรือเนื้อหาทางเพศ หรือข้อมูลส่วนบุคคล คุณสามารถรายงาน บล็อก หรือออกจากวงพบปะได้ เมื่อเปิดใช้แชต คุณสามารถซ่อนข้อความที่ได้รับได้',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'เปรียบเทียบสถิติ เล่นด้วยกัน และแข่งขันในคลับของคุณ',
   clubOnlineBeta: 'เล่นออนไลน์ · เบต้า',
@@ -235,6 +271,14 @@ const th: OnlineMessages = {
   clubOnlineDeletionCopied: 'คัดลอกรหัสแล้ว',
 };
 const id: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    'Cloudflare membantu pencarian pemain, bergabung, dan menghubungkan ulang. Data permainan dan chat dikirim langsung antar pemain. Alamat IP publik Anda dibagikan dengan pemain yang terhubung dan Cloudflare, tetapi tidak ditampilkan di aplikasi.',
+  clubOnlineConnectionBeta:
+    'Beta: beberapa jaringan mungkin tidak dapat terhubung atau tersambung kembali. Biarkan aplikasi terbuka saat bermain.',
+  clubOnlinePublication:
+    'Anggota Club House ini dapat bergabung. Game, jumlah pemain, dan pengaturan chat muncul di klub. Anda dapat berhenti mencari kapan saja.',
+  clubOnlineConduct:
+    'Nama pertemuan, nama tampilan, dan pesan tidak boleh memuat pelecehan, ancaman, konten kebencian atau seksual, atau informasi pribadi. Anda dapat melaporkan, memblokir, atau keluar. Saat chat diaktifkan, Anda dapat menyembunyikan pesan masuk.',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'Bandingkan rekor, main bersama, dan bersaing di Klub Anda.',
   clubOnlineBeta: 'Main online · Beta',
@@ -296,6 +340,14 @@ const id: OnlineMessages = {
   clubOnlineDeletionCopied: 'Kode disalin',
 };
 const vi: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    'Cloudflare hỗ trợ tìm người chơi, tham gia và kết nối lại. Dữ liệu trò chơi và chat được gửi trực tiếp giữa người chơi. Địa chỉ IP công khai của bạn được chia sẻ với người chơi đã kết nối và Cloudflare, nhưng không hiển thị trong ứng dụng.',
+  clubOnlineConnectionBeta:
+    'Tính năng beta: một số mạng có thể không kết nối hoặc kết nối lại được. Hãy giữ ứng dụng mở khi chơi.',
+  clubOnlinePublication:
+    'Thành viên Club House này có thể tham gia. Trò chơi, số người và cài đặt chat hiển thị trong câu lạc bộ. Bạn có thể ngừng tuyển người bất cứ lúc nào.',
+  clubOnlineConduct:
+    'Tên buổi gặp, tên hiển thị và tin nhắn không được chứa nội dung quấy rối, đe dọa, thù ghét, tình dục hoặc thông tin cá nhân. Bạn có thể báo cáo, chặn hoặc rời đi. Khi bật trò chuyện, bạn có thể ẩn tin nhắn đến.',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'So sánh kỷ lục, chơi cùng nhau và tranh tài trong Câu lạc bộ.',
   clubOnlineBeta: 'Chơi trực tuyến · Beta',
@@ -357,6 +409,14 @@ const vi: OnlineMessages = {
   clubOnlineDeletionCopied: 'Đã sao chép mã',
 };
 const ko: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    '모집, 참가, 재연결에는 Cloudflare 서비스를 사용합니다. 게임과 채팅 데이터는 플레이어 간에 직접 전송됩니다. 공개 IP 주소는 연결된 플레이어와 Cloudflare에 전달되지만 앱 화면에는 표시되지 않습니다.',
+  clubOnlineConnectionBeta:
+    '베타 기능입니다. 네트워크에 따라 연결하거나 재연결하지 못할 수 있습니다. 게임 중에는 앱을 열어 두세요.',
+  clubOnlinePublication:
+    '이 Club House의 회원이 참가할 수 있습니다. 게임, 참가 인원과 채팅 설정이 클럽에 표시됩니다. 모집은 언제든 중지할 수 있습니다.',
+  clubOnlineConduct:
+    '모임 이름, 표시 이름과 메시지에 괴롭힘, 위협, 혐오 표현, 성적인 내용 또는 개인정보를 포함하지 마세요. 신고하거나 차단하거나 모임을 나갈 수 있습니다. 채팅이 활성화되어 있으면 받은 메시지를 숨길 수 있습니다.',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: '기록을 비교하고, 함께 대전하며 클럽에서 경쟁하세요.',
   clubOnlineBeta: '인터넷 대전 · 베타',
@@ -416,6 +476,13 @@ const ko: OnlineMessages = {
   clubOnlineDeletionCopied: '코드를 복사했습니다',
 };
 const zhHans: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    '招募、加入和重新连接使用Cloudflare服务。游戏和聊天内容在玩家之间直接传送。您的公网IP地址会提供给已连接的玩家和Cloudflare，但不会显示在应用界面上。',
+  clubOnlineConnectionBeta: '测试功能：某些网络可能无法连接或重新连接。对战时请保持应用打开。',
+  clubOnlinePublication:
+    '此 Club House 的成员可以加入。游戏、玩家人数和聊天设置会显示在俱乐部内。你可以随时停止招募。',
+  clubOnlineConduct:
+    '聚会名称、显示名称和消息不得包含骚扰、威胁、仇恨或性相关内容，也不得包含个人信息。你可以举报、屏蔽或退出。启用聊天时，你可以隐藏收到的消息。',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: '比拼纪录、一起对战、争夺俱乐部排名。',
   clubOnlineBeta: '在线对战 · 测试版',
@@ -469,6 +536,13 @@ const zhHans: OnlineMessages = {
   clubOnlineDeletionCopied: '已复制代码',
 };
 const zhHant: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    '招募、加入和重新連線使用Cloudflare服務。遊戲和聊天內容在玩家之間直接傳送。您的公用IP位址會提供給已連線的玩家和Cloudflare，但不會顯示在應用程式畫面上。',
+  clubOnlineConnectionBeta: '測試功能：部分網路可能無法連線或重新連線。對戰時請保持應用程式開啟。',
+  clubOnlinePublication:
+    '此 Club House 的成員可以加入。遊戲、玩家人數和聊天設定會顯示在俱樂部內。你可以隨時停止招募。',
+  clubOnlineConduct:
+    '聚會名稱、顯示名稱和訊息不得包含騷擾、威脅、仇恨或性相關內容，也不得包含個人資訊。你可以檢舉、封鎖或離開。啟用聊天時，你可以隱藏收到的訊息。',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: '比拚紀錄、一起對戰、爭取俱樂部排名。',
   clubOnlineBeta: '線上對戰 · 測試版',
@@ -522,6 +596,14 @@ const zhHant: OnlineMessages = {
   clubOnlineDeletionCopied: '已複製代碼',
 };
 const es: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    'Cloudflare ayuda a buscar jugadores, unirse y reconectar. Los datos del juego y del chat van directamente entre jugadores. Tu dirección IP pública se comparte con los jugadores conectados y Cloudflare, pero no se muestra en la app.',
+  clubOnlineConnectionBeta:
+    'Beta: algunas redes no permiten conectar o reconectar. Mantén la aplicación abierta mientras juegas.',
+  clubOnlinePublication:
+    'Pueden unirse los miembros de este Club House. El juego, número de jugadores y ajuste de chat aparecen en el club. Puedes dejar de buscar en cualquier momento.',
+  clubOnlineConduct:
+    'Los nombres de sala, nombres visibles y mensajes no deben contener acoso, amenazas, odio, contenido sexual ni información personal. Puedes reportar, bloquear o salir. Si el chat está activado, puedes ocultar los mensajes recibidos.',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'Compara récords, juega en compañía y compite en tu Club.',
   clubOnlineBeta: 'Juego en línea · Beta',
@@ -582,6 +664,14 @@ const es: OnlineMessages = {
   clubOnlineDeletionCopied: 'Código copiado',
 };
 const ptBr: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    'A Cloudflare auxilia na busca de jogadores, na entrada e na reconexão. Os dados do jogo e do chat passam diretamente entre jogadores. Seu endereço IP público é compartilhado com os jogadores conectados e a Cloudflare, mas não é exibido no app.',
+  clubOnlineConnectionBeta:
+    'Beta: algumas redes podem não permitir a conexão ou reconexão. Mantenha o aplicativo aberto enquanto joga.',
+  clubOnlinePublication:
+    'Membros deste Club House podem entrar. O jogo, número de jogadores e configuração de chat aparecem no clube. Você pode parar de buscar a qualquer momento.',
+  clubOnlineConduct:
+    'Nomes de sala, nomes de exibição e mensagens não devem conter assédio, ameaças, ódio, conteúdo sexual ou informações pessoais. Você pode denunciar, bloquear ou sair. Quando o chat está ativado, você pode ocultar as mensagens recebidas.',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'Compare recordes, jogue em companhia e dispute no seu Clube.',
   clubOnlineBeta: 'Jogo online · Beta',
@@ -643,6 +733,14 @@ const ptBr: OnlineMessages = {
   clubOnlineDeletionCopied: 'Código copiado',
 };
 const fr: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    'Cloudflare aide au recrutement, à la connexion et à la reconnexion. Les données du jeu et du chat passent directement entre les joueurs. Votre adresse IP publique est partagée avec les joueurs connectés et Cloudflare, mais n’est pas affichée dans l’application.',
+  clubOnlineConnectionBeta:
+    'Bêta : certains réseaux ne permettent pas la connexion ou la reconnexion. Gardez l’application ouverte pendant la partie.',
+  clubOnlinePublication:
+    'Les membres de ce Club House peuvent rejoindre. Le jeu, le nombre de joueurs et le réglage du chat apparaissent dans le club. Vous pouvez arrêter la recherche à tout moment.',
+  clubOnlineConduct:
+    'Les noms de salon, noms affichés et messages ne doivent contenir ni harcèlement, menaces, propos haineux, contenu sexuel ni informations personnelles. Vous pouvez signaler, bloquer ou quitter. Si la discussion est activée, vous pouvez masquer les messages reçus.',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'Comparez vos records, jouez ensemble et rivalisez dans votre Club.',
   clubOnlineBeta: 'Jeu en ligne · Bêta',
@@ -704,6 +802,14 @@ const fr: OnlineMessages = {
   clubOnlineDeletionCopied: 'Code copié',
 };
 const de: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    'Cloudflare unterstützt Spielersuche, Beitritt und Wiederverbindung. Spiel- und Chatdaten werden direkt zwischen Spielern übertragen. Deine öffentliche IP-Adresse wird mit verbundenen Spielern und Cloudflare geteilt, aber nicht in der App angezeigt.',
+  clubOnlineConnectionBeta:
+    'Beta: In manchen Netzwerken ist keine Verbindung oder Wiederverbindung möglich. Lass die App beim Spielen geöffnet.',
+  clubOnlinePublication:
+    'Mitglieder dieses Club House können beitreten. Spiel, Spielerzahl und Chateinstellung erscheinen im Club. Du kannst die Suche jederzeit beenden.',
+  clubOnlineConduct:
+    'Rundennamen, Anzeigenamen und Nachrichten dürfen keine Belästigungen, Drohungen, hasserfüllten oder sexuellen Inhalte oder persönlichen Informationen enthalten. Du kannst melden, blockieren oder die Runde verlassen. Bei aktiviertem Chat kannst du eingehende Nachrichten ausblenden.',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'Vergleiche Rekorde, spiele zusammen und tritt in deinem Club an.',
   clubOnlineBeta: 'Online spielen · Beta',
@@ -766,6 +872,14 @@ const de: OnlineMessages = {
   clubOnlineDeletionCopied: 'Code kopiert',
 };
 const tr: OnlineMessages = {
+  clubOnlineConnectionDisclosure:
+    'Cloudflare oyuncu arama, katılma ve yeniden bağlanmaya yardımcı olur. Oyun ve sohbet verileri doğrudan oyuncular arasında iletilir. Genel IP adresiniz bağlı oyuncularla ve Cloudflare ile paylaşılır ancak uygulamada gösterilmez.',
+  clubOnlineConnectionBeta:
+    'Beta: Bazı ağlarda bağlantı veya yeniden bağlantı kurulamayabilir. Oynarken uygulamayı açık tutun.',
+  clubOnlinePublication:
+    'Bu Club House üyeleri katılabilir. Oyun, oyuncu sayısı ve sohbet ayarı kulüpte görünür. İstediğiniz zaman oyuncu aramayı durdurabilirsiniz.',
+  clubOnlineConduct:
+    'Buluşma adları, görünen adlar ve mesajlar taciz, tehdit, nefret söylemi, cinsel içerik veya kişisel bilgi içermemelidir. Bildirebilir, engelleyebilir veya ayrılabilirsin. Sohbet ayarı etkinse gelen mesajları gizleyebilirsin.',
   clubOnlineTitle: 'Club House',
   clubOnlineLead: 'Rekorları karşılaştırın, birlikte oynayın ve Kulübünüzde yarışın.',
   clubOnlineBeta: 'Çevrimiçi oyun · Beta',

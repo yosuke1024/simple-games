@@ -4,11 +4,14 @@ export const tr: Messages = {
   findNearbyOpponents: 'Yakındaki rakipleri bul',
   findNearbyOpponentsNote: 'Bluetooth veya aynı Wi-Fi · oyunlar arasında',
 
+  clubPlayShortcut: 'Oyna',
+  clubOverview: 'Club House ana sayfası',
+
   onlinePlayEntry: 'Kulüpte çevrimiçi oyna',
   onlinePlayNote: 'Club House üyelerinizle oynayın.',
   onlineWaitingReturn: 'Oyun odasına dön',
   onlineArrivalReturn: 'Bir oyuncu katıldı. Hazır olduğunuzda dönün.',
-  playTogether: 'Biriyle oyna',
+  playTogether: 'Yakındakilerle oyna',
   returnToTogether: 'Birlikte oyuna dön',
   playTogetherNote: 'Bir maç için yakındaki biriyle bağlan.',
   playTogetherAppOnlyNote: 'Yalnızca uygulamada kullanılabilir.',

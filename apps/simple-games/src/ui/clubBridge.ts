@@ -118,6 +118,9 @@ export interface ClubPlayRequest {
 }
 
 export interface ClubRootProps {
+  /** A joined club selected on the collection home; the Club layer validates membership. */
+  clubEndpoint?: string;
+  clubTab?: 'records' | 'play';
   onlineGame?: NearbyGameId;
   onlineEndpoint?: string;
   /** The shell still owns a recruiting, waiting or playing online session. */

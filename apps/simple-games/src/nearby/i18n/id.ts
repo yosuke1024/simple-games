@@ -16,7 +16,7 @@ export const id: NearbyMessages = {
     'Maksimal {count} pemain. Manusia dan CPU dapat bermain bersama. Pilih jenis koneksi yang sama dengan host.',
   groupSwitch: 'Kendali kursi {seat}',
   groupWaiting: 'Menunggu pemain siap atau terhubung kembali. Host dapat mengalihkan kursi ke CPU.',
-  groupStart: 'Mulai permainan',
+  groupStart: 'Mulai dengan pemain ini',
   groupJoinSeat: 'Setujui untuk kursi {seat}',
   groupHostLeft: 'Host terputus atau mengakhiri perkumpulan.',
   groupBackToSetup: 'Kembali ke pengaturan',

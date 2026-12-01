@@ -61,6 +61,8 @@ import {
   getCollapsedCategories,
   toggleCategory,
   setAllCategoriesCollapsed,
+  CLUB_DISCLOSURE_ID,
+  toggleClubDisclosure,
 } from '../../app/categoryDisclosure';
 import { getFavoriteGames, toggleFavoriteGame } from '../../app/favoriteGames';
 import { availableGames, findAvailableGame } from '../../app/gameChannel';
@@ -366,9 +368,14 @@ export interface CollectionHomeScreenProps {
    * `'discover'` from `Play together`.
    * The shell loads the Club layer on the press, never on the paint.
    */
-  onOpenClub: (entry: 'home' | 'join' | 'discover') => void;
-  /** The clubs this device has joined, as `sg.club` last cached them — names only. */
-  clubConnections: readonly { clubName: string }[];
+  onOpenClub: (
+    entry: 'home' | 'join' | 'discover',
+    endpoint?: string,
+    tab?: 'records' | 'play',
+  ) => void;
+  /** Cached joined clubs. Rendering their doors never starts a request. */
+  clubConnections: readonly { endpoint: string; clubName: string }[];
+  clubPlayAvailable?: boolean;
 }
 
 export function CollectionHomeScreen({
@@ -379,6 +386,7 @@ export function CollectionHomeScreen({
   dismissReviewPrompt,
   onOpenClub,
   clubConnections,
+  clubPlayAvailable = false,
 }: CollectionHomeScreenProps) {
   const { t } = useSettings();
 
@@ -388,6 +396,7 @@ export function CollectionHomeScreen({
    * pins and unpins, and the shelf has to move under it.
    */
   const [collapsedCategories, setCollapsedCategories] = useState(getCollapsedCategories);
+  const clubCollapsed = collapsedCategories.some((entry) => entry.id === CLUB_DISCLOSURE_ID);
   const [favoriteIds, setFavoriteIds] = useState<readonly GameId[]>(getFavoriteGames);
   const [menuGame, setMenuGame] = useState<GameDefinition | null>(null);
   /** Where the sheet was opened from, so closing it hands focus back. */
@@ -796,36 +805,68 @@ export function CollectionHomeScreen({
             </nav>
           ) : null}
 
-          {/* The Club House's single slot (docs/architecture/club.md §2-2,
-              §2-3): under the shelves, above the categories, and the same one
-              slot whether this device has joined a Club or not — so nothing
-              else on the home moves with it. Joined: the heading and the club
-              names, as cached, on one line. Not joined: one low-contrast text
-              row. Both put the same soft-ink glyph before the title, as the
-              Nearby row below does (club.md 判断 55) — it tells the slot from
-              the shelf headings and says nothing about state. Neither carries
-              a number or a badge — a count would need a request on every
-              paint, and it would be a lure even if it did not — and drawing
-              either one loads nothing: only the press does (app/clubGate.ts). */}
+          {/* Each cached club has a direct door in the existing Club House slot.
+              Folding keeps a long membership list out of the game shelves;
+              it uses the same local layout record as the category headings.
+              Nothing about displaying or folding these doors starts a request. */}
           {clubConnections.length > 0 ? (
             <section className="home-club" aria-labelledby="home-club-heading">
-              <h2 className="home-section-label home-entry-title" id="home-club-heading">
-                <IconPeople className="home-entry-icon" />
-                {t('clubEntry')}
+              <h2 className="home-section-label category-heading" id="home-club-heading">
+                <button
+                  type="button"
+                  className="category-toggle"
+                  aria-expanded={!clubCollapsed}
+                  aria-controls="home-club-doors"
+                  onClick={() => setCollapsedCategories(toggleClubDisclosure())}
+                >
+                  <IconPeople className="home-entry-icon" />
+                  <span className="category-name">{t('clubEntry')}</span>
+                  <span className="category-rule" aria-hidden="true" />
+                  <IconChevronRight className="category-chevron" />
+                </button>
               </h2>
-              <button type="button" className="home-club-open" onClick={() => onOpenClub('home')}>
-                <span className="home-club-names">
-                  {clubConnections.map((c) => c.clubName).join(' · ')}
-                </span>
-                <span className="game-row-chevron" aria-hidden="true">
-                  <IconChevronRight />
-                </span>
-              </button>
-              {/* The same slot's second line: joining one more Club, which otherwise
-                  sits two screens deep (PRODUCT_PRINCIPLES「Core の導線」, 2026-10-24). */}
-              <button type="button" className="home-club-join" onClick={() => onOpenClub('join')}>
-                {t('clubJoinNew')}
-              </button>
+              <div id="home-club-doors" hidden={clubCollapsed}>
+                {clubConnections.map((club) => (
+                  <div className="home-club-row" key={club.endpoint}>
+                    <button
+                      type="button"
+                      className="home-club-open"
+                      onClick={() => onOpenClub('home', club.endpoint, 'records')}
+                    >
+                      <span className="home-club-names">{club.clubName}</span>
+                      <span className="game-row-chevron" aria-hidden="true">
+                        <IconChevronRight />
+                      </span>
+                    </button>
+                    {clubPlayAvailable && (
+                      <button
+                        type="button"
+                        className="home-club-play"
+                        aria-label={`${t('clubPlayShortcut')} · ${club.clubName}`}
+                        onClick={() => onOpenClub('home', club.endpoint, 'play')}
+                      >
+                        {t('clubPlayShortcut')}
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <div className="home-club-links">
+                  <button
+                    type="button"
+                    className="home-club-join"
+                    onClick={() => onOpenClub('home')}
+                  >
+                    {t('clubOverview')}
+                  </button>
+                  <button
+                    type="button"
+                    className="home-club-join"
+                    onClick={() => onOpenClub('join')}
+                  >
+                    {t('clubJoinNew')}
+                  </button>
+                </div>
+              </div>
             </section>
           ) : (
             <button
@@ -852,13 +893,21 @@ export function CollectionHomeScreen({
             <div className="category-actions">
               <button
                 type="button"
-                onClick={() => setCollapsedCategories(setAllCategoriesCollapsed(false))}
+                onClick={() =>
+                  setCollapsedCategories(
+                    setAllCategoriesCollapsed(false, clubConnections.length > 0),
+                  )
+                }
               >
                 {t('expandAllCategories')}
               </button>
               <button
                 type="button"
-                onClick={() => setCollapsedCategories(setAllCategoriesCollapsed(true))}
+                onClick={() =>
+                  setCollapsedCategories(
+                    setAllCategoriesCollapsed(true, clubConnections.length > 0),
+                  )
+                }
               >
                 {t('collapseAllCategories')}
               </button>

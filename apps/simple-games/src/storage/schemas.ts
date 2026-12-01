@@ -406,7 +406,10 @@ export interface ClubConnections {
 
 export interface ClubOnlineIdentity {
   installationKey: string;
-  consentVersion?: 1;
+  /** v2 includes the direct connection and conduct explanation shown once in Club House. */
+  consentVersion?: 1 | 2;
+  /** Local navigation preference; membership must still be checked before opening it. */
+  lastClubEndpoint?: string;
   pendingRewards?: Array<{ id: string; expires: number }>;
 }
 
@@ -434,7 +437,10 @@ function asClubOnlineIdentity(raw: unknown): ClubOnlineIdentity | undefined {
   }
   return {
     installationKey: raw.installationKey,
-    ...(raw.consentVersion === 1 ? { consentVersion: 1 as const } : {}),
+    ...(raw.consentVersion === 1 || raw.consentVersion === 2
+      ? { consentVersion: raw.consentVersion }
+      : {}),
+    ...(isClubEndpoint(raw.lastClubEndpoint) ? { lastClubEndpoint: raw.lastClubEndpoint } : {}),
     ...(pendingRewards.length ? { pendingRewards } : {}),
   };
 }

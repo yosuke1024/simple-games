@@ -17,7 +17,7 @@ export const ko: NearbyMessages = {
   groupSwitch: '자리 {seat}의 조작 담당',
   groupWaiting:
     '플레이어의 준비 또는 재연결을 기다리는 중입니다. 호스트는 자리의 조작을 CPU로 전환할 수 있습니다.',
-  groupStart: '게임 시작',
+  groupStart: '이 멤버로 시작',
   groupJoinSeat: '자리 {seat} 참여 승인',
   groupHostLeft: '호스트와 연결이 끊어졌거나 호스트가 모임을 종료했습니다.',
   groupBackToSetup: '설정으로 돌아가기',

@@ -4,11 +4,14 @@ export const id: Messages = {
   findNearbyOpponents: 'Cari lawan di sekitar',
   findNearbyOpponentsNote: 'Bluetooth atau Wi-Fi yang sama · lintas game',
 
+  clubPlayShortcut: 'Main',
+  clubOverview: 'Beranda Club House',
+
   onlinePlayEntry: 'Main online di klub',
   onlinePlayNote: 'Main bersama anggota Club House Anda.',
   onlineWaitingReturn: 'Kembali ke ruang permainan',
   onlineArrivalReturn: 'Seorang pemain bergabung. Kembali saat siap.',
-  playTogether: 'Main bersama',
+  playTogether: 'Main dengan orang di sekitar',
   returnToTogether: 'Kembali bermain bersama',
   playTogetherNote: 'Terhubung dengan orang di dekat Anda untuk bertanding.',
   playTogetherAppOnlyNote: 'Hanya tersedia di aplikasi.',

@@ -17,7 +17,7 @@ export const ptBR: NearbyMessages = {
   groupSwitch: 'Controle do lugar {seat}',
   groupWaiting:
     'Aguardando os jogadores ficarem prontos ou se reconectarem. O anfitrião pode passar um lugar para a CPU.',
-  groupStart: 'Iniciar partida',
+  groupStart: 'Começar com estes jogadores',
   groupJoinSeat: 'Aprovar para o lugar {seat}',
   groupHostLeft: 'O anfitrião se desconectou ou encerrou o grupo.',
   groupBackToSetup: 'Voltar à configuração',

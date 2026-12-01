@@ -6,11 +6,14 @@ export const en = {
   findNearbyOpponents: 'Find nearby opponents',
   findNearbyOpponentsNote: 'Bluetooth or the same Wi-Fi · across games',
 
+  clubPlayShortcut: 'Play',
+  clubOverview: 'Club House home',
+
   onlinePlayEntry: 'Club online play',
   onlinePlayNote: 'Play with members of your Club House.',
   onlineWaitingReturn: 'Return to the game room',
   onlineArrivalReturn: 'A player joined. Return when ready.',
-  playTogether: 'Play with someone',
+  playTogether: 'Play nearby',
   returnToTogether: 'Back to multiplayer',
   playTogetherNote: 'Connect with someone nearby for a match.',
   playTogetherAppOnlyNote: 'Available in the app only.',

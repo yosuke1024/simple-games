@@ -107,6 +107,8 @@ type View =
     }
   | {
       kind: 'club';
+      clubEndpoint?: string;
+      clubTab?: 'records' | 'play';
       onlineGame?: NearbyGameId;
       onlineEndpoint?: string;
       entry: ClubEntry;
@@ -275,7 +277,13 @@ export function App() {
       const current = viewRef.current;
       nearbyOrigin.current =
         current.kind === 'club'
-          ? { ...current, onlineEndpoint: launch.clubEndpoint ?? current.onlineEndpoint }
+          ? {
+              ...current,
+              ...(current.onlineGame ? { onlineGame: launch.gameId } : {}),
+              clubEndpoint: launch.clubEndpoint ?? current.clubEndpoint,
+              clubTab: 'play',
+              onlineEndpoint: launch.clubEndpoint ?? current.onlineEndpoint,
+            }
           : { kind: 'club', entry: 'home', onlineEndpoint: launch.clubEndpoint };
       onlineLaunchRef.current = launch;
       setOnlineLaunch(launch);
@@ -524,12 +532,16 @@ export function App() {
    * the press came from.
    */
   const openClub = useCallback(
-    (entry: 'settings' | 'home' | 'join' | 'discover') => {
+    (
+      entry: 'settings' | 'home' | 'join' | 'discover',
+      clubEndpoint?: string,
+      clubTab?: 'records' | 'play',
+    ) => {
       const pressedOn = viewRef.current;
       void loadClubForEntry().then((module) => {
         if (!module || viewRef.current !== pressedOn) return;
         setClubModule(module);
-        show({ kind: 'club', entry });
+        show({ kind: 'club', entry, clubEndpoint, clubTab });
       });
     },
     [show],
@@ -943,6 +955,8 @@ export function App() {
           // A new invite is a new door: the Club decides its first screen once per mount.
           key={view.invite ? `invite:${view.invite.token}:${view.opened ?? 0}` : 'club'}
           entry={view.entry}
+          clubEndpoint={view.clubEndpoint}
+          clubTab={view.clubTab}
           onlineGame={view.onlineGame}
           onlineEndpoint={view.onlineEndpoint}
           onlineSessionActive={!!onlineLaunch && nearbyActive}
@@ -969,6 +983,7 @@ export function App() {
           dismissReviewPrompt={reviewPromptOpen ? closeReviewPrompt : null}
           onOpenClub={openClub}
           clubConnections={connections}
+          clubPlayAvailable={Capacitor.isNativePlatform() && import.meta.env.MODE !== 'web'}
         />
         {reviewPromptOpen && <ReviewPrompt onClose={closeReviewPrompt} />}
       </>

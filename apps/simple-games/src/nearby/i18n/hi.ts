@@ -17,7 +17,7 @@ export const hi: NearbyMessages = {
   groupSwitch: 'सीट {seat} का नियंत्रण',
   groupWaiting:
     'खिलाड़ियों के तैयार होने या दोबारा जुड़ने का इंतज़ार है। होस्ट किसी सीट को CPU को सौंप सकता है।',
-  groupStart: 'बाज़ी शुरू करें',
+  groupStart: 'इन खिलाड़ियों के साथ शुरू करें',
   groupJoinSeat: 'सीट {seat} के लिए मंज़ूरी दें',
   groupHostLeft: 'होस्ट का कनेक्शन टूट गया या होस्ट ने समूह समाप्त कर दिया।',
   groupBackToSetup: 'सेटअप पर लौटें',

@@ -40,6 +40,8 @@ export interface RemoteConnection extends NearbyPlugin {
 export interface RemotePanelProps {
   plugin: RemoteConnection;
   host: boolean;
+  /** Controller startup must finish before selecting a room or publishing. */
+  launching?: boolean;
   onJoin: (peerId: string) => unknown;
   onReconnect?: () => unknown;
   reconnecting?: boolean;

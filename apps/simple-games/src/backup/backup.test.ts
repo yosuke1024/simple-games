@@ -543,7 +543,8 @@ describe('the Club House in a backup (2026-10-24)', () => {
       ...club(),
       online: {
         installationKey,
-        consentVersion: 1,
+        consentVersion: 2,
+        lastClubEndpoint: 'https://club.pixapps.ai/clubs/weekend',
         pendingRewards: [{ id: 'reward_1', expires: 123 }],
       },
     };
