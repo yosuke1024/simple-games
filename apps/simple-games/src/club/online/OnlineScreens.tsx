@@ -49,39 +49,69 @@ export function OnlineTabs({
   );
 }
 
-export function OnlineBalance({ model }: { model: OnlineModel }) {
+export function OnlineBalance({
+  model,
+  onRefresh,
+}: {
+  model: OnlineModel;
+  onRefresh?: () => void;
+}) {
   const { t } = useSettings();
+  const showRetry = (!model.account && !model.busy) || model.notice !== null;
+  const refresh = () => {
+    if (onRefresh) onRefresh();
+    else void model.refresh();
+  };
+  const refreshButton = (
+    <button
+      className="club-text-btn"
+      type="button"
+      disabled={model.busy || model.rewardBusy}
+      onClick={refresh}
+    >
+      {t(model.busy ? 'clubLoading' : 'clubOnlineReload')}
+    </button>
+  );
   return (
     <section className="club-online-balance" aria-label={t('clubOnlineBalance')}>
       <div className="club-online-balance-heading">
         <span>{t('clubOnlineBalance')}</span>
-        <strong>{model.account ? t('clubOnlineCount', { n: model.account.balance }) : '—'}</strong>
+        <strong>
+          {model.account
+            ? t('clubOnlineCount', { n: model.account.balance })
+            : model.busy
+              ? t('clubLoading')
+              : '—'}
+        </strong>
       </div>
-      <p className="club-quiet">{t('clubOnlineShared')}</p>
       <button
-        className="btn btn-primary"
+        className="club-text-btn club-online-add"
         type="button"
-        disabled={model.busy || model.rewardBusy}
+        disabled={!model.account || model.busy || model.rewardBusy || model.activeSession}
         onClick={() => void model.watch()}
       >
         {t(model.rewardBusy ? 'clubOnlineAdBusy' : 'clubOnlineAdd')}
       </button>
-      <p className="club-quiet">{t('clubOnlineDaily')}</p>
-      <p className="club-quiet">{t('clubOnlineAdSupport')}</p>
-      <button
-        className="club-text-btn"
-        type="button"
-        disabled={model.busy || model.rewardBusy}
-        onClick={() => void model.refresh()}
-      >
-        {t('clubOnlineReload')}
-      </button>
-      {model.notice ? (
-        <p role="status" className="club-note">
-          {t(model.notice)}
-        </p>
+      <details className="club-online-help">
+        <summary>{t('howToPlay')}</summary>
+        <div className="club-online-help-body">
+          <p className="club-quiet">{t('clubOnlineShared')}</p>
+          <p className="club-quiet">{t('clubOnlineDaily')}</p>
+          <p className="club-quiet">{t('clubOnlineAdSupport')}</p>
+          {!showRetry ? refreshButton : null}
+          <OnlineDeletionSupport model={model} />
+        </div>
+      </details>
+      {showRetry ? (
+        <div className="club-online-balance-status">
+          {model.notice ? (
+            <p role="status" className="club-note">
+              {t(model.notice)}
+            </p>
+          ) : null}
+          {refreshButton}
+        </div>
       ) : null}
-      <OnlineDeletionSupport model={model} />
     </section>
   );
 }
@@ -151,7 +181,7 @@ export function OnlineDeletionSupport({ model }: { model: OnlineModel }) {
   };
   if (!onlineAvailable()) return null;
   return (
-    <details>
+    <details className="club-online-deletion">
       <summary>{t('clubOnlineDeletionTitle')}</summary>
       <p className="club-disclosure">{t('clubOnlineDeletionHelp', { email: SUPPORT_EMAIL })}</p>
       <button
@@ -330,21 +360,35 @@ export function OnlineClubScreen({
     <ScreenFrame title={connection.clubName} onBack={onBack} t={t}>
       <OnlineTabs selected={tab} onSelect={onTab} />
       <p className="club-quiet">{t('clubOnlineBeta')}</p>
-      {tab === 'play' ? <OnlineBalance model={model} /> : null}
+      {tab === 'play' ? (
+        <OnlineBalance
+          model={model}
+          onRefresh={() => {
+            void model.refresh();
+            if (error) setReload((value) => value + 1);
+          }}
+        />
+      ) : null}
       {!model.consent ? (
-        <div className="club-consent">
-          <p className="club-disclosure">{t('clubOnlineDisclosure')}</p>
-          <button
-            className="btn btn-primary"
-            disabled={model.busy}
-            onClick={() => void model.accept()}
-          >
-            {t('clubOnlineConsent')}
-          </button>
-        </div>
+        model.account ? (
+          <div className="club-consent">
+            <p className="club-disclosure">{t('clubOnlineDisclosure')}</p>
+            <button
+              className="btn btn-primary"
+              disabled={model.busy}
+              onClick={() => void model.accept()}
+            >
+              {t('clubOnlineConsent')}
+            </button>
+          </div>
+        ) : null
       ) : (
         <>
-          {session ? <p>{t('clubOnlineRating', { rating: session.rating.value })}</p> : null}
+          {session ? (
+            <p className="club-standing">
+              {t('clubOnlineRating', { rating: session.rating.value })}
+            </p>
+          ) : null}
           {tab === 'play' ? (
             <>
               <p className="club-quiet">{t('clubOnlineMembersOnly')}</p>
@@ -427,7 +471,7 @@ export function OnlineClubScreen({
         </>
       )}
       {busy ? <p role="status">{t('clubLoading')}</p> : null}
-      {error ? (
+      {error && !(tab === 'play' && error === model.notice) ? (
         <>
           <p role="alert" className="club-note club-note-error">
             {t(error)}

@@ -223,10 +223,66 @@ describe('Club shared credits and member matching', () => {
     state.account!.balance = 8;
     render(<OnlineBalance model={state} />);
     expect(screen.getByText('8 matches')).toBeInTheDocument();
-    expect(screen.getByText('Shared across all Clubs')).toBeInTheDocument();
+    expect(screen.getByText('Shared across all Clubs')).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Watch an ad to add 5 matches' }));
     expect(state.watch).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/brings the balance up to 3/)).toBeInTheDocument();
+    expect(screen.getByText(/brings the balance up to 3/)).not.toBeVisible();
+    expect(screen.getByText(/Online play has server costs/)).not.toBeVisible();
+    expect(screen.getByText('Online data deletion')).not.toBeVisible();
+    fireEvent.click(screen.getByText('How to Play'));
+    expect(screen.getByText('Shared across all Clubs')).toBeVisible();
+    expect(screen.getByText(/brings the balance up to 3/)).toBeVisible();
+    expect(screen.getByText(/Online play has server costs/)).toBeVisible();
+    expect(screen.getByText('Online data deletion')).toBeVisible();
+    expect(screen.getByText(/Creating it deletes nothing/)).not.toBeVisible();
+    fireEvent.click(screen.getByText('Online data deletion'));
+    expect(screen.getByText(/Creating it deletes nothing/)).toBeVisible();
+  });
+  it('keeps a failed balance retry visible without opening help', () => {
+    const state = model();
+    state.account = null;
+    state.notice = 'clubOnlineError';
+    render(<OnlineBalance model={state} />);
+    expect(screen.getByRole('button', { name: 'Watch an ad to add 5 matches' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Could not connect.');
+    const retry = screen.getByRole('button', { name: 'Refresh' });
+    expect(retry).toBeVisible();
+    fireEvent.click(retry);
+    expect(state.refresh).toHaveBeenCalledTimes(1);
+    expect(state.watch).not.toHaveBeenCalled();
+  });
+  it('keeps reward actions disabled while an online session is retained', () => {
+    const state = model();
+    state.activeSession = true;
+    render(<OnlineBalance model={state} />);
+    const ad = screen.getByRole('button', { name: 'Watch an ad to add 5 matches' });
+    expect(ad).toBeDisabled();
+    fireEvent.click(ad);
+    expect(state.watch).not.toHaveBeenCalled();
+  });
+  it('shows one shared connection failure and retries both balance and membership', async () => {
+    const state = model();
+    state.account = null;
+    state.notice = 'clubOnlineError';
+    vi.mocked(state.client.session).mockRejectedValueOnce(new Error('offline'));
+    render(
+      <OnlineClubScreen
+        connection={connection}
+        model={state}
+        tab="play"
+        onTab={vi.fn()}
+        onBack={vi.fn()}
+        onPublic={vi.fn()}
+        onSwitch={vi.fn()}
+        onLaunch={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+    expect(screen.getAllByText(/Could not connect/)).toHaveLength(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(state.client.session).toHaveBeenCalledTimes(2));
+    expect(state.refresh).toHaveBeenCalledTimes(1);
   });
   it('never searches before consent, and entering online does not accept it silently', () => {
     const state = model();
@@ -247,6 +303,32 @@ describe('Club shared credits and member matching', () => {
     expect(fixtures.search).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Enable online play' }));
     expect(state.accept).toHaveBeenCalledTimes(1);
+  });
+  it('waits for the account before asking for consent after a connection failure', () => {
+    const state = model();
+    state.account = null;
+    state.consent = false;
+    state.notice = 'clubOnlineError';
+    const props = {
+      connection,
+      tab: 'play' as const,
+      onTab: vi.fn(),
+      onBack: vi.fn(),
+      onPublic: vi.fn(),
+      onSwitch: vi.fn(),
+      onLaunch: vi.fn(),
+    };
+    const { rerender } = render(<OnlineClubScreen {...props} model={state} />);
+    expect(screen.queryByText(/Online play uses a saved key/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Enable online play' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible();
+    state.account = model().account;
+    state.notice = null;
+    rerender(<OnlineClubScreen {...props} model={state} />);
+    expect(screen.getByText(/Online play uses a saved key/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Enable online play' })).toBeEnabled();
+    expect(state.accept).not.toHaveBeenCalled();
+    expect(state.client.session).not.toHaveBeenCalled();
   });
   it('preserves the game filter and opaque selected listing in the same Club', async () => {
     const state = model();

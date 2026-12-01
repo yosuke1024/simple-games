@@ -185,10 +185,15 @@ export class OnlineClient {
   private sessionVersions = new Map<string, number>();
   private latestAccount: OnlineAccount | null = null;
   private observedAt = performance.now();
+  private readonly fetchImpl: typeof fetch;
   constructor(
-    private readonly fetchImpl: typeof fetch = fetch,
+    fetchImpl: typeof fetch = globalThis.fetch,
     private readonly onAccount?: (account: OnlineAccount) => void,
-  ) {}
+  ) {
+    // WebView fetch requires the global receiver, even when an unbound fetch
+    // was supplied by the hook. Calling it on OnlineClient throws before I/O.
+    this.fetchImpl = fetchImpl.bind(globalThis);
+  }
   private current() {
     if (this.generation !== onlineGeneration()) throw new OnlineApiError('online-reset');
   }

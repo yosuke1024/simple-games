@@ -63,6 +63,24 @@ beforeEach(() => {
 });
 
 describe('Club online client', () => {
+  it('keeps the browser fetch receiver for account creation and balance refresh', async () => {
+    const browserFetch = vi.fn(function (this: unknown, url: string | URL | Request) {
+      // Window.fetch rejects an arbitrary class instance as its receiver. Node's
+      // fetch and ordinary arrow-function mocks do not reproduce that constraint.
+      if (this !== globalThis) throw new TypeError('Illegal invocation');
+      return Promise.resolve(
+        reply(
+          String(url).endsWith('/account')
+            ? { v: 1, accountToken: 'account-secret', account }
+            : { v: 1, account },
+        ),
+      );
+    });
+    const client = new OnlineClient(browserFetch);
+    expect((await client.account()).balance).toBe(3);
+    expect((await client.account()).balance).toBe(3);
+    expect(browserFetch).toHaveBeenCalledTimes(2);
+  });
   it('creates a short-lived deletion code only on request and never exposes account credentials', async () => {
     const requestCode = 'ab'.repeat(32);
     const expires = account.serverTime + 24 * 60 * 60 * 1000;
