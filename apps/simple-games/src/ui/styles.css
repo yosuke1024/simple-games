@@ -3936,7 +3936,10 @@ button:disabled {
 .online-session-main {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  /* The collection scrolls the document, including its long-press cancel
+     watch. Let long screens reach that scroller; an inner hidden/auto
+     overflow would clip the collection or change its scroll owner. */
+  overflow: visible;
 }
 .retained-peer-root {
   height: 100%;
