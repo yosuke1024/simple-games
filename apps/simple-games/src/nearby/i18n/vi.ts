@@ -170,9 +170,30 @@ export const vi: NearbyMessages = {
   bigStraight: 'Sảnh lớn',
   choice: 'Tự chọn',
   yacht: 'Yacht',
+  remotePublicTitle: 'Bàn chơi đang mở',
+  remotePublicStart: 'Mở bàn chơi',
+  remotePublicStop: 'Dừng tìm người chơi',
+  remotePublicWaiting: 'Đang chờ người chơi. Hãy giữ màn hình này mở.',
+  remotePublicSearch: 'Tìm bàn chơi',
+  remotePublicRefresh: 'Xem bàn chơi khác',
+  remotePublicEmpty: 'Hiện chưa có bàn chơi đang mở.',
+  remotePublicCreate: 'Tạo bàn chơi',
+  remotePublicJoin: 'Tham gia',
+  remotePublicRoom: 'Bàn chơi {number}',
+  remotePublicPlayers: '{count}/{capacity} người chơi',
+  remotePublicHostError:
+    'Không thể xác nhận việc cập nhật tìm người chơi. Hãy thử lại trước khi bắt đầu.',
+  remotePublicError:
+    'Bàn chơi có thể đã đầy hoặc đóng, hoặc kết nối trực tiếp thất bại. Hãy làm mới để thử bàn khác.',
+  remotePublicNote:
+    'Bất kỳ ai cũng có thể tham gia bàn chơi đang mở. Trò chơi, số người chơi và cài đặt chat được công khai. Bạn có thể dừng tìm người chơi bất cứ lúc nào.',
+  remotePrivate: 'Chơi bằng lời mời',
+  remotePublicCpu: 'Bạn có thể lấp chỗ trống bằng người chơi CPU rồi bắt đầu.',
+  remotePublicCooldown: 'Có thể làm mới sau {seconds} giây.',
+  remotePublicBusy: 'Đang tìm bàn chơi hoặc kết nối…',
   remoteInternet: 'Chơi qua Internet (beta)',
   remoteDisclosure:
-    'Cloudflare chỉ trao đổi thông tin kết nối tạm thời khi bắt đầu hoặc kết nối lại. Dữ liệu trò chơi và trò chuyện được gửi trực tiếp giữa các thiết bị. Địa chỉ IP công khai của bạn được chia sẻ với người chơi khác và Cloudflare. Lời mời có hiệu lực trong 10 phút và chỉ dùng một lần; bất kỳ ai có liên kết đều có thể vào vị trí đó.',
+    'Cloudflare hỗ trợ tìm người chơi, tham gia và kết nối lại. Dữ liệu trò chơi và chat được gửi trực tiếp giữa người chơi. Địa chỉ IP công khai của bạn được chia sẻ với người chơi đã kết nối và Cloudflare, nhưng không hiển thị trong ứng dụng.',
   remoteBetaNotice:
     'Tính năng beta: một số mạng có thể không kết nối hoặc kết nối lại được. Hãy giữ ứng dụng mở khi chơi.',
   remoteConnected: 'Đã kết nối',

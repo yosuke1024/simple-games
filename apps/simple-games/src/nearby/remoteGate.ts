@@ -1,7 +1,34 @@
 import { lazy } from 'react';
 import type { NearbyPlugin } from './native';
+import type { NearbyGameId } from './gameTypes';
+
+export interface PublicListing {
+  id: string;
+  game: NearbyGameId;
+  protocol: number;
+  capacity: number;
+  humans: number;
+  chatEnabled: boolean;
+}
+export interface PublicOptions {
+  seats: readonly number[];
+  humans: number;
+  chatEnabled: boolean;
+  language?: string;
+}
+export type PublicStatus = 'idle' | 'publishing' | 'waiting' | 'searching' | 'joining' | 'failed';
 
 export interface RemoteConnection extends NearbyPlugin {
+  readonly publicStatus: PublicStatus;
+  readonly publicListings: readonly PublicListing[];
+  readonly publicSearchAvailableAt: number;
+  publishPublic(options: PublicOptions): Promise<void>;
+  searchPublic(options?: { chatEnabled?: boolean; language?: string }): Promise<void>;
+  joinPublic(id: string): Promise<{ peerId: string }>;
+  updatePublicSeats(seats: readonly number[], humans: number): void;
+  closePublic(): Promise<void>;
+  markPublicJoined(peerId?: string): void;
+  publicPeer(peerId: string): boolean;
   readonly connectionStatus: 'idle' | 'connecting' | 'connected' | 'failed';
   readonly outgoingLinks: readonly { peerId: string; seat: number; link: string }[];
   retryConnections(peerId?: string, manual?: boolean, restartConnected?: boolean): Promise<void>;
@@ -20,6 +47,12 @@ export interface RemotePanelProps {
   seats?: readonly number[];
   incomingLink?: string | null;
   onLinkConsumed?: () => void;
+  humans?: number;
+  chatEnabled?: boolean;
+  language?: string;
+  publicSeats?: readonly number[];
+  onPublish?: () => Promise<void>;
+  onHostRequested?: () => Promise<void> | void;
 }
 // This is the only production import into the remote implementation. Opening
 // ordinary nearby play cannot load or initialize its connection code.

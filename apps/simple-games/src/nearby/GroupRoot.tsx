@@ -1,3 +1,5 @@
+import { BannerSlot } from '../ui/components/BannerSlot';
+import { useWaitingViewport } from './useWaitingViewport';
 import { createRemotePlugin, RemotePanel, type RemoteConnection } from './remoteGate';
 import { GAME_TITLES, GAME_NAME_KEYS } from './games';
 import type { NearbyGameId } from './gameTypes';
@@ -82,6 +84,9 @@ export default function GroupRoot({
   const snapshot = controller?.snapshot;
   const host = controller?.hostSession;
   const state = snapshot?.state;
+  const adWaiting =
+    setup.transport === 'remote' && !history && (state == null || game.finished(state));
+  const waitingHeight = useWaitingViewport(visible && adWaiting);
   const result = state != null ? (game.result?.(state) ?? null) : null;
   const safeName = (name: string) => filteredNearbyText(name, n('contentHidden'));
   const seatName = (seat: GroupSeat, i: number) =>
@@ -288,7 +293,8 @@ export default function GroupRoot({
 
   return (
     <div
-      className={`screen nearby-screen accent-${game.id}`}
+      className={`screen nearby-screen accent-${game.id}${adWaiting ? ' nearby-ad-waiting' : ''}`}
+      style={adWaiting ? { maxHeight: waitingHeight } : undefined}
       data-game={game.id}
       hidden={!visible}
       inert={!visible}
@@ -307,7 +313,7 @@ export default function GroupRoot({
         </button>
         <h1 className="nearby-title">{snapshot ? safeName(snapshot.title) : title}</h1>
       </header>
-      <div className="nearby-stack" inert={question !== null || report !== null}>
+      <div className="nearby-stack nearby-content" inert={question !== null || report !== null}>
         {(error || controller?.storageFailed) && <p role="alert">{n('storageError')}</p>}
         {history ? (
           <>
@@ -460,6 +466,7 @@ export default function GroupRoot({
               <>
                 <p className="nearby-note">{n('remoteBetaNotice')}</p>
                 <p className="nearby-note">{n('remoteDisclosure')}</p>
+                <p className="nearby-note">{n('remotePublicNote')}</p>
               </>
             )}
             <p className="nearby-note">{n('conduct')}</p>
@@ -482,7 +489,15 @@ export default function GroupRoot({
                   (!isRoomName(setup.roomName.trim()) || !isAllowedNearbyText(setup.roomName)))
               }
             >
-              {n(setup.host ? 'create' : 'search')}
+              {n(
+                setup.host
+                  ? 'create'
+                  : setup.transport === 'remote'
+                    ? remoteLink
+                      ? 'remoteOpen'
+                      : 'remotePublicSearch'
+                    : 'search',
+              )}
             </button>
             <button
               type="button"
@@ -495,25 +510,68 @@ export default function GroupRoot({
           </form>
         ) : (
           <>
-            {remote && controller.status !== 'ended' && (
-              <Suspense fallback={null}>
-                <RemotePanel
-                  plugin={remote}
-                  host={setup.host}
-                  incomingLink={remoteLink}
-                  onLinkConsumed={onRemoteLinkConsumed}
-                  onJoin={(id) => controller.join(id)}
-                  reconnecting={controller.status === 'reconnecting'}
-                  onReconnect={() => controller.retryRemote()}
-                  seats={
-                    snapshot?.seats.flatMap((seat, i) =>
-                      i > 0 && !seat.connected && host?.joinOpen && !host.isHeld(i) ? [i] : [],
-                    ) ?? []
-                  }
-                />
-              </Suspense>
-            )}
-            {controller.status === 'searching' && (
+            {remote &&
+              controller.status !== 'ended' &&
+              (!state || game.finished(state) || controller.status === 'reconnecting') && (
+                <Suspense fallback={null}>
+                  <RemotePanel
+                    plugin={remote}
+                    host={setup.host}
+                    language={locale}
+                    chatEnabled={setup.chatEnabled}
+                    humans={snapshot?.seats.filter((seat) => seat.control === 'human').length ?? 1}
+                    publicSeats={
+                      host?.seats.flatMap((seat, i) =>
+                        i > 0 &&
+                        seat.control === 'open' &&
+                        !seat.connected &&
+                        host.joinOpen &&
+                        !host.isHeld(i)
+                          ? [i]
+                          : [],
+                      ) ?? []
+                    }
+                    onPublish={async () => {
+                      controller.preparePublic();
+                      const room = controller.hostSession;
+                      if (!room) return;
+                      await remote.publishPublic({
+                        language: locale,
+                        chatEnabled: setup.chatEnabled ?? false,
+                        humans: room.seats.filter((seat) => seat.control === 'human').length,
+                        seats: room.seats.flatMap((seat, i) =>
+                          i > 0 &&
+                          seat.control === 'open' &&
+                          !seat.connected &&
+                          room.joinOpen &&
+                          !room.isHeld(i)
+                            ? [i]
+                            : [],
+                        ),
+                      });
+                    }}
+                    onHostRequested={async () => {
+                      await controller.stop();
+                      current.current = null;
+                      setController(null);
+                      setRemote(null);
+                      setSetup((value) => ({ ...value, host: true }));
+                      setAccepted(false);
+                    }}
+                    incomingLink={remoteLink}
+                    onLinkConsumed={onRemoteLinkConsumed}
+                    onJoin={(id) => controller.join(id)}
+                    reconnecting={controller.status === 'reconnecting'}
+                    onReconnect={() => controller.retryRemote()}
+                    seats={
+                      snapshot?.seats.flatMap((seat, i) =>
+                        i > 0 && !seat.connected && host?.joinOpen && !host.isHeld(i) ? [i] : [],
+                      ) ?? []
+                    }
+                  />
+                </Suspense>
+              )}
+            {controller.status === 'searching' && !remote && (
               <>
                 <p role="status">
                   {n(setup.transport === 'remote' ? 'remoteWaiting' : 'searching')}
@@ -621,7 +679,7 @@ export default function GroupRoot({
                             >
                               <option value="cpu">{n('groupCpu')}</option>
                               {seat.connected && <option value="human">{n('groupHuman')}</option>}
-                              {!state && <option value="open">{n('groupOpen')}</option>}
+                              {host.joinOpen && <option value="open">{n('groupOpen')}</option>}
                               {seat.control === 'human' && !seat.connected && (
                                 <option value="human" disabled>
                                   {n('groupAway')}
@@ -657,7 +715,7 @@ export default function GroupRoot({
                     {host && (
                       <button
                         className="btn btn-primary"
-                        disabled={!host.canStart}
+                        disabled={!controller.canStartRound}
                         onClick={() => controller.startRound()}
                       >
                         {n('groupStart')}
@@ -768,6 +826,7 @@ export default function GroupRoot({
           </>
         )}
       </div>
+      {visible && adWaiting && <BannerSlot />}
       {report && visible && <ReportDialog target={report} onClose={() => setReport(null)} />}
       {question && visible && (
         <ConfirmDialog

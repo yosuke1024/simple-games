@@ -1,3 +1,5 @@
+import { BannerSlot } from '../ui/components/BannerSlot';
+import { useWaitingViewport } from './useWaitingViewport';
 import { isWithheldHere } from '../app/iosWithheldGames';
 import { isGroupGameId } from '../app/nearbyGameIds';
 import { loadGroupGame } from './groupGames';
@@ -333,6 +335,10 @@ function NearbyGameRoot({
   const chatEnabled = session?.chatEnabled === true;
   const chatOpen = chatEnabled && panel === 'chat';
   const showingBoard = inRoom && !!session?.match && !chatOpen;
+  const adWaiting =
+    setup.transport === 'remote' &&
+    (screen === 'setup' || (screen === 'active' && (!session?.match || session.matchComplete)));
+  const waitingHeight = useWaitingViewport(visible && adWaiting);
   const needsInitialProposal =
     inRoom && !session?.match && !session?.gameProposed && !session?.suspended && !session?.pending;
   useEffect(() => {
@@ -512,7 +518,8 @@ function NearbyGameRoot({
   return (
     <div
       ref={containerRef}
-      className={`screen nearby-screen accent-${gameId}`}
+      className={`screen nearby-screen accent-${gameId}${adWaiting ? ' nearby-ad-waiting' : ''}`}
+      style={adWaiting ? { maxHeight: waitingHeight } : undefined}
       hidden={!visible}
       inert={!visible}
       data-game={gameId}
@@ -694,6 +701,7 @@ function NearbyGameRoot({
               <>
                 <p className="nearby-note">{n('remoteBetaNotice')}</p>
                 <p className="nearby-note">{n('remoteDisclosure')}</p>
+                <p className="nearby-note">{n('remotePublicNote')}</p>
               </>
             )}
             <p className="nearby-note">{n('conduct')}</p>
@@ -714,7 +722,15 @@ function NearbyGameRoot({
                 busy
               }
             >
-              {n(setup.host ? 'start' : 'search')}
+              {n(
+                setup.host
+                  ? 'start'
+                  : setup.transport === 'remote'
+                    ? remoteLink
+                      ? 'remoteOpen'
+                      : 'remotePublicSearch'
+                    : 'search',
+              )}
             </button>
           </form>
         )}
@@ -725,6 +741,17 @@ function NearbyGameRoot({
                 <RemotePanel
                   plugin={remote}
                   host={setup.host}
+                  language={locale}
+                  chatEnabled={setup.chatEnabled}
+                  onHostRequested={async () => {
+                    await controller.stop();
+                    controllerRef.current = null;
+                    setController(null);
+                    setRemote(null);
+                    setSetup((value) => ({ ...value, host: true }));
+                    setAccepted(false);
+                    setScreen('setup');
+                  }}
                   incomingLink={remoteLink}
                   onLinkConsumed={onRemoteLinkConsumed}
                   onJoin={(id) => controller.connect(id)}
@@ -733,6 +760,11 @@ function NearbyGameRoot({
                 />
               </Suspense>
             )}
+            {remote &&
+              setup.host &&
+              session?.paired &&
+              !session.suspended &&
+              remote.publicStatus === 'failed' && <p role="alert">{n('remotePublicHostError')}</p>}
             {(controller.storageFailed || storageError) && (
               <p className="nearby-warning" role="alert">
                 {n('storageError')}
@@ -781,7 +813,7 @@ function NearbyGameRoot({
                             session.suspended
                           }
                           onClick={() => {
-                            session.ready();
+                            void controller.ready();
                             setPanel('game');
                           }}
                         >
@@ -1173,6 +1205,7 @@ function NearbyGameRoot({
           </main>
         )}
       </div>
+      {visible && adWaiting && <BannerSlot />}
       {visible && report && <ReportDialog target={report} onClose={() => setReport(null)} />}
       <ConfirmDialog
         open={visible && question !== null}

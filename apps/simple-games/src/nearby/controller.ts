@@ -577,6 +577,35 @@ export class NearbyController {
     } else if (event.type === 'data') {
       await this.channel?.receive(event.data);
     } else if (event.type === 'error' || event.type === 'disconnected') {
+      if (
+        event.type === 'disconnected' &&
+        event.reason === 'public-failed' &&
+        !this.session?.paired
+      ) {
+        this.clearTimers();
+        this.channel?.close();
+        this.channel = null;
+        this.session = null;
+        this.delivery.detach();
+        this.delivery = new Delivery(
+          (plain) => this.session?.receive(plain),
+          () => this.observe(),
+        );
+        this.generation++;
+        this.incoming = Promise.resolve();
+        this.incomingCount = 0;
+        this.connected = false;
+        this.authenticated = false;
+        this.revision = 0;
+        this.selectedRoomName = undefined;
+        this.selectingPeer = null;
+        this.peers = this.peers.filter((peer) => peer.id !== event.peerId);
+        this.state = 'discovering';
+        if (this.setup.host) await this.prepareSession();
+        this.limit(600000);
+        this.changed();
+        return;
+      }
       if (this.restarting) return; // plugin.stop() during a deliberate physical retry
       this.interrupted(event.type === 'error' ? 'connectionError' : 'ended', false);
     }
@@ -600,6 +629,20 @@ export class NearbyController {
       clearTimeout(this.timers.get(key));
       this.timers.delete(key);
     }
+  }
+  async ready() {
+    const session = this.session;
+    if (!session || !this.active) return;
+    if (this.setup.transport === 'remote' && this.setup.host) {
+      try {
+        await (this.plugin as RemoteConnection).closePublic?.();
+      } catch {
+        this.reason = 'connectionError';
+        this.changed();
+        return;
+      }
+    }
+    if (this.active && this.session === session) session.ready();
   }
   private observe() {
     const session = this.session;
@@ -641,6 +684,11 @@ export class NearbyController {
         this.limit(60000);
       }
       if (session.paired && !session.suspended) {
+        if (this.setup.transport === 'remote') {
+          const remote = this.plugin as RemoteConnection;
+          remote.markPublicJoined?.();
+          if (this.setup.host) remote.updatePublicSeats?.([], 2);
+        }
         this.reconnectKey ??= this.channel?.reconnectKey ?? null;
         clearTimeout(this.deadline);
         this.state = 'room';

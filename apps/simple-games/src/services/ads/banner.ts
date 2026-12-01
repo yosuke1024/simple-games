@@ -213,6 +213,7 @@ export async function setBannerVisible(visible: boolean): Promise<void> {
 
 async function applyBannerState(): Promise<void> {
   if (!initialized || bannerBusy) return;
+  const wantedAtStart = bannerWanted;
   bannerBusy = true;
   try {
     if (isAdRemovalActive()) {
@@ -260,6 +261,10 @@ async function applyBannerState(): Promise<void> {
     // Banner failure: the reserved slot stays quietly empty.
   } finally {
     bannerBusy = false;
+    // A waiting screen can disappear while show/resume is in flight, or a
+    // new screen can arrive during hide. Apply only a changed intent: an
+    // SDK failure with the same intent must never become a retry loop.
+    if (bannerWanted !== wantedAtStart) await applyBannerState();
   }
 }
 

@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RemoteConnection } from '../remoteGate';
+import type { PublicListing, RemoteConnection, PublicStatus } from '../remoteGate';
 import { en } from '../i18n/en';
+import { PROTOCOL_VERSION } from '../session';
 import { RemotePanel } from './RemotePanel';
 
 vi.mock('@/state/SettingsContext', () => ({ useSettings: () => ({ locale: 'en' }) }));
@@ -13,8 +14,27 @@ function connection() {
   const state: {
     status: RemoteConnection['connectionStatus'];
     links: Array<{ peerId: string; seat: number; link: string }>;
-  } = { status: 'idle', links: [] };
+    publicStatus: PublicStatus;
+    listings: PublicListing[];
+    availableAt: number;
+  } = { status: 'idle', links: [], publicStatus: 'idle', listings: [], availableAt: 0 };
   const plugin: RemoteConnection = {
+    get publicStatus() {
+      return state.publicStatus;
+    },
+    get publicListings() {
+      return state.listings;
+    },
+    get publicSearchAvailableAt() {
+      return state.availableAt;
+    },
+    publishPublic: vi.fn().mockResolvedValue(undefined),
+    searchPublic: vi.fn().mockResolvedValue(undefined),
+    joinPublic: vi.fn().mockResolvedValue({ peerId: 'public-guest' }),
+    updatePublicSeats: vi.fn(),
+    closePublic: vi.fn().mockResolvedValue(undefined),
+    markPublicJoined: vi.fn(),
+    publicPeer: () => false,
     get connectionStatus() {
       return state.status;
     },
@@ -78,10 +98,11 @@ describe('remote beta invitation flow', () => {
         plugin={plugin}
         host={false}
         onJoin={join}
-        incomingLink="test-invitation"
+        incomingLink={null}
         onLinkConsumed={consumed}
       />,
     );
+    expect(plugin.searchPublic).not.toHaveBeenCalled();
     expect(plugin.receiveLink).toHaveBeenCalledOnce();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(en.remoteWaiting);
@@ -91,6 +112,10 @@ describe('remote beta invitation flow', () => {
     const { plugin } = connection();
     vi.mocked(plugin.receiveLink).mockRejectedValue(new Error('legacy-link'));
     render(<RemotePanel plugin={plugin} host={false} onJoin={() => {}} />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: en.remotePublicRefresh })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByText(en.remotePrivate));
     const input = screen.getByRole('textbox', { name: en.remoteInput });
     fireEvent.change(input, { target: { value: 'old-invitation' } });
     fireEvent.click(screen.getByRole('button', { name: en.remoteOpen }));
@@ -108,5 +133,121 @@ describe('remote beta invitation flow', () => {
     fireEvent.click(screen.getByRole('button', { name: en.remoteRetry }));
     await waitFor(() => expect(plugin.retryConnections).toHaveBeenCalledOnce());
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});
+
+const candidate = (id: string, humans = 1): PublicListing => ({
+  id,
+  game: 'reversi',
+  protocol: PROTOCOL_VERSION,
+  capacity: 2,
+  humans,
+  chatEnabled: false,
+});
+
+describe('public game discovery', () => {
+  it('searches once after setup and shows at most three stable candidates', async () => {
+    const { plugin, state } = connection();
+    state.listings = [candidate('a'), candidate('b'), candidate('c'), candidate('d')];
+    const view = render(<RemotePanel plugin={plugin} host={false} onJoin={() => {}} />);
+    await waitFor(() => expect(plugin.searchPublic).toHaveBeenCalledOnce());
+    expect(screen.getAllByRole('button', { name: /^Join · Game / })).toHaveLength(3);
+    expect(screen.queryByText('Game 4')).not.toBeInTheDocument();
+    view.rerender(<RemotePanel plugin={plugin} host={false} onJoin={() => {}} />);
+    expect(plugin.searchPublic).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: en.remotePublicRefresh })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: en.remotePublicRefresh }));
+    await waitFor(() => expect(plugin.searchPublic).toHaveBeenCalledTimes(2));
+  });
+
+  it('reserves only the chosen candidate then joins the authenticated peer', async () => {
+    const { plugin, state } = connection();
+    state.listings = [candidate('first'), candidate('second')];
+    const join = vi.fn();
+    render(<RemotePanel plugin={plugin} host={false} onJoin={join} />);
+    const button = screen.getByRole('button', { name: 'Join · Game 2' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(join).toHaveBeenCalledExactlyOnceWith('public-guest'));
+    expect(plugin.joinPublic).toHaveBeenCalledExactlyOnceWith('second');
+  });
+
+  it('offers hosting when empty and does not poll the search', async () => {
+    const { plugin } = connection();
+    const host = vi.fn();
+    render(<RemotePanel plugin={plugin} host={false} onJoin={() => {}} onHostRequested={host} />);
+    fireEvent.click(await screen.findByRole('button', { name: en.remotePublicCreate }));
+    await waitFor(() => expect(host).toHaveBeenCalledOnce());
+    expect(plugin.searchPublic).toHaveBeenCalledOnce();
+  });
+
+  it('explains join failure and retains the other choices', async () => {
+    const { plugin, state } = connection();
+    state.listings = [candidate('a'), candidate('b')];
+    vi.mocked(plugin.joinPublic).mockRejectedValue(new Error('seat-claimed'));
+    const join = vi.fn();
+    render(<RemotePanel plugin={plugin} host={false} onJoin={join} />);
+    const button = screen.getByRole('button', { name: 'Join · Game 1' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.remotePublicError);
+    expect(screen.getByRole('button', { name: 'Join · Game 2' })).toBeEnabled();
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('waits for explicit host publication and updates seats without republishing', async () => {
+    const { plugin, state, notify } = connection();
+    const publish = vi.fn().mockResolvedValue(undefined);
+    const view = render(
+      <RemotePanel
+        plugin={plugin}
+        host
+        onJoin={() => {}}
+        seats={[1, 2, 3]}
+        publicSeats={[1, 2, 3]}
+        onPublish={publish}
+      />,
+    );
+    expect(plugin.publishPublic).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: en.remotePublicStart }));
+    await waitFor(() => expect(publish).toHaveBeenCalledOnce());
+    state.publicStatus = 'waiting';
+    notify();
+    expect(plugin.updatePublicSeats).toHaveBeenLastCalledWith([1, 2, 3], 1);
+    view.rerender(
+      <RemotePanel
+        plugin={plugin}
+        host
+        onJoin={() => {}}
+        seats={[2, 3]}
+        publicSeats={[2]}
+        humans={2}
+        onPublish={publish}
+      />,
+    );
+    expect(plugin.updatePublicSeats).toHaveBeenLastCalledWith([2], 2);
+    fireEvent.click(screen.getByRole('button', { name: en.remotePublicStop }));
+    await waitFor(() => expect(plugin.closePublic).toHaveBeenCalledOnce());
+    expect(publish).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a close failure visible when all host seats are already connected', () => {
+    const { plugin, state } = connection();
+    state.status = 'connected';
+    state.publicStatus = 'failed';
+    plugin.authenticated = () => true;
+    render(<RemotePanel plugin={plugin} host seats={[]} onJoin={() => {}} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(en.remotePublicHostError);
+  });
+
+  it('disables refresh during the search cooldown', async () => {
+    const { plugin, state } = connection();
+    state.availableAt = Date.now() + 10000;
+    render(<RemotePanel plugin={plugin} host={false} onJoin={() => {}} />);
+    await waitFor(() => expect(plugin.searchPublic).toHaveBeenCalledOnce());
+    expect(screen.getByRole('button', { name: en.remotePublicRefresh })).toBeDisabled();
+    expect(screen.getByText(/Refresh available in/)).toBeInTheDocument();
   });
 });

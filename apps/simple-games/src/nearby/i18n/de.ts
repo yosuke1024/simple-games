@@ -175,9 +175,30 @@ export const de: NearbyMessages = {
   bigStraight: 'Große Straße',
   choice: 'Freie Wahl',
   yacht: 'Yacht',
+  remotePublicTitle: 'Offene Spiele',
+  remotePublicStart: 'Spiel öffnen',
+  remotePublicStop: 'Spielersuche beenden',
+  remotePublicWaiting: 'Warte auf Mitspieler. Lass diesen Bildschirm geöffnet.',
+  remotePublicSearch: 'Spiele finden',
+  remotePublicRefresh: 'Andere Spiele anzeigen',
+  remotePublicEmpty: 'Zurzeit sind keine Spiele offen.',
+  remotePublicCreate: 'Ein Spiel anbieten',
+  remotePublicJoin: 'Beitreten',
+  remotePublicRoom: 'Spiel {number}',
+  remotePublicPlayers: '{count}/{capacity} Spieler',
+  remotePublicHostError:
+    'Die Aktualisierung der Spielersuche konnte nicht bestätigt werden. Versuche es vor dem Start erneut.',
+  remotePublicError:
+    'Das Spiel ist möglicherweise voll oder geschlossen, oder die direkte Verbindung ist fehlgeschlagen. Aktualisiere, um ein anderes Spiel zu versuchen.',
+  remotePublicNote:
+    'Jeder kann einem offenen Spiel beitreten. Spiel, Spielerzahl und Chat-Einstellung sind öffentlich. Du kannst die Spielersuche jederzeit beenden.',
+  remotePrivate: 'Mit Einladung spielen',
+  remotePublicCpu: 'Du kannst freie Plätze mit CPU-Spielern besetzen und starten.',
+  remotePublicCooldown: 'Aktualisieren in {seconds} s möglich.',
+  remotePublicBusy: 'Spielsuche oder Verbindungsaufbau…',
   remoteInternet: 'Internetspiel (Beta)',
   remoteDisclosure:
-    'Cloudflare tauscht nur beim Verbindungsaufbau oder Wiederverbinden vorübergehende Verbindungsdaten aus. Spiel- und Chatdaten werden direkt zwischen den Geräten übertragen. Deine öffentliche IP-Adresse wird den Mitspielern und Cloudflare mitgeteilt. Einladungen gelten 10 Minuten und sind einmal nutzbar; wer den Link hat, kann den Platz einnehmen.',
+    'Cloudflare unterstützt Spielersuche, Beitritt und Wiederverbindung. Spiel- und Chatdaten werden direkt zwischen Spielern übertragen. Deine öffentliche IP-Adresse wird mit verbundenen Spielern und Cloudflare geteilt, aber nicht in der App angezeigt.',
   remoteBetaNotice:
     'Beta: In manchen Netzwerken ist keine Verbindung oder Wiederverbindung möglich. Lass die App beim Spielen geöffnet.',
   remoteConnected: 'Verbunden',

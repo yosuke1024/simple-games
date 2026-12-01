@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '../session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signaling, SIGNAL_ORIGIN } from './signaling';
 import { INVITATION_MS, RESUME_MS } from './invitation';
@@ -109,5 +110,88 @@ describe('bounded signaling API boundary', () => {
     });
     await signaling.revoke(id, token);
     expect(request.mock.calls[1]?.[0]).toBe(SIGNAL_ORIGIN + '/v1/rooms/' + id);
+  });
+});
+
+describe('public directory boundary', () => {
+  it('authenticates public guest challenges before ready and keeps proof out of URLs', async () => {
+    const proof = vi.fn(async () => 's'.repeat(86));
+    const callbacks = { ready: vi.fn(), signal: vi.fn(), failed: vi.fn() };
+    signaling.open(id, token, 'guest', 10000, callbacks, proof);
+    const socket = Socket.sockets[0]!;
+    socket.receive({ type: 'challenge', challenge: 'd'.repeat(32) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(proof).toHaveBeenCalledWith('d'.repeat(32));
+    expect(socket.send).toHaveBeenCalledWith(
+      JSON.stringify({ type: 'auth', proof: 's'.repeat(86) }),
+    );
+    socket.receive(ready());
+    expect(callbacks.ready).toHaveBeenCalledOnce();
+    socket.receive({ type: 'challenge', challenge: 'd'.repeat(32) });
+    expect(callbacks.failed).toHaveBeenCalledOnce();
+  });
+  it('rejects public ready before challenge authentication', () => {
+    const callbacks = { ready: vi.fn(), signal: vi.fn(), failed: vi.fn() };
+    signaling.open(id, token, 'guest', 10000, callbacks, async () => 's'.repeat(86));
+    Socket.sockets[0]!.receive(ready());
+    expect(callbacks.ready).not.toHaveBeenCalled();
+    expect(callbacks.failed).toHaveBeenCalledOnce();
+  });
+  it('filters by the game wire version independently of private signaling v2', async () => {
+    const candidate = {
+      id,
+      game: 'ludo',
+      protocol: 2,
+      capacity: 4,
+      occupied: 1,
+      chat: false,
+      hostKey: 'BA' + 'A'.repeat(85),
+      expires: Date.now() + 90000,
+    };
+    const request = vi.fn(async () => new Response(JSON.stringify({ candidates: [candidate] })));
+    vi.stubGlobal('fetch', request);
+    await expect(
+      signaling.public!.search('ludo', null, new AbortController().signal),
+    ).rejects.toThrow('invalid-lobby');
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0]![1]!.body as string)).toEqual({
+      v: 1,
+      game: 'ludo',
+      protocol: PROTOCOL_VERSION,
+      chat: null,
+    });
+    candidate.protocol = PROTOCOL_VERSION;
+    expect(
+      await signaling.public!.search('ludo', null, new AbortController().signal),
+    ).toMatchObject([{ game: 'ludo', protocol: PROTOCOL_VERSION }]);
+  });
+  it('posts exact public creation fields without invite data and refuses incomplete close retention', async () => {
+    const request = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ id, hostToken: token, expires: Date.now() + INVITATION_MS })),
+    );
+    vi.stubGlobal('fetch', request);
+    const lobby = await signaling.public!.create(
+      'ludo',
+      { capacity: 4, seats: [1, 2, 3], humans: 1, chat: false, hostKey: 'public-key' },
+      new AbortController().signal,
+    );
+    const init = vi.mocked(fetch).mock.calls[0]![1]!;
+    expect(JSON.parse(init.body as string)).toEqual({
+      v: 1,
+      game: 'ludo',
+      protocol: PROTOCOL_VERSION,
+      capacity: 4,
+      seats: [1, 2, 3],
+      humans: 1,
+      chat: false,
+      hostKey: 'public-key',
+    });
+    request.mockImplementation(
+      async () => new Response(JSON.stringify({ closed: true, kept: [] })),
+    );
+    await expect(signaling.public!.close('ludo', lobby, ['c'.repeat(32)])).rejects.toThrow(
+      'public-close-failed',
+    );
   });
 });

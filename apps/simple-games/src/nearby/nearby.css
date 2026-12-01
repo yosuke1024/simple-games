@@ -352,5 +352,64 @@
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
-.group-chat summary { cursor: pointer; font-weight: 700; }
-.group-chat form { display: grid; gap: 0.5rem; }
+.group-chat summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.group-chat form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.remote-public {
+  padding: 0;
+  gap: 12px;
+}
+.remote-public h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.remote-candidate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.remote-candidate-summary {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.remote-candidate .btn {
+  min-height: 44px;
+  max-width: 140px;
+  overflow-wrap: anywhere;
+}
+
+/* The native banner stays outside the room's scroll area. Keyboard/short landscape
+   windows shrink only the content viewport; every control remains scroll-reachable. */
+.nearby-screen.nearby-ad-waiting {
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.nearby-ad-waiting > .screen-header {
+  flex-shrink: 0;
+}
+.nearby-ad-waiting > .nearby-content {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+:root[data-sg-app-banner] .nearby-ad-waiting > .nearby-content {
+  /* BannerSlot itself owns the safe-area margin when present. */
+  padding-bottom: 16px;
+}

@@ -16,12 +16,13 @@ export const PROTOCOL = 'sg-signal.v2';
 export const ORIGINS = new Set(['capacitor://localhost', 'https://localhost', 'http://localhost']);
 export type Role = 'host' | 'guest';
 export interface Credential {
-  v: 2;
+  v: 2 | 3;
   room: string;
   role: Role;
   seat: number;
   created: number;
   expires: number;
+  guestKey?: string;
 }
 export interface Pair {
   id: string;
@@ -43,6 +44,7 @@ export interface Room {
   live: Partial<Record<Role, number>>;
   waitDeadline?: number;
   pair?: Pair;
+  publicKey?: string;
 }
 export function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -51,10 +53,25 @@ export function exactKeys(value: Record<string, unknown>, keys: string[]): boole
   return Object.keys(value).length === keys.length && keys.every((key) => key in value);
 }
 export function validCredential(value: unknown, now: number): value is Credential {
-  if (!object(value) || !exactKeys(value, ['v', 'room', 'role', 'seat', 'created', 'expires']))
+  if (
+    !object(value) ||
+    !exactKeys(value, [
+      'v',
+      'room',
+      'role',
+      'seat',
+      'created',
+      'expires',
+      ...(value.v === 3 ? ['guestKey'] : []),
+    ])
+  )
     return false;
   return (
-    value.v === 2 &&
+    (value.v === 2 ||
+      (value.v === 3 &&
+        value.role === 'guest' &&
+        typeof value.guestKey === 'string' &&
+        /^[A-Za-z0-9_-]{87}$/.test(value.guestKey))) &&
     typeof value.room === 'string' &&
     /^[a-f0-9]{32}$/.test(value.room) &&
     (value.role === 'host' || value.role === 'guest') &&

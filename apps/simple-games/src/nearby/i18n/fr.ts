@@ -174,9 +174,30 @@ export const fr: NearbyMessages = {
   bigStraight: 'Grande suite',
   choice: 'Choix',
   yacht: 'Yacht',
+  remotePublicTitle: 'Parties ouvertes',
+  remotePublicStart: 'Ouvrir une partie',
+  remotePublicStop: 'Arrêter le recrutement',
+  remotePublicWaiting: 'En attente de joueurs. Gardez cet écran ouvert.',
+  remotePublicSearch: 'Chercher des parties',
+  remotePublicRefresh: 'Voir d’autres parties',
+  remotePublicEmpty: 'Aucune partie ouverte pour le moment.',
+  remotePublicCreate: 'Organiser une partie',
+  remotePublicJoin: 'Rejoindre',
+  remotePublicRoom: 'Partie {number}',
+  remotePublicPlayers: '{count}/{capacity} joueurs',
+  remotePublicHostError:
+    'La mise à jour du recrutement n’a pas pu être confirmée. Réessayez avant de commencer.',
+  remotePublicError:
+    'La partie est peut-être complète ou fermée, ou la connexion directe a échoué. Actualisez pour essayer une autre partie.',
+  remotePublicNote:
+    'Tout le monde peut rejoindre une partie ouverte. Le jeu, le nombre de joueurs et le réglage du chat sont publics. Vous pouvez arrêter le recrutement à tout moment.',
+  remotePrivate: 'Jouer sur invitation',
+  remotePublicCpu: 'Vous pouvez remplir les places libres avec des joueurs CPU et commencer.',
+  remotePublicCooldown: 'Actualisation possible dans {seconds} s.',
+  remotePublicBusy: 'Recherche de partie ou connexion…',
   remoteInternet: 'Jeu en ligne (bêta)',
   remoteDisclosure:
-    'Cloudflare échange des informations de connexion temporaires uniquement au démarrage ou à la reconnexion. Les données de jeu et de discussion passent directement entre les appareils. Votre adresse IP publique est communiquée aux autres joueurs et à Cloudflare. Les invitations sont valables 10 minutes et utilisables une seule fois ; toute personne ayant le lien peut prendre la place.',
+    'Cloudflare aide au recrutement, à la connexion et à la reconnexion. Les données du jeu et du chat passent directement entre les joueurs. Votre adresse IP publique est partagée avec les joueurs connectés et Cloudflare, mais n’est pas affichée dans l’application.',
   remoteBetaNotice:
     'Bêta : certains réseaux ne permettent pas la connexion ou la reconnexion. Gardez l’application ouverte pendant la partie.',
   remoteConnected: 'Connecté',

@@ -10,6 +10,12 @@ export function RemotePanel({
   onReconnect,
   reconnecting,
   seats = [1],
+  publicSeats = seats,
+  humans = 1,
+  chatEnabled = false,
+  language = 'en',
+  onPublish,
+  onHostRequested,
   incomingLink,
   onLinkConsumed,
 }: RemotePanelProps) {
@@ -17,26 +23,33 @@ export function RemotePanel({
   const [, render] = useState(0);
   const [input, setInput] = useState('');
   const consumed = useRef<string | null>(null);
+  const searched = useRef<object | null>(null);
+  const working = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'public' | 'private' | null>(null);
   const [copied, setCopied] = useState(false);
-  useEffect(() => plugin.subscribe(() => render((n) => n + 1)), [plugin]);
-  const run = async (action: () => unknown) => {
-    if (busy) return;
+  const [privateOpen, setPrivateOpen] = useState(!!incomingLink);
+  useEffect(() => plugin.subscribe(() => render((value) => value + 1)), [plugin]);
+  const run = async (action: () => unknown, kind: 'public' | 'private' = 'public') => {
+    if (working.current) return;
+    working.current = true;
     setBusy(true);
-    setError(false);
+    setError(null);
     setCopied(false);
     try {
       await action();
     } catch {
-      setError(true);
+      setError(kind);
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };
   useEffect(() => {
     if (!incomingLink || busy || consumed.current === incomingLink) return;
     consumed.current = incomingLink;
+    searched.current = plugin;
+    setPrivateOpen(true);
     void run(async () => {
       try {
         const result = await plugin.receiveLink(incomingLink);
@@ -44,116 +57,284 @@ export function RemotePanel({
       } finally {
         onLinkConsumed?.();
       }
-    });
-    // Callbacks change as the controller renders; the link is consumed once.
+    }, 'private');
+    // Consume once even when controller callbacks change while joining.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incomingLink, plugin, busy]);
+  useEffect(() => {
+    if (
+      host ||
+      incomingLink ||
+      reconnecting ||
+      searched.current === plugin ||
+      plugin.authenticated()
+    )
+      return;
+    searched.current = plugin;
+    void run(() => plugin.searchPublic({}));
+    // The player already chose Search in setup. Later refreshes are explicit.
+  }, [host, incomingLink, reconnecting, plugin]);
+
+  const publicState = plugin.publicStatus;
+  const publicSeatKey = publicSeats.join(',');
+  useEffect(() => {
+    if (!host || publicState !== 'waiting') return;
+    plugin.updatePublicSeats(publicSeats, humans);
+    // Seat values, not the array made during the parent render, determine updates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plugin, host, publicState, publicSeatKey, humans]);
+  const cooldown = Math.max(0, Math.ceil((plugin.publicSearchAvailableAt - Date.now()) / 1000));
+  useEffect(() => {
+    if (cooldown <= 0 || host || reconnecting) return;
+    const timer = setTimeout(() => render((value) => value + 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown, host, reconnecting]);
+
   const outputs = plugin.outgoingLinks;
   const status = plugin.connectionStatus;
-  const failed = error || status === 'failed';
-  const waiting = !failed && (busy || status === 'connecting' || outputs.length > 0);
-  if (!reconnecting && plugin.authenticated() && !outputs.length && (!host || seats.length === 0))
+  const publicWaiting = publicState === 'waiting';
+  const publicBusy = busy || ['publishing', 'searching', 'joining'].includes(publicState);
+  const connected = plugin.authenticated();
+  const failed = error || status === 'failed' || publicState === 'failed';
+  if (
+    !reconnecting &&
+    !failed &&
+    connected &&
+    !outputs.length &&
+    !publicWaiting &&
+    (!host || !seats.length)
+  )
     return null;
   return (
     <section className="nearby-card nearby-stack" aria-label={n('remoteInternet')}>
       <h3>{n('remoteInternet')}</h3>
       <p className="nearby-note">{n('remoteBetaNotice')}</p>
-      {(reconnecting || status === 'failed') && (
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={busy}
-          onClick={() => void run(onReconnect ?? (() => plugin.retryConnections()))}
-        >
-          {n('remoteRetry')}
-        </button>
-      )}
-      {host &&
-        !reconnecting &&
-        seats.map((seat) => (
+      {reconnecting ? (
+        <>
           <button
-            key={seat}
             type="button"
             className="btn btn-secondary"
             disabled={busy}
-            onClick={() => void run(() => plugin.createInvite(seat))}
+            onClick={() => void run(onReconnect ?? (() => plugin.retryConnections()))}
           >
-            {seats.length > 1 ? n('remoteCreateSeat', { seat: seat + 1 }) : n('remoteCreate')}
+            {n('remoteRetry')}
           </button>
-        ))}
-      {outputs.map((output) => (
-        <div className="nearby-stack" key={output.peerId}>
-          <p>{n('remoteInvite')}</p>
-          <textarea
-            readOnly
-            rows={3}
-            value={output.link}
-            aria-label={n('remoteShare')}
-            style={{ width: '100%', overflowWrap: 'anywhere' }}
-            onFocus={(event) => event.currentTarget.select()}
-          />
-          <div className="nearby-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={busy}
-              onClick={() => void run(() => Share.share({ text: output.link }))}
+          {failed && <p role="alert">{n('remoteError')}</p>}
+        </>
+      ) : (
+        <>
+          {!incomingLink && (!connected || host) && (
+            <div className="nearby-stack remote-public">
+              <h4>{n('remotePublicTitle')}</h4>
+              {host ? (
+                <>
+                  <p className="nearby-note">{n('remotePublicNote')}</p>
+                  {seats.length > 1 && <p className="nearby-note">{n('remotePublicCpu')}</p>}
+                  {publicWaiting ? (
+                    <>
+                      <p role="status">{n('remotePublicWaiting')}</p>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={publicBusy}
+                        onClick={() => void run(() => plugin.closePublic())}
+                      >
+                        {n('remotePublicStop')}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={publicBusy || !seats.length || !!outputs.length}
+                      onClick={() =>
+                        void run(
+                          onPublish ??
+                            (() =>
+                              plugin.publishPublic({
+                                language,
+                                chatEnabled,
+                                seats: [...publicSeats],
+                                humans,
+                              })),
+                        )
+                      }
+                    >
+                      {n('remotePublicStart')}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  {plugin.publicListings.slice(0, 3).map((listing, index) => (
+                    <article className="remote-candidate" key={listing.id}>
+                      <div className="remote-candidate-summary">
+                        <strong>{n('remotePublicRoom', { number: index + 1 })}</strong>
+                        <span>
+                          {n('remotePublicPlayers', {
+                            count: listing.humans,
+                            capacity: listing.capacity,
+                          })}
+                        </span>
+                        <span className="nearby-note">
+                          {n(listing.chatEnabled ? 'chatOn' : 'chatOff')}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={publicBusy}
+                        aria-label={`${n('remotePublicJoin')} · ${n('remotePublicRoom', { number: index + 1 })}`}
+                        onClick={() =>
+                          void run(async () => {
+                            const result = await plugin.joinPublic(listing.id);
+                            if (result.peerId) await onJoin(result.peerId);
+                          })
+                        }
+                      >
+                        {n('remotePublicJoin')}
+                      </button>
+                    </article>
+                  ))}
+                  {!publicBusy && !plugin.publicListings.length && <p>{n('remotePublicEmpty')}</p>}
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={publicBusy || cooldown > 0}
+                    onClick={() => void run(() => plugin.searchPublic({}))}
+                  >
+                    {n('remotePublicRefresh')}
+                  </button>
+                  {cooldown > 0 && (
+                    <p className="nearby-note">
+                      {n('remotePublicCooldown', { seconds: cooldown })}
+                    </p>
+                  )}
+                  {!publicBusy && !plugin.publicListings.length && onHostRequested && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => void run(onHostRequested)}
+                    >
+                      {n('remotePublicCreate')}
+                    </button>
+                  )}
+                </>
+              )}
+              {publicBusy && (
+                <p role="status" aria-busy="true">
+                  {n('remotePublicBusy')}
+                </p>
+              )}
+              {(error === 'public' ||
+                publicState === 'failed' ||
+                (!privateOpen && status === 'failed')) && (
+                <p role="alert">{n(host ? 'remotePublicHostError' : 'remotePublicError')}</p>
+              )}
+            </div>
+          )}
+          {!publicWaiting && publicState !== 'joining' && (
+            <details
+              open={privateOpen || outputs.length > 0}
+              onToggle={(event) => setPrivateOpen(event.currentTarget.open)}
             >
-              {n('remoteShare')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await navigator.clipboard.writeText(output.link);
-                  setCopied(true);
-                })
-              }
-            >
-              {copied ? n('remoteCopied') : n('remoteCopy')}
-            </button>
-          </div>
-        </div>
-      ))}
-      {!host && !reconnecting && status !== 'connecting' && status !== 'connected' && (
-        <form
-          className="nearby-stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(async () => {
-              const result = await plugin.receiveLink(input);
-              setInput('');
-              if (result.peerId) await onJoin(result.peerId);
-            });
-          }}
-        >
-          <label>
-            {n('remoteInput')}
-            <textarea
-              rows={3}
-              value={input}
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={18000}
-              onChange={(event) => setInput(event.target.value)}
-              style={{ width: '100%' }}
-            />
-          </label>
-          <button className="btn btn-primary" disabled={busy || !input.trim()}>
-            {n('remoteOpen')}
-          </button>
-        </form>
+              <summary>{n('remotePrivate')}</summary>
+              <div className="nearby-stack">
+                {host &&
+                  seats.map((seat) => (
+                    <button
+                      key={seat}
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={publicBusy}
+                      onClick={() => void run(() => plugin.createInvite(seat), 'private')}
+                    >
+                      {seats.length > 1
+                        ? n('remoteCreateSeat', { seat: seat + 1 })
+                        : n('remoteCreate')}
+                    </button>
+                  ))}
+                {outputs.map((output) => (
+                  <div className="nearby-stack" key={output.peerId}>
+                    <p>{n('remoteInvite')}</p>
+                    <textarea
+                      readOnly
+                      rows={3}
+                      value={output.link}
+                      aria-label={n('remoteShare')}
+                      style={{ width: '100%', overflowWrap: 'anywhere' }}
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
+                    <div className="nearby-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={publicBusy}
+                        onClick={() =>
+                          void run(() => Share.share({ text: output.link }), 'private')
+                        }
+                      >
+                        {n('remoteShare')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        disabled={publicBusy}
+                        onClick={() =>
+                          void run(async () => {
+                            await navigator.clipboard.writeText(output.link);
+                            setCopied(true);
+                          }, 'private')
+                        }
+                      >
+                        {copied ? n('remoteCopied') : n('remoteCopy')}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {!host && status !== 'connecting' && status !== 'connected' && (
+                  <form
+                    className="nearby-stack"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void run(async () => {
+                        const result = await plugin.receiveLink(input);
+                        setInput('');
+                        if (result.peerId) await onJoin(result.peerId);
+                      }, 'private');
+                    }}
+                  >
+                    <label>
+                      {n('remoteInput')}
+                      <textarea
+                        rows={3}
+                        value={input}
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        maxLength={18000}
+                        onChange={(event) => setInput(event.target.value)}
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+                    <button className="btn btn-primary" disabled={publicBusy || !input.trim()}>
+                      {n('remoteOpen')}
+                    </button>
+                  </form>
+                )}
+                {(error === 'private' || (privateOpen && status === 'failed')) && (
+                  <p role="alert">{n('remoteError')}</p>
+                )}
+                {(status === 'connecting' || outputs.length > 0) && (
+                  <p role="status" aria-busy="true">
+                    {n('remoteWaiting')}
+                  </p>
+                )}
+              </div>
+            </details>
+          )}
+        </>
       )}
-      {failed && <p role="alert">{n('remoteError')}</p>}
-      {waiting && (
-        <p role="status" aria-busy="true">
-          {n('remoteWaiting')}
-        </p>
-      )}
-      {status === 'connected' && !waiting && <p role="status">{n('remoteConnected')}</p>}
     </section>
   );
 }

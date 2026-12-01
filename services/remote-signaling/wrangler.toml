@@ -27,6 +27,14 @@ class_name = "Admission"
 tag = "remote-beta-v1"
 new_sqlite_classes = ["SignalingRoom", "Admission"]
 
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "PublicDirectory"
+
+[[migrations]]
+tag = "remote-public-v1"
+new_sqlite_classes = ["PublicDirectory"]
+
 # Unique namespace: do not reuse another product's namespace/counters.
 [[ratelimits]]
 name = "EDGE_RATE"

@@ -4,6 +4,7 @@ export interface Env {
   ROOMS: DurableObjectNamespace;
   ADMISSION: DurableObjectNamespace;
   EDGE_RATE: RateLimit;
+  DIRECTORY: DurableObjectNamespace;
 }
 export function json(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {

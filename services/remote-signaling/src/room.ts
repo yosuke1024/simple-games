@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { randomId } from './auth';
+import { randomId, verifyGuestProof } from './auth';
 import { failure, json, type Env } from './env';
 import {
   frameAllowed,
@@ -8,6 +8,8 @@ import {
   parseFrame,
   PROTOCOL,
   roomDeadline,
+  exactKeys,
+  object,
   type Credential,
   type Role,
   type Room,
@@ -17,6 +19,7 @@ interface Attachment {
   role: Role;
   serial: number;
   attempt?: string;
+  challenge?: { value: string; expires: number };
 }
 /** Hibernating sockets. Durable data is lifecycle metadata only, never frames. */
 export class SignalingRoom extends DurableObject<Env> {
@@ -49,6 +52,18 @@ export class SignalingRoom extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(
       Math.min(room.expires, room.pair?.deadline ?? room.waitDeadline ?? room.expires),
     );
+    const challenges = this.sockets()
+      .map((socket) => this.attachment(socket))
+      .filter((a) => room.live[a.role] === a.serial && a.challenge)
+      .map((a) => a.challenge!.expires);
+    if (challenges.length)
+      await this.ctx.storage.setAlarm(
+        Math.min(
+          room.expires,
+          room.pair?.deadline ?? room.waitDeadline ?? room.expires,
+          ...challenges,
+        ),
+      );
   }
   private async expire(now: number): Promise<void> {
     const room = this.room;
@@ -58,6 +73,14 @@ export class SignalingRoom extends DurableObject<Env> {
       this.room = undefined;
       await this.ctx.storage.deleteAll();
       return;
+    }
+    for (const socket of this.sockets()) {
+      const a = this.attachment(socket);
+      if (a.challenge && a.challenge.expires <= now && room.live[a.role] === a.serial) {
+        delete room.live[a.role];
+        socket.close(1008, 'authentication');
+        await this.save();
+      }
     }
     if (
       (room.pair && now >= room.pair.deadline) ||
@@ -81,10 +104,41 @@ export class SignalingRoom extends DurableObject<Env> {
     const path = new URL(request.url).pathname;
     if (path === '/init' && credential && !this.room) {
       this.room = makeRoom(credential.room, credential.seat, credential.created);
+      const publicKey = request.headers.get('x-public-key');
+      if (publicKey) {
+        this.room.publicKey = publicKey;
+        this.room.inviteExpires = Math.min(
+          this.room.inviteExpires,
+          Number(request.headers.get('x-public-expires')),
+        );
+      }
       await this.save();
       return json({ created: true }, 201);
     }
     const room = this.room;
+    if (path === '/public-finalize' && room?.publicKey) {
+      if (
+        request.headers.get('x-keep') === '1' &&
+        !room.connected &&
+        !room.revoked &&
+        now < roomDeadline(room)
+      )
+        return failure('pending', 409);
+      const kept =
+        request.headers.get('x-keep') === '1' &&
+        room.connected &&
+        !room.revoked &&
+        now < room.expires;
+      if (!kept) {
+        room.revoked = true;
+        room.live = {};
+        delete room.pair;
+        delete room.waitDeadline;
+        await this.save();
+        this.closeAll(1008, 'ended');
+      }
+      return json({ kept });
+    }
     if (!room || room.revoked || now >= roomDeadline(room)) return failure('expired', 410);
     if (
       !credential ||
@@ -105,6 +159,12 @@ export class SignalingRoom extends DurableObject<Env> {
       return new Response(null, { status: 204 });
     }
     if (path !== '/connect') return failure('route', 404);
+    if (
+      credential.role === 'guest' &&
+      room.publicKey &&
+      (credential.v !== 3 || credential.guestKey !== room.publicKey)
+    )
+      return failure('credential', 401);
     if (room.attempts >= LIMITS.attempts || room.sockets >= LIMITS.sockets)
       return failure('attempts', 429);
     const existing = this.sockets().filter((socket) => {
@@ -125,38 +185,50 @@ export class SignalingRoom extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     room.sockets++;
     room.live[credential.role] = room.sockets;
+    const challenge =
+      credential.role === 'guest' && room.publicKey
+        ? { value: randomId(), expires: now + 10_000 }
+        : undefined;
     server.serializeAttachment({
       role: credential.role,
       serial: room.sockets,
+      ...(challenge ? { challenge } : {}),
     } satisfies Attachment);
-    if (existing.length === 1) {
-      const attempt = randomId();
-      room.attempts++;
-      room.pair = {
-        id: attempt,
-        deadline: Math.min(now + LIMITS.attemptMs, roomDeadline(room)),
-        sent: { host: false, guest: false },
-        done: { host: false, guest: false },
-      };
-      delete room.waitDeadline;
-      for (const socket of [existing[0]!, server]) {
-        socket.serializeAttachment({ ...this.attachment(socket), attempt } satisfies Attachment);
-      }
-      await this.save();
-      const ready = JSON.stringify({ type: 'ready', attempt, expires: room.pair.deadline });
-      for (const socket of [existing[0]!, server]) socket.send(ready);
-    } else {
-      room.waitDeadline = Math.min(
-        roomDeadline(room),
-        room.connected ? now + LIMITS.recoveryWaitMs : room.inviteExpires,
-      );
-      await this.save();
-    }
+    room.waitDeadline ??= Math.min(
+      roomDeadline(room),
+      room.connected ? now + LIMITS.recoveryWaitMs : room.inviteExpires,
+    );
+    await this.save();
+    if (challenge) server.send(JSON.stringify({ type: 'challenge', challenge: challenge.value }));
+    await this.startPair(now);
     return new Response(null, {
       status: 101,
       webSocket: client,
       headers: { 'Sec-WebSocket-Protocol': PROTOCOL },
     });
+  }
+  private async startPair(now: number): Promise<void> {
+    const room = this.room;
+    if (!room || room.revoked || room.pair || room.attempts >= LIMITS.attempts) return;
+    const sockets = this.sockets().filter((socket) => {
+      const a = this.attachment(socket);
+      return socket.readyState === WebSocket.OPEN && room.live[a.role] === a.serial && !a.challenge;
+    });
+    if (sockets.length !== 2) return;
+    const attempt = randomId();
+    room.attempts++;
+    room.pair = {
+      id: attempt,
+      deadline: Math.min(now + LIMITS.attemptMs, roomDeadline(room)),
+      sent: { host: false, guest: false },
+      done: { host: false, guest: false },
+    };
+    delete room.waitDeadline;
+    for (const socket of sockets)
+      socket.serializeAttachment({ ...this.attachment(socket), attempt });
+    await this.save();
+    for (const socket of sockets)
+      socket.send(JSON.stringify({ type: 'ready', attempt, expires: room.pair.deadline }));
   }
   async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
     const now = Date.now();
@@ -174,6 +246,34 @@ export class SignalingRoom extends DurableObject<Env> {
       } catch {
         /* already closed */
       }
+      return;
+    }
+    if (attachment.challenge) {
+      let frame: unknown;
+      try {
+        frame = typeof data === 'string' && data.length <= 256 ? JSON.parse(data) : null;
+      } catch {
+        frame = null;
+      }
+      const accepted =
+        object(frame) &&
+        exactKeys(frame, ['type', 'proof']) &&
+        frame.type === 'auth' &&
+        attachment.challenge.expires > now &&
+        room.publicKey &&
+        (await verifyGuestProof(room.publicKey, room.id, attachment.challenge.value, frame.proof));
+      if (this.room !== room || room.revoked || room.live[attachment.role] !== attachment.serial)
+        return;
+      if (!accepted) {
+        delete room.live[attachment.role];
+        socket.close(1008, 'authentication');
+        await this.save();
+        return;
+      }
+      delete attachment.challenge;
+      socket.serializeAttachment(attachment);
+      await this.startPair(Date.now());
+      await this.save();
       return;
     }
     const frame = parseFrame(data);

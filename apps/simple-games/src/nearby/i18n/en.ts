@@ -167,9 +167,30 @@ export const en = {
   bigStraight: 'Big Straight',
   choice: 'Choice',
   yacht: 'Yacht',
+  remotePublicTitle: 'Open games',
+  remotePublicStart: 'Open a game',
+  remotePublicStop: 'Stop recruiting',
+  remotePublicWaiting: 'Waiting for players. Keep this screen open.',
+  remotePublicSearch: 'Find games',
+  remotePublicRefresh: 'Show other games',
+  remotePublicEmpty: 'No open games right now.',
+  remotePublicCreate: 'Host a game',
+  remotePublicJoin: 'Join',
+  remotePublicRoom: 'Game {number}',
+  remotePublicPlayers: '{count}/{capacity} players',
+  remotePublicHostError:
+    'The recruitment update could not be confirmed. Please try again before starting.',
+  remotePublicError:
+    'This game may be full or closed, or a direct connection failed. Refresh to try another game.',
+  remotePublicNote:
+    'Anyone can join an open game. Its game, player count and chat setting are public. You can stop recruiting at any time.',
+  remotePrivate: 'Play with an invitation',
+  remotePublicCpu: 'You can fill empty seats with CPU players and start.',
+  remotePublicCooldown: 'Refresh available in {seconds}s.',
+  remotePublicBusy: 'Finding a game or connecting…',
   remoteInternet: 'Internet play (beta)',
   remoteDisclosure:
-    'Cloudflare helps exchange temporary connection information only when starting or reconnecting. Game and chat data go directly between players. Your public IP address is shared with the other players and Cloudflare. Invitations expire after 10 minutes and can be used once; anyone with the link may take the seat.',
+    'Cloudflare helps with recruitment, joining and reconnecting. Game and chat data go directly between players. Your public IP address is shared with connected players and Cloudflare, but is not displayed in the app.',
   remoteBetaNotice:
     'Beta: some networks may not connect or reconnect. Keep the app open while playing.',
   remoteConnected: 'Connected',

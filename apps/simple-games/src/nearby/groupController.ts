@@ -106,6 +106,8 @@ export class GroupController {
   private retryTimer?: ReturnType<typeof setTimeout>;
   /** Host: last recruiting state the radio accepted; null until the radio is up. */
   private visible: boolean | null = null;
+  private publicPrepared = false;
+  private startingPublic = false;
   private listingTimer?: ReturnType<typeof setTimeout>;
   private readonly guestChat = new GroupChatGuest();
   private readonly hostChat = new GroupChatHost((peer, value) => {
@@ -331,6 +333,16 @@ export class GroupController {
       if (!event.peerId || event.data.length > 4096) throw new Error('Invalid peer frame');
       await this.links.get(event.peerId)?.channel.receive(event.data);
     } else if (event.type === 'disconnected') {
+      if (event.reason === 'public-failed' && !this.setup.host && !this.resumeKey) {
+        this.closeLinks();
+        this.status = 'searching';
+        this.selected = null;
+        this.connectingHost = false;
+        this.peers = this.peers.filter((peer) => peer.id !== event.peerId);
+        clearTimeout(this.searchTimer);
+        this.changed();
+        return;
+      }
       if (this.setup.host && event.peerId) this.drop(event.peerId, false);
       // The restart's own stop, or an earlier link of this guest, is not news.
       else if (this.restarting || (event.peerId && !this.links.has(event.peerId))) return;
@@ -518,7 +530,8 @@ export class GroupController {
           (!this.hostSession.members.has(peer) &&
             [...this.seatKeys.values()].some((held) => held.identity === value.identity)) ||
           this.blocked.includes(value.identity) ||
-          (!this.hostSession.members.has(peer) && !this.hostSession.discoverable))
+          (!this.hostSession.members.has(peer) &&
+            (!this.hostSession.discoverable || this.startingPublic)))
       ) {
         // Applicants mid-match, or with no seat to offer, get the existing refusal, which older
         // guests also understand.
@@ -641,6 +654,8 @@ export class GroupController {
     this.snapshot = value;
     this.permittedRevision = -1;
     this.status = 'room';
+    if (this.setup.transport === 'remote')
+      (this.plugin as RemoteConnection).markPublicJoined?.(peer);
     this.connectingHost = false;
     clearTimeout(this.retryTimer);
     this.retryTimer = undefined;
@@ -681,7 +696,19 @@ export class GroupController {
     const session = this.hostSession;
     const key = this.links.get(peer)?.channel.reconnectKey;
     const participant = this.participants.get(peer);
-    if (!session || !key || !participant) return;
+    if (!session || !key || !participant || this.startingPublic) return;
+    if (this.setup.transport === 'remote') {
+      const remote = this.plugin as RemoteConnection;
+      if (
+        remote.publicPeer?.(peer) &&
+        (remote.publicStatus !== 'waiting' ||
+          session.seats[seat]?.control !== 'open' ||
+          session.isHeld(seat))
+      ) {
+        this.decline(peer);
+        return;
+      }
+    }
     if (
       participant.identity === this.identity ||
       [...this.seatKeys.values()].some((held) => held.identity === participant.identity)
@@ -792,7 +819,35 @@ export class GroupController {
     this.decline(peer);
   }
   control(seat: number, control: Control) {
-    this.hostSession?.control(seat, control);
+    if (!this.startingPublic) this.hostSession?.control(seat, control);
+  }
+  preparePublic() {
+    const session = this.hostSession;
+    if (!session?.joinOpen || this.startingPublic) return;
+    this.publicPrepared = true;
+    // Explicit publication opens CPU vacancies only when the host has not already chosen open seats.
+    if (
+      session.seats.some(
+        (seat, index) => index > 0 && seat.control === 'open' && !session.isHeld(index),
+      )
+    )
+      return;
+    for (let seat = 1; seat < session.seats.length; seat++)
+      if (!session.isHeld(seat) && session.seats[seat]?.control === 'cpu')
+        session.control(seat, 'open');
+  }
+  get canStartRound() {
+    const session = this.hostSession;
+    return (
+      !!session &&
+      !this.startingPublic &&
+      (session.canStart ||
+        (this.publicPrepared &&
+          session.joinOpen &&
+          session.seats.every(
+            (seat) => seat.control !== 'human' || (seat.connected && seat.ready),
+          )))
+    );
   }
   async block(peer: string) {
     const participant = this.participants.get(peer);
@@ -822,8 +877,28 @@ export class GroupController {
     if (this.hostSession) this.hostSession.ready();
     else this.command({ type: 'ready' });
   }
-  startRound() {
-    this.hostSession?.start();
+  async startRound() {
+    const session = this.hostSession;
+    if (!session || !this.canStartRound) return;
+    if (this.setup.transport !== 'remote') {
+      session.start();
+      return;
+    }
+    this.startingPublic = true;
+    this.changed();
+    try {
+      await (this.plugin as RemoteConnection).closePublic?.();
+      if (!this.active || this.hostSession !== session || !session.joinOpen) return;
+      for (let seat = 1; seat < session.seats.length; seat++)
+        if (session.seats[seat]?.control === 'open' && !session.isHeld(seat))
+          session.control(seat, 'cpu');
+      if (session.canStart) session.start();
+    } catch {
+      this.reason = 'connectionError';
+    } finally {
+      this.startingPublic = false;
+      this.changed();
+    }
   }
   act(action: unknown) {
     const s = this.snapshot;
@@ -905,6 +980,23 @@ export class GroupController {
       if (!session.joinOpen)
         for (const peer of [...session.pending.keys()])
           if (session.pending.has(peer)) this.decline(peer);
+      if (this.setup.transport === 'remote') {
+        const remote = this.plugin as RemoteConnection;
+        // approve() publishes synchronously: derive joined status from membership before withdrawing its open seat.
+        for (const peer of session.members.keys()) remote.markPublicJoined?.(peer);
+        remote.updatePublicSeats?.(
+          session.seats.flatMap((seat, index) =>
+            index > 0 &&
+            session.joinOpen &&
+            seat.control === 'open' &&
+            !seat.connected &&
+            !session.isHeld(index)
+              ? [index]
+              : [],
+          ),
+          session.seats.filter((seat) => seat.control === 'human').length,
+        );
+      }
       this.syncListing();
     }
     if (

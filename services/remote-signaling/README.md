@@ -12,6 +12,12 @@ chat, history or ongoing-relay message types. It cannot decrypt or inspect the
 encrypted bundle; its one-message/role limit, role ordering and short deadline are
 the enforcement boundary. There are no runtime dependencies.
 
+[Public waiting rooms](PUBLIC_API.md) add foreground-only recruiting, indexed search
+for at most three candidates, and atomic 90-second seat reservations. Invitations are
+end-to-end encrypted to a reserving guest; connection credentials also require that
+guest's signing key. Recruiting closes before play or on backgrounding. Only
+controller-joined peers retain their existing finite recovery rooms.
+
 ## Development and checks
 
 This package deliberately sits outside the app pnpm workspace. Use its own npm lock.
@@ -50,13 +56,16 @@ needed for this workers.dev beta. The namespace ID for edge rate limits is dedic
 2. Read `wrangler whoami` and check the account ID against `wrangler.toml`.
 3. Deploy this package with `WRANGLER_SEND_METRICS=false npm run deploy:beta`.
    Without `SIGNING_SECRET`, mutation/connection API requests fail closed with 503.
-4. Provision a new random signing secret directly through stdin; never print it,
+4. **First deployment only:** provision a new random signing secret directly through stdin; never print it,
    put it in a command argument, commit it, or reuse an app/invitation/Club secret:
 
    ```sh
    node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' |
      WRANGLER_SEND_METRICS=false npm exec -- wrangler secret put SIGNING_SECRET
    ```
+
+   For an update of this existing Worker, **skip this step and retain `SIGNING_SECRET`**.
+   Rotating it would invalidate private invitations and in-progress recovery credentials.
 
 5. Verify `/health` and `/invite`, then run authenticated host/guest signaling smoke
    checks at the fixed HTTPS/WSS origin. Check rejected guest deletion, duplicate
@@ -67,6 +76,15 @@ needed for this workers.dev beta. The namespace ID for edge rate limits is dedic
    are opaque random bytes, so it checks transport/authentication and not actual ICE.
 6. Record Worker version, test outcome, and the rollout time in the release plan.
    API health is not proof of an iOS/Android DataChannel working on different networks.
+
+For an additive public-room rollout, `node scripts/public-smoke.mjs prepare /tmp/<private-file>`
+creates one old-v2 room before deployment and writes only its short-lived credentials
+with mode 0600. After deployment, run the script with `verify` and the same path.
+It checks old-room recovery plus one four-seat public fixture with three reservations,
+client-side encrypted invitations, proof-bound setup, one cancellation, two retained
+rooms and post-close recovery. It closes recruiting, revokes all fixture rooms, and
+removes the credential file. It prints only check stages; never tokens or messages.
+Run each mode from this package, and use a new temporary filename for every rollout.
 
 Every deployment is a separate Worker version. Rolling back this dedicated Worker
 does not roll back games or the Club/site. Credential secret rotation invalidates
@@ -104,6 +122,11 @@ request/header/body logging or tail debugging against real invitations. Credenti
 use HTTP Authorization / WebSocket subprotocol headers, never URL query parameters.
 The E2E invitation secret and host private key stay client-side. Encrypted bundles
 are forwarded only while both peers are present and are never durably stored.
+Public reservation invitation envelopes are temporarily stored encrypted, for at
+most 90 seconds in ordinary operation, then deleted on confirmation/cancel/expiry.
+Closed receipts and bounded failed-cleanup references expire within two hours;
+failed cleanup strips expired envelopes and retries no faster than ten seconds.
+Public candidates never include credentials, names, IPs or invitation secrets.
 
 Cloudflare necessarily handles request IPs and connection metadata as infrastructure;
 this config is not a promise that the provider retains none. Provider policies and

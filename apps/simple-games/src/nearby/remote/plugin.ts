@@ -1,7 +1,8 @@
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { nearbyPlugin, randomId, type NativeEvent, type NearbyPlugin } from '../native';
-import type { RemoteConnection } from '../remoteGate';
+import { NEARBY_CAPACITY } from '../../app/nearbyGameIds';
+import type { PublicOptions, RemoteConnection } from '../remoteGate';
 import { gameForLabel, parseListing } from '../discovery';
 import { decodeLink, encodeLink, INVITATION_MS, RESUME_MS, type Invitation } from './invitation';
 import { compactDescription, expandDescription } from './sdp';
@@ -15,9 +16,14 @@ import {
   verifyOffer,
   type Offer,
 } from './signalCrypto';
+import { PublicLobbyClient } from './publicLobby';
+import { publicChallengeProof, type GuestIdentity } from './publicCrypto';
 import { signaling, type Signaling, type SignalExchange } from './signaling';
 
 interface Pair {
+  public: boolean;
+  joined?: boolean;
+  guestIdentity?: GuestIdentity;
   invite: Invitation;
   hostToken?: string;
   privateKey?: CryptoKey;
@@ -51,6 +57,8 @@ export class RemotePlugin implements RemoteConnection {
   private options: StartOptions | null = null;
   private pairs = new Map<string, Pair>();
   private invitation: Invitation | null = null;
+  private publicIdentity: GuestIdentity | undefined;
+  private readonly publicClient: PublicLobbyClient;
   private listeners = new Set<(event: NativeEvent) => void>();
   private observers = new Set<() => void>();
   private recruiting = true;
@@ -63,7 +71,10 @@ export class RemotePlugin implements RemoteConnection {
     if (this.foreground === active) return;
     this.foreground = active;
     this.emit({ type: 'lifecycle', active: this.foreground });
-    if (!this.foreground) for (const abort of this.creating.values()) abort.abort();
+    if (!this.foreground) {
+      for (const abort of this.creating.values()) abort.abort();
+      void this.publicClient.close().catch(() => undefined);
+    }
     for (const pair of this.pairs.values()) {
       if (pair.link?.connected) continue;
       if (!this.foreground) this.closeAttempt(pair);
@@ -86,7 +97,91 @@ export class RemotePlugin implements RemoteConnection {
         iceCandidatePoolSize: 0,
       }),
     private readonly signal: Signaling = signaling,
-  ) {}
+  ) {
+    this.publicClient = new PublicLobbyClient(signal.public, {
+      context: () => {
+        const options = this.options;
+        const game = options && gameForLabel(options.label);
+        return options && game
+          ? {
+              game,
+              host: options.role === 'advertise',
+              capacity: NEARBY_CAPACITY[game],
+              label: options.label,
+              listing: options.listing,
+              active: this.foreground && (options.role !== 'advertise' || this.recruiting),
+            }
+          : null;
+      },
+      changed: () => this.changed(),
+      host: (invite, token, key) => {
+        if (!this.options || !this.recruiting || !this.foreground) throw new Error('cancelled');
+        for (const old of this.pairs.values())
+          if (old.invite.seat === invite.seat) {
+            if (old.connectedOnce) throw new Error('occupied');
+            this.forget(old);
+          }
+        const pair = this.pair(invite, token, key);
+        pair.public = true;
+        this.begin(pair);
+      },
+      guest: (invite, identity) => {
+        if (
+          !this.options ||
+          this.pairs.size ||
+          this.invitation ||
+          gameForLabel(invite.label) !== gameForLabel(this.options.label)
+        )
+          throw new Error('wrong-game');
+        this.invitation = invite;
+        this.publicIdentity = identity;
+        this.emit({ type: 'peer', id: invite.id, name: invite.label, listing: invite.listing });
+      },
+      remove: (peer) => {
+        if (this.invitation?.id === peer) {
+          this.invitation = null;
+          this.publicIdentity = undefined;
+        }
+        const pair = this.pairs.get(peer);
+        if (pair) {
+          this.forget(pair);
+          this.emit({ type: 'disconnected', peerId: peer, reason: 'connection' });
+        }
+      },
+    });
+  }
+  get publicStatus() {
+    return this.publicClient.status;
+  }
+  get publicListings() {
+    return this.publicClient.candidates;
+  }
+  get publicSearchAvailableAt() {
+    return this.publicClient.searchAvailableAt;
+  }
+  publishPublic(options: PublicOptions) {
+    return this.publicClient.publish(options);
+  }
+  searchPublic(options?: { chatEnabled?: boolean; language?: string }) {
+    return this.publicClient.search(options);
+  }
+  joinPublic(id: string) {
+    return this.publicClient.join(id);
+  }
+  updatePublicSeats(seats: readonly number[], humans: number) {
+    this.publicClient.update(seats, humans);
+  }
+  closePublic() {
+    return this.publicClient.close();
+  }
+  markPublicJoined(peerId?: string) {
+    this.publicClient.joined(peerId);
+    for (const pair of this.pairs.values())
+      if (!peerId || pair.invite.id === peerId) pair.joined = true;
+  }
+  publicPeer(peerId: string) {
+    return this.pairs.get(peerId)?.public ?? this.publicClient.isPublic(peerId);
+  }
   get connectionStatus(): 'idle' | 'connecting' | 'connected' | 'failed' {
     if ([...this.pairs.values()].some((pair) => pair.exchange || pair.retryTimer))
       return 'connecting';
@@ -159,6 +254,7 @@ export class RemotePlugin implements RemoteConnection {
   private pair(invite: Invitation, hostToken?: string, privateKey?: CryptoKey): Pair {
     const pair: Pair = {
       invite,
+      public: false,
       hostToken,
       privateKey,
       connectedOnce: false,
@@ -248,7 +344,11 @@ export class RemotePlugin implements RemoteConnection {
     )
       throw new Error('invalid-link');
     this.invitation = null;
-    this.begin(this.pair(invite));
+    const pair = this.pair(invite);
+    pair.guestIdentity = this.publicIdentity;
+    pair.public = !!this.publicIdentity;
+    this.publicIdentity = undefined;
+    this.begin(pair);
   }
   private begin(pair: Pair) {
     if (
@@ -362,6 +462,9 @@ export class RemotePlugin implements RemoteConnection {
             if (this.current(pair, generation)) this.failed(pair);
           },
         },
+        pair.guestIdentity
+          ? (challenge) => publicChallengeProof(pair.invite.id, challenge, pair.guestIdentity!)
+          : undefined,
       );
       this.changed();
     } catch {
@@ -474,8 +577,15 @@ export class RemotePlugin implements RemoteConnection {
   }
   private failed(pair: Pair) {
     if (!this.pairs.has(pair.invite.id)) return;
+    if (pair.public && !this.publicClient.isJoined(pair.invite.id) && !pair.joined) {
+      this.publicClient.disconnected(pair.invite.id);
+      this.forget(pair);
+      this.emit({ type: 'disconnected', peerId: pair.invite.id, reason: 'public-failed' });
+      return;
+    }
     this.closeAttempt(pair);
     pair.failed = true;
+    this.publicClient.disconnected(pair.invite.id);
     this.emit({ type: 'disconnected', peerId: pair.invite.id, reason: 'connection' });
     if (pair.connectedOnce && this.options && this.foreground && this.pairs.has(pair.invite.id)) {
       pair.retryUntil ||= Date.now() + RETRY_WINDOW;
@@ -526,6 +636,7 @@ export class RemotePlugin implements RemoteConnection {
   }
   private forget(pair: Pair) {
     this.pairs.delete(pair.invite.id);
+    this.publicClient.forgotten(pair.invite.id);
     this.closeAttempt(pair);
     if (pair.hostToken)
       void this.signal.revoke(pair.invite.id, pair.hostToken).catch(() => undefined);
@@ -538,12 +649,15 @@ export class RemotePlugin implements RemoteConnection {
   async setListingVisible({ visible }: { visible: boolean }) {
     this.recruiting = visible;
     if (!visible) {
+      await this.publicClient.close();
       for (const abort of this.creating.values()) abort.abort();
       for (const pair of this.pairs.values()) if (!pair.connectedOnce) this.forget(pair);
     }
   }
   async stop() {
+    const closing = this.publicClient.close().catch(() => undefined);
     this.options = null;
+    this.publicIdentity = undefined;
     this.invitation = null;
     for (const abort of this.creating.values()) abort.abort();
     this.creating.clear();
@@ -552,6 +666,7 @@ export class RemotePlugin implements RemoteConnection {
     void this.nativeListener?.remove();
     this.nativeListener = null;
     this.changed();
+    await closing;
   }
   readHistory() {
     return this.history.readHistory();

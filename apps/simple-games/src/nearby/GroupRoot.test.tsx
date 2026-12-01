@@ -40,6 +40,7 @@ const fixture = vi.hoisted(() => ({
   clear: vi.fn(),
   addListener: vi.fn(),
   radio: {},
+  adsRemoved: false,
   // 'web' is jsdom's own answer; 'android' and 'ios' are the two apps.
   platform: 'web' as 'web' | 'android' | 'ios',
 }));
@@ -51,6 +52,17 @@ vi.mock('@capacitor/core', () => ({
   registerPlugin: () => fixture.radio,
 }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: fixture.addListener } }));
+vi.mock('../services/ads/banner', () => ({
+  isNativeAdsPlatform: () => fixture.platform !== 'web',
+  setBannerVisible: vi.fn(async () => undefined),
+  onBannerSize: () => () => {},
+}));
+vi.mock('../monetization/useAdRemoval', () => ({ useAdRemovalActive: () => fixture.adsRemoved }));
+vi.mock('./remoteGate', () => ({
+  createRemotePlugin: async () => ({ publicStatus: 'idle' }),
+  RemotePanel: () => null,
+}));
+
 vi.mock('./history', async () => ({
   ...(await vi.importActual<typeof import('./history')>('./history')),
   loadHistory: fixture.load,
@@ -140,6 +152,9 @@ vi.mock('./groupController', async () => {
     decline = vi.fn((peer: string) => this.hostSession?.reject(peer));
     control = vi.fn((seat: number, control: Control) => this.hostSession?.control(seat, control));
     ready = vi.fn(() => this.hostSession?.ready());
+    get canStartRound() {
+      return this.hostSession?.canStart ?? false;
+    }
     startRound = vi.fn(() => this.hostSession?.start());
     act = vi.fn((action: unknown) => {
       const session = this.hostSession;
@@ -222,6 +237,7 @@ function guestSnapshot(): GroupSnapshot {
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.platform = 'web';
+  fixture.adsRemoved = false;
   fixture.controllers.length = 0;
   fixture.saved = [];
   fixture.addListener.mockResolvedValue({ remove: vi.fn() });
@@ -242,6 +258,36 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Ludo group room', () => {
+  it('keeps one remote waiting banner outside the scroll area and unmounts it for hidden or playing rooms', async () => {
+    fixture.platform = 'android';
+    const view = await mount();
+    expect(view.container.querySelector('.banner-slot')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: text('remoteInternet') }));
+    const slot = view.container.querySelector('.banner-slot')!;
+    expect(slot.parentElement).toHaveClass('nearby-ad-waiting');
+    expect(view.container.querySelector('.nearby-content')!.contains(slot)).toBe(false);
+    view.setVisible(false);
+    expect(view.container.querySelector('.banner-slot')).toBeNull();
+    view.setVisible(true);
+    expect(view.container.querySelectorAll('.banner-slot')).toHaveLength(1);
+    fixture.adsRemoved = true;
+    view.setVisible(true);
+    expect(view.container.querySelector('.banner-slot')).toBeNull();
+    fixture.adsRemoved = false;
+    view.setVisible(true);
+    fireEvent.change(screen.getByLabelText(text('name')), { target: { value: 'Host' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: text('accept') }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('create') }));
+    });
+    expect(view.container.querySelectorAll('.banner-slot')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: text('ready') }));
+    fireEvent.click(screen.getByRole('button', { name: text('groupStart') }));
+    expect(last().hostSession!.round).toBe(1);
+    expect(view.container.querySelector('.banner-slot')).toBeNull();
+    expect(document.documentElement).not.toHaveAttribute('data-sg-app-banner');
+  });
+
   it('shows four fixed seats and starts with host plus three CPUs after host Ready', async () => {
     await hostRoom();
     const cards = document.querySelectorAll('.group-seats > .nearby-card');

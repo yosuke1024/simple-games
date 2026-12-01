@@ -1,5 +1,8 @@
 # Remote beta signaling v2
 
+Public discovery/reservation is an additive API: [Public waiting rooms v1](PUBLIC_API.md).
+The private v2 API and existing credentials remain supported.
+
 One room joins the host to one guest seat (1–3). Four-player tables create three
 independent rooms. This service has no game/chat route and does not store or decrypt
 SDP. All timestamps are integer epoch milliseconds. TLS is mandatory in production.

@@ -259,7 +259,7 @@ export class GroupSession {
       this.closed ||
       !target ||
       (seat === 0 && control !== 'human') ||
-      (this.state !== null && control === 'open') ||
+      (!this.joinOpen && control === 'open') ||
       (control === 'human' && (!target.connected || !this.owners[seat]))
     )
       return false;

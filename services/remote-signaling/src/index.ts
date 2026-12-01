@@ -2,8 +2,10 @@ import { admissionKey, randomId, signCredential, verifyCredential } from './auth
 import { failure, json, type Env } from './env';
 import { exactKeys, LIMITS, object, ORIGINS, PROTOCOL, type Credential } from './policy';
 import { invitePage } from './invite';
+import { publicRoute } from './publicRoutes';
 export { Admission } from './admission';
 export { SignalingRoom } from './room';
+export { PublicDirectory } from './directory';
 
 async function limitedBody(request: Request): Promise<unknown> {
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json' || !request.body)
@@ -69,6 +71,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
   const ipKey = await admissionKey(ip, env.SIGNING_SECRET, Math.floor(now / 3_600_000));
   if (!(await env.EDGE_RATE.limit({ key: ipKey })).success) return failure('rate', 429);
+  const publicResponse = await publicRoute(request, env, ipKey);
+  if (publicResponse) return publicResponse;
   if (url.pathname === '/v1/rooms') {
     if (request.method !== 'POST') return failure('method', 405);
     let body: unknown;

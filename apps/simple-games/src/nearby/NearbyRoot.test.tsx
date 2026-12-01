@@ -38,6 +38,7 @@ const fixtures = vi.hoisted(() => ({
   // 'web' is jsdom's own answer; 'android' and 'ios' are the two apps.
   platform: 'web' as 'web' | 'android' | 'ios',
   peerChatEnabled: false,
+  adsRemoved: false,
   addListener: vi.fn(),
   radio: { start: vi.fn(), connect: vi.fn(), send: vi.fn(), stop: vi.fn() },
 }));
@@ -50,6 +51,17 @@ vi.mock('@capacitor/core', () => ({
   registerPlugin: () => fixtures.radio,
 }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: fixtures.addListener } }));
+vi.mock('../services/ads/banner', () => ({
+  isNativeAdsPlatform: () => fixtures.platform !== 'web',
+  setBannerVisible: vi.fn(async () => undefined),
+  onBannerSize: () => () => {},
+}));
+vi.mock('../monetization/useAdRemoval', () => ({ useAdRemovalActive: () => fixtures.adsRemoved }));
+vi.mock('./remoteGate', () => ({
+  createRemotePlugin: async () => ({ publicStatus: 'idle' }),
+  RemotePanel: () => null,
+}));
+
 vi.mock('../state/SettingsContext', async () => {
   const { translate } = await import('../i18n');
   return {
@@ -148,6 +160,7 @@ vi.mock('./controller', async () => {
       this.changed();
     });
     block = vi.fn(async () => this.stop());
+    ready = vi.fn(async () => this.session.ready());
     establish() {
       this.state = 'connecting';
       this.session.start();
@@ -187,6 +200,7 @@ beforeEach(() => {
   fixtures.controllers.length = 0;
   fixtures.platform = 'web';
   fixtures.peerChatEnabled = false;
+  fixtures.adsRemoved = false;
   fixtures.block.mockResolvedValue(undefined);
   fixtures.saved = [];
   vi.clearAllMocks();
@@ -238,6 +252,75 @@ function hostRoom(chatEnabled = false) {
 }
 
 describe('Nearby Play user flows', () => {
+  it('reserves one remote waiting banner outside scrolling content and releases it when hidden or play begins', async () => {
+    fixtures.platform = 'android';
+    const props = { gameId: 'yacht' as const, onExit: () => {} };
+    const view = await renderNearby(<NearbyRoot {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: en.create }));
+    expect(view.container.querySelector('.banner-slot')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: en.remoteInternet }));
+    let slot = view.container.querySelector('.banner-slot')!;
+    expect(slot).not.toBeNull();
+    expect(slot.parentElement).toHaveClass('nearby-ad-waiting');
+    expect(view.container.querySelector('.nearby-content')!.contains(slot)).toBe(false);
+    view.rerender(<NearbyRoot {...props} visible={false} />);
+    expect(view.container.querySelector('.banner-slot')).toBeNull();
+    expect(document.documentElement).not.toHaveAttribute('data-sg-app-banner');
+    view.rerender(<NearbyRoot {...props} visible />);
+    expect(view.container.querySelectorAll('.banner-slot')).toHaveLength(1);
+    fixtures.adsRemoved = true;
+    view.rerender(<NearbyRoot {...props} visible />);
+    expect(view.container.querySelector('.banner-slot')).toBeNull();
+    fixtures.adsRemoved = false;
+    view.rerender(<NearbyRoot {...props} visible />);
+    fireEvent.change(screen.getByRole('textbox', { name: en.name }), { target: { value: 'Host' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: en.accept }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: en.start }));
+    });
+    const controller = fixtures.controllers.at(-1)!;
+    act(() => {
+      controller.establish();
+      controller.session.approve();
+      controller.flush();
+      controller.flush();
+    });
+    expect(view.container.querySelectorAll('.banner-slot')).toHaveLength(1);
+    act(() => {
+      controller.session.proposeGame();
+      controller.flush();
+      controller.session.ready();
+      controller.peer.ready();
+      controller.flush();
+    });
+    expect(controller.session.match).not.toBeNull();
+    slot = view.container.querySelector('.banner-slot')!;
+    expect(slot).toBeNull();
+    expect(document.documentElement).not.toHaveAttribute('data-sg-app-banner');
+  });
+  it('shrinks the waiting content viewport for a keyboard without removing the reserved slot', async () => {
+    fixtures.platform = 'android';
+    const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    const viewport = Object.assign(new EventTarget(), { height: 700 });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
+    try {
+      const view = await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+      fireEvent.click(screen.getByRole('button', { name: en.create }));
+      fireEvent.click(screen.getByRole('radio', { name: en.remoteInternet }));
+      const frame = view.container.querySelector('.nearby-ad-waiting')!;
+      expect(frame).toHaveStyle({ maxHeight: '700px' });
+      act(() => {
+        viewport.height = 280;
+        viewport.dispatchEvent(new Event('resize'));
+      });
+      expect(frame).toHaveStyle({ maxHeight: '280px' });
+      expect(view.container.querySelectorAll('.banner-slot')).toHaveLength(1);
+    } finally {
+      if (original) Object.defineProperty(window, 'visualViewport', original);
+      else Reflect.deleteProperty(window, 'visualViewport');
+    }
+  });
+
   it('hides filtered legacy text without rewriting it, but previews the specifically reported original', async () => {
     const offensive = 'send nudes';
     fixtures.saved = [
