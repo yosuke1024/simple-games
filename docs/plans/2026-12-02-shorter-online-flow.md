@@ -8,8 +8,8 @@ on the owner's device.
 
 ## Release identity
 
-- Version: **1.8.11**, internal build **10893**.
-- Tag: `v1.8.11-internal.10893`.
+- Version: **1.8.11**, internal build **10894**.
+- Tag: `v1.8.11-internal.10894`.
 - Android: signed tag workflow artifact; iOS: local signed archive of the same SHA.
 - Audiences: existing Play internal testers and TestFlight `Dev Team` only.
 
@@ -45,7 +45,7 @@ distribution identity/profile and Dev Team group were available. Build, upload
 and distribution are not implied by this preflight.
 
 Detailed logs and mutable distribution status belong outside the source freeze
-at `release-artifacts/1.8.11-10893/`. New ordinary labels are machine-authored in
+at `release-artifacts/1.8.11-10894/` (the superseded, unshipped 10893 checks remain in their original directory). New ordinary labels are machine-authored in
 14 languages; do not mark them as human-reviewed. Existing disclosure wording is
 reused, and previously outstanding author review remains outstanding for public
 release. No server deployment or public-site content change is planned.
@@ -67,3 +67,29 @@ Completed before source freeze:
   reached the bottom (7032.5 / 7884 px with an 852 px viewport). This is browser
   layout evidence, not an actual-device peer connection test.
 - App type checking completed successfully. No server code changed.
+
+Build 10893 was not uploaded: its CI found stale old-button expectations in
+existing game UI tests and the web initial bundle exceeded its historical 10%
+relative baseline. Preserve that failed run as evidence; release 10894 must pass
+its own CI and signed package audits after those issues are addressed.
+
+### Web bundle baseline audit for 10894
+
+The baseline last changed on 2026-11-03 (`ca7d280a`). Building the previous
+release source `7390a5b8` and this release with the same local toolchain measured
+web entry gzip at 144,670 and 145,117 bytes respectively: **+447 bytes (+0.31%)**.
+The changes add home Club rows/folding, navigation properties and the small
+14-language shortcut labels. Both initial import graphs contain the same 88
+chunks / 273 modules; none reaches Club, Nearby or game implementation chunks.
+The shared entry has no new eager implementation dependency.
+
+The failed CI used Linux / Node 22 and reported 142.4 KiB; local macOS / Node
+26.13.1 (zlib 1.2.12) measured 141.7 KiB. The small build/compression environment
+difference was not isolated further. The old baseline of 132,415 bytes allowed
+145,656.5 bytes, so earlier accumulated home/artwork/navigation growth plus this
+small change reached the threshold in CI. Refresh only `distWeb.entryGzip` to the
+measured **145,117 bytes**. Keep the 1.1 entry-growth ratio, 500 KiB game budget,
+200 KiB Club budget, native baseline and all other baseline fields unchanged.
+Local `build:web` and `size:check` passed. Detailed measurements and both build
+logs are in `release-artifacts/1.8.11-10894/bundle-size-analysis.json` and adjacent
+files; release CI must still verify its own build.

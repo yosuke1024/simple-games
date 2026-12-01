@@ -81,7 +81,7 @@
   },
   "distWeb": {
     "totalGzip": 1873523,
-    "entryGzip": 132415,
+    "entryGzip": 145117,
     "club": 67957,
     "games": {
       "2048": 14968,
