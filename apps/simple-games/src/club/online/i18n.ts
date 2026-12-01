@@ -50,6 +50,13 @@ export const en = {
   clubOnlineJoinDisclosure:
     'Your nickname and Club activity are visible to Club members. Online play uses your remaining match balance across all your Clubs, and you can optionally watch an ad to add matches.',
   clubOnlineShareRecords: 'Automatically send the results of finished solo games to this Club',
+  clubOnlineDeletionTitle: 'Online data deletion',
+  clubOnlineDeletionHelp:
+    'Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.',
+  clubOnlineDeletionCreate: 'Create a deletion request code',
+  clubOnlineDeletionExpiry: 'Code expires: {time}',
+  clubOnlineDeletionCopy: 'Copy code',
+  clubOnlineDeletionCopied: 'Code copied',
 } as const;
 export type OnlineMessages = Record<keyof typeof en, string>;
 export const ja: OnlineMessages = {
@@ -101,6 +108,13 @@ export const ja: OnlineMessages = {
   clubOnlineJoinDisclosure:
     'ニックネームとクラブでの活動は会員に公開されます。インターネット対戦では、自分の全クラブ共通の残り対戦回数を使い、任意の広告視聴で追加できます。',
   clubOnlineShareRecords: 'ソロゲームの終了結果を、このクラブに自動送信する',
+  clubOnlineDeletionTitle: 'オンラインデータの削除',
+  clubOnlineDeletionHelp:
+    '募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。',
+  clubOnlineDeletionCreate: '削除依頼コードを作る',
+  clubOnlineDeletionExpiry: 'コードの有効期限：{time}',
+  clubOnlineDeletionCopy: 'コードをコピー',
+  clubOnlineDeletionCopied: 'コードをコピーしました',
 };
 const hi: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -154,6 +168,13 @@ const hi: OnlineMessages = {
   clubOnlineJoinDisclosure:
     'आपका उपनाम और क्लब की गतिविधि सदस्यों को दिखते हैं। ऑनलाइन खेल में आपके बचे हुए मुकाबलों की गिनती आपके सभी क्लबों में एक ही रहती है। आप चाहें तो विज्ञापन देखकर और मुकाबले जोड़ सकते हैं।',
   clubOnlineShareRecords: 'पूरे हो चुके एकल-खिलाड़ी गेम के परिणाम इस क्लब में अपने आप भेजें',
+  clubOnlineDeletionTitle: 'ऑनलाइन डेटा हटाना',
+  clubOnlineDeletionHelp:
+    'पहले खिलाड़ियों को बुलाना या मुकाबला समाप्त करें। इस कोड से सहायता टीम आपके सभी क्लबों के ऑनलाइन मुकाबलों की शेष गिनती, Elo रेटिंग और ऑनलाइन मुकाबलों के रिकॉर्ड हटा सकती है। क्लब सदस्यता, साझा किए गए सोलो रिकॉर्ड और दूसरे डिवाइस का डेटा बना रहेगा। कोड बनाने से कुछ नहीं हटता। यह 24 घंटे में समाप्त होता है; नया कोड पुराने को अमान्य कर देता है। {email} पर केवल कोड भेजें, गुप्त कुंजियाँ या बैकअप कभी न भेजें। हटाने के बाद ऑनलाइन खेलने पर नया खाता बनेगा; पुरानी शेष गिनती और रेटिंग वापस नहीं मिल सकतीं।',
+  clubOnlineDeletionCreate: 'डेटा हटाने के अनुरोध का कोड बनाएँ',
+  clubOnlineDeletionExpiry: 'कोड की समय-सीमा: {time}',
+  clubOnlineDeletionCopy: 'कोड कॉपी करें',
+  clubOnlineDeletionCopied: 'कोड कॉपी हो गया',
 };
 const th: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -205,6 +226,13 @@ const th: OnlineMessages = {
   clubOnlineJoinDisclosure:
     'สมาชิกจะเห็นชื่อเล่นและกิจกรรมในคลับของคุณ การเล่นออนไลน์ใช้จำนวนครั้งการแข่งที่คุณเหลืออยู่ร่วมกันในทุกคลับของคุณ และคุณเลือกดูโฆษณาเพื่อเพิ่มจำนวนครั้งได้',
   clubOnlineShareRecords: 'ส่งผลของเกมที่เล่นคนเดียวจนจบแล้วให้คลับนี้โดยอัตโนมัติ',
+  clubOnlineDeletionTitle: 'การลบข้อมูลออนไลน์',
+  clubOnlineDeletionHelp:
+    'ยุติการรับผู้เล่นหรือการแข่งขันก่อน รหัสนี้ช่วยให้ฝ่ายสนับสนุนลบจำนวนครั้งการแข่งออนไลน์ที่เหลือ เรต Elo และข้อมูลบันทึกการแข่งขันออนไลน์ของคุณในทุกคลับได้ สมาชิกภาพคลับ สถิติการเล่นคนเดียวที่แชร์ไว้ และข้อมูลบนอุปกรณ์อื่นจะยังคงอยู่ การสร้างรหัสยังไม่ลบข้อมูล รหัสหมดอายุใน 24 ชั่วโมง และการสร้างรหัสใหม่จะทำให้รหัสเก่าใช้ไม่ได้ ส่งเฉพาะรหัสไปที่ {email} อย่าส่งคีย์ลับหรือไฟล์สำรอง หลังลบข้อมูล การเล่นออนไลน์จะเริ่มด้วยบัญชีใหม่ และกู้คืนจำนวนครั้งกับเรตเดิมไม่ได้',
+  clubOnlineDeletionCreate: 'สร้างรหัสคำขอลบข้อมูล',
+  clubOnlineDeletionExpiry: 'รหัสหมดอายุ: {time}',
+  clubOnlineDeletionCopy: 'คัดลอกรหัส',
+  clubOnlineDeletionCopied: 'คัดลอกรหัสแล้ว',
 };
 const id: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -259,6 +287,13 @@ const id: OnlineMessages = {
     'Nama panggilan dan aktivitas Klub Anda terlihat oleh anggota. Main online memakai sisa pertandingan milik Anda yang berlaku di semua Klub Anda. Anda dapat memilih menonton iklan untuk menambah pertandingan.',
   clubOnlineShareRecords:
     'Kirim otomatis hasil permainan pemain tunggal yang telah selesai ke Klub ini',
+  clubOnlineDeletionTitle: 'Penghapusan data online',
+  clubOnlineDeletionHelp:
+    'Akhiri perekrutan pemain atau pertandingan terlebih dahulu. Kode ini memungkinkan dukungan menghapus jumlah sisa pertandingan online, rating Elo, dan data catatan pertandingan online Anda di semua Klub Anda. Keanggotaan Klub, hasil solo yang telah dibagikan, dan data di perangkat lain tetap ada. Membuat kode tidak menghapus apa pun. Kode kedaluwarsa dalam 24 jam; kode baru membatalkan kode lama. Kirim hanya kode ke {email}, jangan pernah mengirim kunci rahasia atau cadangan. Setelah penghapusan, main online dimulai dengan akun baru; sisa pertandingan dan rating lama tidak dapat dipulihkan.',
+  clubOnlineDeletionCreate: 'Buat kode permintaan penghapusan',
+  clubOnlineDeletionExpiry: 'Kode kedaluwarsa: {time}',
+  clubOnlineDeletionCopy: 'Salin kode',
+  clubOnlineDeletionCopied: 'Kode disalin',
 };
 const vi: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -313,6 +348,13 @@ const vi: OnlineMessages = {
     'Thành viên có thể thấy biệt danh và hoạt động trong Câu lạc bộ của bạn. Chế độ trực tuyến sử dụng số lượt đấu còn lại của riêng bạn, dùng chung cho tất cả Câu lạc bộ của bạn. Bạn có thể chọn xem quảng cáo để thêm lượt.',
   clubOnlineShareRecords:
     'Tự động gửi kết quả của các ván chơi một người đã hoàn thành đến Câu lạc bộ này',
+  clubOnlineDeletionTitle: 'Xóa dữ liệu trực tuyến',
+  clubOnlineDeletionHelp:
+    'Hãy kết thúc việc tìm người tham gia hoặc trận đấu trước. Mã này cho phép bộ phận hỗ trợ xóa số lượt đấu trực tuyến còn lại, điểm Elo và dữ liệu sổ ghi các trận đấu trực tuyến của bạn trong tất cả Câu lạc bộ của bạn. Tư cách thành viên, kết quả chơi một mình đã chia sẻ và dữ liệu trên thiết bị khác vẫn được giữ lại. Tạo mã không xóa dữ liệu. Mã hết hạn sau 24 giờ; mã mới làm mã cũ mất hiệu lực. Chỉ gửi mã tới {email}, không gửi khóa bí mật hay bản sao lưu. Sau khi xóa, chơi trực tuyến sẽ bắt đầu với tài khoản mới; số lượt còn lại và điểm cũ không thể khôi phục.',
+  clubOnlineDeletionCreate: 'Tạo mã yêu cầu xóa dữ liệu',
+  clubOnlineDeletionExpiry: 'Mã hết hạn: {time}',
+  clubOnlineDeletionCopy: 'Sao chép mã',
+  clubOnlineDeletionCopied: 'Đã sao chép mã',
 };
 const ko: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -365,6 +407,13 @@ const ko: OnlineMessages = {
   clubOnlineJoinDisclosure:
     '닉네임과 클럽 활동은 회원에게 공개됩니다. 인터넷 대전에서는 자신의 모든 클럽에서 공통으로 사용하는 남은 대전 횟수를 쓰며, 원할 때 광고를 보고 횟수를 추가할 수 있습니다.',
   clubOnlineShareRecords: '혼자 플레이한 게임의 종료 결과를 이 클럽에 자동으로 보내기',
+  clubOnlineDeletionTitle: '온라인 데이터 삭제',
+  clubOnlineDeletionHelp:
+    '모집이나 대전을 먼저 끝내 주세요. 이 코드로 지원팀이 사용자 본인의 온라인 대전 잔여 횟수, 모든 클럽의 본인 Elo 레이팅 및 본인이 참여한 대전의 장부 데이터를 삭제할 수 있습니다. 클럽 가입 상태, 공유한 솔로 기록, 다른 기기의 데이터는 남습니다. 코드를 만드는 것만으로는 삭제되지 않습니다. 24시간 후 만료되며 새 코드를 만들면 이전 코드는 무효가 됩니다. {email}로 코드만 보내고 비밀 키나 백업은 보내지 마세요. 삭제 후 온라인 플레이는 새 계정으로 시작하며 이전 잔여 횟수와 레이팅은 복원할 수 없습니다.',
+  clubOnlineDeletionCreate: '삭제 요청 코드 만들기',
+  clubOnlineDeletionExpiry: '코드 만료: {time}',
+  clubOnlineDeletionCopy: '코드 복사',
+  clubOnlineDeletionCopied: '코드를 복사했습니다',
 };
 const zhHans: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -411,6 +460,13 @@ const zhHans: OnlineMessages = {
   clubOnlineJoinDisclosure:
     '会员可以看到您的昵称和俱乐部活动。在线对战使用您本人在所有俱乐部通用的剩余对战次数，您可自行选择观看广告来增加次数。',
   clubOnlineShareRecords: '自动向此俱乐部发送已完成的单人游戏的结果',
+  clubOnlineDeletionTitle: '删除在线数据',
+  clubOnlineDeletionHelp:
+    '请先结束招募或对战。此代码可让客服删除您本人在所有俱乐部的剩余在线对战次数、Elo等级分和对战台账数据。俱乐部会员身份、已分享的单人游戏记录及其他设备上的数据会保留。仅创建代码不会删除数据。代码在24小时后失效，创建新代码会使旧代码失效。请仅将代码发送至{email}，不要发送秘密密钥或备份。删除后再次在线游玩会使用新账户，之前的剩余次数和等级分无法恢复。',
+  clubOnlineDeletionCreate: '创建删除请求代码',
+  clubOnlineDeletionExpiry: '代码有效期至：{time}',
+  clubOnlineDeletionCopy: '复制代码',
+  clubOnlineDeletionCopied: '已复制代码',
 };
 const zhHant: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -457,6 +513,13 @@ const zhHant: OnlineMessages = {
   clubOnlineJoinDisclosure:
     '會員可以看到您的暱稱和俱樂部活動。線上對戰使用您本人在所有俱樂部通用的剩餘對戰次數，您可自行選擇觀看廣告來增加次數。',
   clubOnlineShareRecords: '自動向此俱樂部傳送已完成的單人遊戲的結果',
+  clubOnlineDeletionTitle: '刪除線上資料',
+  clubOnlineDeletionHelp:
+    '請先結束招募或對戰。此代碼可讓客服刪除您本人在所有俱樂部的剩餘線上對戰次數、Elo評分和對戰台帳資料。俱樂部會員身分、已分享的單人遊戲紀錄及其他裝置上的資料會保留。僅建立代碼不會刪除資料。代碼在24小時後失效，建立新代碼會使舊代碼失效。請僅將代碼傳送至{email}，不要傳送秘密金鑰或備份。刪除後再次線上遊玩會使用新帳號，之前的剩餘次數和評分無法還原。',
+  clubOnlineDeletionCreate: '建立刪除請求代碼',
+  clubOnlineDeletionExpiry: '代碼有效期限：{time}',
+  clubOnlineDeletionCopy: '複製代碼',
+  clubOnlineDeletionCopied: '已複製代碼',
 };
 const es: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -510,6 +573,13 @@ const es: OnlineMessages = {
     'Los miembros pueden ver tu apodo y tu actividad en el Club. El juego en línea utiliza tu saldo de partidas restantes, que puedes usar en todos tus Clubs. Puedes optar por ver un anuncio para añadir más partidas.',
   clubOnlineShareRecords:
     'Enviar automáticamente a este Club los resultados de las partidas en solitario terminadas',
+  clubOnlineDeletionTitle: 'Eliminación de datos en línea',
+  clubOnlineDeletionHelp:
+    'Finaliza primero cualquier búsqueda de jugadores o partida. Este código permite a soporte eliminar tu saldo de partidas en línea, tus puntuaciones Elo y tus datos del registro de partidas en todos tus Clubs. Se conservan tus membresías, los resultados en solitario compartidos y los datos de otros dispositivos. Crear el código no elimina nada. Caduca en 24 horas; uno nuevo invalida el anterior. Envía solo el código a {email}, nunca claves secretas ni copias de seguridad. Tras la eliminación, el juego en línea comienza con una cuenta nueva; el saldo y las puntuaciones anteriores no se pueden recuperar.',
+  clubOnlineDeletionCreate: 'Crear un código de solicitud de eliminación',
+  clubOnlineDeletionExpiry: 'El código caduca: {time}',
+  clubOnlineDeletionCopy: 'Copiar código',
+  clubOnlineDeletionCopied: 'Código copiado',
 };
 const ptBr: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -564,6 +634,13 @@ const ptBr: OnlineMessages = {
     'Os membros podem ver seu apelido e sua atividade no Clube. O jogo online usa seu saldo de partidas restantes, que você pode usar em todos os seus Clubes. Você pode optar por assistir a um anúncio para adicionar mais partidas.',
   clubOnlineShareRecords:
     'Enviar automaticamente a este Clube os resultados dos jogos para um jogador concluídos',
+  clubOnlineDeletionTitle: 'Exclusão de dados online',
+  clubOnlineDeletionHelp:
+    'Encerre primeiro qualquer busca por jogadores ou partida. Este código permite ao suporte excluir seu saldo de partidas online, suas pontuações Elo e seus dados do registro de partidas em todos os seus Clubes. Sua participação nos Clubes, os resultados solo compartilhados e os dados em outros dispositivos permanecem. Criar o código não exclui nada. Ele expira em 24 horas; um novo código invalida o anterior. Envie apenas o código para {email}, nunca chaves secretas nem backups. Após a exclusão, o jogo online começa com uma nova conta; o saldo e as pontuações anteriores não podem ser recuperados.',
+  clubOnlineDeletionCreate: 'Criar código de solicitação de exclusão',
+  clubOnlineDeletionExpiry: 'O código expira em: {time}',
+  clubOnlineDeletionCopy: 'Copiar código',
+  clubOnlineDeletionCopied: 'Código copiado',
 };
 const fr: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -618,6 +695,13 @@ const fr: OnlineMessages = {
     'Votre pseudo et votre activité dans le Club sont visibles par ses membres. Le jeu en ligne utilise votre propre solde de parties restantes, utilisable dans tous vos Clubs. Vous pouvez choisir de regarder une publicité pour ajouter des parties.',
   clubOnlineShareRecords:
     'Envoyer automatiquement à ce Club les résultats des parties en solo terminées',
+  clubOnlineDeletionTitle: 'Suppression des données en ligne',
+  clubOnlineDeletionHelp:
+    'Terminez d’abord tout recrutement ou toute partie. Ce code permet à l’assistance de supprimer votre solde de parties en ligne, vos cotes Elo et vos données du registre des parties dans tous vos Clubs. Vos adhésions, les résultats solo partagés et les données sur les autres appareils sont conservés. Créer le code ne supprime rien. Il expire après 24 heures ; un nouveau code invalide l’ancien. Envoyez uniquement le code à {email}, jamais de clés secrètes ni de sauvegardes. Après la suppression, le jeu en ligne reprend avec un nouveau compte ; l’ancien solde et les anciennes cotes ne peuvent pas être restaurés.',
+  clubOnlineDeletionCreate: 'Créer un code de demande de suppression',
+  clubOnlineDeletionExpiry: 'Expiration du code : {time}',
+  clubOnlineDeletionCopy: 'Copier le code',
+  clubOnlineDeletionCopied: 'Code copié',
 };
 const de: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -673,6 +757,13 @@ const de: OnlineMessages = {
     'Dein Spitzname und deine Aktivitäten im Club sind für Mitglieder sichtbar. Online-Spielen nutzt dein persönliches Guthaben an verbleibenden Partien, das du in allen deinen Clubs nutzen kannst. Du kannst freiwillig Werbung ansehen, um weitere Partien hinzuzufügen.',
   clubOnlineShareRecords:
     'Ergebnisse abgeschlossener Einzelspielerpartien automatisch an diesen Club senden',
+  clubOnlineDeletionTitle: 'Online-Daten löschen',
+  clubOnlineDeletionHelp:
+    'Beende zuerst jede Spielersuche oder Partie. Mit diesem Code kann der Support dein Online-Partienguthaben, deine Elo-Zahlen und deine Daten im Partienregister für alle deine Clubs löschen. Deine Clubmitgliedschaften, geteilte Soloergebnisse und Daten auf anderen Geräten bleiben erhalten. Das Erstellen des Codes löscht nichts. Er gilt 24 Stunden; ein neuer Code macht den alten ungültig. Sende nur den Code an {email}, niemals geheime Schlüssel oder Backups. Nach dem Löschen beginnt Online-Spielen mit einem neuen Konto; das alte Guthaben und die alten Elo-Zahlen lassen sich nicht wiederherstellen.',
+  clubOnlineDeletionCreate: 'Code für eine Löschanfrage erstellen',
+  clubOnlineDeletionExpiry: 'Code gültig bis: {time}',
+  clubOnlineDeletionCopy: 'Code kopieren',
+  clubOnlineDeletionCopied: 'Code kopiert',
 };
 const tr: OnlineMessages = {
   clubOnlineTitle: 'Club House',
@@ -724,6 +815,13 @@ const tr: OnlineMessages = {
   clubOnlineJoinDisclosure:
     'Takma adınız ve Kulüp etkinliğiniz üyelere görünür. Çevrimiçi oyunda size ait kalan maç hakkı tüm Kulüplerinizde ortak kullanılır. İsterseniz reklam izleyerek ek maç hakkı kazanabilirsiniz.',
   clubOnlineShareRecords: 'Tamamlanan tek oyunculu oyunların sonuçlarını bu Kulübe otomatik gönder',
+  clubOnlineDeletionTitle: 'Çevrimiçi verileri silme',
+  clubOnlineDeletionHelp:
+    'Önce oyuncu aramayı veya maçı bitirin. Bu kod, desteğin tüm Kulüplerinizdeki size ait kalan çevrimiçi maç haklarını, Elo puanlarını ve maç defteri verilerini silmesini sağlar. Kulüp üyelikleriniz, paylaşılan tek oyunculu oyun sonuçları ve diğer cihazlardaki veriler kalır. Kod oluşturmak hiçbir şeyi silmez. Kod 24 saat sonra geçersiz olur; yeni kod eskisini geçersiz kılar. {email} adresine yalnızca kodu gönderin, gizli anahtarları veya yedekleri asla göndermeyin. Silme işleminden sonra çevrimiçi oyun yeni bir hesapla başlar; eski maç hakları ve Elo puanları geri yüklenemez.',
+  clubOnlineDeletionCreate: 'Silme talebi kodu oluştur',
+  clubOnlineDeletionExpiry: 'Kodun son geçerlilik zamanı: {time}',
+  clubOnlineDeletionCopy: 'Kodu kopyala',
+  clubOnlineDeletionCopied: 'Kod kopyalandı',
 };
 declare module '@/i18n/registry' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- feature catalog contribution

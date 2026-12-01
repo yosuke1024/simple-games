@@ -4,3 +4,5 @@ SIGNING_SECRET=local-development-only-replace-with-32-random-bytes
 # CLUB_VERIFICATION_SECRET=local-test-membership-only-replace-with-32-random-bytes
 # ADMOB_TEST_ANDROID_REWARDED_UNIT=ca-app-pub-3940256099942544/5224354917
 # ADMOB_TEST_IOS_REWARDED_UNIT=ca-app-pub-3940256099942544/1712485313
+# A separate local support-only secret; never reuse a Club or signing key.
+# ONLINE_ERASURE_SECRET=replace-with-a-separate-32-character-random-secret

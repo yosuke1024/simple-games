@@ -1,6 +1,6 @@
 # Club House online API (development contract)
 
-This is the approved Club House boundary, not a deployed API. Games and chat remain
+This is the approved Club House boundary. Deployment observations are recorded separately. Games and chat remain
 direct P2P. Membership, match admission, credits, and agreed results use short server calls.
 The Core application never bootstraps an online account on launch.
 
@@ -39,6 +39,35 @@ bootstraps the same account and reads its server balance; it does not import cre
 New accounts have a separate beta admission budget of 200/hour, 1,000/day and 12/IP/hour;
 existing-key bootstrap never consumes that new-account budget. Bootstrap also uses the
 existing 4/IP/minute short request quota. These are service cost ceilings, not proof of a human.
+
+## Account erasure support
+
+Finish recruitment and matches before requesting erasure. `POST /v2/online/account/deletion-request`
+with the account bearer and `{}` returns `OnlineDeletionRequest`: `{v:1,requestCode,expires}`.
+The random 256-bit hex code lasts 24 hours; generating another invalidates the previous code.
+Only a domain-separated hash is stored. Generation does not erase data. The person sends only
+this code to the published support contact, never their installation key, backup or account token.
+
+Support uses the separate 32+ character `ONLINE_ERASURE_SECRET`, not a Club owner credential.
+`POST /v2/online/support/erasure-preview` with that bearer and `{requestCode}` returns the scoped
+account ID, affected counts and a ten-minute `confirmationToken`. Preview does not consume the
+code. `POST /v2/online/support/erase` requires the same bearer, code and confirmation token.
+Both use JSON bodies, never query strings. Unknown, expired, replaced and consumed codes share
+the nonsensitive `request` error. No arbitrary account ID or SQL command is accepted.
+
+Confirmation atomically deletes that online account, installation-key hash, balance/time zone,
+all club links and ratings, reward preparations/transaction IDs, connection mappings and every
+shared round containing the account. Other participants' balances and already-settled ratings
+are unchanged; unsubmitted results of removed rounds cannot settle. Club service memberships
+and shared solo records are separate and remain. Existing online credentials fail immediately;
+directory/socket metadata follows its existing bounded expiry, and P2P copies on devices cannot
+be remotely erased. The code is consumed in the same transaction. Reusing the installation key
+later creates a new account, never restores the erased balance or rating. Pending signed ad
+callbacks refer to erased nonces and cannot grant credit or recreate an account.
+
+The support CLI is `scripts/erase-online-account.mjs`. It reads the code and operator secret
+from permission-restricted files, saves the preview privately, and requires the returned
+account ID as a final explicit confirmation. Never include credentials or request codes in logs.
 
 ## Advertising
 
@@ -138,3 +167,11 @@ Production uses `ADMOB_ANDROID_REWARDED_UNIT` and `ADMOB_IOS_REWARDED_UNIT`; onl
 Use an isolated Worker/namespace for tests. SSV callback configuration is the deployment's
 HTTPS origin plus `/v2/online/rewards/admob/ssv`, reward amount 5 and reward item `matches`.
 There is no client grant route, privileged owner bypass or production test-reward switch.
+
+The AdMob console's URL verifier was observed on 2026-12-01 to send synthetic
+`ad_unit=1234567890` and `transaction_id=123456789`, even when verifying a production unit.
+Only that exact pair receives a configuration-check response, and only after the ordinary
+Google signature, 5 `matches`, timestamp and opaque-field validation. It never calls the
+ledger and never grants credits; the synthetic unit is not added to the production grant
+allowlist. A successful console check proves signed configuration connectivity, not an
+actual rewarded-ad grant. The latter remains an internal-build device check.

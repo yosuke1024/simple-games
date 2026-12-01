@@ -1,15 +1,15 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import type { ClubConnection } from '@/storage/schemas';
-import { OnlineBalance, OnlineClubScreen } from './OnlineScreens';
+import { OnlineBalance, OnlineClubScreen, OnlineDeletionSupport } from './OnlineScreens';
 import type { OnlineModel } from './useOnline';
-import type { OnlineClient } from './api';
+import type { OnlineClient, OnlineDeletionRequest } from './api';
 
-const fixtures = vi.hoisted(() => ({ search: vi.fn(), platform: 'ios' }));
+const fixtures = vi.hoisted(() => ({ search: vi.fn(), platform: 'ios', native: true }));
 vi.mock('@/app/nearbyGate', () => ({ searchOnlineListings: fixtures.search }));
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => true, getPlatform: () => fixtures.platform },
+  Capacitor: { isNativePlatform: () => fixtures.native, getPlatform: () => fixtures.platform },
   registerPlugin: () => ({}),
 }));
 vi.mock('@/services/ads/rewarded', () => ({
@@ -93,6 +93,7 @@ function model(): OnlineModel {
     consent: true,
     busy: false,
     rewardBusy: false,
+    activeSession: false,
     notice: null,
     refresh: vi.fn(async () => {}),
     accept: vi.fn(async () => {}),
@@ -102,8 +103,119 @@ function model(): OnlineModel {
 beforeEach(() => {
   fixtures.search.mockReset();
   fixtures.platform = 'ios';
+  fixtures.native = true;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('online deletion support code', () => {
+  it('does not expose code issuance on the web', () => {
+    fixtures.native = false;
+    const state = model();
+    state.client.createDeletionRequest = vi.fn();
+    render(<OnlineDeletionSupport model={state} />);
+    expect(screen.queryByText('Online data deletion')).not.toBeInTheDocument();
+    expect(state.client.createDeletionRequest).not.toHaveBeenCalled();
+  });
+  it('requires an explicit action, prevents double issuance and copies only the code', async () => {
+    const state = model();
+    const requestCode = 'ab'.repeat(32);
+    const now = Date.now();
+    let finish!: (value: { v: 1; requestCode: string; expires: number }) => void;
+    state.client.serverNow = () => now;
+    state.client.createDeletionRequest = vi.fn(
+      () =>
+        new Promise<OnlineDeletionRequest>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const copy = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { clipboard: { writeText: copy } });
+    render(<OnlineDeletionSupport model={state} />);
+    expect(state.client.createDeletionRequest).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Online data deletion'));
+    const create = screen.getByRole('button', { name: 'Create a deletion request code' });
+    fireEvent.click(create);
+    fireEvent.click(create);
+    expect(state.client.createDeletionRequest).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ v: 1, requestCode, expires: now + 86400000 }));
+    expect(screen.getByRole('textbox')).toHaveValue(requestCode);
+    expect(screen.getByText(/Creating it deletes nothing/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
+    await screen.findByRole('status');
+    expect(copy).toHaveBeenCalledExactlyOnceWith(requestCode);
+  });
+  it.each(['activeSession', 'rewardBusy', 'busy'] as const)('refuses issuance while %s', (key) => {
+    const state = model();
+    state[key] = true;
+    state.client.createDeletionRequest = vi.fn();
+    render(<OnlineDeletionSupport model={state} />);
+    fireEvent.click(screen.getByText('Online data deletion'));
+    const create = screen.getByRole('button', { name: 'Create a deletion request code' });
+    expect(create).toBeDisabled();
+    fireEvent.click(create);
+    expect(state.client.createDeletionRequest).not.toHaveBeenCalled();
+  });
+  it('clears a previous code before reissuing and keeps failure retryable', async () => {
+    const state = model();
+    state.client.serverNow = () => Date.now();
+    state.client.createDeletionRequest = vi
+      .fn()
+      .mockResolvedValueOnce({ v: 1, requestCode: 'ab'.repeat(32), expires: Date.now() + 60000 })
+      .mockRejectedValueOnce(new Error('unreachable'));
+    render(<OnlineDeletionSupport model={state} />);
+    fireEvent.click(screen.getByText('Online data deletion'));
+    const create = screen.getByRole('button', { name: 'Create a deletion request code' });
+    fireEvent.click(create);
+    await screen.findByRole('textbox');
+    fireEvent.click(create);
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(create).toBeEnabled();
+  });
+  it('disables copying when the server-based expiry is reached', async () => {
+    const state = model();
+    let now = Date.now();
+    state.client.serverNow = () => now;
+    state.client.createDeletionRequest = vi.fn(async (): Promise<OnlineDeletionRequest> => ({
+      v: 1,
+      requestCode: 'ab'.repeat(32),
+      expires: now + 1000,
+    }));
+    vi.useFakeTimers();
+    render(<OnlineDeletionSupport model={state} />);
+    fireEvent.click(screen.getByText('Online data deletion'));
+    fireEvent.click(screen.getByRole('button', { name: 'Create a deletion request code' }));
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeEnabled();
+    now += 1000;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeDisabled();
+  });
+  it('does not display a late code after the screen is closed', async () => {
+    const state = model();
+    let finish!: (value: { v: 1; requestCode: string; expires: number }) => void;
+    state.client.createDeletionRequest = vi.fn(
+      () =>
+        new Promise<OnlineDeletionRequest>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { unmount } = render(<OnlineDeletionSupport model={state} />);
+    fireEvent.click(screen.getByText('Online data deletion'));
+    fireEvent.click(screen.getByRole('button', { name: 'Create a deletion request code' }));
+    unmount();
+    await act(async () =>
+      finish({ v: 1, requestCode: 'ab'.repeat(32), expires: Date.now() + 60000 }),
+    );
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});
 
 describe('Club shared credits and member matching', () => {
   it('keeps the ad action next to the shared balance even above the daily floor', () => {

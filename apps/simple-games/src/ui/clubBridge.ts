@@ -120,6 +120,8 @@ export interface ClubPlayRequest {
 export interface ClubRootProps {
   onlineGame?: NearbyGameId;
   onlineEndpoint?: string;
+  /** The shell still owns a recruiting, waiting or playing online session. */
+  onlineSessionActive?: boolean;
   onPlayOnline?: (launch: OnlineLaunchContext) => void;
   entry: ClubEntry;
   /** An invite link that was opened; the Join screen comes first (club.md §7-4). */

@@ -945,6 +945,7 @@ export function App() {
           entry={view.entry}
           onlineGame={view.onlineGame}
           onlineEndpoint={view.onlineEndpoint}
+          onlineSessionActive={!!onlineLaunch && nearbyActive}
           onPlayOnline={launchOnline}
           invite={view.invite}
           focus={view.focus}

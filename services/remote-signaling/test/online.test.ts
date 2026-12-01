@@ -14,6 +14,7 @@ import type { OnlineActor } from '../src/onlineIdentity.ts';
 
 const secret = 'online-tests-signing-secret-at-least-32-characters';
 const serviceSecret = 'online-tests-membership-secret-at-least-32-characters';
+const erasureSecret = 'online-tests-erasure-secret-at-least-32-characters';
 const unit = '1234567890';
 let mf: Miniflare, base: string, script: string;
 let configuration: Parameters<typeof convertV4MiniflareOptions>[0];
@@ -57,6 +58,7 @@ beforeEach(async () => {
           ONLINE_ENVIRONMENT: 'test',
           ONLINE_CLUB_ORIGINS: 'https://club.test',
           CLUB_VERIFICATION_SECRET: serviceSecret,
+          ONLINE_ERASURE_SECRET: erasureSecret,
           ADMOB_TEST_ANDROID_REWARDED_UNIT: unit,
         },
         durableObjects: {
@@ -238,6 +240,264 @@ async function readyAndCommit(users: User[], state: OnlineRoundStatus) {
 }
 
 describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
+  it('acknowledges only Google-signed console probes without admitting their unit or granting rewards', async () => {
+    const bindings = (configuration as { workers: Array<{ bindings: Record<string, string> }> })
+      .workers[0]!.bindings;
+    bindings.ONLINE_ENVIRONMENT = 'production';
+    bindings.ADMOB_ANDROID_REWARDED_UNIT = 'ca-app-pub-1234567890123456/9876543210';
+    await mf.setOptions(convertV4MiniflareOptions(configuration));
+    base = (await mf.ready).origin;
+    const member = await user();
+    const reward = await parsed(
+      await request('/v2/online/rewards', 'POST', { platform: 'android' }, member.accountToken),
+    );
+    const pair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    googleKeys = {
+      keys: [
+        {
+          keyId: 3335741209,
+          base64: pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
+        },
+      ],
+    };
+    const query = new URLSearchParams({
+      ad_network: '5450213213286189855',
+      ad_unit: '1234567890',
+      custom_data: reward.customData,
+      reward_amount: '5',
+      reward_item: 'matches',
+      timestamp: String(Date.now()),
+      transaction_id: '123456789',
+      user_id: reward.userId,
+    }).toString();
+    const signed = (value: string) =>
+      value +
+      '&signature=' +
+      sign('sha256', Buffer.from(value), pair.privateKey).toString('base64url') +
+      '&key_id=3335741209';
+    const send = (value: string) => fetch(base + '/v2/online/rewards/admob/ssv?' + value);
+    assert.deepEqual(await parsed(await send(signed(query))), {
+      verified: true,
+      granted: false,
+      kind: 'configuration-check',
+    });
+    assert.equal(await balance(member), 3);
+    assert.equal(
+      (
+        await parsed(
+          await request(
+            '/v2/online/rewards/' + reward.rewardId,
+            'GET',
+            undefined,
+            member.accountToken,
+          ),
+        )
+      ).status,
+      'pending',
+    );
+    await parsed(await send(query), 400);
+    await parsed(await send(signed(query).replace('reward_amount=5', 'reward_amount=6')), 400);
+    await parsed(
+      await send(signed(query.replace('ad_unit=1234567890', 'ad_unit=1111111111'))),
+      400,
+    );
+    await parsed(
+      await send(
+        signed(query.replace('transaction_id=123456789', 'transaction_id=other-transaction')),
+      ),
+      400,
+    );
+    const fake = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    await parsed(
+      await send(
+        query +
+          '&signature=' +
+          sign('sha256', Buffer.from(query), fake.privateKey).toString('base64url') +
+          '&key_id=3335741209',
+      ),
+      400,
+    );
+    assert.equal(await balance(member), 3);
+  });
+  it('requires the account owner plus support confirmation to erase exactly one online account', async () => {
+    const owner = await user(),
+      other = await user();
+    await user('c_private', owner);
+    const { state } = await proposal([owner, other], 'yacht');
+    await readyAndCommit([owner, other], state);
+    const result = {
+      outcomeDigest: 'a'.repeat(64),
+      placements: [
+        { memberId: owner.membership.memberId, rank: 1 },
+        { memberId: other.membership.memberId, rank: 2 },
+      ],
+      ratedEligible: true,
+    };
+    for (const member of [owner, other])
+      await parsed(await request(roundPath(state) + '/result', 'POST', result, member.accessToken));
+    const otherBefore = await parsed(
+      await request('/v2/online/rankings', 'GET', undefined, other.accessToken),
+    );
+    const reward = await parsed(
+      await request('/v2/online/rewards', 'POST', { platform: 'android' }, owner.accountToken),
+    );
+    await parsed(
+      await request('/v2/online/account/deletion-request', 'POST', {}, owner.accessToken),
+      401,
+    );
+    await parsed(
+      await request(
+        '/v2/online/account/deletion-request',
+        'POST',
+        { accountId: other.account.id },
+        owner.accountToken,
+      ),
+      400,
+    );
+    const code = await parsed(
+      await request('/v2/online/account/deletion-request', 'POST', {}, owner.accountToken),
+    );
+    assert.match(code.requestCode, /^[a-f0-9]{64}$/);
+    const db = await storage();
+    const stored = await db.exec('SELECT * FROM online_erasure_requests');
+    assert.equal(stored.length, 1);
+    assert.ok(!JSON.stringify(stored).includes(code.requestCode));
+    await parsed(
+      await request('/v2/online/support/erasure-preview', 'POST', code, owner.accountToken),
+      401,
+    );
+    await parsed(
+      await request(
+        '/v2/online/support/erasure-preview',
+        'POST',
+        code,
+        'wrong-but-long-erasure-secret-not-accepted',
+      ),
+      401,
+    );
+    const preview = await parsed(
+      await request(
+        '/v2/online/support/erasure-preview',
+        'POST',
+        { requestCode: code.requestCode },
+        erasureSecret,
+      ),
+    );
+    assert.equal(preview.accountId, owner.account.id);
+    assert.deepEqual(preview.counts, { memberships: 2, rewards: 1, rounds: 1, connections: 1 });
+    assert.equal(await balance(owner), 2); // Issuance/preview does not erase or reset.
+    await parsed(
+      await request(
+        '/v2/online/support/erase',
+        'POST',
+        { requestCode: code.requestCode, confirmationToken: 'bad' },
+        erasureSecret,
+      ),
+      403,
+    );
+    await parsed(
+      await request(
+        '/v2/online/support/erase',
+        'POST',
+        { requestCode: code.requestCode, confirmationToken: preview.confirmationToken },
+        erasureSecret,
+      ),
+    );
+    await parsed(
+      await request(
+        '/v2/online/support/erase',
+        'POST',
+        { requestCode: code.requestCode, confirmationToken: preview.confirmationToken },
+        erasureSecret,
+      ),
+      404,
+    );
+    await parsed(await request('/v2/online/balance', 'GET', undefined, owner.accountToken), 401);
+    await parsed(await request('/v2/online/rankings', 'GET', undefined, owner.accessToken), 403);
+    await parsed(await request(roundPath(state), 'GET', undefined, other.accessToken), 404);
+    assert.equal(await balance(other), 2);
+    const otherAfter = await parsed(
+      await request('/v2/online/rankings', 'GET', undefined, other.accessToken),
+    );
+    assert.equal(otherAfter.me.rating, otherBefore.me.rating);
+    assert.equal(otherAfter.me.games, otherBefore.me.games);
+    const late = {
+      userId: owner.account.id,
+      rewardId: reward.rewardId,
+      adUnit: unit,
+      timestamp: Date.now(),
+      transactionId: 'late-admob-transaction',
+    };
+    assert.equal((await ledger('grant-reward', { reward: late })).status, 400);
+    for (const table of [
+      'online_rewards',
+      'online_connections',
+      'online_rounds',
+      'online_erasure_requests',
+    ])
+      assert.equal((await db.exec(`SELECT COUNT(*) AS n FROM ${table}`))[0]?.n, 0);
+    assert.equal(
+      (
+        await db.exec(
+          'SELECT COUNT(*) AS n FROM online_memberships WHERE account=?',
+          owner.account.id,
+        )
+      )[0]?.n,
+      0,
+    );
+  });
+  it('expires and replaces erasure codes, binds confirmation to its account, and never restores erased data', async () => {
+    const installationKey = randomBytes(32).toString('hex');
+    const account = await parsed<AccountResponse>(
+      await request('/v2/online/account', 'POST', { installationKey, timeZone: 'Asia/Tokyo' }),
+    );
+    const make = () =>
+      request('/v2/online/account/deletion-request', 'POST', {}, account.accountToken).then((r) =>
+        parsed(r),
+      );
+    const first = await make();
+    const preview = await parsed(
+      await request('/v2/online/support/erasure-preview', 'POST', first, erasureSecret),
+    );
+    const second = await make();
+    await parsed(
+      await request('/v2/online/support/erasure-preview', 'POST', first, erasureSecret),
+      404,
+    );
+    await parsed(
+      await request(
+        '/v2/online/support/erase',
+        'POST',
+        { requestCode: second.requestCode, confirmationToken: preview.confirmationToken },
+        erasureSecret,
+      ),
+      403,
+    );
+    const db = await storage();
+    await db.exec('UPDATE online_erasure_requests SET expires=?', Date.now() - 1);
+    await parsed(
+      await request('/v2/online/support/erasure-preview', 'POST', second, erasureSecret),
+      404,
+    );
+    const final = await make();
+    const fresh = await parsed(
+      await request('/v2/online/support/erasure-preview', 'POST', final, erasureSecret),
+    );
+    await parsed(
+      await request(
+        '/v2/online/support/erase',
+        'POST',
+        { requestCode: final.requestCode, confirmationToken: fresh.confirmationToken },
+        erasureSecret,
+      ),
+    );
+    const restored = await parsed<AccountResponse>(
+      await request('/v2/online/account', 'POST', { installationKey, timeZone: 'Asia/Tokyo' }),
+    );
+    assert.notEqual(restored.account.id, account.account.id);
+    assert.equal(restored.account.balance, 3);
+    await parsed(await request('/v2/online/balance', 'GET', undefined, account.accountToken), 401);
+  });
   for (const unavailable of [false, true])
     it(`verifies the full SSV callback across a Google key rotation${unavailable ? ' and retries key-fetch failure' : ''}`, async () => {
       const member = await user();

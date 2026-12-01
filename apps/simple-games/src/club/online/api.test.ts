@@ -63,6 +63,71 @@ beforeEach(() => {
 });
 
 describe('Club online client', () => {
+  it('creates a short-lived deletion code only on request and never exposes account credentials', async () => {
+    const requestCode = 'ab'.repeat(32);
+    const expires = account.serverTime + 24 * 60 * 60 * 1000;
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockResolvedValueOnce(
+        reply({ v: 1, requestCode, expires, accountToken: 'must-not-return' }),
+      );
+    const client = new OnlineClient(fetchImpl);
+    await client.account();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(await client.createDeletionRequest()).toEqual({ v: 1, requestCode, expires });
+    expect(fetchImpl).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/v2\/online\/account\/deletion-request$/),
+      expect.objectContaining({
+        method: 'POST',
+        body: '{}',
+        headers: expect.objectContaining({ Authorization: 'Bearer account-secret' }),
+      }),
+    );
+    expect(store.get('sg.club')).not.toContain(requestCode);
+    expect(store.get('sg.club')).not.toContain('account-secret');
+  });
+  it.each([
+    { requestCode: 'ab'.repeat(31) },
+    { requestCode: 'AB'.repeat(32) },
+    { v: 2 },
+    { expires: account.serverTime - 1 },
+    { expires: account.serverTime + 48 * 60 * 60 * 1000 },
+  ])('rejects an invalid support-code response %j', async (invalid) => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockResolvedValueOnce(
+        reply({
+          v: 1,
+          requestCode: 'ab'.repeat(32),
+          expires: account.serverTime + 60000,
+          ...invalid,
+        }),
+      );
+    await expect(new OnlineClient(fetchImpl).createDeletionRequest()).rejects.toThrow(
+      'invalid-response',
+    );
+  });
+  it('does not return a deletion code whose request crossed a local reset', async () => {
+    let finish!: (response: Response) => void;
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+      );
+    const client = new OnlineClient(fetchImpl);
+    await client.account();
+    const pending = client.createDeletionRequest();
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
+    await removeRecord(clubConnectionsSchema.key);
+    finish(reply({ v: 1, requestCode: 'ab'.repeat(32), expires: account.serverTime + 60000 }));
+    await expect(pending).rejects.toThrow('online-reset');
+  });
   it('performs no request on construction; saves the installation key before registration', async () => {
     const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       const saved = JSON.parse(store.get('sg.club')!).online.installationKey;

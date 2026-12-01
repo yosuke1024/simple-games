@@ -1,5 +1,5 @@
-import { verifyValue } from './auth';
-import { failure, type Env } from './env';
+import { signValue, verifyValue } from './auth';
+import { failure, json, type Env } from './env';
 import { limitedBody } from './http';
 import { object } from './policy';
 import { onlineLedger } from './onlineLedger';
@@ -126,8 +126,18 @@ export async function rewardCallbackRoute(request: Request, env: Env): Promise<R
     ),
   );
   if (!units.size) return failure('reward-unavailable', 503);
-  const reward = await verifyRewardCallback(url, units);
+  // Observed AdMob console URL verification uses this synthetic unit/transaction.
+  // Authenticate Google's entire query, but never pass a configuration probe to the ledger.
+  const configurationProbe =
+    url.searchParams.get('ad_unit') === '1234567890' &&
+    url.searchParams.get('transaction_id') === '123456789';
+  const reward = await verifyRewardCallback(
+    url,
+    configurationProbe ? new Set(['1234567890']) : units,
+  );
   if (!reward) return failure('signature', 400);
+  if (configurationProbe)
+    return json({ verified: true, granted: false, kind: 'configuration-check' });
   return onlineLedger(env, 'grant-reward', { reward });
 }
 export async function onlineRoute(
@@ -159,6 +169,37 @@ export async function onlineRoute(
   }
   if (path === '/v2/online/balance' && request.method === 'GET')
     return onlineLedger(env, 'balance', { accountId: await accountIdentity(request, env) });
+  if (path === '/v2/online/account/deletion-request' && request.method === 'POST') {
+    if (Object.keys(body).length) return failure('body', 400);
+    return onlineLedger(env, 'deletion-request', {
+      accountId: await accountIdentity(request, env),
+    });
+  }
+  if (path.startsWith('/v2/online/support/')) {
+    const supplied = bearer(request),
+      expected = env.ONLINE_ERASURE_SECRET;
+    if (!expected || expected.length < 32) return failure('disabled', 503);
+    // HMAC verification compares the secret without data-dependent string equality.
+    if (
+      supplied.length < 32 ||
+      !(await verifyValue(await signValue({ purpose: 'online-erasure' }, supplied), expected))
+    )
+      return failure('credential', 401);
+    if (
+      request.method !== 'POST' ||
+      typeof body.requestCode !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(body.requestCode)
+    )
+      return failure('request', 400);
+    if (path === '/v2/online/support/erasure-preview')
+      return onlineLedger(env, 'erasure-preview', { requestCode: body.requestCode });
+    if (path === '/v2/online/support/erase')
+      return onlineLedger(env, 'erase', {
+        requestCode: body.requestCode,
+        confirmationToken: body.confirmationToken,
+      });
+    return failure('route', 404);
+  }
   if (path === '/v2/online/session' && request.method === 'POST') {
     const accountId = await accountIdentity(request, env),
       endpoint = clubEndpoint(body.clubEndpoint, env);

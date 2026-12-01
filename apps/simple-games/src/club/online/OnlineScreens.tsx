@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SUPPORT_EMAIL } from '@simple-games/brand';
 import { useSettings } from '@/state/SettingsContext';
 import { availableGames } from '@/app/gameChannel';
 import { isNearbyGameId } from '@/app/nearbyGameIds';
@@ -8,7 +9,12 @@ import { searchOnlineListings } from '@/app/nearbyGate';
 import type { ClubConnection } from '@/storage/schemas';
 import { gameTitle } from '../contract/challenge';
 import { ScreenFrame } from '../ui/common';
-import type { Leaderboard, OnlineSession } from './api';
+import {
+  onlineAvailable,
+  type Leaderboard,
+  type OnlineSession,
+  type OnlineDeletionRequest,
+} from './api';
 import { onlineErrorKey, type OnlineModel } from './useOnline';
 
 export type OnlineTab = 'records' | 'play' | 'ranking';
@@ -75,7 +81,114 @@ export function OnlineBalance({ model }: { model: OnlineModel }) {
           {t(model.notice)}
         </p>
       ) : null}
+      <OnlineDeletionSupport model={model} />
     </section>
+  );
+}
+
+/** Only issues/displays a short-lived support code; never sends mail or deletes data. */
+export function OnlineDeletionSupport({ model }: { model: OnlineModel }) {
+  const { t, locale } = useSettings();
+  const [code, setCode] = useState<OnlineDeletionRequest | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const request = useRef({ alive: true, busy: false });
+  const codeField = useRef<HTMLTextAreaElement>(null);
+  const blocked = !model.account || model.busy || model.rewardBusy || model.activeSession;
+  const blockedRef = useRef(blocked);
+  blockedRef.current = blocked;
+  useEffect(() => {
+    const current = request.current;
+    current.alive = true;
+    return () => {
+      current.alive = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!code) return;
+    const check = () => setExpired(code.expires <= model.client.serverNow());
+    const timer = setTimeout(check, Math.max(0, code.expires - model.client.serverNow()));
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [code, model.client]);
+  const create = async () => {
+    const current = request.current;
+    if (current.busy || blockedRef.current || document.visibilityState !== 'visible') return;
+    current.busy = true;
+    setBusy(true);
+    setCode(null); // Reissuing may invalidate the old code even if the response is lost.
+    setCopied(false);
+    setFailed(false);
+    setExpired(false);
+    try {
+      const result = await model.client.createDeletionRequest();
+      if (current.alive && !blockedRef.current) setCode(result);
+    } catch {
+      if (current.alive) setFailed(true);
+    } finally {
+      current.busy = false;
+      if (current.alive) setBusy(false);
+    }
+  };
+  const copy = async () => {
+    if (!code || code.expires <= model.client.serverNow()) {
+      setExpired(true);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(code.requestCode);
+      if (request.current.alive) setCopied(true);
+    } catch {
+      // Selection remains a usable manual-copy fallback; do not claim success.
+      codeField.current?.focus();
+      codeField.current?.select();
+    }
+  };
+  if (!onlineAvailable()) return null;
+  return (
+    <details>
+      <summary>{t('clubOnlineDeletionTitle')}</summary>
+      <p className="club-disclosure">{t('clubOnlineDeletionHelp', { email: SUPPORT_EMAIL })}</p>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        disabled={busy || blocked}
+        onClick={() => void create()}
+      >
+        {t(busy ? 'clubLoading' : 'clubOnlineDeletionCreate')}
+      </button>
+      {failed ? <p role="alert">{t('clubOnlineError')}</p> : null}
+      {code ? (
+        <div>
+          <p>
+            {t('clubOnlineDeletionExpiry', { time: new Date(code.expires).toLocaleString(locale) })}
+          </p>
+          <textarea
+            ref={codeField}
+            className="club-input"
+            aria-label={t('clubOnlineDeletionCreate')}
+            value={code.requestCode}
+            readOnly
+            rows={3}
+            spellCheck={false}
+          />
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={expired || blocked}
+            onClick={() => void copy()}
+          >
+            {t('clubOnlineDeletionCopy')}
+          </button>
+          {copied ? <p role="status">{t('clubOnlineDeletionCopied')}</p> : null}
+        </div>
+      ) : null}
+    </details>
   );
 }
 

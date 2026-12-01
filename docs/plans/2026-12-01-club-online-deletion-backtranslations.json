@@ -1,0 +1,1411 @@
+{
+  "version": "1.8.9",
+  "build": 10890,
+  "preparedOn": "2026-12-01",
+  "sourceFile": "apps/simple-games/src/club/online/i18n.ts",
+  "sourceFileSha256": "33e28a9cb26fce0acba66f24c87b0cdc9c805754a1138330a68a839d7d021dce",
+  "method": "source-blindAI",
+  "reviewer": "/root/backtranslate_deletion",
+  "reviewInput": "Only translated targets were provided; English and Japanese sources were withheld from the reviewer.",
+  "authorApproval": false,
+  "nativeReview": false,
+  "gateRecordUpdated": false,
+  "translationCount": 72,
+  "highRiskTranslationCount": 48,
+  "independentRuns": [
+    {
+      "inputPath": "/private/tmp/club-online-deletion-targets-only.json",
+      "outputPath": "/private/tmp/club-online-deletion-backtranslations.json",
+      "inputSha256": "47140cbb6a05dede574fabea371cb5517e5b72df2368bbc11eff1aad707c46b7",
+      "outputSha256": "78ef6e7ec1fef36bdc9b89d551a684efceeaf2981f6eef5c798e4fe5a0937e38",
+      "method": "source-blindAI",
+      "reviewer": "/root/backtranslate_deletion"
+    },
+    {
+      "inputPath": "/private/tmp/club-online-deletion-recheck-targets-only.json",
+      "outputPath": "/private/tmp/club-online-deletion-recheck-backtranslations.json",
+      "inputSha256": "eea8c40d73b7db45a87fce95d0462048267226e07a157f3c93acce596bbbed39",
+      "outputSha256": "be4dee4c25f368115dc84be560aa404fa596e9dae4bb273d9edc0eb86f0208f5",
+      "method": "source-blindAI",
+      "reviewer": "/root/backtranslate_deletion"
+    },
+    {
+      "inputPath": "/private/tmp/club-online-deletion-ko-final-target-only.json",
+      "outputPath": "/private/tmp/club-online-deletion-ko-final-backtranslation.json",
+      "inputSha256": "a3c94137928e8c87908272778f9fbecbf2ff646e759ecca49d052becad31229f",
+      "outputSha256": "c3e7745fc2e33e06b6b471d6be9487be010786e49e3daaf01f1b75bfc7616be4",
+      "method": "source-blindAI",
+      "reviewer": "/root/backtranslate_deletion"
+    }
+  ],
+  "entries": [
+    {
+      "locale": "hi",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "ऑनलाइन डेटा हटाना",
+      "backTranslationJa": "オンラインデータの削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "d6996367a165af7ed343a225c8afeeda8b10e6aad56183ff205e8e0f068f5d7f",
+        "backTranslationJaSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "hi",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "पहले खिलाड़ियों को बुलाना या मुकाबला समाप्त करें। इस कोड से सहायता टीम आपके सभी क्लबों के ऑनलाइन मुकाबलों की शेष गिनती, Elo रेटिंग और ऑनलाइन मुकाबलों के रिकॉर्ड हटा सकती है। क्लब सदस्यता, साझा किए गए सोलो रिकॉर्ड और दूसरे डिवाइस का डेटा बना रहेगा। कोड बनाने से कुछ नहीं हटता। यह 24 घंटे में समाप्त होता है; नया कोड पुराने को अमान्य कर देता है। {email} पर केवल कोड भेजें, गुप्त कुंजियाँ या बैकअप कभी न भेजें। हटाने के बाद ऑनलाइन खेलने पर नया खाता बनेगा; पुरानी शेष गिनती और रेटिंग वापस नहीं मिल सकतीं।",
+      "backTranslationJa": "まず、プレイヤーを呼び集めること、または対戦を終了してください。このコードを使うと、サポートチームは、あなたのすべてのクラブのオンライン対戦の残り回数、Eloレーティング、およびオンライン対戦の記録を削除できます。クラブ会員資格、共有済みのソロ記録、別のデバイス上のデータは残ります。コードを作成しても何も削除されません。コードは24時間で期限切れになり、新しいコードは古いコードを無効にします。{email}にはコードだけを送り、秘密鍵やバックアップは絶対に送らないでください。削除後にオンラインでプレイすると、新しいアカウントが作成されます。以前の残り回数とレーティングは取り戻せません。",
+      "note": "「खिलाड़ियों को बुलाना」は文字どおりには「プレイヤーを呼ぶこと／呼び集めること」です。",
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "bb384fc15034b5084fe2617d57168163c565cda1ab4160f6f2f9de86248b5ba2",
+        "backTranslationJaSha256": "08048e34f16cf09514da52ab231c2d8cd2acd6d388251cf0ffcc96115968d199"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "hi",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "डेटा हटाने के अनुरोध का कोड बनाएँ",
+      "backTranslationJa": "データ削除リクエストのコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "c4f1b4687188f081629a88660d493d88a4b59bd0c906dc96951a5b3247fa1413",
+        "backTranslationJaSha256": "a5304a229c01c6e6c4d8f3882f9be9cc411123c3627bd33707ebcdd568da2c26"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "hi",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "कोड की समय-सीमा: {time}",
+      "backTranslationJa": "コードの期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "4558c466dc4e2f95a277dc194375cb5b80d406aa8063051a84d17c3b61ebf70d",
+        "backTranslationJaSha256": "e5782afb178e2fe0f622f61bd9839709f5b1a8ffaf49200e2f32f8261af5737a"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "hi",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "कोड कॉपी करें",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "54b5e6a9cac0aff1162470a9f3fba76aded1b590ef1f5ac7e5e6536ddb01fe80",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "hi",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "कोड कॉपी हो गया",
+      "backTranslationJa": "コードがコピーされました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "5ad3d097e2ad4b4889437ec99f34bace98fc0897391e31b68e74b6994664867a",
+        "backTranslationJaSha256": "4f84618733459581789a95037cc151b4dd8be26d9812642ff3287c8271c2f256"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "th",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "การลบข้อมูลออนไลน์",
+      "backTranslationJa": "オンラインデータの削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "a5e1a59f3e2815dc2b080953e8a27470ac88f340fccc8499df03c3d3d5e22521",
+        "backTranslationJaSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "th",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "ยุติการรับผู้เล่นหรือการแข่งขันก่อน รหัสนี้ช่วยให้ฝ่ายสนับสนุนลบจำนวนครั้งการแข่งออนไลน์ที่เหลือ เรต Elo และข้อมูลบันทึกการแข่งขันออนไลน์ของคุณในทุกคลับได้ สมาชิกภาพคลับ สถิติการเล่นคนเดียวที่แชร์ไว้ และข้อมูลบนอุปกรณ์อื่นจะยังคงอยู่ การสร้างรหัสยังไม่ลบข้อมูล รหัสหมดอายุใน 24 ชั่วโมง และการสร้างรหัสใหม่จะทำให้รหัสเก่าใช้ไม่ได้ ส่งเฉพาะรหัสไปที่ {email} อย่าส่งคีย์ลับหรือไฟล์สำรอง หลังลบข้อมูล การเล่นออนไลน์จะเริ่มด้วยบัญชีใหม่ และกู้คืนจำนวนครั้งกับเรตเดิมไม่ได้",
+      "backTranslationJa": "まず、プレイヤーの受け入れ、または対戦を終了してください。このコードによって、サポートは、あなたのすべてのクラブのオンライン対戦の残り回数、Eloレーティング、およびオンライン対戦の記録データを削除できます。クラブ会員資格、共有済みの一人プレイの成績、ほかのデバイス上のデータは残ります。コードを作成する段階では、まだデータは削除されません。コードは24時間で期限切れになり、新しいコードを作成すると古いコードは使用できなくなります。{email}にコードだけを送ってください。秘密鍵やバックアップファイルは送らないでください。データを削除した後、オンラインプレイは新しいアカウントで始まり、以前の回数とレーティングは復元できません。",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "26fa1ec0cee4880a687ca33f84973adcbde36c3ee69a349d192bfa7e9f6be30b",
+        "backTranslationJaSha256": "4c89fdf323dde160cc68e31a69294b3dbdaf256a70a7c4ed392048cbb5b6155c"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "th",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "สร้างรหัสคำขอลบข้อมูล",
+      "backTranslationJa": "データ削除リクエストのコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "ad4111676fe80c61d9f0fab86a6cbb022e85ac84fa34c1e26385ac9bdaf36281",
+        "backTranslationJaSha256": "a5304a229c01c6e6c4d8f3882f9be9cc411123c3627bd33707ebcdd568da2c26"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "th",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "รหัสหมดอายุ: {time}",
+      "backTranslationJa": "コードの有効期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "e4d9818c5dfa07d7e102397fc329e8ef43865ebe185c226244bad4df183bb29d",
+        "backTranslationJaSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "th",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "คัดลอกรหัส",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "a51f0a72355d72ef8d8d232b57314f16c4c790ccb37ba7368c3cc90485a757ff",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "th",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "คัดลอกรหัสแล้ว",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "739afefb87826077026d37c25734dc23925ad30251872fbcbca26374196d9b85",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "id",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "Penghapusan data online",
+      "backTranslationJa": "オンラインデータの削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "1f1f66ea30f0c6e0c4da9dd6287ac8bfaeb67794e3d5bbc863dd024b3754b3ab",
+        "backTranslationJaSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "id",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "Akhiri perekrutan pemain atau pertandingan terlebih dahulu. Kode ini memungkinkan dukungan menghapus jumlah sisa pertandingan online, rating Elo, dan data catatan pertandingan online Anda di semua Klub Anda. Keanggotaan Klub, hasil solo yang telah dibagikan, dan data di perangkat lain tetap ada. Membuat kode tidak menghapus apa pun. Kode kedaluwarsa dalam 24 jam; kode baru membatalkan kode lama. Kirim hanya kode ke {email}, jangan pernah mengirim kunci rahasia atau cadangan. Setelah penghapusan, main online dimulai dengan akun baru; sisa pertandingan dan rating lama tidak dapat dipulihkan.",
+      "backTranslationJa": "まず、プレイヤーの募集、または対戦を終了してください。このコードによって、サポートは、あなたのすべてのクラブにおけるオンライン対戦の残り回数、Eloレーティング、およびあなたのオンライン対戦の記録データを削除できます。クラブ会員資格、共有済みのソロ結果、ほかのデバイス上のデータは残ります。コードを作成しても何も削除されません。コードは24時間で期限切れになり、新しいコードは古いコードを無効にします。{email}にはコードだけを送り、秘密鍵やバックアップは絶対に送らないでください。削除後、オンラインプレイは新しいアカウントで始まります。以前の残り対戦数とレーティングは復元できません。",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "4314a640989e584c9c18b5c4bca7eb447993fd4d008e08a5f1f25bcfddc4c6c1",
+        "backTranslationJaSha256": "dec49210fabbdd765ec7c4a88a7bd1dd3de5c27bf3adc637099f826283690ace"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "id",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "Buat kode permintaan penghapusan",
+      "backTranslationJa": "削除リクエストのコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "cdf1f878a4fd3b6c7f64d13b0bc2b20269ea3d88c9384a2f7cf28c7cc960f218",
+        "backTranslationJaSha256": "21e2070017f1b5d138e7f3b8e46ba15d326ad66a7e3e6f605da23a61e11bc0be"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "id",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "Kode kedaluwarsa: {time}",
+      "backTranslationJa": "コードの有効期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "f4526de41c72190953ed14ab428fba8e5e12e7ddced8b1b4fbc29a8349107914",
+        "backTranslationJaSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "id",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "Salin kode",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "b3c70f0ab37e257d4828e6d6c99ee807769a9c82404cc908db0f54d6a85289d0",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "id",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "Kode disalin",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "faeef9a068c5d99f09ab3075b3485dec7aa67eedf2c89a377b3d65f56c463017",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "vi",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "Xóa dữ liệu trực tuyến",
+      "backTranslationJa": "オンラインデータを削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "fc01e2f47c2f82636a3c4e80b615e5ac736ed17e6af1f4ec498bafe5eabab627",
+        "backTranslationJaSha256": "ca232fa16329f7888ca506eec0a0aa8b67d7680f266d2ef7bdc50a528def72ab"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "vi",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "Hãy kết thúc việc tìm người tham gia hoặc trận đấu trước. Mã này cho phép bộ phận hỗ trợ xóa số lượt đấu trực tuyến còn lại, điểm Elo và dữ liệu sổ ghi các trận đấu trực tuyến của bạn trong tất cả Câu lạc bộ của bạn. Tư cách thành viên, kết quả chơi một mình đã chia sẻ và dữ liệu trên thiết bị khác vẫn được giữ lại. Tạo mã không xóa dữ liệu. Mã hết hạn sau 24 giờ; mã mới làm mã cũ mất hiệu lực. Chỉ gửi mã tới {email}, không gửi khóa bí mật hay bản sao lưu. Sau khi xóa, chơi trực tuyến sẽ bắt đầu với tài khoản mới; số lượt còn lại và điểm cũ không thể khôi phục.",
+      "backTranslationJa": "まず、参加者探し、または対戦を終了してください。このコードによって、サポート部門は、あなたのすべてのクラブにおけるオンライン対戦の残り回数、Eloポイント、およびあなたのオンライン対戦を記した記録簿のデータを削除できます。会員資格、共有済みの一人プレイの結果、ほかのデバイス上のデータは引き続き保持されます。コードを作成してもデータは削除されません。コードは24時間後に期限切れになり、新しいコードは古いコードを無効にします。{email}にはコードだけを送り、秘密鍵やバックアップは送らないでください。削除後、オンラインプレイは新しいアカウントで始まります。以前の残り回数とポイントは復元できません。",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "701a7953a119a5e13c0e9071eb2cb4a2e0124514f63b702e85b96265c84ebb81",
+        "backTranslationJaSha256": "07dfd3c438b58ee4b4df90612f73aab183a7b0b1b4451fba3955ff15f82ce85d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "vi",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "Tạo mã yêu cầu xóa dữ liệu",
+      "backTranslationJa": "データ削除リクエストのコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "019f0a462618f3c68ce79e55057f8c486f9e293432ba3fe37e690f54ebb1da9c",
+        "backTranslationJaSha256": "a5304a229c01c6e6c4d8f3882f9be9cc411123c3627bd33707ebcdd568da2c26"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "vi",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "Mã hết hạn: {time}",
+      "backTranslationJa": "コードの有効期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "966754fe18ecd978aacd6b1e41f9df9e9e5bd8ebec8d0f5ef302309e455b7179",
+        "backTranslationJaSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "vi",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "Sao chép mã",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "573f45a7b11878cb8a06d6205481e0145f718b91f599534ac4392ba5b6c829ac",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "vi",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "Đã sao chép mã",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "448920f5401127ae4c7fa19e997c542f68c5eb380946679b07b3247c51ad5b1b",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "ko",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "온라인 데이터 삭제",
+      "backTranslationJa": "オンラインデータの削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "0739848308fb53080126037d7b43eeb60d04ee6a177591bd6dd6ae7bf2a789a9",
+        "backTranslationJaSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "ko",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "모집이나 대전을 먼저 끝내 주세요. 이 코드로 지원팀이 사용자 본인의 온라인 대전 잔여 횟수, 모든 클럽의 본인 Elo 레이팅 및 본인이 참여한 대전의 장부 데이터를 삭제할 수 있습니다. 클럽 가입 상태, 공유한 솔로 기록, 다른 기기의 데이터는 남습니다. 코드를 만드는 것만으로는 삭제되지 않습니다. 24시간 후 만료되며 새 코드를 만들면 이전 코드는 무효가 됩니다. {email}로 코드만 보내고 비밀 키나 백업은 보내지 마세요. 삭제 후 온라인 플레이는 새 계정으로 시작하며 이전 잔여 횟수와 레이팅은 복원할 수 없습니다.",
+      "backTranslationJa": "募集や対戦を先に終えてください。このコードによって、サポートチームは、ユーザー本人のオンライン対戦の残り回数、すべてのクラブにおける本人のEloレーティング、および本人が参加した対戦の台帳データを削除できます。クラブへの加入状態、共有したソロ記録、ほかのデバイスのデータは残ります。コードを作るだけでは削除されません。24時間後に期限切れとなり、新しいコードを作ると以前のコードは無効になります。{email}にコードだけを送り、秘密鍵やバックアップは送らないでください。削除後のオンラインプレイは新しいアカウントで始まり、以前の残り回数とレーティングは復元できません。",
+      "note": "残り回数とEloレーティングは本人のものと明示されています。台帳データの範囲は「本人が参加した対戦の台帳データ」と表現されており、台帳内の本人分のデータだけを指すか、その対戦の台帳全体を指すかまでは明示されていません。",
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "2941c47960ff93ee21f0319f99f2ac467b579a56f4bfb297233c0f8502a24e3d",
+        "backTranslationJaSha256": "d774bf93e30a8a0605d48aa5a496a8870fe33364e1c809f5529b21ee8a149fe4"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "ko",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "삭제 요청 코드 만들기",
+      "backTranslationJa": "削除リクエストコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "cf1843804a7a12a715eaabc6257dc513b76d049ec0e8a235a7c9e56cf421b35f",
+        "backTranslationJaSha256": "194eda4327e60a41f83e5d379639f4ff10cd04df24abb4f828d14adf97592e47"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "ko",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "코드 만료: {time}",
+      "backTranslationJa": "コードの有効期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "c2e80d7acaceb2b2dff2daccf9cda227280c4d8f67db94ad0f7e83a26b6b306e",
+        "backTranslationJaSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "ko",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "코드 복사",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "2fd5fe4b1f06d61231b9141f7f3cce0c253a18419060451f771856b9d4f585c8",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "ko",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "코드를 복사했습니다",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "dcec85271d90c79654de07a9267ce2a03747fdfe0a0caad97738b3e1487be2bf",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hans",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "删除在线数据",
+      "backTranslationJa": "オンラインデータを削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "728083311e33d423da52ef37db6c57748a60d42a3134fb212cf76c3fc3cfe7db",
+        "backTranslationJaSha256": "ca232fa16329f7888ca506eec0a0aa8b67d7680f266d2ef7bdc50a528def72ab"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hans",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "请先结束招募或对战。此代码可让客服删除您本人在所有俱乐部的剩余在线对战次数、Elo等级分和对战台账数据。俱乐部会员身份、已分享的单人游戏记录及其他设备上的数据会保留。仅创建代码不会删除数据。代码在24小时后失效，创建新代码会使旧代码失效。请仅将代码发送至{email}，不要发送秘密密钥或备份。删除后再次在线游玩会使用新账户，之前的剩余次数和等级分无法恢复。",
+      "backTranslationJa": "先に募集または対戦を終了してください。このコードによって、カスタマーサポートは、すべてのクラブにおけるあなた本人のオンライン対戦の残り回数、Eloレーティング点、および対戦台帳データを削除できます。クラブ会員資格、共有済みの一人用ゲームの記録、ほかのデバイス上のデータは保持されます。コードを作成するだけではデータは削除されません。コードは24時間後に無効になり、新しいコードを作成すると古いコードは無効になります。{email}にはコードだけを送り、秘密鍵やバックアップは送らないでください。削除後に再びオンラインでプレイすると、新しいアカウントを使用し、以前の残り回数とレーティング点は復元できません。",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "412a5ffa31488309296a24d82f9e8038a7cf49c8d6baf3cfc57061c49be04438",
+        "backTranslationJaSha256": "7f29963bc0c0b5103bd132792c07d887888c6d65c78200d880ffa11fb0c80759"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hans",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "创建删除请求代码",
+      "backTranslationJa": "削除リクエストコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "d773f7dfc075cb9855695e01cbcab04707a9cb65647885b09041a0f8db320eda",
+        "backTranslationJaSha256": "194eda4327e60a41f83e5d379639f4ff10cd04df24abb4f828d14adf97592e47"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hans",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "代码有效期至：{time}",
+      "backTranslationJa": "コードの有効期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "351a59f20df28983371f91efef69a35d13259d51de4b44ece307267010d06467",
+        "backTranslationJaSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hans",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "复制代码",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "420c20dd9fcca8607e7d064cf4310c99917649a94aa08f8982a37de2973199a1",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hans",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "已复制代码",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "9a548610ec6b027f80eebf89f571e4a8ebfe7bc576e21d0fc93b75640717dc49",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hant",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "刪除線上資料",
+      "backTranslationJa": "オンラインデータを削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "ce7eaa4ac0d365c592d706b28e4e9ebd6769625a02256b6f8b19a45fabd4a6be",
+        "backTranslationJaSha256": "ca232fa16329f7888ca506eec0a0aa8b67d7680f266d2ef7bdc50a528def72ab"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hant",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "請先結束招募或對戰。此代碼可讓客服刪除您本人在所有俱樂部的剩餘線上對戰次數、Elo評分和對戰台帳資料。俱樂部會員身分、已分享的單人遊戲紀錄及其他裝置上的資料會保留。僅建立代碼不會刪除資料。代碼在24小時後失效，建立新代碼會使舊代碼失效。請僅將代碼傳送至{email}，不要傳送秘密金鑰或備份。刪除後再次線上遊玩會使用新帳號，之前的剩餘次數和評分無法還原。",
+      "backTranslationJa": "先に募集または対戦を終了してください。このコードによって、カスタマーサポートは、すべてのクラブにおけるあなた本人のオンライン対戦の残り回数、Elo評価点、および対戦台帳データを削除できます。クラブ会員資格、共有済みの一人用ゲームの記録、ほかのデバイス上のデータは保持されます。コードを作成するだけではデータは削除されません。コードは24時間後に無効になり、新しいコードを作成すると古いコードは無効になります。{email}にはコードだけを送り、秘密鍵やバックアップは送らないでください。削除後に再びオンラインでプレイすると、新しいアカウントを使用し、以前の残り回数と評価点は復元できません。",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "f6760d4e35a66e43ea966c7adbd74eafdc32ab645035b38efcd0003b85470ecb",
+        "backTranslationJaSha256": "589d2fd76772184460115332f9ea604f7ef6350cde620a0b6a3f176a8a8661d0"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hant",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "建立刪除請求代碼",
+      "backTranslationJa": "削除リクエストコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "d2063ebf4c0aea678abd1f014e58207ed2a1fecf0c6fb2c88e0918e9b8a0d641",
+        "backTranslationJaSha256": "194eda4327e60a41f83e5d379639f4ff10cd04df24abb4f828d14adf97592e47"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hant",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "代碼有效期限：{time}",
+      "backTranslationJa": "コードの有効期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "27e63587deacd83675024a05af89704c3670409e10ff69685b3b723c53689003",
+        "backTranslationJaSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hant",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "複製代碼",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "113f25b3a5c8da61ff3a9bfd6c58d31f01725bfa83c6b09935bc5c1b7f4187d8",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "zh-hant",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "已複製代碼",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "485466393c0ef13a557324f03f31d613e93c4b5d04bc4f442aaabc91bee90b44",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "es",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "Eliminación de datos en línea",
+      "backTranslationJa": "オンラインデータの削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "2ed6cc26c3853ae6755afa9ee7e9ca23fe61af74133baeea6492e7042037e648",
+        "backTranslationJaSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "es",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "Finaliza primero cualquier búsqueda de jugadores o partida. Este código permite a soporte eliminar tu saldo de partidas en línea, tus puntuaciones Elo y tus datos del registro de partidas en todos tus Clubs. Se conservan tus membresías, los resultados en solitario compartidos y los datos de otros dispositivos. Crear el código no elimina nada. Caduca en 24 horas; uno nuevo invalida el anterior. Envía solo el código a {email}, nunca claves secretas ni copias de seguridad. Tras la eliminación, el juego en línea comienza con una cuenta nueva; el saldo y las puntuaciones anteriores no se pueden recuperar.",
+      "backTranslationJa": "まず、進行中のプレイヤー探しや対戦を終了してください。このコードによって、サポートは、あなたのすべてのクラブにおけるオンライン対戦の残高、Eloスコア、および対戦記録簿のデータを削除できます。会員資格、共有済みの一人プレイの結果、ほかのデバイスのデータは保持されます。コードを作成しても何も削除されません。コードは24時間で期限切れになり、新しいコードは前のコードを無効にします。{email}にはコードだけを送り、秘密鍵やバックアップは絶対に送らないでください。削除後、オンラインプレイは新しいアカウントで始まります。以前の残高とスコアは取り戻せません。",
+      "note": "「saldo de partidas en línea」はオンライン対戦の残高を指し、本文だけでは残高の単位までは明示されていません。",
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "be6a7727b46b79824f0ab96fbdfb834a1457ec50e716849ae4bdfca1e345ef40",
+        "backTranslationJaSha256": "482160ab42b417ef145115aa8bb744a9d35b882d82a5f40af1a8351f31f3e8ab"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "es",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "Crear un código de solicitud de eliminación",
+      "backTranslationJa": "削除リクエストのコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "9b6164f9bc560ebb5b165f2dd873034783eef65a68b980e910fa444be11311f9",
+        "backTranslationJaSha256": "21e2070017f1b5d138e7f3b8e46ba15d326ad66a7e3e6f605da23a61e11bc0be"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "es",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "El código caduca: {time}",
+      "backTranslationJa": "コードの有効期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "5d10d043fc4956f7d4e2980ca65da146ab3db34cf2343952f6b90edb43eb5e68",
+        "backTranslationJaSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "es",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "Copiar código",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "1ab20b7797d20f7412bfa436a2e7f48aed3f2cbd261a660fb116aafb22495932",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "es",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "Código copiado",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "8ef745e3e4963d6be3c0be905b331c7ded574bed68a2a2e5f02ac666c0545be3",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "pt-br",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "Exclusão de dados online",
+      "backTranslationJa": "オンラインデータの削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "9d123f5eae76945d4390588b6c3dd044fa9edd42d307ab7ec93e085f43531b7d",
+        "backTranslationJaSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "pt-br",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "Encerre primeiro qualquer busca por jogadores ou partida. Este código permite ao suporte excluir seu saldo de partidas online, suas pontuações Elo e seus dados do registro de partidas em todos os seus Clubes. Sua participação nos Clubes, os resultados solo compartilhados e os dados em outros dispositivos permanecem. Criar o código não exclui nada. Ele expira em 24 horas; um novo código invalida o anterior. Envie apenas o código para {email}, nunca chaves secretas nem backups. Após a exclusão, o jogo online começa com uma nova conta; o saldo e as pontuações anteriores não podem ser recuperados.",
+      "backTranslationJa": "まず、進行中のプレイヤー探しや対戦を終了してください。このコードによって、サポートは、あなたのすべてのクラブにおけるオンライン対戦の残高、Eloスコア、および対戦記録簿のデータを削除できます。クラブへの参加、共有済みのソロ結果、ほかのデバイス上のデータは残ります。コードを作成しても何も削除されません。コードは24時間で期限切れになり、新しいコードは前のコードを無効にします。{email}にはコードだけを送り、秘密鍵やバックアップは絶対に送らないでください。削除後、オンラインプレイは新しいアカウントで始まります。以前の残高とスコアは復元できません。",
+      "note": "「saldo de partidas online」はオンライン対戦の残高を指し、本文だけでは残高の単位までは明示されていません。",
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "b42ac93c32364656eea0b89bcb26d01b8775b278392ef34fb2b471d15c90c965",
+        "backTranslationJaSha256": "b93b577c640547fb2b186a516ed585433226d649ba9443ee4b1e2818c5a2707c"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "pt-br",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "Criar código de solicitação de exclusão",
+      "backTranslationJa": "削除リクエストのコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "2ad73bb6f26e980f8f067490dfe453d0892878aa6459e1d251288809d3a27dd9",
+        "backTranslationJaSha256": "21e2070017f1b5d138e7f3b8e46ba15d326ad66a7e3e6f605da23a61e11bc0be"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "pt-br",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "O código expira em: {time}",
+      "backTranslationJa": "コードの有効期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "926afd6655761820693763ae6ed7bf57b45e4e444633f3723b2ea7269b8d53a4",
+        "backTranslationJaSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "pt-br",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "Copiar código",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "1ab20b7797d20f7412bfa436a2e7f48aed3f2cbd261a660fb116aafb22495932",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "pt-br",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "Código copiado",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "8ef745e3e4963d6be3c0be905b331c7ded574bed68a2a2e5f02ac666c0545be3",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "fr",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "Suppression des données en ligne",
+      "backTranslationJa": "オンラインデータの削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "52c936b11127ca875985f3d30a93856c0789abdbc052d4654cbaa7eace9daa1f",
+        "backTranslationJaSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "fr",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "Terminez d’abord tout recrutement ou toute partie. Ce code permet à l’assistance de supprimer votre solde de parties en ligne, vos cotes Elo et vos données du registre des parties dans tous vos Clubs. Vos adhésions, les résultats solo partagés et les données sur les autres appareils sont conservés. Créer le code ne supprime rien. Il expire après 24 heures ; un nouveau code invalide l’ancien. Envoyez uniquement le code à {email}, jamais de clés secrètes ni de sauvegardes. Après la suppression, le jeu en ligne reprend avec un nouveau compte ; l’ancien solde et les anciennes cotes ne peuvent pas être restaurés.",
+      "backTranslationJa": "まず、進行中の募集や対戦をすべて終了してください。このコードによって、サポートは、あなたのすべてのクラブにおけるオンライン対戦の残高、Eloレーティング、および対戦記録簿のデータを削除できます。会員資格、共有済みのソロ結果、ほかのデバイス上のデータは保持されます。コードを作成しても何も削除されません。コードは24時間後に期限切れになり、新しいコードは古いコードを無効にします。{email}にはコードだけを送り、秘密鍵やバックアップは絶対に送らないでください。削除後、オンラインプレイは新しいアカウントで再開されます。以前の残高と以前のレーティングは復元できません。",
+      "note": "「solde de parties en ligne」はオンライン対戦の残高を指し、本文だけでは残高の単位までは明示されていません。",
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "440218d8e8e361384e4c28a8f5543be8611ca72dda6b8ecfc956dd41b9b8d65e",
+        "backTranslationJaSha256": "3d099bd12fdd725152c814653e9128e1f21b6c8c538d1ffa8e24496d02efa00b"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "fr",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "Créer un code de demande de suppression",
+      "backTranslationJa": "削除リクエストのコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "bd18a27666018573a1bae74c23390c5d77bace54eab9f99127bcd9017b2bb47b",
+        "backTranslationJaSha256": "21e2070017f1b5d138e7f3b8e46ba15d326ad66a7e3e6f605da23a61e11bc0be"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "fr",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "Expiration du code : {time}",
+      "backTranslationJa": "コードの有効期限：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "354f6a2de2e28c50bfa17dbc082211b3590280a7e4444fa32385514b3702e00a",
+        "backTranslationJaSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "fr",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "Copier le code",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "58d4532c8310b022d33d756f3014a183e412434c3d7cef6dde2214d19d491f27",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "fr",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "Code copié",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "ef3281d87f03ddffd5fbab30b305640828c681d17a05e2c875c30e9c1295e841",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "de",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "Online-Daten löschen",
+      "backTranslationJa": "オンラインデータを削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "0af6adc4259c0b38914f07ded6ec74d6896a2afcec958c91d1dcfe4831c38655",
+        "backTranslationJaSha256": "ca232fa16329f7888ca506eec0a0aa8b67d7680f266d2ef7bdc50a528def72ab"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "de",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "Beende zuerst jede Spielersuche oder Partie. Mit diesem Code kann der Support dein Online-Partienguthaben, deine Elo-Zahlen und deine Daten im Partienregister für alle deine Clubs löschen. Deine Clubmitgliedschaften, geteilte Soloergebnisse und Daten auf anderen Geräten bleiben erhalten. Das Erstellen des Codes löscht nichts. Er gilt 24 Stunden; ein neuer Code macht den alten ungültig. Sende nur den Code an {email}, niemals geheime Schlüssel oder Backups. Nach dem Löschen beginnt Online-Spielen mit einem neuen Konto; das alte Guthaben und die alten Elo-Zahlen lassen sich nicht wiederherstellen.",
+      "backTranslationJa": "まず、進行中のプレイヤー探しや対戦をすべて終了してください。このコードを使うと、サポートは、あなたのすべてのクラブについて、オンライン対戦の利用残高、Elo値、および対戦記録簿内のデータを削除できます。クラブ会員資格、共有済みのソロ結果、ほかのデバイス上のデータは保持されます。コードを作成しても何も削除されません。コードは24時間有効で、新しいコードは古いコードを無効にします。{email}にはコードだけを送り、秘密鍵やバックアップは絶対に送らないでください。削除後、オンラインプレイは新しいアカウントで始まります。以前の利用残高と以前のElo値は復元できません。",
+      "note": "「Online-Partienguthaben」はオンライン対戦に使える利用残高を指し、本文だけでは残高の単位までは明示されていません。",
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "6ba90f11cf203a27413a0df15c4e4148cc5f5d9159335917eff87b27b2e958f8",
+        "backTranslationJaSha256": "89ab293247c55d9764e42bc33a856d9c13a5aa1652b1c197271da5354205c148"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "de",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "Code für eine Löschanfrage erstellen",
+      "backTranslationJa": "削除リクエスト用のコードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "e72093b89285664b766c0bdd9116ee42594bd396a1ae3a4212b86226d0a7fe25",
+        "backTranslationJaSha256": "5689b63f8c3db9948dabc90960eaadec9b8b8bef7f739c658d9f6bab97d92f16"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "de",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "Code gültig bis: {time}",
+      "backTranslationJa": "コードは{time}まで有効",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "22368aac8da521612331b8fc8d11ac151b66a218ae4aa74faa58e69c33740947",
+        "backTranslationJaSha256": "f9a1fa06b0204c362baf22d2f2f638fbdfefad7e2e5877103e4cbad2d3637d3e"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "de",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "Code kopieren",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "2ed99c26c545d4d132ade09ebeb4700018c0423f511d308e91631d0324538ac8",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "de",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "Code kopiert",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "9d6c69d0ce47f6831c58659af99ea79896cc4ac38a9af4a97e6582d597dd83df",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "tr",
+      "key": "clubOnlineDeletionTitle",
+      "highRisk": true,
+      "source": "Online data deletion",
+      "japanese": "オンラインデータの削除",
+      "target": "Çevrimiçi verileri silme",
+      "backTranslationJa": "オンラインデータの削除",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "japaneseSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc",
+        "targetSha256": "597b5746a219a949bb9189f07b0361c4eef7c90863042e8812f31741fce74028",
+        "backTranslationJaSha256": "0602610417697994d5e7071fe279a4b9fe193f8f5c295cf092e769fb7f2f4bdc"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "tr",
+      "key": "clubOnlineDeletionHelp",
+      "highRisk": true,
+      "source": "Finish any recruitment or match first. This code lets support delete your online match balance, Elo ratings and ledger data across all your Clubs. Club memberships, shared solo records and data on other devices remain. Creating it deletes nothing. It expires in 24 hours; a new code invalidates the old one. Send only the code to {email}, never keys or backups. After deletion, online play starts a new account; the old balance and ratings cannot be restored.",
+      "japanese": "募集や対戦を終えてから作成してください。このコードで、サポートが自分の全クラブのオンライン対戦残高・Eloレート・台帳データを削除できます。クラブの所属、共有したソロ記録、他の端末のデータは残ります。作成するだけでは削除しません。24時間で失効し、再作成すると古いコードは無効になります。{email}へコードだけを送り、秘密キーやバックアップは送らないでください。削除後のオンライン利用は新規アカウントとなり、以前の残高・レートは復元できません。",
+      "target": "Önce oyuncu aramayı veya maçı bitirin. Bu kod, desteğin tüm Kulüplerinizdeki size ait kalan çevrimiçi maç haklarını, Elo puanlarını ve maç defteri verilerini silmesini sağlar. Kulüp üyelikleriniz, paylaşılan tek oyunculu oyun sonuçları ve diğer cihazlardaki veriler kalır. Kod oluşturmak hiçbir şeyi silmez. Kod 24 saat sonra geçersiz olur; yeni kod eskisini geçersiz kılar. {email} adresine yalnızca kodu gönderin, gizli anahtarları veya yedekleri asla göndermeyin. Silme işleminden sonra çevrimiçi oyun yeni bir hesapla başlar; eski maç hakları ve Elo puanları geri yüklenemez.",
+      "backTranslationJa": "まず、プレイヤー探し、または対戦を終了してください。このコードによって、サポートは、あなたのすべてのクラブにある、あなた自身の残りオンライン対戦権、Eloポイント、および対戦帳簿データを削除できます。クラブ会員資格、共有済みの一人用ゲームの結果、ほかのデバイス上のデータは残ります。コードを作成しても何も削除されません。コードは24時間後に無効になり、新しいコードは古いコードを無効にします。{email}のアドレスにはコードだけを送り、秘密鍵やバックアップは絶対に送らないでください。削除処理後、オンラインプレイは新しいアカウントで始まります。以前の対戦権とEloポイントは復元できません。",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "japaneseSha256": "a0380f52b6e1c3bb53bfa0bbbd810f7963621f6dab7879ee57e1bfb5722dea14",
+        "targetSha256": "adeb1bd2bd860b3056bcf630cea87cb166d1813b7c2b04dc2333aba19d9dfcd4",
+        "backTranslationJaSha256": "3827e57edf465e61387f14d1e7edbef3b685242701d700ce14996da450873b13"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "tr",
+      "key": "clubOnlineDeletionCreate",
+      "highRisk": true,
+      "source": "Create a deletion request code",
+      "japanese": "削除依頼コードを作る",
+      "target": "Silme talebi kodu oluştur",
+      "backTranslationJa": "削除申請コードを作成",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "japaneseSha256": "bf1642b36f36c31bf604e2bc43a6b9d1dada97dd7992fcbf5100b1cc4993cbe1",
+        "targetSha256": "83321db2f8d1141e51cb0bb91eb674c21b87e536da6fa1ce7bb00add832a1ace",
+        "backTranslationJaSha256": "34c6e81e4ba8df196b602c833e624da8722023914ecdd829ee46d4922949b98e"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "tr",
+      "key": "clubOnlineDeletionExpiry",
+      "highRisk": true,
+      "source": "Code expires: {time}",
+      "japanese": "コードの有効期限：{time}",
+      "target": "Kodun son geçerlilik zamanı: {time}",
+      "backTranslationJa": "コードの最終有効日時：{time}",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "japaneseSha256": "683dc61164fa527ec6958f62cc3800e78581500eea0416a1b5495964838a6a14",
+        "targetSha256": "d6733b65b1c8825d898c8b011b2fd139578d921688cfbac0089d52d437c64a7b",
+        "backTranslationJaSha256": "5f9eabc3df6615546f2d478bf8c111e380c8e25a0f5de31e3e3dfc13af7381e3"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "tr",
+      "key": "clubOnlineDeletionCopy",
+      "highRisk": false,
+      "source": "Copy code",
+      "japanese": "コードをコピー",
+      "target": "Kodu kopyala",
+      "backTranslationJa": "コードをコピー",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "49a0053f3b0d5045a4ef3edfe5c39be60a7ea272cc22b7c33d646624346ccd4d",
+        "japaneseSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841",
+        "targetSha256": "8ced4f628430c06a8622b17fe00330042d15e19d0dafea56f00695b197123e33",
+        "backTranslationJaSha256": "7e709e76bf16a40996be3b103442b02f7768d105c22332d7cc9b0cfdfb164841"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    },
+    {
+      "locale": "tr",
+      "key": "clubOnlineDeletionCopied",
+      "highRisk": false,
+      "source": "Code copied",
+      "japanese": "コードをコピーしました",
+      "target": "Kod kopyalandı",
+      "backTranslationJa": "コードをコピーしました",
+      "note": null,
+      "hashes": {
+        "sourceSha256": "39868c869677162cc81783d5ca276de83fec7b8686b1f5a77d636fd548c8a97b",
+        "japaneseSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d",
+        "targetSha256": "4679011bc06ac4064ccfb1b03f371ab0cb46179514a5d82bbd726cee003ca0c6",
+        "backTranslationJaSha256": "bae39132bb9ffdec190305ee45a7775ddcd1a7af7610b3dd49ee06b79d61b96d"
+      },
+      "method": "source-blindAI",
+      "authorApproval": false,
+      "nativeReview": false
+    }
+  ]
+}

@@ -146,6 +146,7 @@ function rootFor(connections: readonly ClubConnection[], online = false): Screen
 export function ClubRoot({
   onlineGame,
   onlineEndpoint,
+  onlineSessionActive = false,
   onPlayOnline,
   entry,
   invite,
@@ -156,7 +157,7 @@ export function ClubRoot({
 }: ClubRootProps) {
   const { t } = useSettings();
   const onlineEnabled = onlineAvailable() && onPlayOnline !== undefined;
-  const online = useOnline(onlineEnabled);
+  const online = useOnline(onlineEnabled, onlineSessionActive);
   const [connections, setConnections] = useState<ClubConnection[] | null>(null);
   const [pending, setPending] = useState<PendingClubJoin[]>([]);
   const [stack, setStack] = useState<Screen[]>([]);

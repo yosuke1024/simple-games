@@ -68,6 +68,11 @@ export interface RewardStatus {
   status: 'pending' | 'granted' | 'expired';
   account: OnlineAccount;
 }
+export interface OnlineDeletionRequest {
+  v: 1;
+  requestCode: string;
+  expires: number;
+}
 export class OnlineApiError extends Error {
   constructor(public readonly code: string) {
     super(code);
@@ -280,6 +285,23 @@ export class OnlineClient {
     if (!this.accountToken) await this.account();
     this.current();
     return this.accountToken!;
+  }
+  /** Explicit support request only: issuing this code does not delete any data. */
+  async createDeletionRequest(): Promise<OnlineDeletionRequest> {
+    if (!onlineAvailable()) throw new OnlineApiError('unsupported');
+    const raw = await this.request('/account/deletion-request', await this.token(), {});
+    const now = this.serverNow();
+    if (
+      !object(raw) ||
+      raw.v !== 1 ||
+      typeof raw.requestCode !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(raw.requestCode) ||
+      !count(raw.expires) ||
+      raw.expires <= now ||
+      raw.expires > now + 24 * 60 * 60 * 1000 + 60000
+    )
+      throw new OnlineApiError('invalid-response');
+    return { v: 1, requestCode: raw.requestCode, expires: raw.expires };
   }
   async session(connection: ClubConnection): Promise<OnlineSession> {
     this.current();

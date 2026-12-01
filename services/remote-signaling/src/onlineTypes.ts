@@ -77,3 +77,8 @@ export interface OnlineLeaderboard {
   }>;
   me: { memberId: string; rating: number; games: number; rank: number | null };
 }
+export interface OnlineDeletionRequest {
+  v: 1;
+  requestCode: string;
+  expires: number;
+}

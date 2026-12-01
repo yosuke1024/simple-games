@@ -145,4 +145,9 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   'clubOnlineRankHelp',
   'clubOnlineJoinDisclosure',
   'clubOnlineShareRecords',
+  // Issuing a support code is not deletion; scope, expiry and finality must stay explicit.
+  'clubOnlineDeletionTitle',
+  'clubOnlineDeletionHelp',
+  'clubOnlineDeletionCreate',
+  'clubOnlineDeletionExpiry',
 ];

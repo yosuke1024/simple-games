@@ -44,7 +44,7 @@ export function nextOnlineDayDelay(time: number, timeZone: string): number {
   return Math.max(1000, upper - time + 250);
 }
 
-export function useOnline(enabled: boolean) {
+export function useOnline(enabled: boolean, activeSession = false) {
   const [account, setAccount] = useState<OnlineAccount | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -213,6 +213,17 @@ export function useOnline(enabled: boolean) {
       if (active()) setRewardBusy(false);
     }
   };
-  return { client, account, consent, busy, rewardBusy, notice, refresh, accept, watch };
+  return {
+    client,
+    account,
+    consent,
+    busy,
+    rewardBusy,
+    activeSession,
+    notice,
+    refresh,
+    accept,
+    watch,
+  };
 }
 export type OnlineModel = ReturnType<typeof useOnline>;

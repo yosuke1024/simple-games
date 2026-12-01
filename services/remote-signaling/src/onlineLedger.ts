@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { randomId, signValue } from './auth';
+import { randomId, signValue, verifyValue } from './auth';
 import { admit, type Counters } from './budget';
 import { failure, json, type Env } from './env';
 import { GAME_CAPACITY } from './publicPolicy';
@@ -86,6 +86,17 @@ export class OnlineLedger extends DurableObject<Env> {
       'CREATE INDEX IF NOT EXISTS online_reward_account ON online_rewards(account,created)',
       'CREATE INDEX IF NOT EXISTS online_rewards_expiry ON online_rewards(expires)',
       'CREATE INDEX IF NOT EXISTS online_played_rankings ON online_memberships(club,rating DESC,member) WHERE active=1 AND games>0',
+      'CREATE INDEX IF NOT EXISTS online_member_account ON online_memberships(account)',
+      'CREATE TABLE IF NOT EXISTS online_erasure_requests(account TEXT PRIMARY KEY,code_hash TEXT UNIQUE NOT NULL,expires INTEGER NOT NULL)',
+      'CREATE INDEX IF NOT EXISTS online_erasure_expiry ON online_erasure_requests(expires)',
+      ...[0, 1, 2, 3].map(
+        (seat) =>
+          `CREATE INDEX IF NOT EXISTS online_round_account${seat} ON online_rounds(json_extract(body,'$.members[${seat}].accountId'))`,
+      ),
+      ...['host', 'guest'].map(
+        (role) =>
+          `CREATE INDEX IF NOT EXISTS online_connection_${role} ON online_connections(json_extract(body,'$.${role}.accountId'))`,
+      ),
     ])
       ctx.storage.sql.exec(sql);
   }
@@ -165,6 +176,36 @@ export class OnlineLedger extends DurableObject<Env> {
       club,
       member,
     );
+  }
+  private accountRows(accountId: string) {
+    const roundsWhere = [0, 1, 2, 3]
+      .map((seat) => `json_extract(body,'$.members[${seat}].accountId')=?`)
+      .join(' OR ');
+    const connectionsWhere =
+      "json_extract(body,'$.host.accountId')=? OR json_extract(body,'$.guest.accountId')=?";
+    return {
+      roundsWhere,
+      connectionsWhere,
+      counts: {
+        memberships: this.row<{ n: number }>(
+          'SELECT COUNT(*) AS n FROM online_memberships WHERE account=?',
+          accountId,
+        )!.n,
+        rewards: this.row<{ n: number }>(
+          'SELECT COUNT(*) AS n FROM online_rewards WHERE account=?',
+          accountId,
+        )!.n,
+        rounds: this.row<{ n: number }>(
+          `SELECT COUNT(*) AS n FROM online_rounds WHERE ${roundsWhere}`,
+          ...Array(4).fill(accountId),
+        )!.n,
+        connections: this.row<{ n: number }>(
+          `SELECT COUNT(*) AS n FROM online_connections WHERE ${connectionsWhere}`,
+          accountId,
+          accountId,
+        )!.n,
+      },
+    };
   }
   private propose(actor: OnlineActor, value: unknown, now: number): OnlineRoundStatus {
     if (
@@ -312,6 +353,10 @@ export class OnlineLedger extends DurableObject<Env> {
           'DELETE FROM online_rewards WHERE id IN (SELECT id FROM online_rewards WHERE expires<? LIMIT 100)',
           now - 7 * 86400000,
         );
+        this.ctx.storage.sql.exec(
+          'DELETE FROM online_erasure_requests WHERE account IN (SELECT account FROM online_erasure_requests WHERE expires<=? LIMIT 100)',
+          now,
+        );
         const actor = actorValid(body.actor) ? body.actor : null;
         if (action === 'bootstrap') {
           if (
@@ -356,6 +401,80 @@ export class OnlineLedger extends DurableObject<Env> {
         }
         if (action === 'balance')
           return json({ v: 1, account: this.account(String(body.accountId), now) });
+        if (action === 'deletion-request') {
+          const accountId = String(body.accountId);
+          this.account(accountId, now);
+          const requestCode = randomId() + randomId(),
+            expires = now + 86400000;
+          const hash = await digestId(`online-erasure-v1|${requestCode}`);
+          this.ctx.storage.sql.exec(
+            'INSERT OR REPLACE INTO online_erasure_requests VALUES(?,?,?)',
+            accountId,
+            hash,
+            expires,
+          );
+          return json({ v: 1, requestCode, expires });
+        }
+        if (action === 'erasure-preview' || action === 'erase') {
+          if (typeof body.requestCode !== 'string' || !/^[a-f0-9]{64}$/.test(body.requestCode))
+            return failure('request', 400);
+          const hash = await digestId(`online-erasure-v1|${body.requestCode}`);
+          const request = this.row<{ account: string; expires: number }>(
+            'SELECT account,expires FROM online_erasure_requests WHERE code_hash=? AND expires>?',
+            hash,
+            now,
+          );
+          if (!request) return failure('request', 404);
+          const accountId = request.account;
+          this.account(accountId, now);
+          const { counts, roundsWhere, connectionsWhere } = this.accountRows(accountId);
+          if (action === 'erasure-preview') {
+            const expires = Math.min(request.expires, now + 600000);
+            return json({
+              v: 1,
+              accountId,
+              counts,
+              expires,
+              confirmationToken: await signValue(
+                { v: 1, kind: 'online-erasure', accountId, hash, expires },
+                this.env.SIGNING_SECRET,
+              ),
+            });
+          }
+          const confirmation =
+            typeof body.confirmationToken === 'string'
+              ? await verifyValue(body.confirmationToken, this.env.SIGNING_SECRET)
+              : null;
+          if (
+            !object(confirmation) ||
+            confirmation.v !== 1 ||
+            confirmation.kind !== 'online-erasure' ||
+            confirmation.accountId !== accountId ||
+            confirmation.hash !== hash ||
+            !Number.isSafeInteger(confirmation.expires) ||
+            Number(confirmation.expires) <= now
+          )
+            return failure('confirmation', 403);
+          this.ctx.storage.transactionSync(() => {
+            this.ctx.storage.sql.exec(
+              `DELETE FROM online_rounds WHERE ${roundsWhere}`,
+              ...Array(4).fill(accountId),
+            );
+            this.ctx.storage.sql.exec(
+              `DELETE FROM online_connections WHERE ${connectionsWhere}`,
+              accountId,
+              accountId,
+            );
+            this.ctx.storage.sql.exec('DELETE FROM online_rewards WHERE account=?', accountId);
+            this.ctx.storage.sql.exec('DELETE FROM online_memberships WHERE account=?', accountId);
+            this.ctx.storage.sql.exec(
+              'DELETE FROM online_erasure_requests WHERE account=?',
+              accountId,
+            );
+            this.ctx.storage.sql.exec('DELETE FROM online_accounts WHERE id=?', accountId);
+          });
+          return json({ v: 1, deleted: true, counts });
+        }
         if (action === 'session') {
           const accountId = String(body.accountId),
             membership = body.membership as VerifiedMembership;
