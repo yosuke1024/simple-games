@@ -132,11 +132,11 @@ export const th: Messages = {
   viewLicenses: 'ดูสัญญาอนุญาต',
 
   // Ads & support
-  removeAdsTitle: 'ลบโฆษณาแบนเนอร์',
-  adSupportBody: 'ซื้อครั้งเดียวเพื่อลบโฆษณาแบนเนอร์อย่างถาวรและสนับสนุน Simple Games',
-  removeAdsAction: 'ลบโฆษณาแบนเนอร์',
-  adRemovalClubBenefit:
-    'สิทธิประโยชน์จากการซื้อ: ใน Club House แต่ละวัน หากจำนวนแมตช์ที่เหลือน้อยกว่า 5 จะเติมให้เป็น 5 โฆษณาเพื่อรับแมตช์เพิ่มจะไม่ถูกลบ',
+  removeAdsTitle: 'สิทธิประโยชน์จากการซื้อ',
+  adSupportBody: 'ลบโฆษณาแบนเนอร์อย่างถาวร',
+  removeAdsAction: 'สนับสนุน SimpleGames',
+  adRemovalClubBenefit: 'จำนวนแมตช์ที่เล่นได้ต่อวันใน Club House เพิ่มจาก 3 เป็น 5 แมตช์',
+  adRemovalRewardedExclusion: 'โฆษณาแบบให้รางวัลเพื่อเพิ่มจำนวนแมตช์จะไม่ถูกลบ',
   restorePurchase: 'กู้คืนการซื้อ',
   purchaseThanks: 'ลบแบนเนอร์โฆษณาแล้ว ขอบคุณที่สนับสนุน Simple Games',
 

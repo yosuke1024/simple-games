@@ -412,8 +412,12 @@ export function SettingsScreen({
         {adsExist ? (
           <section className="settings-group" aria-label={t('removeAdsTitle')}>
             <h2 className="settings-group-title">{t('removeAdsTitle')}</h2>
-            <p className="settings-note">{t(purchased ? 'purchaseThanks' : 'adSupportBody')}</p>
-            <p className="settings-note">{t('adRemovalClubBenefit')}</p>
+            {purchased ? <p className="settings-note">{t('purchaseThanks')}</p> : null}
+            <ul className="settings-note purchase-benefits">
+              <li>{t('adSupportBody')}</li>
+              <li>{t('adRemovalClubBenefit')}</li>
+              <li>{t('adRemovalRewardedExclusion')}</li>
+            </ul>
             {purchasable ? (
               <>
                 <button

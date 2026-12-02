@@ -135,12 +135,12 @@ export const hi: Messages = {
   viewLicenses: 'लाइसेंस देखें',
 
   // Ads & support
-  removeAdsTitle: 'बैनर विज्ञापन हटाएँ',
-  adSupportBody:
-    'एक बार की खरीदारी बैनर विज्ञापनों को हमेशा के लिए हटाती है और Simple Games को सहयोग देती है।',
-  removeAdsAction: 'बैनर विज्ञापन हटाएँ',
+  removeAdsTitle: 'खरीद के लाभ',
+  adSupportBody: 'बैनर विज्ञापन हमेशा के लिए हट जाते हैं।',
+  removeAdsAction: 'SimpleGames को समर्थन दें',
   adRemovalClubBenefit:
-    'खरीदारी का लाभ: Club House में हर दिन, बचे मैच 5 से कम हों तो उन्हें 5 तक भर दिया जाता है। अतिरिक्त मैच पाने के रिवॉर्ड विज्ञापन नहीं हटते।',
+    'Club House में रोज़ खेले जा सकने वाले मैचों की संख्या 3 से बढ़कर 5 हो जाती है।',
+  adRemovalRewardedExclusion: 'अतिरिक्त मैच पाने के लिए देखे जाने वाले रिवॉर्ड विज्ञापन नहीं हटते।',
   restorePurchase: 'खरीद पुनर्स्थापित करें',
   purchaseThanks: 'बैनर विज्ञापन हटा दिए गए हैं। Simple Games का समर्थन करने के लिए धन्यवाद।',
 

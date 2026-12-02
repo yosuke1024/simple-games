@@ -135,12 +135,12 @@ export const es: Messages = {
   viewLicenses: 'Ver licencias',
 
   // Ads & support
-  removeAdsTitle: 'Quitar anuncios de banner',
-  adSupportBody:
-    'Una compra única elimina los anuncios de banner de forma permanente y apoya a Simple Games.',
-  removeAdsAction: 'Quitar anuncios de banner',
-  adRemovalClubBenefit:
-    'Ventaja de la compra: en Club House, cada día un saldo inferior a 5 partidas se repone hasta 5. Los anuncios con recompensa para añadir partidas no se eliminan.',
+  removeAdsTitle: 'Ventajas de la compra',
+  adSupportBody: 'Elimina los anuncios de banner de forma permanente.',
+  removeAdsAction: 'Apoyar a SimpleGames',
+  adRemovalClubBenefit: 'Las partidas diarias en Club House aumentan de 3 a 5.',
+  adRemovalRewardedExclusion:
+    'No se eliminan los anuncios con recompensa para obtener partidas adicionales.',
   restorePurchase: 'Restaurar compra',
   purchaseThanks: 'Los anuncios de banner están quitados. Gracias por apoyar Simple Games.',
 

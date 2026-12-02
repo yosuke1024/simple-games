@@ -25,6 +25,7 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   'removeAdsTitle',
   'adSupportBody',
   'adRemovalClubBenefit',
+  'adRemovalRewardedExclusion',
   'removeAdsAction',
   'restorePurchase',
   'purchaseThanks',
