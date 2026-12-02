@@ -2,7 +2,8 @@
 
 2026-12-02。募集同期改善に続き、オーナーが任意の参加希望通知と対戦後のレート表示を
 実装し、**1.8.12 (10897)** としてTestFlight・Android内部テストへ配ることを承認した。
-一般公開は引き続き1.9.x。この文書の配布状態は予定であり、配布完了・実機確認済みを意味しない。
+一般公開は引き続き1.9.x。TestFlight内部グループ・Android内部テストへの配布は完了。
+配布・申告・実機確認の状態は下の配布記録に分け、実機確認済みとは扱わない。
 
 ## ユーザーから見える動き
 
@@ -86,7 +87,46 @@ APNsは本番サービスから固定ダミートークンの無効判定と登�
 承認したPR #251の公開後に実ページで確認した。
 
 10896は配布前CIで通知処理から通常ゲーム依存が入る問題を検出したため未配布。
-軽量なゲームID判定と正規の遅延読込入口へ修正し、旧タグを動かさず10897で再検査する。
+軽量なゲームID判定と正規の遅延読込入口へ修正し、旧タグを動かさず10897で再検査した。
+10897では該当18テストを含むCI全ジョブが成功した。
+
+### 1.8.12 (10897) の配布記録
+
+配布ソースは `5da03387bac5c757cfc60065ebd92c854eb15d2e`、タグは
+`v1.8.12-internal.10897`。以下は2026-12-02に観測した状態で、一般公開を含まない。
+証跡はworkspaceの `release-artifacts/1.8.12-10897/` に保存した。
+
+- [main CI](https://github.com/yosuke1024/simple-games/actions/runs/46791026575)は
+  同じSHAの初回実行で、最終verifyを含む8/8ジョブ成功。サービス54テストも成功。
+  import boundaryを含む分割は272ファイル・4,088テスト成功、2件skip。
+  `ci-verification.json`にSHA・各ジョブ・結論を記録した。
+- [Android成果物監査](https://github.com/yosuke1024/simple-games/actions/runs/46791026457)は
+  on/offの2/2ジョブ成功。署名APK/AABで既存署名との一致、1.8.12/10897、本番バナー/リワード、
+  FCM設定・auto-init無効・Analytics無効、通知・レート・募集同期の同梱を確認した。
+  ローカル署名IPAも同じSHAで、APNsの署名とprofileがともにproduction、通知bridge・
+  本番広告設定・Web資産の一致を確認し、Appleの検証が成功した。
+  証跡は`android/artifact-audit.json`と`ios-ipa-audit.json`。
+- TestFlightは1.8.12/10897を`Dev Team`へ内部配布し、`VALID`・`IN_BETA_TESTING`と
+  日本語/英語のテスト案内の一致を読み戻した。外部テストは対象外。
+  証跡は`testflight-status.json`。
+- Google Play内部テストはtrack `4701157532508675336`のrelease 39へ署名AABを配布。
+  最新版`10897 (1.8.12) match notifications`が「内部テスターに公開」、
+  「12月2日11:21に公開」と表示されたことを読み戻した（Asia/Tokyo）。
+  証跡は`release-status.json`と`android-internal-published.jpg`。
+- 上記サービス版は配備済みで、10896から10897でサービスソースの変更はない。
+  APNsは本番からダミー端末の無効判定・登録削除、FCMは公式OAuthと`validate_only`が成功。
+  試験用本人資格・ゲスト・募集は片付け済み。証跡は`production-notification-smoke.json`。
+  実機への通知配送・別回線のP2P対戦はこの検査に含めない。
+- 承認済みPR #251の日英プライバシー説明は公開先HTTP 200と本文を確認済み
+  (`privacy-live-check.json`)。Google PlayはCollected Device or other IDsの
+  App functionalityを追加し、広告用途を保ったままData safetyだけを審査へ送信した。
+  申告の審査完了は未確認。AppleはDevice IDのApp Functionalityを追加して公開し、
+  「数秒前に公開済み」と、目的がサードパーティ広告・アナリティクス・アプリの機能であることを
+  読み戻した。ユーザー関連付けありで公開し、Trackingなしを維持した。証跡は
+  `apple-privacy-published.jpg`。ストアの申告状態とバイナリ配布を分けて記録する。
+- 実機での通知配送、背景・ロックからの復帰、Wi-Fi/モバイル間の直接対戦、
+  広告視聴完了と残高、対戦後のレート表示はこの内部版で確認する。未確認を完了扱いにしない。
+  翻訳の作者承認と一般公開のstrict gateは引き続き未完了。
 
 内部版では、iOS/Android・Wi-Fi/モバイルの組み合わせで以下を確認する。
 

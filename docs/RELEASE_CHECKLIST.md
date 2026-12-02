@@ -1,5 +1,34 @@
 # Simple Games — リリースチェックリスト
 
+## 2026-12-02: 1.8.12 (10897) 募集同期・参加希望通知・確定レートの内部検証
+
+配布ソースは`5da03387bac5c757cfc60065ebd92c854eb15d2e`、タグは
+`v1.8.12-internal.10897`。配布先はTestFlight内部グループとGoogle Play内部テストのみ。
+一般公開は1.9.x。10896は配布前CIで依存境界の問題を検出したため未配布で、旧タグは動かさない。
+状態と証跡は [参加通知と確定レート](plans/2026-12-02-match-notifications.md) と
+workspaceの`release-artifacts/1.8.12-10897/`へ記録する。
+
+- [x] 同じSHAのmain CI 8/8ジョブが成功し、最終verifyと修正対象のimport boundaryを通過。
+- [x] Android成果物監査on/off 2/2成功。署名APK/AABとローカル署名IPAの版・署名・
+      本番広告・通知設定・同梱差分を検証し、AppleのIPA検証も成功。
+- [x] 専用サービスを配備し、ready/presence、候補保持、期限内park/resume、予約重複排除、
+      明示停止を検証。試験用本人資格・ゲスト・募集を削除。
+- [x] APNs本番のダミー端末無効判定と登録削除、FCM OAuth/無配信検証を確認。
+      これは実機配送の確認ではない。
+- [x] 承認済みPR #251の日英プライバシー説明を公開し、実ページを読み戻し。
+- [x] Google Playの通知用Device or other IDs/App functionalityを保存し、Data safetyの変更だけを
+      審査へ送信。広告用途・共有の回答は維持。審査通過とは扱わない。
+- [x] AppleのDevice ID/App Functionalityを公開し、「数秒前に公開済み」と目的の追加を
+      読み戻した。ユーザー関連付けありで公開し、既存の広告・アナリティクス用途とTrackingなしは維持。
+- [x] TestFlight 1.8.12/10897が`VALID`・`IN_BETA_TESTING`で`Dev Team`に利用可能。
+      日英のテスト案内も一致。
+- [x] Google Play内部テストのrelease 39へ1.8.12/10897を配布し、対象trackの最新版と
+      「内部テスターに公開」「12月2日11:21に公開」（Asia/Tokyo）を読み戻した。
+- [ ] 実機で任意許可、背景/ロック、4人の空席、明示停止/期限切れ、古い通知、Nearbyの端末内通知、
+      別回線P2P、チャットOFF時の本人レート、再送/再戦、広告視聴と残高を確認する。
+
+翻訳の作者承認・一般公開gateは未完了。CI・成果物・provider検査と、実機確認を混同しない。
+
 ## 2026-12-02: 1.8.11 (10894) 対戦導線の内部検証
 
 オーナーが導線短縮案とホームのクラブ別直行・折りたたみを承認し、TestFlight内部グループと
