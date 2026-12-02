@@ -38,7 +38,8 @@ export const LOCALE_PROVENANCE: Record<Locale, Provenance> = {
 
 // 2026-12-03: purchase benefits and support CTA revised for 1.9.1.
 // Japanese follows the owner's supplied copy (Club House spelling normalized).
-// Other locales are AI translations; changed approvals require fresh review.
+// Other locales are AI translations. Source-blind back-translation and author
+// approval of these 60 strings completed on 2026-12-03; no native review claimed.
 
 /** The locales the release gate applies to: every one no native has read. */
 export function machineLocales(): Locale[] {
