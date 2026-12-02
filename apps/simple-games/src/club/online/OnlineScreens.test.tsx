@@ -19,10 +19,9 @@ const fixtures = vi.hoisted(() => ({
   permission: vi.fn(),
 }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: fixtures.addListener } }));
-vi.mock('@/app/nearbyGate', async () => ({
+vi.mock('@/app/nearbyGate', async (original) => ({
+  ...(await original<typeof import('@/app/nearbyGate')>()),
   searchOnlineListings: fixtures.search,
-  OnlineNotificationChoice: (await import('@/nearby/OnlineNotificationChoice'))
-    .OnlineNotificationChoice,
 }));
 vi.mock('@/nearby/notifications', () => ({
   matchNotificationsAvailable: () => fixtures.native,
@@ -619,6 +618,7 @@ describe('Club recruitment settings', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Recruit players' }));
     expect(screen.getByRole('button', { name: 'Start hosting' })).toBeEnabled();
+    await screen.findByRole('checkbox', { name: 'Notify me of join requests' });
   }
   it('retains the notification choice and host settings across the OS permission dialog', async () => {
     const { state, onLaunch } = open(model(), 'reversi');

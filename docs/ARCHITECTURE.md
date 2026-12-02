@@ -66,6 +66,10 @@ src/
   Club Houseのオンライン対戦は同じP2P表示・controllerを再利用するが、会員認証・共通残高・
   クラブ別レートは `club/online/` が所有する。候補検索は `app/nearbyGate.ts` の
   `searchOnlineListings` から `nearby/remoteGate.ts` を明示的に遅延ロードする。
+  募集時の任意通知選択は同gateのlazy `OnlineNotificationChoice`、保持中の対人セッションへの
+  通知タップは同gateから `nearby/notifications` を遅延ロードする。いずれもnative限定で、
+  通常起動で通知権限やトークンを要求しない。通知のゲーム判定は `nearbyGameIds` と
+  `iosWithheldGames` の軽量データだけを使い、通常ゲームのregistryを読み込まない。
   両層で共有する型は副作用のない `ui/clubOnlineBridge.ts`、画面を開くcallbackは
   `ui/onlinePlayBridge.ts` に置き、ClubからNearby実装を直接importしない。例外として
   `nearby/games/<id>` のadapter/Viewが自身の純粋な規則と表示部品を共有できる。

@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { isNearbyGameId } from '@/app/nearbyGameIds';
-import { availableGames } from '@/app/gameChannel';
+import { isWithheldHere } from '@/app/iosWithheldGames';
 import type { NearbyGameId } from './gameTypes';
 
 export type MatchPushToken = {
@@ -60,8 +60,9 @@ export const matchNotificationsAvailable = () => Capacitor.isNativePlatform();
 export function parseMatchNotificationAction(raw: unknown): MatchNotificationAction | null {
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as Record<string, unknown>;
-  if (!isNearbyGameId(value.game) || !availableGames().some((game) => game.id === value.game))
-    return null;
+  // Use the same import-light door as Nearby discovery; the full registry also
+  // imports ordinary-game persistence and must never enter this runtime graph.
+  if (!isNearbyGameId(value.game) || isWithheldHere(value.game)) return null;
   const validId = (id: unknown): id is string =>
     typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
   if (value.source === 'online' && validId(value.lobbyId))

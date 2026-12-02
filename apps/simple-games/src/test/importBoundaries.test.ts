@@ -481,7 +481,9 @@ function nearbyOffenders(imports: Import[]): Import[] {
     return !(
       entry.file === join(SRC, 'app', 'nearbyGate.ts') &&
       entry.kind === 'import()' &&
-      ['NearbyRoot', 'history', 'remoteGate'].some((name) => entry.resolved === join(root, name))
+      ['NearbyRoot', 'history', 'remoteGate', 'OnlineNotificationChoice', 'notifications'].some(
+        (name) => entry.resolved === join(root, name),
+      )
     );
   });
 }
@@ -553,7 +555,7 @@ function nearbyRuntimeOffenders(imports: Import[], roots: string[]): string[] {
 }
 
 describe('import boundaries (docs/ARCHITECTURE.md)', () => {
-  it('loads Nearby Play only through its native entry or explicit reset gate', () => {
+  it('loads Nearby Play only through its native entry, notification choice or explicit reset gate', () => {
     expect(listed(nearbyOffenders(allImports))).toEqual([]);
     const probes: Probe[] = [
       {
@@ -606,6 +608,32 @@ describe('import boundaries (docs/ARCHITECTURE.md)', () => {
       },
       { file: 'ui/example.ts', specifier: '../**/native.ts', kind: 'glob', verdict: 'offender' },
       { file: 'nearby/controller.ts', specifier: './native', kind: 'static', verdict: 'ok' },
+      ...['OnlineNotificationChoice', 'notifications'].flatMap((name): Probe[] => [
+        {
+          file: 'app/nearbyGate.ts',
+          specifier: `../nearby/${name}`,
+          kind: 'import()',
+          verdict: 'ok',
+        },
+        {
+          file: 'app/nearbyGate.ts',
+          specifier: `../nearby/${name}`,
+          kind: 'static',
+          verdict: 'offender',
+        },
+        {
+          file: 'app/boot.ts',
+          specifier: `../nearby/${name}`,
+          kind: 'import()',
+          verdict: 'offender',
+        },
+        {
+          file: 'club/online/OnlineScreens.test.tsx',
+          specifier: `../../nearby/${name}`,
+          kind: 'import()',
+          verdict: 'offender',
+        },
+      ]),
     ];
     expect(listed(nearbyOffenders(probeImports(probes)))).toEqual(expectedOffenders(probes));
   });

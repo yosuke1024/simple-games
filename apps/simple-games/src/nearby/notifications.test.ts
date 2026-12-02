@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fixtures = vi.hoisted(() => {
   const plugin = { configureNearby: vi.fn() };
-  return { plugin, register: vi.fn(() => plugin), native: true };
+  return { plugin, register: vi.fn(() => plugin), native: true, platform: 'ios' };
 });
 vi.mock('@capacitor/core', () => ({
   registerPlugin: fixtures.register,
-  Capacitor: { isNativePlatform: () => fixtures.native, getPlatform: () => 'ios' },
+  Capacitor: { isNativePlatform: () => fixtures.native, getPlatform: () => fixtures.platform },
 }));
 import { matchNotificationsAvailable, parseMatchNotificationAction } from './notifications';
 
 describe('match notification boundary', () => {
   beforeEach(() => {
     fixtures.native = true;
+    fixtures.platform = 'ios';
     fixtures.plugin.configureNearby.mockReset().mockResolvedValue(undefined);
   });
   it('registers an inert native plugin without requesting a token or permission', async () => {
@@ -34,6 +35,12 @@ describe('match notification boundary', () => {
     expect(
       parseMatchNotificationAction({ source: 'nearby', sessionId: 'session-1', game: 'ludo' }),
     ).toEqual({ source: 'nearby', sessionId: 'session-1', game: 'ludo' });
+  });
+  it('uses the lightweight platform filter without hiding Android-supported games', () => {
+    const action = { source: 'online', lobbyId: 'room', game: 'blackjack' };
+    expect(parseMatchNotificationAction(action)).toBeNull();
+    fixtures.platform = 'android';
+    expect(parseMatchNotificationAction(action)).toEqual(action);
   });
   it.each([
     null,
