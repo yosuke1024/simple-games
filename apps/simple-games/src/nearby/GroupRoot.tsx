@@ -91,7 +91,9 @@ export default function GroupRoot({
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [hiddenListings, setHiddenListings] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
-  const [remoteUnavailable, setRemoteUnavailable] = useState(false);
+  const [remoteFailure, setRemoteFailure] = useState<'remoteUnavailable' | 'remoteError' | null>(
+    null,
+  );
   const [remote, setRemote] = useState<RemoteConnection | null>(null);
   useEffect(() => remote?.subscribe?.(() => render((v) => v + 1)), [remote]);
   const [history, setHistory] = useState<SavedGroup[] | null>(null);
@@ -131,7 +133,7 @@ export default function GroupRoot({
   };
   const begin = async (label?: string) => {
     if (!shown.current || !pageIsForeground() || !nativeForeground.current) {
-      if (automaticOnlineLaunch) setRemoteUnavailable(true);
+      if (automaticOnlineLaunch) setRemoteFailure('remoteError');
       return;
     }
     if (
@@ -160,7 +162,7 @@ export default function GroupRoot({
       setHistory(null);
       setHiddenListings(new Set());
       setError(false);
-      setRemoteUnavailable(false);
+      setRemoteFailure(null);
       const remotePlugin =
         setup.transport === 'remote' ? await createRemotePlugin(onlineLaunch) : undefined;
       if (
@@ -219,10 +221,15 @@ export default function GroupRoot({
             ),
           });
       }
-    } catch {
+    } catch (error) {
       if (setup.transport !== 'remote') await alerts.clear();
-      if (live.current) {
-        if (setup.transport === 'remote') setRemoteUnavailable(true);
+      if (live.current && attempt === startAttempt.current) {
+        if (setup.transport === 'remote')
+          setRemoteFailure(
+            error instanceof Error && error.message === 'unsupported'
+              ? 'remoteUnavailable'
+              : 'remoteError',
+          );
         else setError(true);
       }
     } finally {
@@ -369,7 +376,7 @@ export default function GroupRoot({
     if (visible) return;
     historyRequest.current++;
     startAttempt.current++;
-    if (starting.current) setRemoteUnavailable(true);
+    if (starting.current) setRemoteFailure('remoteError');
     const room = current.current;
     if (room && !room.setup.host && room.snapshot === null && room.status !== 'ended')
       void room.stop();
@@ -385,7 +392,7 @@ export default function GroupRoot({
     const foreground = (active: boolean) => {
       if (!active && starting.current) {
         startAttempt.current++;
-        setRemoteUnavailable(true);
+        setRemoteFailure('remoteError');
       }
       current.current?.setForeground(active);
     };
@@ -521,9 +528,9 @@ export default function GroupRoot({
         ) : !controller && automaticOnlineLaunch ? (
           <div className="nearby-stack">
             <p>{onlineLaunch.clubName}</p>
-            {remoteUnavailable ? (
+            {remoteFailure ? (
               <>
-                <p role="alert">{n('remoteUnavailable')}</p>
+                <p role="alert">{n(remoteFailure)}</p>
                 <button className="btn btn-primary" disabled={busy} onClick={() => void begin()}>
                   {n('remoteRetry')}
                 </button>
@@ -622,7 +629,7 @@ export default function GroupRoot({
             )}
             {setup.host && setup.transport !== 'remote' ? alerts.control : null}
             {onlineLaunch && <p className="nearby-note">{onlineLaunch.clubName}</p>}
-            {remoteUnavailable && <p role="alert">{n('remoteUnavailable')}</p>}
+            {remoteFailure && <p role="alert">{n(remoteFailure)}</p>}
             {!trustedOnline && setup.transport === 'remote' && (
               <>
                 <p className="nearby-note">{n('remoteBetaNotice')}</p>

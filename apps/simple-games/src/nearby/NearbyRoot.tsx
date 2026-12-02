@@ -222,7 +222,9 @@ function NearbyGameRoot({
   const [detail, setDetail] = useState<Gathering | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [remoteUnavailable, setRemoteUnavailable] = useState(false);
+  const [remoteFailure, setRemoteFailure] = useState<'remoteUnavailable' | 'remoteError' | null>(
+    null,
+  );
   const [remote, setRemote] = useState<RemoteConnection | null>(null);
   useEffect(() => remote?.subscribe?.(() => render((v) => v + 1)), [remote]);
   const [report, setReport] = useState<ReportTarget | null>(null);
@@ -279,6 +281,10 @@ function NearbyGameRoot({
       return;
     }
     if (screen === 'active') {
+      if (onlineLaunch) {
+        onExit();
+        return;
+      }
       if (onReturnToBrowser) {
         onReturnToBrowser();
         return;
@@ -332,7 +338,7 @@ function NearbyGameRoot({
   useEffect(() => {
     if (!visible) {
       startAttempt.current++;
-      if (starting.current) setRemoteUnavailable(true);
+      if (starting.current) setRemoteFailure('remoteError');
     }
     if (!visible && containerRef.current?.contains(document.activeElement))
       (document.activeElement as HTMLElement).blur();
@@ -345,7 +351,7 @@ function NearbyGameRoot({
       setForeground(foreground);
       if (!foreground && starting.current) {
         startAttempt.current++;
-        setRemoteUnavailable(true);
+        setRemoteFailure('remoteError');
       }
     };
     const listener = Capacitor.isNativePlatform()
@@ -467,7 +473,7 @@ function NearbyGameRoot({
 
   const begin = async () => {
     if (!shown.current || !pageIsForeground() || !nativeForeground.current) {
-      if (automaticOnlineLaunch) setRemoteUnavailable(true);
+      if (automaticOnlineLaunch) setRemoteFailure('remoteError');
       return;
     }
     if (
@@ -483,15 +489,22 @@ function NearbyGameRoot({
     starting.current = true;
     const attempt = ++startAttempt.current;
     setBusy(true);
-    setRemoteUnavailable(false);
+    setRemoteFailure(null);
     let remotePlugin: RemoteConnection | undefined;
     try {
       if (setup.transport === 'remote') remotePlugin = await createRemotePlugin(onlineLaunch);
       else if (setup.host && alerts.enabled) await alerts.arm();
-    } catch {
+    } catch (error) {
       starting.current = false;
-      setBusy(false);
-      setRemoteUnavailable(true);
+      if (live.current) {
+        setBusy(false);
+        if (attempt === startAttempt.current)
+          setRemoteFailure(
+            error instanceof Error && error.message === 'unsupported'
+              ? 'remoteUnavailable'
+              : 'remoteError',
+          );
+      }
       return;
     }
     if (
@@ -545,7 +558,7 @@ function NearbyGameRoot({
         });
     } catch {
       if (setup.transport !== 'remote') await alerts.clear();
-      if (live.current) setRemoteUnavailable(true);
+      if (live.current) setRemoteFailure('remoteError');
     } finally {
       starting.current = false;
       if (live.current) setBusy(false);
@@ -690,9 +703,9 @@ function NearbyGameRoot({
         {screen === 'setup' && automaticOnlineLaunch ? (
           <main className="nearby-stack">
             <p>{onlineLaunch.clubName}</p>
-            {remoteUnavailable ? (
+            {remoteFailure ? (
               <>
-                <p role="alert">{n('remoteUnavailable')}</p>
+                <p role="alert">{n(remoteFailure)}</p>
                 <button className="btn btn-primary" disabled={busy} onClick={() => void begin()}>
                   {n('remoteRetry')}
                 </button>
@@ -821,7 +834,7 @@ function NearbyGameRoot({
                 </fieldset>
               )}
               {onlineLaunch && <p className="nearby-note">{onlineLaunch.clubName}</p>}
-              {remoteUnavailable && <p role="alert">{n('remoteUnavailable')}</p>}
+              {remoteFailure && <p role="alert">{n(remoteFailure)}</p>}
               {!trustedOnline && setup.transport === 'remote' && (
                 <>
                   <p className="nearby-note">{n('remoteBetaNotice')}</p>

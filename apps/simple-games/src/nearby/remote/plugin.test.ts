@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { metadataGameCode, serializeListing } from '../discovery';
 import type { NativeEvent } from '../native';
 import { decodeLink, INVITATION_MS, RESUME_MS } from './invitation';
-import { RemotePlugin } from './plugin';
+import { createRemotePlugin, RemotePlugin } from './plugin';
 import type {
   Signaling,
   SignalCallbacks,
@@ -330,6 +330,83 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   allPeers.length = 0;
 });
+describe('Club launch credential renewal', () => {
+  beforeEach(() => vi.stubGlobal('RTCPeerConnection', FakePeer));
+
+  it('reuses the same ended-screen launch after five minutes with renewed credentials', async () => {
+    let now = 1000000;
+    const context = clubLedger('yacht', 1).contexts[0]!;
+    context.now = () => now;
+    context.expires = now + 300000;
+    context.hostSetup = { chatEnabled: true };
+    context.refresh = vi.fn(async () => ({
+      clubId: context.clubId,
+      memberId: context.memberId,
+      accessToken: 'renewed-token',
+      expires: now + 300000,
+      now: context.now,
+    }));
+    const first = await createRemotePlugin(context);
+    running.push(first as RemotePlugin);
+    expect(context.refresh).not.toHaveBeenCalled();
+    now += 300001;
+    const retry = await createRemotePlugin(context);
+    running.push(retry as RemotePlugin);
+    expect(context.refresh).toHaveBeenCalledOnce();
+    expect(retry.online).toMatchObject({
+      id: context.id,
+      clubId: context.clubId,
+      memberId: context.memberId,
+      gameId: 'yacht',
+      onlineDisclosureAccepted: true,
+      accessToken: 'renewed-token',
+      expires: now + 300000,
+      hostSetup: { chatEnabled: true },
+    });
+    expect(retry.online?.api).toBe(context.api);
+    expect(retry.online?.refresh).toBe(context.refresh);
+    expect(context.accessToken).toBe('token');
+    expect(allPeers).toHaveLength(0);
+  });
+
+  it.each(['club', 'member', 'expired', 'invalid-expiry', 'missing-token'] as const)(
+    'does not renew into a different or invalid membership (%s)',
+    async (invalid) => {
+      const context = clubLedger('yacht', 1).contexts[0]!;
+      const now = 1000000;
+      context.now = () => now;
+      context.expires = now - 1;
+      context.refresh = vi.fn(async () => ({
+        clubId: invalid === 'club' ? 'different-club' : context.clubId,
+        memberId: invalid === 'member' ? 'different-member' : context.memberId,
+        accessToken: invalid === 'missing-token' ? '' : 'renewed-token',
+        expires: invalid === 'expired' ? now : invalid === 'invalid-expiry' ? NaN : now + 300000,
+      }));
+      await expect(createRemotePlugin(context)).rejects.toThrow('club-membership-required');
+      expect(allPeers).toHaveLength(0);
+    },
+  );
+
+  it('keeps a failed renewal retryable without using the expired credential', async () => {
+    const context = clubLedger('yacht', 1).contexts[0]!;
+    context.expires = Date.now() - 1;
+    context.refresh = vi.fn().mockRejectedValue(new Error('offline'));
+    await expect(createRemotePlugin(context)).rejects.toThrow('offline');
+    expect(allPeers).toHaveLength(0);
+    expect(context.accessToken).toBe('token');
+  });
+
+  it('rejects an expired launch without renewal and distinguishes missing device capability', async () => {
+    const context = clubLedger('yacht', 1).contexts[0]!;
+    context.expires = Date.now() - 1;
+    await expect(createRemotePlugin(context)).rejects.toThrow('club-membership-required');
+    context.refresh = vi.fn();
+    vi.stubGlobal('RTCPeerConnection', undefined);
+    await expect(createRemotePlugin(context)).rejects.toThrow('unsupported');
+    expect(context.refresh).not.toHaveBeenCalled();
+  });
+});
+
 describe('remote signaling transport lifecycle', () => {
   it('uses the approved host notification setup for native background park and same-lobby resume', async () => {
     nativeState.enabled = true;

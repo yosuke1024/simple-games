@@ -1276,6 +1276,67 @@ describe('a title the iOS app leaves out', () => {
 
 describe('submitted Club host settings', () => {
   const launch = { ...clubLaunch, hostSetup: { chatEnabled: true, boardSize: 5 as const } };
+  it.each([
+    ['header', 'ios'],
+    ['native', 'android'],
+    ['escape', 'web'],
+  ] as const)('returns an ended online match to Club with %s back', async (action, platform) => {
+    fixtures.platform = platform;
+    const exit = vi.fn();
+    await act(async () => {
+      render(
+        <NearbyRoot
+          gameId="reversi"
+          onlineLaunch={{ ...launch, gameId: 'reversi', hostSetup: { chatEnabled: false } }}
+          onExit={exit}
+        />,
+      );
+    });
+    await waitFor(() => expect(fixtures.publishPublic).toHaveBeenCalledOnce());
+    const controller = fixtures.controllers[0]!;
+    act(() => controller.establish());
+    await act(async () => controller.stop());
+    expect(screen.getByRole('heading', { name: en.ended })).toBeVisible();
+    if (action === 'header') fireEvent.click(screen.getByRole('button', { name: en.back }));
+    else if (action === 'escape') fireEvent.keyDown(window, { key: 'Escape' });
+    else {
+      const callback = fixtures.addListener.mock.calls
+        .filter(([event]) => event === 'backButton')
+        .at(-1)![1] as () => void;
+      act(callback);
+    }
+    expect(exit).toHaveBeenCalledOnce();
+    expect(fixtures.createRemote).toHaveBeenCalledOnce();
+    expect(fixtures.publishPublic).toHaveBeenCalledOnce();
+    expect(screen.queryByText(en.connecting)).not.toBeInTheDocument();
+  });
+  it('starts another online match only from the explicit ended-screen retry', async () => {
+    const exit = vi.fn();
+    await act(async () => {
+      render(<NearbyRoot gameId="yacht" onlineLaunch={launch} onExit={exit} />);
+    });
+    await waitFor(() => expect(fixtures.publishPublic).toHaveBeenCalledOnce());
+    await act(async () => fixtures.controllers[0]!.stop());
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: en.retry.replace('{game}', 'Yacht') }));
+    });
+    expect(exit).not.toHaveBeenCalled();
+    expect(fixtures.createRemote).toHaveBeenCalledTimes(2);
+    expect(fixtures.publishPublic).toHaveBeenCalledTimes(2);
+    expect(fixtures.controllers).toHaveLength(2);
+    expect(fixtures.controllers[1]!.setup.chatEnabled).toBe(true);
+  });
+  it('keeps the ordinary Nearby ended-screen back route to setup', async () => {
+    const exit = vi.fn();
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={exit} />);
+    const controller = hostRoom();
+    await act(async () => controller.stop());
+    fireEvent.click(screen.getByRole('button', { name: en.back }));
+    expect(exit).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: en.create })).toBeVisible();
+    expect(fixtures.controllers).toHaveLength(1);
+    expect(fixtures.createRemote).not.toHaveBeenCalled();
+  });
   it('uses the chosen board and chat, starting and publishing only once under StrictMode', async () => {
     await act(async () => {
       render(
@@ -1303,6 +1364,8 @@ describe('submitted Club host settings', () => {
       render(<NearbyRoot gameId="yacht" onlineLaunch={launch} onExit={() => {}} />);
     });
     await screen.findByRole('button', { name: en.remoteRetry });
+    expect(screen.getByRole('alert')).toHaveTextContent(en.remoteError);
+    expect(screen.queryByText(en.remoteUnavailable)).toBeNull();
     expect(fixtures.controllers).toHaveLength(0);
     expect(screen.queryByRole('checkbox', { name: en.useChat })).toBeNull();
     await act(async () => {
@@ -1310,6 +1373,18 @@ describe('submitted Club host settings', () => {
     });
     expect(fixtures.controllers[0]!.setup.chatEnabled).toBe(true);
     expect(fixtures.publishPublic).toHaveBeenCalledOnce();
+  });
+  it.each([
+    ['club-membership-required', en.remoteError],
+    ['unsupported', en.remoteUnavailable],
+  ])('distinguishes a %s failure from device support', async (reason, message) => {
+    fixtures.createRemote.mockRejectedValueOnce(new Error(reason));
+    await act(async () => {
+      render(<NearbyRoot gameId="yacht" onlineLaunch={launch} onExit={() => {}} />);
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('button', { name: en.remoteRetry })).toBeEnabled();
+    expect(fixtures.controllers).toHaveLength(0);
   });
   it.each(['document', 'native'] as const)(
     'does not start after background then foreground during plugin creation (%s)',
@@ -1348,6 +1423,8 @@ describe('submitted Club host settings', () => {
       );
       expect(fixtures.controllers).toHaveLength(0);
       expect(fixtures.publishPublic).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(en.remoteError);
+      expect(screen.queryByText(en.remoteUnavailable)).toBeNull();
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: en.remoteRetry }));
       });

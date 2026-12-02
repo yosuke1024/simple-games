@@ -703,9 +703,34 @@ export class RemotePlugin implements RemoteConnection {
     return this.history.clearHistory();
   }
 }
-export function createRemotePlugin(online?: OnlineLaunchContext): RemoteConnection {
-  if (!online || online.expires <= (online.now?.() ?? Date.now()) || !online.accessToken)
-    throw new Error('club-membership-required');
+export async function createRemotePlugin(online?: OnlineLaunchContext): Promise<RemoteConnection> {
+  if (!online) throw new Error('club-membership-required');
   if (typeof RTCPeerConnection !== 'function' || !crypto.subtle) throw new Error('unsupported');
+  // A retained ended screen can outlive the five-minute Club access token.
+  // Renew only when the player explicitly starts/retries, keeping the same membership.
+  if (online.expires <= (online.now?.() ?? Date.now()) + 30000 && online.refresh) {
+    const renewed = await online.refresh();
+    if (
+      renewed.clubId !== online.clubId ||
+      renewed.memberId !== online.memberId ||
+      !Number.isFinite(renewed.expires) ||
+      renewed.expires <= (renewed.now?.() ?? online.now?.() ?? Date.now()) ||
+      !renewed.accessToken
+    )
+      throw new Error('club-membership-required');
+    online = {
+      ...online,
+      accessToken: renewed.accessToken,
+      expires: renewed.expires,
+      now: renewed.now ?? online.now,
+      refresh: renewed.refresh ?? online.refresh,
+    };
+  }
+  if (
+    !Number.isFinite(online.expires) ||
+    online.expires <= (online.now?.() ?? Date.now()) ||
+    !online.accessToken
+  )
+    throw new Error('club-membership-required');
   return new RemotePlugin(undefined, undefined, createOnlineSignaling(online), online);
 }

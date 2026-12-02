@@ -1121,6 +1121,8 @@ describe('submitted Club fixed-seat host settings', () => {
   it('keeps submitted chat when plugin creation fails and the host retries', async () => {
     fixture.createRemote.mockRejectedValueOnce(new Error('offline'));
     await mount(undefined, false, undefined, launch);
+    expect(screen.getByRole('alert')).toHaveTextContent(text('remoteError'));
+    expect(screen.queryByText(text('remoteUnavailable'))).toBeNull();
     expect(fixture.controllers).toHaveLength(0);
     expect(screen.queryByRole('checkbox', { name: text('useChat') })).toBeNull();
     await act(async () => {
@@ -1128,6 +1130,16 @@ describe('submitted Club fixed-seat host settings', () => {
     });
     expect(last().setup.chatEnabled).toBe(true);
     expect(fixture.publishPublic).toHaveBeenCalledOnce();
+  });
+  it.each([
+    ['club-membership-required', 'remoteError'],
+    ['unsupported', 'remoteUnavailable'],
+  ] as const)('distinguishes a %s failure from device support', async (reason, message) => {
+    fixture.createRemote.mockRejectedValueOnce(new Error(reason));
+    await mount(undefined, false, undefined, launch);
+    expect(screen.getByRole('alert')).toHaveTextContent(text(message));
+    expect(screen.getByRole('button', { name: text('remoteRetry') })).toBeEnabled();
+    expect(fixture.controllers).toHaveLength(0);
   });
   it.each(['document', 'native'] as const)(
     'cancels a pending launch across background and return until explicit retry (%s)',
@@ -1163,6 +1175,8 @@ describe('submitted Club fixed-seat host settings', () => {
       );
       expect(fixture.controllers).toHaveLength(0);
       expect(fixture.publishPublic).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(text('remoteError'));
+      expect(screen.queryByText(text('remoteUnavailable'))).toBeNull();
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: text('remoteRetry') }));
       });
