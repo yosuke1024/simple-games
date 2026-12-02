@@ -63,7 +63,10 @@ Sources: [Google Play API setup](https://developers.google.com/android-publisher
 ## Deployment and verification
 
 1. Run service typecheck, build and full tests; inspect source and bundle. Preserve all deployed
-   ONLINE/PUSH flags, bindings, limits and Secrets. No new route, hostname or database namespace
+   ONLINE/PUSH flags, bindings and Secrets. The public release uses a 500ms Worker CPU limit
+   to allow official certificate-verifier initialization; this is a ceiling, not reserved CPU.
+   Keep the six/account/hour and 3,000/service/day verification budgets and 24-hour cache.
+   Verify an uncached genuine proof within that ceiling; cached reads do not prove cold performance. No new route, hostname or database namespace
    is needed. The existing ledger creates additive purchase tables when it starts.
 2. Provision the four Apple values and separate Google credential only after setup approval.
    Verify the app IDs and least-privilege access without printing keys, proof bodies or tokens.

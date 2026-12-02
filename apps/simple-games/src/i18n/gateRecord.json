@@ -284,6 +284,108 @@
         "target": "sha256:a6ab96fbd9f6eb8b27024e32317447ad87413912864eab75a85ad04225619f8e",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:ac33775419ecfe8ed69cde90dfd8ca4e03b1bd9d38e2bb8cc34818b1bef1da27",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:59cf41cc4af96f7f241ba49c014b7e5b080506c6ea38ccca555e8a40ea80f3e5",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:fccec425faa2cbe798bb57c71eddce96aebecff8fcefaaa2ac68caf303a00adc",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:ac33775419ecfe8ed69cde90dfd8ca4e03b1bd9d38e2bb8cc34818b1bef1da27",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:4b6d1cd5671379985b1e6b584ad2eaf460b96b207ad7cdd9153ce731a3c82cf1",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:d97dcd0fdac68ea6db96d914f6c0edaf925c2969d176b143b4ca14c7162666ce",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:0290b8e5abf9fd19887607701a23f161f1e9fe1f13903ae31b28294d29fbd755",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:7a8e8d979accc4ba0fdfd0a228d2874a789e617c5fbd4f7cdc6e8f3fd94dbfa2",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:63703c81671bff9c4279f983dc0aef19b05f1078a863ec3023d17b64e73b2076",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:2cd22f4c9077b7a45c6667d69989eddec192f1b955f7123a38a787c6f0ef7abe",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:b011b0d801f7404146266802b31e95f21b86aa6c2795b79b45f4450feec2f973",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:c75290987ca40395506a6921c7ec7c51dc74671050e873f06dc2a1068d11b7e0",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:b1915ef568ae66a4aa4e25992ec3dd349c1a799423f0c807ba1641a60e6699e3",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:d6996367a165af7ed343a225c8afeeda8b10e6aad56183ff205e8e0f068f5d7f",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:bb384fc15034b5084fe2617d57168163c565cda1ab4160f6f2f9de86248b5ba2",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:c4f1b4687188f081629a88660d493d88a4b59bd0c906dc96951a5b3247fa1413",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:4558c466dc4e2f95a277dc194375cb5b80d406aa8063051a84d17c3b61ebf70d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "th": {
@@ -550,6 +652,108 @@
         "target": "sha256:41532da2d86214aa0279cb16b1cf65d45f6f55161a5fea8d064fa93ac88bd007",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:ac85cdc16e1794f26bc10bb477914decae3f0a11dca4584cc88c56ee1f3b5006",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:8df06a6c9cae5f2dfd6d671cbc2c0574f328012ba639da78451991973b1bc15c",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:9452100e8185eb606b53a7d1512887bd3703a35955a066db984ccc566724c3c7",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:ac85cdc16e1794f26bc10bb477914decae3f0a11dca4584cc88c56ee1f3b5006",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:525c7fea084bd2e8fa945a4a05f34afeee66b7b0203652fefe1755eeeaf7e123",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:a1d797a13a00cbb6a71e794f36f5cedd40bdc5fcd17b1193d7336b46cca2b48b",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:65b571eb4035e89d64a0f17750089feb369e2efc80364791304ef5717a9ccfe7",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:c78d94878fb691d27388dbb8ae2541059bbdf480ec19718e8ff23621bab1d485",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:21402dd8999e43fb85093f596fe1ba55d9af4e5b23574c5e0e43e0189bd91211",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:5dd79e04a99e1ff61e15a488f6826cc4e5e88a00d003c029695b2fb356acadee",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:04a48c329357b35856b88670bfec9429a0266e1fc94319460d8aeb476b4bed4f",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:f47c9f557ed69506156728125672cbc171d2b03a848c8b59c44fc09a0a93390d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:4891a3577eb11883a05d983804d8e6f10e72fe123a0f752a07be7321930e8e1e",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:a5e1a59f3e2815dc2b080953e8a27470ac88f340fccc8499df03c3d3d5e22521",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:26fa1ec0cee4880a687ca33f84973adcbde36c3ee69a349d192bfa7e9f6be30b",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:ad4111676fe80c61d9f0fab86a6cbb022e85ac84fa34c1e26385ac9bdaf36281",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:e4d9818c5dfa07d7e102397fc329e8ef43865ebe185c226244bad4df183bb29d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "id": {
@@ -816,6 +1020,108 @@
         "target": "sha256:054fad04a2b8de8b7339b6178c4002d773b2bbc69b2262804161e5fb501854aa",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:e3c1f486588a4ed304a91b50f897c78ab9133f1af34894236c88bb3a4f94bb20",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:d84ca2dd32fc61d78d8910850bfce971d7c3546bb2c9851a549e8595d564cdf1",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:29cc5331aed77ce473e00d768491320262d6e27cc9d24d5da6b9cd00570dad22",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:e3c1f486588a4ed304a91b50f897c78ab9133f1af34894236c88bb3a4f94bb20",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:fc94f3c189c3c834cdc5455a70b6a1ca160163f6c11ee3ebe7df0b849ae39219",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:123a59a9fdc809f73c5f55f5c9e1ad449c266215f77206d24a2635840d53a861",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:98a758b00e84b48080a4131d956b83238bd955c1476d942313b2956570f2e2c3",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:5bfaa9ebb3934cb10a1459d9625ebead094e023afa19807d68ff482da2497557",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:6b194a42a1419f03a07596bbcd95d1d272c8aeda81d60d559ccd37d78a735ca0",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:0f6f2ac6742b442dd179d32d944153d988ad2be72c231ebdc0cdd68b62505e77",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:b0faae6151fe38ba586c3efe94aa2a2704d803e0fd2eea9b36fa4b52d3b648ab",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:c416d63e35ec5ecbbd3b15c235dd593aa53b25eae806db871bf4b55d14250bd1",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:05028dbfa75179a3731682534a7f1cc88fee71aa6de48143e105828b07a9f697",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:1f1f66ea30f0c6e0c4da9dd6287ac8bfaeb67794e3d5bbc863dd024b3754b3ab",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:4314a640989e584c9c18b5c4bca7eb447993fd4d008e08a5f1f25bcfddc4c6c1",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:cdf1f878a4fd3b6c7f64d13b0bc2b20269ea3d88c9384a2f7cf28c7cc960f218",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:f4526de41c72190953ed14ab428fba8e5e12e7ddced8b1b4fbc29a8349107914",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "vi": {
@@ -1082,6 +1388,108 @@
         "target": "sha256:7c10c735cae7e83d083514b808ae1af63d4b7b6fea22681924d22bd8dd8c84cd",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:411251d33f6729d458655210a030dcdd6264060e5d69d60a1bb194e5a99ad6df",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:bf965d4c30610256876f7e21c02613551deb597dd0301170bfae983b3b488a7f",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:872d9cf1252427be288a3a4aac6acb11c20f27e5748a18309e4ce821b1824fe8",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:411251d33f6729d458655210a030dcdd6264060e5d69d60a1bb194e5a99ad6df",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:2655fd5cfe11476d9ed636adf9938736b7a75e6b9cfa47730a9346ca08eaac4b",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:714ec7c840f259c10656448f1e399634e92dc4f9a5f8b16b462684459f46cf7d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:2c96fc31619d4235b0d945f3e54cef3af79f400454c216de5157750e1392ddc9",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:f0f413e21edf46d106c722e25f5f9198a63e84ed6a91e13049e26ee7226202d4",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:287decee779c1bc70543b1d0bc795b90c022ae05c7ae17c4a341e27a96ed1310",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:4c8fbfa67d977fe96b4e330b4c0d745ae117ebcf958d7ed8d4db364284aa0714",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:dd8615322eb453ce0b7975f2119cbfb10a3b1d09edc1ccdee628ca25b6b7cc55",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:378453374e70c4517ca0a7d54e38e60721a270f00a69b538d9360cd863638c4c",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:ca5fe2290b9bef9fb67fb466bb97ea10ad7011eb2796d8c0de54591feb01ec5d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:fc01e2f47c2f82636a3c4e80b615e5ac736ed17e6af1f4ec498bafe5eabab627",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:701a7953a119a5e13c0e9071eb2cb4a2e0124514f63b702e85b96265c84ebb81",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:019f0a462618f3c68ce79e55057f8c486f9e293432ba3fe37e690f54ebb1da9c",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:966754fe18ecd978aacd6b1e41f9df9e9e5bd8ebec8d0f5ef302309e455b7179",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "ko": {
@@ -1348,6 +1756,108 @@
         "target": "sha256:71da30ef343ec2a06210ff83cd36335d6f662c8a5f8402bdc72d97c9b8b59d84",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:f5a6f0c3392b4f88be25bb32e2dccd6696c97a498a0c3c75364a50ccd1c62767",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:82675e857eff6b4eb716b08ef2b74460404ddb6b88c6eaec1ee3ceec766ecdff",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:ea7dcea64bc098c66a2dc4802d2b57f2271213c2d4ce916cb05ad12a9f45c1a9",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:f5a6f0c3392b4f88be25bb32e2dccd6696c97a498a0c3c75364a50ccd1c62767",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:3a5a9a0ef850a92bade1ac5e4cb8d03efc58b66e67057395c285c361396444cc",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:2710161c44e288c27430f4ab2e0bcc12eb9a76ea61e6be69902bb9bcec8c43bb",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:5612ebd452da04fa123c1a6d21036b940e51bc0345d28a1dcc0b6f6e5f0d57b3",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:b314872221382f57bc6c481b974834a58e87e32c8f29520513d2bb2ff0921301",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:53c249ff7b130cc5ffabd356d725ef73f0c85a25d153bf6d1d9aa012d21b9e55",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:5732d33c606d4a71453f755036cbeff13089ab4ec4923be7b1774e583d7f5986",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:0526fac7ec9cde08e051cdc91cd2095bda757ccbfd0bd4a557815b55b0116b9d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:cf47122f6aec31db10afe8b406efe6bb876437ecb30cf8bca6e7f233aa7d54d9",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:aa2b2934f7fd12fcbb99177d31a52e51e97ce97c6d9eb0c06fa0020616156ef0",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:0739848308fb53080126037d7b43eeb60d04ee6a177591bd6dd6ae7bf2a789a9",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:2941c47960ff93ee21f0319f99f2ac467b579a56f4bfb297233c0f8502a24e3d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:cf1843804a7a12a715eaabc6257dc513b76d049ec0e8a235a7c9e56cf421b35f",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:c2e80d7acaceb2b2dff2daccf9cda227280c4d8f67db94ad0f7e83a26b6b306e",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "zh-hans": {
@@ -1614,6 +2124,108 @@
         "target": "sha256:448b87fa4fd6527de675d8ea8fe6a7dd8af04a76d615d460297d8508147efda7",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:486f4d2cbbd9998d6084a1516ad191d1bb23aaed47090798ed3c3cc68ab2fe49",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:92ea1ad03ae298469062cfe27a68de8716519e47b7b44e281219d98a39245c29",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:0278671491af335cc7a0250c71f71e6c1f201ff45322023844cea3e8fb9edbab",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:486f4d2cbbd9998d6084a1516ad191d1bb23aaed47090798ed3c3cc68ab2fe49",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:201bd9fc2339c7c72aadbd48cdfd3e92f7a2e1d2c1978532f223817e2ef513fc",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:6513371d05237240db326586354838e4bde2f0bb060a7a5c5aa2fad82de39b66",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:1c9c3d5a9f8c7d9eaad8719b6aa32681c75657f5976177f7952ddeb271047b1a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:48fb38244b39d4d61f1c5b2d14dd5198becfd4d27443a40bd7ef4417667d3167",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:7dc69f5a9a36abe01658aa14a24a31dda8007a441293ab7d3436e34b5df7700a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:2edacb8d95d9c594fe3aed433873032642e483611585ac975551eb0c9533472a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:210db00a6241af2d79767c7b680f1b5fdbe5d1130106fe36d567647b18c1caec",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:ba10bea2707eb8872c1e90a7b6c834df965f71fa1b9b2426aeeecc2cdf4b8cf5",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:e0423dea9e2b3fc4b4cf8bd57ecc9cdaaa3bb31049d45d2e5dce10df1dfb9c51",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:728083311e33d423da52ef37db6c57748a60d42a3134fb212cf76c3fc3cfe7db",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:412a5ffa31488309296a24d82f9e8038a7cf49c8d6baf3cfc57061c49be04438",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:d773f7dfc075cb9855695e01cbcab04707a9cb65647885b09041a0f8db320eda",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:351a59f20df28983371f91efef69a35d13259d51de4b44ece307267010d06467",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "zh-hant": {
@@ -1880,6 +2492,108 @@
         "target": "sha256:53e94e28adf6c2c7f85bc38c78f261266f54f840f0cfeef30e78fc61fa9988a7",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:19563e6be8368f0b180c2d439a9e4ba63ae23c61adae744eabbad7eef62988b0",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:e5185633e839839a59b9df4adb339c99eb2a8cf874c978750d4ece128b7c86bf",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:09aac2502d9e9ebed63fd48e8d3b6d36b8e02c597b56c3eb8dda839e92e36686",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:19563e6be8368f0b180c2d439a9e4ba63ae23c61adae744eabbad7eef62988b0",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:3ae32c294e9fb672699186c380286f5ab22f664f31a507632eda0d8c76969821",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:1cf35b4035103977d9569a51f7199d4c4280a53d39a7dfbc3365b09b57a921c3",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:a5222080e9c84ddc3cecd641c1251b745c7f18be46c386e5dd184dc892012759",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:ee263e719445ec6ebe39ff3d3169db625153247643725107d7a054e4cbcbdb08",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:038a064aeea90d6ecf3296d515f8cf4c801a64fc2335cee03f5cb3a84a136249",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:d7a6dfe67eed807e78d7061d5894a5ab3ef580749e315fd2ec6435e379d1893c",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:0c05a6f56fdebac57768e465827a05920fcb4f0b430c7a0efca1aa6aa44ee2cd",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:9f3554bdc077f3bcaa6a440b586eceb0ce76eb1d5bfc7633e594d05b9ac87263",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:771e02abc018bea5df3a6bfef7faeea7d4dcd5115f0a446ed77b25a990cb91d5",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:ce7eaa4ac0d365c592d706b28e4e9ebd6769625a02256b6f8b19a45fabd4a6be",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:f6760d4e35a66e43ea966c7adbd74eafdc32ab645035b38efcd0003b85470ecb",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:d2063ebf4c0aea678abd1f014e58207ed2a1fecf0c6fb2c88e0918e9b8a0d641",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:27e63587deacd83675024a05af89704c3670409e10ff69685b3b723c53689003",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "es": {
@@ -2146,6 +2860,108 @@
         "target": "sha256:4ce984a30fd5b9679317cc4e6b5adf2bc64764a9b44638a55542c05fa3c7c4c8",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:1600cea867f459b9d2f7b7d645ead46be3b19f6ef1c1ff8a45fb4614b19c8605",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:3b15d5444ed1499ae409017caf11cdbfe6de4b4cf25ffade14bed7db9189c90a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:b67dab06d98aebbc985b9c9ca4970e768324160d32ff29ec520968c1680b5a39",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:1600cea867f459b9d2f7b7d645ead46be3b19f6ef1c1ff8a45fb4614b19c8605",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:82713f6d2cb9db5476ab3867e86e473258cdde099658a1e40d994422ebb033c2",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:76cff28ecce1dd8a12e6bf2b683278ce856a9a052c2902f1ae72fc41c613d1ae",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:59e4fc3beb5e262f0d18fec8c52c25cc9b55988c7af1fd1f0404fca5381b801a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:4d7a6feb3df4205fe9d93cc17d4970879850498ce759e3af37eb3087103e5b6b",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:2d26fd9361784a6e541f948957efe55b44a079ebaba6b489e32509095dc709e3",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:e558c8c7a07ff8db261946c298efc0b10149322fe92012c36c54ab30a27e0e5f",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:89cabeef1544973b63385fc2064577ab949e7d9ccf8796e104d98e6228690652",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:704f804337e9b980f7f2a8025d0a99e19931349ab825bbe58f0cc6e0f17b42c0",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:446a18615496071d0c1bf6342d3f93608ce4a262f21968d11476a0c9279e1e68",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:2ed6cc26c3853ae6755afa9ee7e9ca23fe61af74133baeea6492e7042037e648",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:be6a7727b46b79824f0ab96fbdfb834a1457ec50e716849ae4bdfca1e345ef40",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:9b6164f9bc560ebb5b165f2dd873034783eef65a68b980e910fa444be11311f9",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:5d10d043fc4956f7d4e2980ca65da146ab3db34cf2343952f6b90edb43eb5e68",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "pt-br": {
@@ -2412,6 +3228,108 @@
         "target": "sha256:d94c4f9fe9e809381eba47c0339f204de71ab9edb5c36b89d5b841a26f20720b",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:31d40b35ac07b53148958a859867a98312381b951e75a397ada9c5e5bbcbcea7",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:7bb36b4bb1ca51cb79175c1aed4f1350e40864ab1c246f5fc207d5ed1cfb0ee8",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:1785b79b93114121d6762c8bc9a07f8009d1ffc014d2629706a2799b7080f67e",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:31d40b35ac07b53148958a859867a98312381b951e75a397ada9c5e5bbcbcea7",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:d7762b712fbe7e42b7ba74a12fdc27ffaf903a1813fc6d9e8af77ead64fc05ae",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:a179d4fc043c16475facd1af5a7d15cdded78033d69a922a0c8b4b1ff994c8fd",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:502a5de195fcd1dab755a49bb45e2ee3632c5f7c2f63c49a5aa6e8af15367158",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:23fe1b0ffd69c00b52119290a3593261dda0476f0d7c37cf4fb06fad13d090e2",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:90174fb25a3c39167f016a92cd6f33463e7ce4f3e38bf96d1cdcdfac7fad535e",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:dc477bb71b21970ac55efdbd93274e335dd7892947245c6b0c22effbcbbd5433",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:c0c7fce103566c2505a7678745b7ba7db367638825c1e9925b79605cfd260cc4",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:cf6ab332dc566015fc50f2cd660552d658e0959632e44c9e91fe7becfd2e4897",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:e06b5604a01ed7cbd91428da880744eac5ecc41a9bfdf8d6676c05042b216b8f",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:9d123f5eae76945d4390588b6c3dd044fa9edd42d307ab7ec93e085f43531b7d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:b42ac93c32364656eea0b89bcb26d01b8775b278392ef34fb2b471d15c90c965",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:2ad73bb6f26e980f8f067490dfe453d0892878aa6459e1d251288809d3a27dd9",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:926afd6655761820693763ae6ed7bf57b45e4e444633f3723b2ea7269b8d53a4",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "fr": {
@@ -2678,6 +3596,108 @@
         "target": "sha256:7b73900e2af066585c190f76fadcf82bb96338b1d5ccb46f5d379be9b67b1e37",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:fcc2e23ccf3f8b9b5808c5b252bf2cc3625e03d736f0d838fd9c170845f12249",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:64741a19fd3213ec19c8e609dca17906641d3145eecd5a705bc584886e99df0d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:a89bcc086085c36b28aa42ea09a47dd0050409e8c5067420401ad633cb586aa3",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:bf0e22432d3817728fb62cc01027f8bf07bda15b9f3be6780c9eee5781f2044a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:c42b53cffe9b062c613716b0055e91612291fb69ed73ac5c769a42e6b5d5b8aa",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:d17218ab75e9343fe0b994b46d145eb634f2a763b7dcf4dfd32f5529c4222cf4",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:b350e4ff5374eb453992f10c1fb58fcdcbd84d99c54ad36a527a491923cbe8e1",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:68318ad4e68613be2dea4238e09cc91242c13ad6451f9e679317718047d66dc3",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:4e91d7afd2e48871ea1220e9193e5898cf9bda347faa64585495c4e1b6079253",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:1cc4538056edf6e750c374da118efaf22df11702d087c2e15bdff86dfa9ff9e9",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:2d4384d129e5118ede4560826593918f8eca5bee21cc59f074b170646b485f02",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:3e4b0adbfa483c1b91ef6bbcbb8f5989bc9f63a5bfb5c05c815ac76024bebe41",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:fc15ad6b5ba74ab0f2a1b4db94e1afac94e6ce7027cfdbbe0d359374e485519a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:52c936b11127ca875985f3d30a93856c0789abdbc052d4654cbaa7eace9daa1f",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:440218d8e8e361384e4c28a8f5543be8611ca72dda6b8ecfc956dd41b9b8d65e",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:bd18a27666018573a1bae74c23390c5d77bace54eab9f99127bcd9017b2bb47b",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:354f6a2de2e28c50bfa17dbc082211b3590280a7e4444fa32385514b3702e00a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "de": {
@@ -2944,6 +3964,108 @@
         "target": "sha256:9e9ea364be4abe3cb44242219c9124cec9982b9727d5ba4bcc4c70bcb9e73603",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:96c06aa8614fe81c9186faf658d40529fa6068d2a1ef034b83016dec5b69a006",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:53b060dd24ab0902366af0c98be90fb528df3f6db2baacf25acd22bd1ea1cb7a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:4a372ba2bb3e313b491229a68bee70b44acefd21ab0e5ef8ab857f5a87e0c341",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:96c06aa8614fe81c9186faf658d40529fa6068d2a1ef034b83016dec5b69a006",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:da3ed1401a9ff0010cff6be59e4630d5f5be1ae01f34aa858c87764acd902dec",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:fd2c5a4bee83e9233469ec93cd539a149e81214b552641e0390555488076f4a0",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:ecb4e3316e075d7eb6fadd9915b50f5e86a31f416c6ef7fa410c66d540f774b8",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:7c65b802519bc782daf6e42159a15921b5ae938693da6a408c0026c379a6ea2d",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:6ec924de080230cc59e91014c6f1c97621b2d6a1187c36251c879924f17614c8",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:5f02f44a3ac1bbabae8f3d9845e7af203e64aaa85930c7fccc33802cc2d0b96c",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:4c606ea8de39cefe6bb9bc3f0450237fc71b44da3576538278c50068d81abdad",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:6bc6f1e1842ce214a3bd0af02bbc2609ec3b183fb8d1500d2dd1975c04a7e40a",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:3e10aa1741a6519c07b9f42301da182f4648c0de2c3605bcbe4bcd90f7077884",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:0af6adc4259c0b38914f07ded6ec74d6896a2afcec958c91d1dcfe4831c38655",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:6ba90f11cf203a27413a0df15c4e4148cc5f5d9159335917eff87b27b2e958f8",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:e72093b89285664b766c0bdd9116ee42594bd396a1ae3a4212b86226d0a7fe25",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:22368aac8da521612331b8fc8d11ac151b66a218ae4aa74faa58e69c33740947",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     },
     "tr": {
@@ -3210,6 +4332,108 @@
         "target": "sha256:1a811c92e25deb72e296149788e756bb84072c5b7773e51a3195e19f269fe6e7",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:ca1c806c826c5ee3d0d22f22988d1ccb19d8ac42fb57909332bf4075e8b49546",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
+        "target": "sha256:fb417a6682a3f1e94adfadd83db19589a16618d59161612da540c6f4fb07e5bc",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
+        "target": "sha256:a661b5fcfb305e03ef7115470de0a5d89a74963f6f2fd9c4fe96edad5adc5826",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
+        "target": "sha256:ca1c806c826c5ee3d0d22f22988d1ccb19d8ac42fb57909332bf4075e8b49546",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDaily": {
+        "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
+        "target": "sha256:71f3acd12fb051801a326b039bebe44f5b31c9eb57508888d6cd9c4fc41e90d4",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdd": {
+        "source": "sha256:dcaa4822204414071fb9d69b2169894e0a16be276ab8fbbb1d7f0a2f8534beff",
+        "target": "sha256:a0bcf369aec95e3021fee25fb88e5c8dfc8448da140da485df70f9cc91137faf",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdSupport": {
+        "source": "sha256:1a36b4d2aa3dfeb2b497abe70ef54c6ab25bab85c938cde08fca12b5325a2070",
+        "target": "sha256:4f36c6ca552bfca2595333c3ddff1edec58b94955767c2602a55379c75f10096",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineAdPending": {
+        "source": "sha256:be9bf9aa7c699a2a3830ccc92d919569b9964b70182a06eddebb4b35b44328ec",
+        "target": "sha256:a50a9cd30f35f66f976305c086215786e0684cd3242f8bce42db35e6d1a05abc",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineNoCredits": {
+        "source": "sha256:76fa0c365bb57d2ac77c5db6be8235848880aef97c1cea9b4bb1c7b58db33ab2",
+        "target": "sha256:78db7c3b947f6c0d57af1e3967c50b288d17ec060cf33ae399382dbeb757017e",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDisclosure": {
+        "source": "sha256:e4f49548aa584da9b1bd373b3a78f471385e8e38566f4969d64388111fd370aa",
+        "target": "sha256:1e6d25ddd06e29111f2c8c657fd22b79e2a95f0a79120a72571250aa65fefc62",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineRankHelp": {
+        "source": "sha256:3d15fd510599c55fe15f95c404f01db96d078ef575db3d6463cdc912d869a958",
+        "target": "sha256:e32b5c18d514c4473ee3f89844fd95e27dd15789761e229cb52717b4d66746d1",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineJoinDisclosure": {
+        "source": "sha256:ad924b16c8d4166fd829d8b2eca33a4d20d5b531b478b15ad1a8fbce8f9808cd",
+        "target": "sha256:b385fdd21255d8df8f0b7df0d2ab07f1087d8f57de6cde5f81fa67044d6072b7",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineShareRecords": {
+        "source": "sha256:780fea2271f7e24ef4e95af13c5605c9c26d111408a201ec5e9ffc80f9da2aa4",
+        "target": "sha256:61fb2ddbb42f8d9fdd23801c1df45b61055fcb8390fab0a78891fc86bf361f6f",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionTitle": {
+        "source": "sha256:477ffdc901c3c47f83005adfa9ff58c558c4e7d83e8dc73c8a02b6928b4b45f3",
+        "target": "sha256:597b5746a219a949bb9189f07b0361c4eef7c90863042e8812f31741fce74028",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionHelp": {
+        "source": "sha256:43d58f7c917c01a189fd059ddf90e5bc71fd86a2cee0f35b0157addd0088a77b",
+        "target": "sha256:adeb1bd2bd860b3056bcf630cea87cb166d1813b7c2b04dc2333aba19d9dfcd4",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionCreate": {
+        "source": "sha256:09fe2b1fa0adccda6de63c5c1c35d2264db074ff958b73ee860b811fa8ff36a7",
+        "target": "sha256:83321db2f8d1141e51cb0bb91eb674c21b87e536da6fa1ce7bb00add832a1ace",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "clubOnlineDeletionExpiry": {
+        "source": "sha256:26728c935e601c7fc1003dfe0bef3204bd0af646add33f980c0d8c38188f6f3b",
+        "target": "sha256:d6733b65b1c8825d898c8b011b2fd139578d921688cfbac0089d52d437c64a7b",
+        "reviewedOn": "2026-12-02",
+        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       }
     }
   }
