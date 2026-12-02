@@ -14,6 +14,7 @@ import type {
   PublicReservation,
   PublicCandidate,
 } from './signaling';
+import { PublicRequestError } from './signaling';
 import type { SignalRole } from './signalCrypto';
 import * as signalCrypto from './signalCrypto';
 import { Channel } from '../channel';
@@ -412,6 +413,63 @@ describe('Club launch credential renewal', () => {
 });
 
 describe('remote signaling transport lifecycle', () => {
+  it('admits the same group guest after both apps leave before invitation delivery and a park acknowledgement is lost', async () => {
+    const bus = publicServer(150000),
+      contexts = clubLedger('ludo', 2).contexts;
+    bus.api.park = vi.fn(async () => {
+      throw new PublicRequestError();
+    });
+    const host = harness(bus.signal, contexts[0]),
+      guest = harness(bus.signal, contexts[1]);
+    const hc = new GroupController(
+      { host: true, name: 'Host', roomName: 'Table', transport: 'remote' },
+      () => {},
+      host.plugin,
+    );
+    const gc = new GroupController(
+      { host: false, name: 'Guest', roomName: '', transport: 'remote' },
+      () => {},
+      guest.plugin,
+    );
+    controllers.push(hc, gc);
+    nativeState.enabled = true;
+    await hc.start();
+    const hostActivity = nativeState.listener!;
+    await gc.start();
+    const guestActivity = nativeState.listener!;
+    hc.preparePublic();
+    await host.plugin.publishPublic({ seats: [1, 2, 3], humans: 1, chatEnabled: false });
+    const room = hc.hostSession!.options.room;
+    hostActivity({ isActive: false });
+    await vi.waitFor(() => expect(host.plugin.publicStatus).toBe('parked'));
+    await guest.plugin.searchPublic();
+    const joining = guest.plugin
+      .joinPublic(guest.plugin.publicListings[0]!.id)
+      .then(({ peerId }) => gc.join(peerId));
+    const result = joining.catch((error) => error as Error);
+    await vi.waitFor(() => expect(bus.api.read).toHaveBeenCalled());
+    expect(bus.api.room).not.toHaveBeenCalled();
+    guestActivity({ isActive: false });
+    vi.useFakeTimers();
+    await vi.advanceTimersByTimeAsync(24000);
+    expect(bus.api.release).not.toHaveBeenCalled();
+    expect(bus.api.close).not.toHaveBeenCalled();
+    guestActivity({ isActive: true });
+    hostActivity({ isActive: true });
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(bus.api.fulfill).toHaveBeenCalledOnce());
+    await result;
+    await vi.waitFor(() => expect(gc.status).toBe('room'));
+    expect(gc.snapshot!.room).toBe(room);
+    expect(gc.snapshot!.you).toBe(1);
+    expect(hc.hostSession!.members.size).toBe(1);
+    expect(bus.api.reserve).toHaveBeenCalledOnce();
+    expect(bus.api.room).toHaveBeenCalledOnce();
+    expect(bus.api.release).not.toHaveBeenCalled();
+    expect(bus.api.create).toHaveBeenCalledOnce();
+    expect(hc.status).toBe('room');
+    expect(gc.status).toBe('room');
+  });
   it('finishes the same provisional group seat when its first admitted snapshot is lost', async () => {
     const bus = publicServer(150000),
       contexts = clubLedger('ludo', 2).contexts;

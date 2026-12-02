@@ -659,6 +659,25 @@ describe('public discovery, reservation, and proof-bound signaling', { timeout: 
     assert.equal((await search('yacht')).length, 0);
     assert.equal(await ctl.closed, 1000);
   });
+  it('does not keep anonymous v2 control lobbies beyond their presence deadline', async () => {
+    const lobby = await created('yacht', [1]),
+      ctl = new Peer(path(lobby), 'sg-lobby.v2', lobby.hostToken);
+    await ctl.opened;
+    assert.equal((await ctl.next()).type, 'ready');
+    const storage = await mf.unsafeGetDurableObjectStorage('public-test', 'PublicDirectory', {
+      name: 'yacht',
+    });
+    const presenceExpired = Date.now() - 1;
+    await storage.exec(
+      "UPDATE lobbies SET presence=?,body=json_set(body,'$.presence',?) WHERE id=?",
+      presenceExpired,
+      presenceExpired,
+      lobby.id,
+    );
+    assert.equal((await search('yacht')).length, 0);
+    assert.equal(await ctl.closed, 1000);
+    assert.equal((await reserve(lobby, await key())).status, 410);
+  });
   it('caps explicit candidate searches and rejects game payloads on the host control socket', async () => {
     const lobby = await created('yacht', [1]),
       ctl = await control(lobby);

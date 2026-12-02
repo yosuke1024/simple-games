@@ -316,13 +316,22 @@ describe('HTTP + actual localhost WebSocket transport', { timeout: 90_000 }, () 
     assert.ok(Date.now() - started >= 58_000);
   });
   it('persists and enforces the source-hour room creation cap across a restart', async () => {
-    // Eight rooms were admitted in earlier cases, including before the restart.
-    for (let i = 8; i < LIMITS.ipRoomsHour; i++) await create();
-    const response = await api('/v1/rooms', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{"v":2,"seat":1}',
-    });
-    assert.equal(response.status, 429);
+    // Use this case's own source instead of assuming the earlier 60-second
+    // alarm test did not cross an hour boundary and reset that source's count.
+    const createFromSource = () =>
+      api('/v1/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.250' },
+        body: '{"v":2,"seat":1}',
+      });
+    for (let i = 0; i < LIMITS.ipRoomsHour; i++) {
+      if (i === Math.floor(LIMITS.ipRoomsHour / 2)) {
+        await server.dispose();
+        server = new Miniflare(options());
+        address = (await server.ready).origin;
+      }
+      assert.equal((await createFromSource()).status, 201);
+    }
+    assert.equal((await createFromSource()).status, 429);
   });
 });

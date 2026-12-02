@@ -33,7 +33,7 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-function fixture(now?: () => number, online = false) {
+function fixture(now?: () => number, online = false, host = true) {
   let notify!: (r: PublicReservation) => void;
   const control = { ready: Promise.resolve(), presence: vi.fn(), close: vi.fn() };
   const api: PublicSignaling = {
@@ -72,7 +72,7 @@ function fixture(now?: () => number, online = false) {
     ...(now ? { now } : {}),
     context: () => ({
       game: 'ludo' as const,
-      host: true,
+      host,
       capacity: 4,
       label,
       listing,
@@ -99,6 +99,65 @@ function fixture(now?: () => number, online = false) {
       active = true;
     },
   };
+}
+async function guestFixture(online = true) {
+  const f = fixture(undefined, online, false);
+  const host = await createHostIdentity();
+  const expires = Date.now() + (online ? 150000 : 90000);
+  f.client.candidates = [
+    {
+      id: id(1),
+      game: 'ludo',
+      protocol: PROTOCOL_VERSION,
+      capacity: 4,
+      humans: 1,
+      chatEnabled: false,
+      hostKey: host.publicKey,
+      expires: Date.now() + 600000,
+    },
+  ];
+  vi.mocked(f.api.reserve).mockResolvedValue({
+    id: id(2),
+    seat: 1,
+    reservationToken: 'r'.repeat(80),
+    expires,
+  });
+  vi.mocked(f.api.read).mockResolvedValue({ state: 'pending', seat: 1, expires });
+  const ready = async () => {
+    const args = vi.mocked(f.api.reserve).mock.calls[0]!;
+    const exchange = await createExchangeIdentity();
+    const invite: Invitation = {
+      v: 2,
+      kind: 'offer',
+      id: id(3),
+      secret: 'a'.repeat(64),
+      hostKey: host.publicKey,
+      guestToken: 'g'.repeat(80),
+      expires,
+      resumeExpires: Date.now() + 7200000,
+      label,
+      listing,
+      seat: 1,
+    };
+    const envelope = await sealPublicInvitation(invite, exchange, {
+      lobbyId: id(1),
+      reservationId: id(2),
+      seat: 1,
+      guestKey: args[2],
+      guestExchangeKey: args[3],
+      hostKey: host.publicKey,
+    });
+    vi.mocked(f.api.read).mockResolvedValue({
+      state: 'ready',
+      seat: 1,
+      expires,
+      envelope,
+      exchangeKey: exchange.publicKey,
+      hostKey: host.publicKey,
+    });
+    return invite;
+  };
+  return { ...f, ready };
 }
 async function reservation() {
   const guest = await createGuestIdentity();
@@ -186,6 +245,149 @@ describe('public waiting room lifecycle', () => {
     body: 'Someone wants to join your game.',
     locale: 'en',
   };
+  it('retains the same pending online reservation while the guest leaves before the host returns', async () => {
+    const f = await guestFixture();
+    vi.useFakeTimers();
+    const joining = f.client.join(id(1));
+    const result = joining.catch(() => null);
+    await vi.waitFor(() => expect(f.api.read).toHaveBeenCalledOnce());
+    f.background();
+    await f.client.background();
+    await vi.advanceTimersByTimeAsync(24000);
+    expect(f.api.release).not.toHaveBeenCalled();
+    expect(f.api.read).toHaveBeenCalledOnce();
+    expect(f.client.status).toBe('joining');
+    const invite = await f.ready();
+    f.foreground();
+    await f.client.resume();
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(result).resolves.toEqual({ peerId: id(3) });
+    expect(f.hooks.guest).toHaveBeenCalledWith(invite, expect.anything());
+    expect(f.api.reserve).toHaveBeenCalledOnce();
+    expect(f.api.release).not.toHaveBeenCalled();
+  });
+  it.each(['cancel', 'deadline'] as const)(
+    'releases a background guest reservation on %s without restarting it',
+    async (action) => {
+      const f = await guestFixture();
+      vi.useFakeTimers();
+      const joining = f.client.join(id(1));
+      const rejected = expect(joining).rejects.toThrow();
+      await vi.waitFor(() => expect(f.api.read).toHaveBeenCalledOnce());
+      f.background();
+      await f.client.background();
+      expect(f.api.release).not.toHaveBeenCalled();
+      if (action === 'cancel') await f.client.close();
+      else await vi.advanceTimersByTimeAsync(120001);
+      await rejected;
+      expect(f.api.release).toHaveBeenCalledOnce();
+      f.foreground();
+      await f.client.resume();
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(f.api.reserve).toHaveBeenCalledOnce();
+      expect(f.hooks.guest).not.toHaveBeenCalled();
+    },
+  );
+  it('pauses a retry after an in-flight guest read is interrupted by background suspension', async () => {
+    const f = await guestFixture();
+    let rejectRead!: (error: Error) => void;
+    vi.mocked(f.api.read).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectRead = reject;
+        }),
+    );
+    vi.useFakeTimers();
+    const joining = f.client.join(id(1));
+    const result = joining.catch(() => null);
+    await vi.waitFor(() => expect(f.api.read).toHaveBeenCalledOnce());
+    f.background();
+    await f.client.background();
+    // publicRequest maps an OS AbortError to this transient error only when the
+    // caller's own cancellation signal has not been aborted.
+    rejectRead(new PublicRequestError());
+    await vi.advanceTimersByTimeAsync(24000);
+    expect(f.api.read).toHaveBeenCalledOnce();
+    expect(f.api.release).not.toHaveBeenCalled();
+    const invite = await f.ready();
+    f.foreground();
+    await f.client.resume();
+    await expect(result).resolves.toEqual({ peerId: id(3) });
+    expect(f.hooks.guest).toHaveBeenCalledWith(invite, expect.anything());
+    expect(f.api.reserve).toHaveBeenCalledOnce();
+    expect(f.api.read).toHaveBeenCalledTimes(2);
+    expect(f.api.release).not.toHaveBeenCalled();
+  });
+  it.each([new PublicRequestError(), new DOMException('Suspended', 'AbortError')])(
+    'retains a parked host after a lost park response (%s) and resumes the original listing',
+    async (failure) => {
+      const f = fixture(undefined, true);
+      await f.client.publish({ seats: [1, 2, 3], humans: 1, chatEnabled: false });
+      vi.mocked(f.api.park!).mockRejectedValueOnce(failure);
+      f.background();
+      await f.client.background().catch(() => undefined);
+      expect(f.api.close).not.toHaveBeenCalled();
+      expect(f.client.status).toBe('parked');
+      expect(f.control.close).toHaveBeenCalledOnce();
+      f.foreground();
+      await f.client.resume();
+      expect(f.api.create).toHaveBeenCalledOnce();
+      expect(f.api.open).toHaveBeenCalledTimes(2);
+      expect(f.client.status).toBe('waiting');
+    },
+  );
+  it('retries a stale host control without extending the original parked deadline', async () => {
+    const f = fixture(undefined, true);
+    await f.client.publish({ seats: [1, 2, 3], humans: 1, chatEnabled: false });
+    vi.useFakeTimers();
+    const parkedAt = Date.now();
+    f.background();
+    await f.client.background();
+    const failedControl = () => {
+      const ready = Promise.reject(new Error('public-closed'));
+      void ready.catch(() => undefined);
+      return { ready, presence: vi.fn(), close: vi.fn() };
+    };
+    vi.mocked(f.api.open).mockImplementation(failedControl);
+    f.foreground();
+    await f.client.resume().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(21001);
+    expect(f.api.open).toHaveBeenCalledTimes(5); // Initial publish + four bounded resume attempts.
+    expect(f.api.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(300000 - (Date.now() - parkedAt) + 1);
+    expect(f.api.close).toHaveBeenCalledOnce();
+    expect(f.api.open).toHaveBeenCalledTimes(5);
+    await f.client.resume();
+    expect(f.api.create).toHaveBeenCalledOnce();
+  });
+  it('recovers a failed first resume and cancels queued control retries on explicit close', async () => {
+    const f = fixture(undefined, true);
+    await f.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+    vi.useFakeTimers();
+    f.background();
+    await f.client.background();
+    vi.mocked(f.api.open).mockImplementationOnce(() => {
+      const ready = Promise.reject(new Error('public-closed'));
+      void ready.catch(() => undefined);
+      return { ready, presence: vi.fn(), close: vi.fn() };
+    });
+    f.foreground();
+    await f.client.resume().catch(() => undefined);
+    expect(f.api.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3001);
+    expect(f.client.status).toBe('waiting');
+    expect(f.api.open).toHaveBeenCalledTimes(3);
+    f.control.presence.mockImplementationOnce(() => {
+      throw new Error('public-closed');
+    });
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(f.client.status).toBe('failed');
+    expect(f.api.close).not.toHaveBeenCalled();
+    await f.client.close();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(f.api.open).toHaveBeenCalledTimes(3);
+    expect(f.api.close).toHaveBeenCalledOnce();
+  });
   it('retains an online recruitment without optional notifications when the host leaves the app', async () => {
     const f = fixture(undefined, true);
     const configured = vi.mocked(matchNotifications.configureOnline).mock.calls.length;

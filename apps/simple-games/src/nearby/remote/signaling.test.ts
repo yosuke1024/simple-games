@@ -121,6 +121,9 @@ describe('bounded signaling API boundary', () => {
         throw new DOMException('Aborted', 'AbortError');
       }),
     );
+    await expect(api.search(null, null, new AbortController().signal)).rejects.toBeInstanceOf(
+      PublicRequestError,
+    );
     await expect(api.search(null, null, abort.signal)).rejects.not.toBeInstanceOf(
       PublicRequestError,
     );

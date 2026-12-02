@@ -705,6 +705,116 @@ it('parks a silent online v2 host from its last presence without renewing the pa
   );
   assert.equal(deliveries.length, 0);
 });
+it('preserves an online v2 lobby after its socket is gone and the close callback was lost', async () => {
+  const host = await user(),
+    guest = await user(),
+    lobby = await create(host),
+    ctl = await control(lobby);
+  const storage = await mf.unsafeGetDurableObjectStorage('push-test', 'PublicDirectory', {
+    name: `club:test:${host.actor.clubId}`,
+  });
+  const ns = await mf.getDurableObjectNamespace('DIRECTORY', 'push-test');
+  await ns
+    .get(ns.idFromName(`club:test:${host.actor.clubId}`))
+    .fetch('https://internal/__suppress-control-close');
+  ctl.ws.close(1000);
+  await ctl.closed;
+  const presenceExpired = Date.now() - 1000;
+  await storage.exec(
+    "UPDATE lobbies SET presence=?,body=json_set(body,'$.presence',?) WHERE id=?",
+    presenceExpired,
+    presenceExpired,
+    lobby.id,
+  );
+  const r = await reserve(lobby, guest);
+  const parked = await parsed(
+    await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken),
+  );
+  assert.equal(parked.expires, presenceExpired - 90000 + 300000);
+  assert.deepEqual(
+    await parsed(
+      await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken),
+    ),
+    parked,
+  );
+  const resumed = await control(lobby);
+  assert.equal((await resumed.next()).reservation.id, r.id);
+  await parsed(
+    await request(
+      lobby.path + '/close',
+      'POST',
+      { keepRooms: [] },
+      host.accessToken,
+      lobby.hostToken,
+    ),
+  );
+  assert.equal(
+    (await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken)).status,
+    410,
+  );
+  assert.equal(
+    (await storage.exec('SELECT id FROM reservations WHERE lobby=?', lobby.id)).length,
+    0,
+  );
+  assert.equal(deliveries.length, 0);
+});
+it('does not extend the fixed hold when a closed socket misses its close callback', async () => {
+  const host = await user(),
+    lobby = await create(host),
+    ctl = await control(lobby);
+  const storage = await mf.unsafeGetDurableObjectStorage('push-test', 'PublicDirectory', {
+    name: `club:test:${host.actor.clubId}`,
+  });
+  const ns = await mf.getDurableObjectNamespace('DIRECTORY', 'push-test');
+  await ns
+    .get(ns.idFromName(`club:test:${host.actor.clubId}`))
+    .fetch('https://internal/__suppress-control-close');
+  ctl.ws.close(1000);
+  await ctl.closed;
+  // The latest real presence was already more than five minutes ago.
+  const presenceExpired = Date.now() - 210001;
+  await storage.exec(
+    "UPDATE lobbies SET presence=?,body=json_set(body,'$.presence',?) WHERE id=?",
+    presenceExpired,
+    presenceExpired,
+    lobby.id,
+  );
+  assert.equal(
+    (await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken)).status,
+    410,
+  );
+  assert.equal(deliveries.length, 0);
+});
+it('does not reuse a previous v2 control capability after a legacy control took over', async () => {
+  const host = await user(),
+    lobby = await create(host),
+    ctl = await control(lobby);
+  ctl.ws.close(1000);
+  await ctl.closed;
+  const legacy = new Peer(lobby.path, lobby.hostToken, 'sg-lobby.v1');
+  await legacy.opened;
+  const storage = await mf.unsafeGetDurableObjectStorage('push-test', 'PublicDirectory', {
+    name: `club:test:${host.actor.clubId}`,
+  });
+  const ns = await mf.getDurableObjectNamespace('DIRECTORY', 'push-test');
+  await ns
+    .get(ns.idFromName(`club:test:${host.actor.clubId}`))
+    .fetch('https://internal/__suppress-control-close');
+  legacy.ws.close(1000);
+  await legacy.closed;
+  const presenceExpired = Date.now() - 1000;
+  await storage.exec(
+    "UPDATE lobbies SET presence=?,body=json_set(body,'$.presence',?) WHERE id=?",
+    presenceExpired,
+    presenceExpired,
+    lobby.id,
+  );
+  assert.equal(
+    (await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken)).status,
+    410,
+  );
+  assert.equal(deliveries.length, 0);
+});
 it('parks an armed socket even when close wins the HTTP race, sends only to its device, and resumes pending reservations', async () => {
   const host = await user(),
     guest = await user(),

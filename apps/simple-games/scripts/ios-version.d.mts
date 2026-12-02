@@ -13,8 +13,10 @@ export interface InternalRelease {
   channel: 'internal';
   version: string;
   build: number;
+  nextPublicVersionFloor?: string;
 }
 export function internalReleaseErrors(manifest: unknown): string[];
+export function publicReleaseErrors(version: string, manifest?: unknown): string[];
 export function releaseForTag(
   tag: string,
   manifest?: InternalRelease,

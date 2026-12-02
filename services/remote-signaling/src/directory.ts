@@ -28,6 +28,7 @@ interface Lobby {
   open: boolean;
   closed: boolean;
   serial?: string;
+  controlVersion?: 2;
   reservations: number;
   confirmed: string[];
   kept?: string[];
@@ -364,7 +365,8 @@ export class PublicDirectory extends DurableObject<Env> {
           lobby.parkedUntil === undefined &&
           lobby.presence <= now &&
           lobby.expires > now &&
-          (this.control(lobby)?.deserializeAttachment() as Control | undefined)?.version === 2 &&
+          (lobby.controlVersion === 2 ||
+            (this.control(lobby)?.deserializeAttachment() as Control | undefined)?.version === 2) &&
           (await this.park(lobby, lobby.presence - PUBLIC.ttl))
         )
           continue;
@@ -615,6 +617,10 @@ export class PublicDirectory extends DurableObject<Env> {
         delete lobby.parkedUntil;
         lobby.presence = Math.min(lobby.expires, now + PUBLIC.ttl);
         const version = request.headers.get('x-control-protocol') === PUBLIC.controlProtocolV2;
+        // The OS can remove the socket before its close callback reaches the object.
+        // Keep the latest control capability for the same finite presence fallback.
+        if (version && lobby.online) lobby.controlVersion = 2;
+        else delete lobby.controlVersion;
         this.ctx.acceptWebSocket(pair[1], [id]);
         pair[1].serializeAttachment({
           lobby: id,

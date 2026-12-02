@@ -366,7 +366,12 @@ async function publicRequest(
       throw new Error('invalid-public-response');
     return value as Record<string, unknown>;
   } catch (error) {
-    if (!signal?.aborted && (abort.signal.aborted || error instanceof TypeError))
+    if (
+      !signal?.aborted &&
+      (abort.signal.aborted ||
+        error instanceof TypeError ||
+        (error instanceof DOMException && error.name === 'AbortError'))
+    )
       throw new PublicRequestError();
     throw error;
   } finally {

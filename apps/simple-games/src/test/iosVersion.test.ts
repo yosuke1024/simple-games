@@ -17,6 +17,7 @@ import {
   buildNumberFor,
   internalReleaseErrors,
   pbxprojErrors,
+  publicReleaseErrors,
   releaseForTag,
   validateVersion,
   versionErrors,
@@ -109,5 +110,31 @@ describe('iOS の版', () => {
     ]) {
       expect(internalReleaseErrors(manifest)).not.toEqual([]);
     }
+  });
+
+  it('次minorへ採番するときは公開下限を明示し、その番号を内部版で使わない', () => {
+    const next = {
+      channel: 'internal' as const,
+      version: '1.8.14',
+      build: 10900,
+      nextPublicVersionFloor: '1.9.1',
+    };
+    expect(internalReleaseErrors(next)).toEqual([]);
+    expect(releaseForTag('v1.8.14-internal.10900', next)).toEqual({
+      channel: 'internal',
+      version: '1.8.14',
+      build: 10900,
+    });
+    expect(versionErrors(pbxproj('1.8.14', '10900'), 'v1.8.14-internal.10900', next)).toEqual([]);
+    expect(internalReleaseErrors({ ...next, build: 10901 })).not.toEqual([]);
+    expect(internalReleaseErrors({ ...next, build: 11000 })).not.toEqual([]);
+    for (const floor of ['1.9.0', '1.8.99', '1.10.1', '2.0.0', '1.09.1', null, undefined]) {
+      expect(internalReleaseErrors({ ...next, nextPublicVersionFloor: floor })).not.toEqual([]);
+    }
+    expect(publicReleaseErrors('1.9.0', next)).not.toEqual([]);
+    expect(publicReleaseErrors('1.8.99', next)).not.toEqual([]);
+    expect(publicReleaseErrors('1.9.1', next)).toEqual([]);
+    expect(publicReleaseErrors('1.9.2', next)).toEqual([]);
+    expect(() => releaseForTag('v1.9.1', next)).toThrow();
   });
 });
