@@ -130,6 +130,7 @@ async function gathering(
   dice: number[] = [1, 6],
   hostBlocked: string[] = [],
   customGame?: GroupGame,
+  chatEnabled = false,
 ) {
   const network = radio();
   const game: GroupGame = customGame ?? {
@@ -148,7 +149,7 @@ async function gathering(
   });
   const make = (host: boolean, name: string, plugin: NearbyPlugin) => {
     const c = new GroupController(
-      { host, name, roomName: 'Ludo room', transport: 'ble' },
+      { host, name, roomName: 'Ludo room', transport: 'ble', chatEnabled },
       () => {},
       plugin,
       game,
@@ -239,6 +240,77 @@ afterEach(async () => {
 });
 
 describe('four devices using real WebCrypto group channels', () => {
+  it('does not let two pending applicants with the same identity occupy different chat seats', async () => {
+    const r = await gathering(0, [1, 6], [], undefined, true);
+    const first = await r.addGuest('first', { identity: 'b'.repeat(32) });
+    const duplicate = await r.addGuest('duplicate', { identity: 'b'.repeat(32) });
+    r.host.approve(first.id, 1);
+    r.host.approve(duplicate.id, 2);
+    await r.pump(
+      () => first.controller.status === 'room' && duplicate.controller.status === 'ended',
+    );
+    expect(r.host.snapshot?.seats[2]?.control).toBe('cpu');
+    expect(first.controller.sendChat('still my seat')).toBe(true);
+    await r.pump(() => r.host.messages.length === 1 && !first.controller.chatPending);
+    expect(r.host.messages[0]?.name).toBe('first');
+  });
+
+  it('relays optional group chat to all members without changing the game revision, and saves it locally', async () => {
+    const r = await gathering(3, [1, 6], [], undefined, true);
+    expect(r.guests[0]!.controller.sendChat('before approval')).toBe(false);
+    await r.start();
+    const revision = r.host.snapshot!.revision;
+    expect(r.guests[0]!.controller.sendChat('みんなよろしく 🦊')).toBe(true);
+    await r.pump(
+      () =>
+        r.guests.every((g) => g.controller.messages.length === 1) &&
+        !r.guests[0]!.controller.chatPending,
+    );
+    expect(r.host.messages[0]).toMatchObject({
+      name: 'guest1',
+      seat: 1,
+      text: 'みんなよろしく 🦊',
+    });
+    expect(r.host.snapshot!.revision).toBe(revision);
+    expect(r.host.canAct).toBe(true);
+    expect(r.host.sendChat('よろしく')).toBe(true);
+    await r.pump(() => r.guests.every((g) => g.controller.messages.length === 2));
+    await r.pump(() => {
+      // Storage operations are queued independently of radio delivery.
+      return r.host.messages.length === 2;
+    });
+    const { loadHistory } = await import('./history');
+    const saved = await loadHistory(r.guests[1]!.native.plugin);
+    expect(saved.groups?.[0]?.messages).toEqual(r.host.messages);
+  });
+
+  it('catches a returning guest up on chat while preserving the same room and game', async () => {
+    const r = await gathering(2, [1, 6], [], undefined, true);
+    await r.start();
+    const guest = r.guests[0]!;
+    const state = structuredClone(r.host.snapshot!.state);
+    await guest.native.plugin.disconnect!({ peerId: 'host' });
+    await r.pump(() => guest.controller.status === 'reconnecting');
+    expect(r.host.sendChat('待っています')).toBe(true);
+    await r.rediscover(guest);
+    await r.pump(() => guest.controller.messages.length === 1 && r.host.hostSession!.synchronized);
+    expect(guest.controller.snapshot!.state).toEqual(state);
+    expect(guest.controller.messages[0]?.text).toBe('待っています');
+    expect(guest.controller.sendChat('戻りました')).toBe(true);
+    await r.pump(() => r.host.messages.length === 2 && !guest.controller.chatPending);
+  });
+
+  it('keeps chat disabled by default for every participant', async () => {
+    const r = await gathering(3);
+    await r.start();
+    expect(r.host.chatEnabled).toBe(false);
+    expect(r.host.sendChat('disabled')).toBe(false);
+    for (const guest of r.guests) {
+      expect(guest.controller.chatEnabled).toBe(false);
+      expect(guest.controller.sendChat('disabled')).toBe(false);
+    }
+  });
+
   it('approves four humans, agrees on every seat and board, and closes all guests when the host leaves', async () => {
     const r = await gathering(3);
     expect(r.guests.every((g) => g.controller.snapshot === null)).toBe(true);

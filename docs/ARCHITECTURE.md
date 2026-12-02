@@ -42,7 +42,7 @@ src/
 ├── games/                  # 各ゲームは game/ state/ storage/ ui/ で自己完結
 │   └── <game-id>/          # 収録ゲームの一覧は app/registry.ts が正。ここには列挙しない
 ├── nearby/                 # native限定の近隣接続・承認・chat・Yacht・端末内履歴（遅延読込）
-│   └── remote/             # 遠隔対戦の WebRTC transport の置き場所(issue #280、未実装)
+│   └── remote/             # 遠隔対戦の WebRTC transport(issue #280、2026-12-01実装・実機未検証)
 ├── monetization/           # 広告削除 IAP: アダプタ契約 + ローカルキャッシュ
 ├── services/               # 共有: ads(バナーのみ) / network / sound / haptics
 ├── state/                  # 共有: SettingsContext

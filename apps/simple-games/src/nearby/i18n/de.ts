@@ -95,7 +95,7 @@ export const de: NearbyMessages = {
   chat: 'Chat',
   useChat: 'Chat verwenden',
   chatSettingHint:
-    'Diese Einstellung gilt für beide Spieler und kann nach dem Start nicht geändert werden.',
+    'Diese Einstellung gilt für alle in dieser Runde und kann nach dem Start nicht geändert werden.',
   chatOn: 'Chat aktiviert',
   chatOff: 'Chat deaktiviert',
   game: 'Spiel',
@@ -175,4 +175,45 @@ export const de: NearbyMessages = {
   bigStraight: 'Große Straße',
   choice: 'Freie Wahl',
   yacht: 'Yacht',
+  remotePublicTitle: 'Offene Spiele',
+  remotePublicStart: 'Spiel öffnen',
+  remotePublicStop: 'Spielersuche beenden',
+  remotePublicWaiting: 'Warte auf Mitspieler. Lass diesen Bildschirm geöffnet.',
+  remotePublicSearch: 'Spiele finden',
+  remotePublicRefresh: 'Andere Spiele anzeigen',
+  remotePublicEmpty: 'Zurzeit sind keine Spiele offen.',
+  remotePublicCreate: 'Ein Spiel anbieten',
+  remotePublicJoin: 'Beitreten',
+  remotePublicRoom: 'Spiel {number}',
+  remotePublicPlayers: '{count}/{capacity} Spieler',
+  remotePublicHostError:
+    'Die Aktualisierung der Spielersuche konnte nicht bestätigt werden. Versuche es vor dem Start erneut.',
+  remotePublicError:
+    'Das Spiel ist möglicherweise voll oder geschlossen, oder die direkte Verbindung ist fehlgeschlagen. Aktualisiere, um ein anderes Spiel zu versuchen.',
+  remotePublicNote:
+    'Jeder kann einem offenen Spiel beitreten. Spiel, Spielerzahl und Chat-Einstellung sind öffentlich. Du kannst die Spielersuche jederzeit beenden.',
+  remotePrivate: 'Mit Einladung spielen',
+  remotePublicCpu: 'Du kannst freie Plätze mit CPU-Spielern besetzen und starten.',
+  remotePublicCooldown: 'Aktualisieren in {seconds} s möglich.',
+  remotePublicBusy: 'Spielsuche oder Verbindungsaufbau…',
+  remoteInternet: 'Internetspiel (Beta)',
+  remoteDisclosure:
+    'Cloudflare unterstützt Spielersuche, Beitritt und Wiederverbindung. Spiel- und Chatdaten werden direkt zwischen Spielern übertragen. Deine öffentliche IP-Adresse wird mit verbundenen Spielern und Cloudflare geteilt, aber nicht in der App angezeigt.',
+  remoteBetaNotice:
+    'Beta: In manchen Netzwerken ist keine Verbindung oder Wiederverbindung möglich. Lass die App beim Spielen geöffnet.',
+  remoteConnected: 'Verbunden',
+  remoteCreate: 'Einladung erstellen',
+  remoteShare: 'Link teilen',
+  remoteInput: 'Einladung einfügen',
+  remoteOpen: 'Link öffnen',
+  remoteRetry: 'Erneut verbinden',
+  remoteInvite:
+    'Sende diese Einladung an eine Person und kehre zur App zurück. Sie kann den Link zum Beitreten öffnen. Ein Antwortlink ist nicht nötig.',
+  remoteWaiting: 'Verbindung wird hergestellt. Alle müssen die App geöffnet lassen.',
+  remoteError:
+    'Die Einladung ist ungültig, abgelaufen oder aus einer älteren Version, oder die Verbindung ist fehlgeschlagen. Prüft, ob alle die neueste Testversion nutzen, und versucht es erneut.',
+  remoteCreateSeat: 'Platz {seat} einladen',
+  remoteCopied: 'Kopiert',
+  remoteCopy: 'Link kopieren',
+  remoteUnavailable: 'Internetspiele sind auf diesem Gerät nicht verfügbar.',
 };

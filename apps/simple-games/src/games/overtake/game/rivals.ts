@@ -2,7 +2,8 @@
  * The three rivals (docs/OVERTAKE_RULES.md §6): cars at their own pace, driven
  * by `planLane` under a speed cap from the frozen pace table. Nothing here
  * takes the player as an argument — a rival's run is a function of the course
- * and its own state, so every race's rivals replay the same trajectories.
+ * and its own state. The race applies physical player contact afterward;
+ * until such contact, rivals replay the same trajectories.
  *
  * `simulateRivals` is "the rivals-only run": no player, no stopping at the
  * player's goal, each rival until its own goal. Rival goal steps are read,

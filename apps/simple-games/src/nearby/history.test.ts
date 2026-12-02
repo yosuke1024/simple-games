@@ -56,6 +56,25 @@ const group = (): SavedGroup => ({
 });
 
 describe('additive four-seat nearby history', () => {
+  it('round-trips optional group messages and remote transport, preserving legacy history', async () => {
+    const io = store();
+    const record = {
+      ...group(),
+      transport: 'remote' as const,
+      messages: [{ id: 1, seat: 2, name: 'Chika', text: 'こんにちは 🦊', at: 201 }],
+    };
+    await saveGroup(record, io);
+    expect((await loadHistory(io)).groups).toEqual([record]);
+    const saved = await loadHistory(io);
+    expect(
+      validateHistory({
+        ...saved,
+        groups: [{ ...record, messages: [{ ...record.messages[0], seat: 9 }] }],
+      }),
+    ).toBeNull();
+    await deleteGroup(record.id, io);
+    expect((await loadHistory(io)).groups).toEqual([]);
+  });
   it('reads v1 without groups and adds four-seat rounds without changing legacy gatherings', async () => {
     const io = store();
     const original = await loadHistory(io);

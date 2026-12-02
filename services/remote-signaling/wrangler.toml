@@ -1,0 +1,42 @@
+# Dedicated beta service. No routes, bindings, migrations, or secrets from Club/site.
+name = "simple-games-remote-beta"
+account_id = "e0446b9f4490352a4cd19d371f291301"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+SERVICE_ENABLED = "1"
+
+[observability]
+enabled = false
+
+[limits]
+cpu_ms = 25
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "SignalingRoom"
+
+[[durable_objects.bindings]]
+name = "ADMISSION"
+class_name = "Admission"
+
+[[migrations]]
+tag = "remote-beta-v1"
+new_sqlite_classes = ["SignalingRoom", "Admission"]
+
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "PublicDirectory"
+
+[[migrations]]
+tag = "remote-public-v1"
+new_sqlite_classes = ["PublicDirectory"]
+
+# Unique namespace: do not reuse another product's namespace/counters.
+[[ratelimits]]
+name = "EDGE_RATE"
+namespace_id = "2026120186"
+simple = { limit = 120, period = 60 }

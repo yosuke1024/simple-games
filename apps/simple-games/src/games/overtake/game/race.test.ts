@@ -5,7 +5,7 @@
  * line, and the place counts rivals home strictly earlier.
  */
 import { describe, expect, it } from 'vitest';
-import { PLAYER_START, RIVAL_STARTS, ROLLING_START_SPEED, SUB } from './constants';
+import { MAX_RACE_STEPS, PLAYER_START, RIVAL_STARTS, ROLLING_START_SPEED, SUB } from './constants';
 import { controllerFor } from './bots';
 import { generateCourse } from './course';
 import { toMutable } from './physics';
@@ -61,31 +61,38 @@ describe('ready → running ⇄ paused → finished (§2)', () => {
     let s: RaceState = startRace(createRace(12));
     // A crawl: hardest brake, steering by the planner — every rival is home first.
     const bot = controllerFor(course, 'crawler');
-    while (s.status === 'running') s = stepRace(course, s, bot.next(s.step, toMutable(s.player)));
+    while (s.status === 'running' && s.step < MAX_RACE_STEPS)
+      s = stepRace(course, s, bot.next(s.step, toMutable(s.player)));
     expect(s.status).toBe('finished');
     expect(s.finish).toBe(s.step);
     expect(s.finish!).toBeGreaterThan(Math.max(...finish));
     expect(s.place).toBe(4);
-    expect(s.rivals.map((r) => r.finish)).toEqual(finish);
+    expect(s.rivals.every((r) => r.finish !== null && r.finish < s.step)).toBe(true);
     expect(stepRace(course, s, COAST)).toBe(s);
   });
 
-  it('first place when the player is home first; a tie on the step goes to the player', () => {
-    const finish = simulateRivals(course, 12).finish as number[];
+  it('finishes after contact; first place and ties use actual crossing steps', () => {
     let s: RaceState = startRace(createRace(12));
     const bot = controllerFor(course, 'A');
-    while (s.status === 'running') s = stepRace(course, s, bot.next(s.step, toMutable(s.player)));
-    expect(s.place).toBe(1);
-    expect(s.finish!).toBeLessThan(finish[0]!);
+    while (s.status === 'running' && s.step < MAX_RACE_STEPS)
+      s = stepRace(course, s, bot.next(s.step, toMutable(s.player)));
+    expect(s.status).toBe('finished');
+    expect(s.place).toBe(1 + s.rivals.filter((r) => r.finish !== null && r.finish < s.step).length);
     // The tie rule, on a hand-made state: a rival home on the same step is behind.
     const tied = {
       ...s,
       status: 'running' as const,
       finish: null,
       place: null,
-      step: finish[0]! - 1,
+      step: 100,
+      rivals: s.rivals.map((r) => ({
+        ...r,
+        finish: null,
+        car: { ...r.car, r: course.length - 10_000 },
+      })),
     };
     const near = { ...tied, player: { ...tied.player, r: course.length - 1, w: 400 } };
+    expect(stepRace(course, near, COAST).place).toBe(1);
     const rivals = tied.rivals.map((r, i) =>
       i === 0 ? { ...r, finish: null, car: { ...r.car, r: course.length - 1, w: 400 } } : r,
     );
@@ -106,6 +113,8 @@ describe('ready → running ⇄ paused → finished (§2)', () => {
 
   it('reports a Bump and the lock release on the player for the board (sound, re-anchoring)', () => {
     let s = startRace(createRace(12));
+    // Isolate traffic Bumps from the shorter steering lock of racer contact.
+    s = { ...s, rivals: s.rivals.map((r) => ({ ...r, finish: 0 })) };
     let bumpedAt = -1;
     let releasedAt = -1;
     for (let i = 0; i < 4000 && releasedAt < 0; i++) {

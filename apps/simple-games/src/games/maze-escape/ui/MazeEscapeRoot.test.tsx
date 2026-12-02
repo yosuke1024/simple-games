@@ -40,6 +40,28 @@ async function taught(kv: KVStore) {
 }
 
 describe('MazeEscape playable screens', () => {
+  it('starts with fog, reveals surroundings after movement, and keeps them after Undo', async () => {
+    const kv = createMemoryKV();
+    await taught(kv);
+    const session = createSession(5, 42);
+    await saveGame(session, kv);
+    launch(kv, 'shortcut');
+    await settle();
+    const fogCount = () => document.querySelectorAll('.me-board .me-fog[opacity="1"]').length;
+    expect(fogCount()).toBe(22);
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
+    expect(fogCount()).toBe(22);
+    const next = solution(session)[0]!;
+    fireEvent.keyDown(window, { key: next === 1 ? 'ArrowRight' : 'ArrowDown' });
+    await settle();
+    const exploredFog = fogCount();
+    expect(exploredFog).toBeLessThan(22);
+    expect(exploredFog).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(fogCount()).toBe(exploredFog);
+    expect((await loadSavedGame(kv))!.explored).toContain(next);
+  });
   it('teaches in three steps then starts and preserves the board across restart cancellation', async () => {
     const kv = createMemoryKV();
     launch(kv);

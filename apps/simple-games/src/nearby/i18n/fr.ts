@@ -94,7 +94,7 @@ export const fr: NearbyMessages = {
   chat: 'Discussion',
   useChat: 'Utiliser le chat',
   chatSettingHint:
-    'Ce réglage s’applique aux deux joueurs et ne peut plus être modifié après le début.',
+    'Ce réglage s’applique à toutes les personnes du groupe et ne peut plus être modifié après le début.',
   chatOn: 'Chat activé',
   chatOff: 'Chat désactivé',
   game: 'Jeu',
@@ -174,4 +174,45 @@ export const fr: NearbyMessages = {
   bigStraight: 'Grande suite',
   choice: 'Choix',
   yacht: 'Yacht',
+  remotePublicTitle: 'Parties ouvertes',
+  remotePublicStart: 'Ouvrir une partie',
+  remotePublicStop: 'Arrêter le recrutement',
+  remotePublicWaiting: 'En attente de joueurs. Gardez cet écran ouvert.',
+  remotePublicSearch: 'Chercher des parties',
+  remotePublicRefresh: 'Voir d’autres parties',
+  remotePublicEmpty: 'Aucune partie ouverte pour le moment.',
+  remotePublicCreate: 'Organiser une partie',
+  remotePublicJoin: 'Rejoindre',
+  remotePublicRoom: 'Partie {number}',
+  remotePublicPlayers: '{count}/{capacity} joueurs',
+  remotePublicHostError:
+    'La mise à jour du recrutement n’a pas pu être confirmée. Réessayez avant de commencer.',
+  remotePublicError:
+    'La partie est peut-être complète ou fermée, ou la connexion directe a échoué. Actualisez pour essayer une autre partie.',
+  remotePublicNote:
+    'Tout le monde peut rejoindre une partie ouverte. Le jeu, le nombre de joueurs et le réglage du chat sont publics. Vous pouvez arrêter le recrutement à tout moment.',
+  remotePrivate: 'Jouer sur invitation',
+  remotePublicCpu: 'Vous pouvez remplir les places libres avec des joueurs CPU et commencer.',
+  remotePublicCooldown: 'Actualisation possible dans {seconds} s.',
+  remotePublicBusy: 'Recherche de partie ou connexion…',
+  remoteInternet: 'Jeu en ligne (bêta)',
+  remoteDisclosure:
+    'Cloudflare aide au recrutement, à la connexion et à la reconnexion. Les données du jeu et du chat passent directement entre les joueurs. Votre adresse IP publique est partagée avec les joueurs connectés et Cloudflare, mais n’est pas affichée dans l’application.',
+  remoteBetaNotice:
+    'Bêta : certains réseaux ne permettent pas la connexion ou la reconnexion. Gardez l’application ouverte pendant la partie.',
+  remoteConnected: 'Connecté',
+  remoteCreate: 'Créer une invitation',
+  remoteShare: 'Partager le lien',
+  remoteInput: 'Coller une invitation',
+  remoteOpen: 'Ouvrir le lien',
+  remoteRetry: 'Se reconnecter',
+  remoteInvite:
+    'Envoyez cette invitation à une personne, puis revenez dans l’application. Elle peut ouvrir le lien pour rejoindre la partie, sans renvoyer de lien de réponse.',
+  remoteWaiting: 'Connexion en attente. Tous les joueurs doivent garder l’application ouverte.',
+  remoteError:
+    'L’invitation est invalide, expirée ou issue d’une ancienne version, ou la connexion a échoué. Vérifiez que tout le monde utilise la dernière version de test, puis réessayez.',
+  remoteCreateSeat: 'Inviter à la place {seat}',
+  remoteCopied: 'Copié',
+  remoteCopy: 'Copier le lien',
+  remoteUnavailable: 'Le jeu par Internet n’est pas disponible sur cet appareil.',
 };

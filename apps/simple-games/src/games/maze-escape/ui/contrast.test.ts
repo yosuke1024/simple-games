@@ -284,7 +284,13 @@ describe('the stylesheet’s own rules (docs/MAZE_ESCAPE_RULES.md「Visual prese
       'box-shadow: 0 3px 0 var(--me-rim-lift), 0 10px 24px var(--me-drop);',
     );
     // Depth does not animate, and nothing the old Android WebView lacks.
-    expect(gameCss).not.toMatch(/\b(?:transition|animation)\s*:/);
+    for (const [, selector, body] of gameCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      // Only the exploration fog fades; the wall, token and frame depth stays static.
+      if (/\b(?:transition|animation)\s*:/.test(body!)) {
+        expect(selector!.trim()).toMatch(/\.me-fog$/);
+        expect(body!).not.toMatch(/\banimation\s*:/);
+      }
+    }
     expect(gameCss).not.toMatch(/\bfilter\s*:/);
     expect(gameCss).not.toMatch(/:has\(|color-mix\(|container-type|@container/);
   });

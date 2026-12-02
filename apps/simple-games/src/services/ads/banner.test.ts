@@ -521,6 +521,109 @@ describe('failure paths never touch the game (issue #120)', () => {
     expect(admobMock.showBanner).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['show', 'resume'] as const)(
+    'hides a late %s when waiting ended before the SDK completed',
+    async (operation) => {
+      vi.useFakeTimers();
+      const banner = await loadBanner('android', BOTH);
+      clearAdmobMock();
+      await banner.initAds();
+      if (operation === 'resume') {
+        await banner.setBannerVisible(true);
+        await banner.setBannerVisible(false);
+      }
+      admobMock.hideBanner.mockClear();
+      let complete: () => void = () => {};
+      const pending = new Promise<void>((resolve) => {
+        complete = resolve;
+      });
+      admobMock[operation === 'show' ? 'showBanner' : 'resumeBanner'].mockReturnValueOnce(pending);
+      const showing = banner.setBannerVisible(true);
+      await Promise.resolve();
+      await banner.setBannerVisible(false);
+      expect(admobMock.hideBanner).not.toHaveBeenCalled();
+      complete();
+      await showing;
+      expect(admobMock.hideBanner).toHaveBeenCalledTimes(1);
+      expect(admobMock.showBanner).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
+  it('resumes for the arriving screen after a preceding hide completes', async () => {
+    const banner = await loadBanner('android', BOTH);
+    clearAdmobMock();
+    await banner.initAds();
+    await banner.setBannerVisible(true);
+    let complete: () => void = () => {};
+    admobMock.hideBanner.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        complete = resolve;
+      }),
+    );
+    const hiding = banner.setBannerVisible(false);
+    await banner.setBannerVisible(true);
+    expect(admobMock.resumeBanner).not.toHaveBeenCalled();
+    complete();
+    await hiding;
+    expect(admobMock.resumeBanner).toHaveBeenCalledTimes(1);
+    expect(admobMock.showBanner).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry when applying a changed intent also fails', async () => {
+    vi.useFakeTimers();
+    const banner = await loadBanner('android', BOTH);
+    clearAdmobMock();
+    await banner.initAds();
+    await banner.setBannerVisible(true);
+    let fail: (error: Error) => void = () => {};
+    admobMock.hideBanner.mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    admobMock.resumeBanner.mockRejectedValueOnce(new Error('resume failed'));
+    const hiding = banner.setBannerVisible(false);
+    await banner.setBannerVisible(true);
+    fail(new Error('hide failed'));
+    await expect(hiding).resolves.toBeUndefined();
+    expect(admobMock.hideBanner).toHaveBeenCalledTimes(1);
+    expect(admobMock.resumeBanner).toHaveBeenCalledTimes(1);
+    expect(admobMock.showBanner).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('removes a late banner when ad removal was purchased during the request', async () => {
+    const banner = await loadBanner('ios', BOTH);
+    clearAdmobMock();
+    const entitlement = await import('../../monetization/adRemoval');
+    const { createMemoryKV } = await import('../../storage/kv');
+    await entitlement.initAdRemoval(createMemoryKV());
+    entitlement.setAdRemovalStore({
+      isAvailable: () => true,
+      getPrice: () => Promise.resolve('$3.99'),
+      purchase: () => Promise.resolve(true),
+      restore: () => Promise.resolve(false),
+    });
+    await banner.initAds();
+    let complete: () => void = () => {};
+    admobMock.showBanner.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        complete = resolve;
+      }),
+    );
+    const showing = banner.setBannerVisible(true);
+    await Promise.resolve();
+    expect(admobMock.showBanner).toHaveBeenCalledTimes(1);
+    expect(await entitlement.purchaseAdRemoval()).toBe(true);
+    complete();
+    await showing;
+    expect(admobMock.removeBanner).toHaveBeenCalledTimes(1);
+    expect(admobMock.resumeBanner).not.toHaveBeenCalled();
+    await banner.setBannerVisible(true);
+    expect(admobMock.showBanner).toHaveBeenCalledTimes(1);
+  });
+
   it('a rejected resume leaves the next ask working', async () => {
     const banner = await loadBanner('android', BOTH);
     clearAdmobMock();

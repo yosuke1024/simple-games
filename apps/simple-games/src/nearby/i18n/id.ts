@@ -92,7 +92,7 @@ export const id: NearbyMessages = {
   chat: 'Obrolan',
   useChat: 'Gunakan obrolan',
   chatSettingHint:
-    'Pengaturan ini berlaku untuk kedua pemain dan tidak dapat diubah setelah dimulai.',
+    'Pengaturan ini berlaku untuk semua orang dalam grup ini dan tidak dapat diubah setelah dimulai.',
   chatOn: 'Obrolan aktif',
   chatOff: 'Obrolan nonaktif',
   game: 'Permainan',
@@ -172,4 +172,45 @@ export const id: NearbyMessages = {
   bigStraight: 'Straight Besar',
   choice: 'Pilihan',
   yacht: 'Yacht',
+  remotePublicTitle: 'Permainan terbuka',
+  remotePublicStart: 'Buka permainan',
+  remotePublicStop: 'Berhenti mencari pemain',
+  remotePublicWaiting: 'Menunggu pemain. Biarkan layar ini terbuka.',
+  remotePublicSearch: 'Cari permainan',
+  remotePublicRefresh: 'Lihat permainan lain',
+  remotePublicEmpty: 'Belum ada permainan terbuka.',
+  remotePublicCreate: 'Buat permainan',
+  remotePublicJoin: 'Gabung',
+  remotePublicRoom: 'Permainan {number}',
+  remotePublicPlayers: '{count}/{capacity} pemain',
+  remotePublicHostError:
+    'Pembaruan pencarian pemain tidak dapat dikonfirmasi. Coba lagi sebelum mulai.',
+  remotePublicError:
+    'Permainan mungkin penuh atau ditutup, atau koneksi langsung gagal. Segarkan untuk mencoba permainan lain.',
+  remotePublicNote:
+    'Siapa pun dapat bergabung ke permainan terbuka. Jenis permainan, jumlah pemain, dan pengaturan chat bersifat publik. Anda dapat berhenti mencari pemain kapan saja.',
+  remotePrivate: 'Main dengan undangan',
+  remotePublicCpu: 'Anda dapat mengisi kursi kosong dengan pemain CPU lalu mulai.',
+  remotePublicCooldown: 'Dapat disegarkan dalam {seconds} dtk.',
+  remotePublicBusy: 'Mencari permainan atau menghubungkan…',
+  remoteInternet: 'Main lewat internet (beta)',
+  remoteDisclosure:
+    'Cloudflare membantu pencarian pemain, bergabung, dan menghubungkan ulang. Data permainan dan chat dikirim langsung antar pemain. Alamat IP publik Anda dibagikan dengan pemain yang terhubung dan Cloudflare, tetapi tidak ditampilkan di aplikasi.',
+  remoteBetaNotice:
+    'Beta: beberapa jaringan mungkin tidak dapat terhubung atau tersambung kembali. Biarkan aplikasi terbuka saat bermain.',
+  remoteConnected: 'Terhubung',
+  remoteCreate: 'Buat undangan',
+  remoteShare: 'Bagikan tautan',
+  remoteInput: 'Tempel undangan',
+  remoteOpen: 'Buka tautan',
+  remoteRetry: 'Sambungkan ulang',
+  remoteInvite:
+    'Kirim undangan ini kepada satu orang, lalu kembali ke aplikasi. Mereka dapat membuka tautan untuk bergabung tanpa mengirim tautan balasan.',
+  remoteWaiting: 'Menunggu koneksi. Semua pemain perlu membiarkan aplikasi terbuka.',
+  remoteError:
+    'Undangan tidak valid, kedaluwarsa, berasal dari versi lama, atau koneksi gagal. Pastikan semua orang menggunakan versi uji terbaru, lalu coba lagi.',
+  remoteCreateSeat: 'Undang ke kursi {seat}',
+  remoteCopied: 'Disalin',
+  remoteCopy: 'Salin tautan',
+  remoteUnavailable: 'Permainan melalui Internet tidak tersedia di perangkat ini.',
 };

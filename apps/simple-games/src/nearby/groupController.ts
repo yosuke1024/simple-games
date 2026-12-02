@@ -1,3 +1,4 @@
+import type { RemoteConnection } from './remoteGate';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { Channel } from './channel';
 import { metadataGameCode, parseListing, serializeListing, type DiscoveredPeer } from './discovery';
@@ -18,6 +19,7 @@ import {
 import { isPlayerName, isRoomName } from './session';
 import { record } from './gameTypes';
 import { isAllowedNearbyText } from './contentFilter';
+import { GroupChatHost, GroupChatGuest } from './groupChat';
 import { NEARBY_CAPACITY } from '../app/nearbyGameIds';
 import { radioOwners as owners } from './ownership';
 import { blockIdentity, loadHistory, saveDisplayName, saveGroup, type SavedGroup } from './history';
@@ -28,12 +30,15 @@ export interface GroupSetup {
   name: string;
   roomName: string;
   transport: Transport;
+  chatEnabled?: boolean;
 }
 interface Link {
   channel: Channel;
   outgoing: Promise<void>;
   pending: number;
   timer?: ReturnType<typeof setTimeout>;
+  chatTimer?: ReturnType<typeof setTimeout>;
+  chatWaiting?: boolean;
   timeout: number | null;
   participant?: { name: string; identity: string; title?: string };
 }
@@ -101,7 +106,49 @@ export class GroupController {
   private retryTimer?: ReturnType<typeof setTimeout>;
   /** Host: last recruiting state the radio accepted; null until the radio is up. */
   private visible: boolean | null = null;
+  private publicPrepared = false;
+  private startingPublic = false;
   private listingTimer?: ReturnType<typeof setTimeout>;
+  private readonly guestChat = new GroupChatGuest();
+  private readonly hostChat = new GroupChatHost((peer, value) => {
+    this.send(peer, { ...value, group: 1, room: this.hostSession?.options.room });
+  });
+  get messages() {
+    return this.setup.host ? this.hostChat.messages : this.guestChat.messages;
+  }
+  get chatEnabled() {
+    return this.snapshot?.chatEnabled === true;
+  }
+  get chatPending() {
+    return this.guestChat.pending !== null;
+  }
+  get pendingChatText() {
+    return this.guestChat.pending?.text ?? '';
+  }
+  get canChat() {
+    return (
+      this.active &&
+      this.foreground &&
+      this.status === 'room' &&
+      this.chatEnabled &&
+      !this.chatPending &&
+      !this.guestChat.full &&
+      this.messages.length < 1000
+    );
+  }
+  sendChat(text: string): boolean {
+    if (!this.canChat) return false;
+    if (this.setup.host) {
+      if (!this.hostChat.sendHost(this.setup.name, text)) return false;
+    } else {
+      const message = this.guestChat.send(text);
+      if (!message) return false;
+      this.command(message);
+    }
+    this.recordHistory();
+    this.changed();
+    return true;
+  }
 
   constructor(
     readonly setup: GroupSetup,
@@ -141,6 +188,7 @@ export class GroupController {
           title: this.setup.roomName,
           room: randomId(),
           game: this.game,
+          chatEnabled: this.setup.chatEnabled === true,
           send: (peer, value) => this.send(peer, value),
           changed: () => this.observe(),
         });
@@ -208,9 +256,12 @@ export class GroupController {
       }
       if (this.setup.host) this.visible = true;
       if (!this.setup.host)
-        this.searchTimer = setTimeout(() => {
-          void this.stop('timeout');
-        }, 60000);
+        this.searchTimer = setTimeout(
+          () => {
+            void this.stop('timeout');
+          },
+          this.setup.transport === 'remote' ? 600000 : 60000,
+        );
       this.observe();
     } catch {
       await this.stop('connection');
@@ -223,9 +274,12 @@ export class GroupController {
     this.selected = peer;
     this.status = 'connecting';
     clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => {
-      void this.stop('timeout');
-    }, 15000);
+    this.searchTimer = setTimeout(
+      () => {
+        void this.stop('timeout');
+      },
+      this.setup.transport === 'remote' ? 600000 : 15000,
+    );
     this.changed();
     try {
       await this.plugin.connect({ peerId: id });
@@ -279,6 +333,16 @@ export class GroupController {
       if (!event.peerId || event.data.length > 4096) throw new Error('Invalid peer frame');
       await this.links.get(event.peerId)?.channel.receive(event.data);
     } else if (event.type === 'disconnected') {
+      if (event.reason === 'public-failed' && !this.setup.host && !this.resumeKey) {
+        this.closeLinks();
+        this.status = 'searching';
+        this.selected = null;
+        this.connectingHost = false;
+        this.peers = this.peers.filter((peer) => peer.id !== event.peerId);
+        clearTimeout(this.searchTimer);
+        this.changed();
+        return;
+      }
       if (this.setup.host && event.peerId) this.drop(event.peerId, false);
       // The restart's own stop, or an earlier link of this guest, is not news.
       else if (this.restarting || (event.peerId && !this.links.has(event.peerId))) return;
@@ -313,6 +377,7 @@ export class GroupController {
             type: 'resume',
             room: this.snapshot.room,
             identity: this.identity,
+            chatVersion: 1,
             proof,
           });
           this.arm(peer, 15000);
@@ -326,6 +391,7 @@ export class GroupController {
             type: 'join',
             name: this.setup.name,
             identity: this.identity,
+            chatVersion: 1,
           });
         } else {
           this.send(peer, {
@@ -334,6 +400,7 @@ export class GroupController {
             name: this.setup.name,
             identity: this.identity,
             title: this.setup.roomName,
+            chatEnabled: this.setup.chatEnabled === true,
           });
         }
         this.arm(peer, 60000);
@@ -392,12 +459,51 @@ export class GroupController {
         link.pending--;
       });
     if (record(message) && message.type === 'state') this.arm(peer, 15000);
+    if (record(message) && (message.type === 'chat-message' || message.type === 'chat-send'))
+      this.armChat(peer);
+  }
+  private armChat(peer: string) {
+    const link = this.links.get(peer);
+    if (!link) return;
+    clearTimeout(link.chatTimer);
+    link.chatWaiting = true;
+    if (this.foreground) link.chatTimer = setTimeout(() => this.drop(peer), 15000);
   }
   private async receive(peer: string, raw: string) {
     if (!this.active || new TextEncoder().encode(raw).length > 2800)
       throw new Error('Oversized group message');
     const value: unknown = JSON.parse(raw);
     if (!record(value) || value.group !== 1) throw new Error('Invalid group message');
+    if (typeof value.type === 'string' && value.type.startsWith('chat-')) {
+      if (!this.chatEnabled || !this.snapshot || value.room !== this.snapshot.room)
+        throw new Error('Chat is not enabled');
+      if (this.hostSession) {
+        if (!this.hostSession.members.has(peer)) throw new Error('Unapproved chat');
+        // The next delivery can arm a new deadline during receive().
+        if (value.type === 'chat-ack' && value.id === this.hostChat.pendingId(peer)) {
+          const link = this.links.get(peer);
+          if (link) {
+            clearTimeout(link.chatTimer);
+            link.chatWaiting = false;
+          }
+        }
+        this.hostChat.receive(peer, value);
+      } else {
+        if (!this.hostVerified || this.status !== 'room') throw new Error('Unverified chat');
+        const ack = this.guestChat.receive(value);
+        if (ack) this.command(ack);
+        if (!this.chatPending) {
+          const link = this.links.get(peer);
+          if (link) {
+            clearTimeout(link.chatTimer);
+            link.chatWaiting = false;
+          }
+        }
+      }
+      this.recordHistory();
+      this.changed();
+      return;
+    }
     if (value.type === 'leave') {
       // Leaving is deliberate: the seat goes to a CPU now and cannot be resumed.
       const seat = this.hostSession?.members.get(peer);
@@ -416,15 +522,21 @@ export class GroupController {
       if (
         value.type === 'join' &&
         (!isPlayerName(value.name) ||
+          (this.chatEnabled && value.chatVersion !== 1) ||
           !isAllowedNearbyText(value.name) ||
           typeof value.identity !== 'string' ||
           !/^[a-f0-9]{32}$/.test(value.identity) ||
+          value.identity === this.identity ||
+          (!this.hostSession.members.has(peer) &&
+            [...this.seatKeys.values()].some((held) => held.identity === value.identity)) ||
           this.blocked.includes(value.identity) ||
-          (!this.hostSession.members.has(peer) && !this.hostSession.discoverable))
+          (!this.hostSession.members.has(peer) &&
+            (!this.hostSession.discoverable || this.startingPublic)))
       ) {
         // Applicants mid-match, or with no seat to offer, get the existing refusal, which older
         // guests also understand.
-        this.decline(peer);
+        if (this.hostSession.members.has(peer)) this.expel(peer);
+        else this.decline(peer);
         return;
       }
       if (
@@ -437,6 +549,13 @@ export class GroupController {
         return;
       if (value.type === 'action' && !this.foreground) return;
       this.hostSession.receive(peer, value);
+      if (value.type === 'join' && this.setup.transport === 'remote') {
+        const remote = this.plugin as RemoteConnection;
+        const seat = remote.invitationSeat(peer);
+        if (seat !== undefined && remote.authenticated(peer) && !this.hostSession.isHeld(seat))
+          this.approve(peer, seat);
+        else this.decline(peer);
+      }
       if (
         value.type === 'ack' &&
         this.hostSession.members.has(peer) &&
@@ -526,13 +645,17 @@ export class GroupController {
       value.title !== this.selected?.roomName ||
       (this.snapshot &&
         (value.room !== this.snapshot.room ||
+          (value.chatEnabled === true) !== (this.snapshot.chatEnabled === true) ||
           value.revision < this.snapshot.revision ||
           (this.status === 'reconnecting' && value.you !== this.snapshot.you)))
     )
       throw new Error('Invalid room state');
+    const returning = this.status === 'reconnecting';
     this.snapshot = value;
     this.permittedRevision = -1;
     this.status = 'room';
+    if (this.setup.transport === 'remote')
+      (this.plugin as RemoteConnection).markPublicJoined?.(peer);
     this.connectingHost = false;
     clearTimeout(this.retryTimer);
     this.retryTimer = undefined;
@@ -544,6 +667,10 @@ export class GroupController {
       link.timeout = null;
     }
     this.send(peer, { group: 1, type: 'ack', room: value.room, revision: value.revision });
+    if (returning && this.chatEnabled) {
+      const pending = this.guestChat.retry();
+      if (pending) this.command(pending);
+    }
     this.observe();
   }
   private rememberParticipant(
@@ -569,11 +696,31 @@ export class GroupController {
     const session = this.hostSession;
     const key = this.links.get(peer)?.channel.reconnectKey;
     const participant = this.participants.get(peer);
-    if (!session || !key || !participant) return;
+    if (!session || !key || !participant || this.startingPublic) return;
+    if (this.setup.transport === 'remote') {
+      const remote = this.plugin as RemoteConnection;
+      if (
+        remote.publicPeer?.(peer) &&
+        (remote.publicStatus !== 'waiting' ||
+          session.seats[seat]?.control !== 'open' ||
+          session.isHeld(seat))
+      ) {
+        this.decline(peer);
+        return;
+      }
+    }
+    if (
+      participant.identity === this.identity ||
+      [...this.seatKeys.values()].some((held) => held.identity === participant.identity)
+    ) {
+      this.decline(peer);
+      return;
+    }
     const previous = [...session.members].find(([, s]) => s === seat)?.[0];
     if (!session.approve(peer, seat)) return;
     this.forget(seat);
     this.seatKeys.set(seat, { key, name: participant.name, identity: participant.identity });
+    if (this.chatEnabled) this.hostChat.attach(peer, participant.identity, seat, participant.name);
     // The replaced person was told so; their link must not keep a radio slot.
     const old = previous && previous !== peer ? this.links.get(previous) : undefined;
     void old?.outgoing.finally(() => {
@@ -623,6 +770,7 @@ export class GroupController {
       // The proof goes out before the snapshot that resume() publishes on the same link.
       this.send(peer, { group: 1, type: 'resumed', room: session.options.room, proof });
       session.resume(peer, seat);
+      if (this.chatEnabled) this.hostChat.attach(peer, held.identity, seat, held.name, true);
       if (previous && previous !== peer) this.drop(previous);
       return;
     }
@@ -649,6 +797,7 @@ export class GroupController {
     const held = this.seatKeys.get(seat);
     if (!held) return;
     this.seatKeys.delete(seat);
+    this.hostChat.forget(held.identity);
     this.releasedKeys.set(held.identity, held.key);
   }
   decline(peer: string) {
@@ -670,7 +819,35 @@ export class GroupController {
     this.decline(peer);
   }
   control(seat: number, control: Control) {
-    this.hostSession?.control(seat, control);
+    if (!this.startingPublic) this.hostSession?.control(seat, control);
+  }
+  preparePublic() {
+    const session = this.hostSession;
+    if (!session?.joinOpen || this.startingPublic) return;
+    this.publicPrepared = true;
+    // Explicit publication opens CPU vacancies only when the host has not already chosen open seats.
+    if (
+      session.seats.some(
+        (seat, index) => index > 0 && seat.control === 'open' && !session.isHeld(index),
+      )
+    )
+      return;
+    for (let seat = 1; seat < session.seats.length; seat++)
+      if (!session.isHeld(seat) && session.seats[seat]?.control === 'cpu')
+        session.control(seat, 'open');
+  }
+  get canStartRound() {
+    const session = this.hostSession;
+    return (
+      !!session &&
+      !this.startingPublic &&
+      (session.canStart ||
+        (this.publicPrepared &&
+          session.joinOpen &&
+          session.seats.every(
+            (seat) => seat.control !== 'human' || (seat.connected && seat.ready),
+          )))
+    );
   }
   async block(peer: string) {
     const participant = this.participants.get(peer);
@@ -700,8 +877,28 @@ export class GroupController {
     if (this.hostSession) this.hostSession.ready();
     else this.command({ type: 'ready' });
   }
-  startRound() {
-    this.hostSession?.start();
+  async startRound() {
+    const session = this.hostSession;
+    if (!session || !this.canStartRound) return;
+    if (this.setup.transport !== 'remote') {
+      session.start();
+      return;
+    }
+    this.startingPublic = true;
+    this.changed();
+    try {
+      await (this.plugin as RemoteConnection).closePublic?.();
+      if (!this.active || this.hostSession !== session || !session.joinOpen) return;
+      for (let seat = 1; seat < session.seats.length; seat++)
+        if (session.seats[seat]?.control === 'open' && !session.isHeld(seat))
+          session.control(seat, 'cpu');
+      if (session.canStart) session.start();
+    } catch {
+      this.reason = 'connectionError';
+    } finally {
+      this.startingPublic = false;
+      this.changed();
+    }
   }
   act(action: unknown) {
     const s = this.snapshot;
@@ -752,11 +949,13 @@ export class GroupController {
         () => {
           void this.stop('timeout');
         },
-        this.status === 'searching' ? 60000 : 15000,
+        this.setup.transport === 'remote' ? 600000 : this.status === 'searching' ? 60000 : 15000,
       );
     for (const [peer, link] of this.links) {
       clearTimeout(link.timer);
+      clearTimeout(link.chatTimer);
       if (active) {
+        if (link.chatWaiting) this.armChat(peer);
         if (this.hostSession?.members.has(peer)) this.send(peer, this.hostSession.snapshot(peer));
         else if (link.timeout !== null) this.arm(peer, link.timeout);
       }
@@ -781,6 +980,23 @@ export class GroupController {
       if (!session.joinOpen)
         for (const peer of [...session.pending.keys()])
           if (session.pending.has(peer)) this.decline(peer);
+      if (this.setup.transport === 'remote') {
+        const remote = this.plugin as RemoteConnection;
+        // approve() publishes synchronously: derive joined status from membership before withdrawing its open seat.
+        for (const peer of session.members.keys()) remote.markPublicJoined?.(peer);
+        remote.updatePublicSeats?.(
+          session.seats.flatMap((seat, index) =>
+            index > 0 &&
+            session.joinOpen &&
+            seat.control === 'open' &&
+            !seat.connected &&
+            !session.isHeld(index)
+              ? [index]
+              : [],
+          ),
+          session.seats.filter((seat) => seat.control === 'human').length,
+        );
+      }
       this.syncListing();
     }
     if (
@@ -802,8 +1018,8 @@ export class GroupController {
   }
   private recordHistory(ended = false) {
     const s = this.snapshot;
-    if (!s || s.state === null || s.round < 1) return;
-    const result = this.game.result?.(s.state) ?? null;
+    if (!s || (s.round < 1 && this.messages.length === 0)) return;
+    const result = s.state === null ? null : (this.game.result?.(s.state) ?? null);
     // A finished round is history: a later leave or CPU switch must not rename its players.
     const seats =
       result && this.finishedSeats?.round === s.round ? this.finishedSeats.seats : s.seats;
@@ -814,7 +1030,7 @@ export class GroupController {
       winner: result?.winner ?? null,
       finished: result !== null,
     };
-    const signature = JSON.stringify([round, ended]);
+    const signature = JSON.stringify([round, this.messages.length, ended]);
     if (signature === this.savedSignature) return;
     this.savedSignature = signature;
     this.savedGroup ??= {
@@ -825,9 +1041,13 @@ export class GroupController {
       transport: this.setup.transport,
       rounds: [],
     };
-    const index = this.savedGroup.rounds.findIndex((r) => r.round === s.round);
-    if (index < 0) this.savedGroup.rounds.push(round);
-    else this.savedGroup.rounds[index] = round;
+    if (s.round > 0) {
+      const index = this.savedGroup.rounds.findIndex((r) => r.round === s.round);
+      if (index < 0) this.savedGroup.rounds.push(round);
+      else this.savedGroup.rounds[index] = round;
+    }
+    if (this.messages.length)
+      this.savedGroup.messages = this.messages.map((message) => ({ ...message }));
     if (ended) this.savedGroup.endedAt = Date.now();
     void saveGroup(this.savedGroup, this.plugin).catch(() => {
       this.storageFailed = true;
@@ -835,14 +1055,24 @@ export class GroupController {
     });
   }
   private drop(peer: string, disconnect = true) {
+    this.hostChat.detach(peer);
     const link = this.links.get(peer);
     if (!link) return;
     clearTimeout(link.timer);
+    clearTimeout(link.chatTimer);
     link.channel.close();
     this.links.delete(peer);
     this.codes.delete(peer);
     this.participants.delete(peer);
-    if (disconnect) void this.plugin.disconnect?.({ peerId: peer }).catch(() => undefined);
+    const seat = this.hostSession?.members.get(peer);
+    const canResume = this.setup.host
+      ? seat !== undefined && this.hostSession!.isHeld(seat)
+      : !!this.resumeKey;
+    if (disconnect) {
+      if (this.setup.transport === 'remote' && canResume)
+        void (this.plugin as RemoteConnection).retryConnections(peer, false, true);
+      else void this.plugin.disconnect?.({ peerId: peer }).catch(() => undefined);
+    }
     if (this.setup.host) this.unlink(peer);
     else this.lost('hostLeft');
   }
@@ -874,6 +1104,8 @@ export class GroupController {
     if (!this.active || this.stopping) return;
     if (this.status === 'reconnecting') {
       this.closeLinks();
+      if (this.setup.transport === 'remote')
+        void (this.plugin as RemoteConnection).retryConnections(undefined, false, true);
       this.retry();
       return;
     }
@@ -885,13 +1117,17 @@ export class GroupController {
     this.permittedRevision = -1;
     this.visible = null;
     this.status = 'reconnecting';
+    if (this.setup.transport === 'remote')
+      void (this.plugin as RemoteConnection).retryConnections(undefined, false, true);
     this.retry();
     this.observe();
   }
   /** Forgets every physical link without ending anything: seats stay held. */
   private closeLinks() {
     for (const [peer, link] of [...this.links]) {
+      this.hostChat.detach(peer);
       clearTimeout(link.timer);
+      clearTimeout(link.chatTimer);
       link.channel.close();
       this.links.delete(peer);
       this.codes.delete(peer);
@@ -901,7 +1137,12 @@ export class GroupController {
     this.hostVerified = false;
     this.connectingHost = false;
   }
+  async retryRemote() {
+    if (this.setup.transport === 'remote')
+      await (this.plugin as RemoteConnection).retryConnections();
+  }
   private retry(delay = 3000) {
+    if (this.setup.transport === 'remote') return;
     clearTimeout(this.retryTimer);
     this.retryTimer = undefined;
     if (!this.active || this.stopping || !this.foreground || this.status !== 'reconnecting') return;
@@ -939,7 +1180,8 @@ export class GroupController {
         await this.plugin.start({
           transport: this.setup.transport,
           role: 'browse',
-          label: this.label,
+          label:
+            this.setup.transport === 'remote' ? (this.selected?.name ?? this.label) : this.label,
           maxPeers: 3,
           resume: true,
         });
@@ -986,6 +1228,7 @@ export class GroupController {
     clearTimeout(this.listingTimer);
     for (const link of this.links.values()) {
       clearTimeout(link.timer);
+      clearTimeout(link.chatTimer);
       link.channel.close();
     }
     this.links.clear();

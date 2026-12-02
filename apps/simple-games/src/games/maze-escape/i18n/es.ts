@@ -8,7 +8,7 @@ export const es: MazeEscapeMessages = {
   mazeEscapeClear: '¡Encontraste la salida!',
   mazeEscapeClearBody: 'Llegaste a la bandera.',
   mazeEscapeRule1:
-    'Lleva el punto de la esquina superior izquierda a la bandera de la esquina inferior derecha.',
+    'Lleva el punto de la esquina superior izquierda a la bandera de la esquina inferior derecha. La niebla se disipa alrededor de los caminos que exploras.',
   mazeEscapeRule2: 'Toca un pasillo adyacente, desliza o usa las flechas para avanzar.',
   mazeEscapeRule3: 'Deshaz cualquier paso o pide el siguiente con Pista; no hay límite de tiempo.',
   mazeEscapeGoal: 'Llega a la bandera ⚑',

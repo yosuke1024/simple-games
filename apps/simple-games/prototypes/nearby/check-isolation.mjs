@@ -115,6 +115,13 @@ function checkBuiltNearby(directory, native) {
   }
   const core = nearby.find((chunk) => chunk.modules.includes('src/nearby/NearbyRoot.tsx'));
   assert.ok(core, 'Missing Nearby root');
+  const remote = nearby.find((chunk) => chunk.modules.includes('src/nearby/remote/plugin.ts'));
+  assert.ok(remote, 'Missing native remote transport: the isolation gate must not pass vacuously');
+  assert.match(remote.file, /nearby-remote/);
+  assert.ok(
+    !reachableModules(chunks, core.file).some((id) => id.startsWith('src/nearby/remote/')),
+    'Opening BLE/LAN eagerly loads the remote transport',
+  );
   for (const selected of [null, ...gameIds]) {
     const entry =
       selected === null

@@ -1,8 +1,10 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { useSettings } from '@/state/SettingsContext';
-import { destinations, type Direction, type Session } from '../../game';
+import { destinations, revealedCells, type Direction, type Session } from '../../game';
 export function MazeDrawing({ session, hint = null }: { session: Session; hint?: number | null }) {
+  const fogGradient = useId();
   const { size, board, position } = session;
+  const revealed = revealedCells(session);
   const lines: string[] = [];
   for (let i = 0; i < board.length; i++) {
     const x = i % size,
@@ -16,6 +18,12 @@ export function MazeDrawing({ session, hint = null }: { session: Session; hint?:
   const walls = lines.join('');
   return (
     <svg className="me-maze" viewBox={`-.15 -.15 ${size + 0.3} ${size + 0.3}`} aria-hidden="true">
+      <defs>
+        <radialGradient id={fogGradient}>
+          <stop offset="0" className="me-fog-cloud-center" />
+          <stop offset="1" className="me-fog-cloud-edge" />
+        </radialGradient>
+      </defs>
       <rect x="0" y="0" width={size} height={size} className="me-floor" />
       {[...new Set([0, ...session.history])].map((cell) => (
         <circle
@@ -27,14 +35,33 @@ export function MazeDrawing({ session, hint = null }: { session: Session; hint?:
         />
       ))}
       <circle cx=".5" cy=".5" r=".3" className="me-start" />
-      <circle cx={size - 0.5} cy={size - 0.5} r=".38" className="me-goal-disc" />
-      <path d={`M${size - 0.72} ${size - 0.2}v-.6h.46l-.13 .17.13 .17h-.46`} className="me-goal" />
       {/* One path drawn three times, back to front: the shadow on the floor, the
           darker side face, the lit top face. The offsets run down and right, so
           the walls look raised under a light from the upper left. */}
       <path d={walls} transform="translate(.045 .06)" className="me-wall-cast" />
       <path d={walls} transform="translate(.025 .035)" className="me-wall-side" />
       <path d={walls} className="me-walls" />
+      {/* Opaque fog covers walls as well as the floor. Keep every tile mounted
+          so newly explored surroundings fade into view without an animation loop. */}
+      {board.map((_, cell) => (
+        <g key={cell} className="me-fog" opacity={revealed.has(cell) ? 0 : 1}>
+          <rect
+            x={(cell % size) - 0.075}
+            y={Math.floor(cell / size) - 0.075}
+            width="1.15"
+            height="1.15"
+          />
+          <circle
+            cx={(cell % size) + 0.5}
+            cy={Math.floor(cell / size) + 0.5}
+            r=".5"
+            fill={`url(#${fogGradient})`}
+          />
+        </g>
+      ))}
+      {/* The destination stays visible as a landmark, but its approaches do not. */}
+      <circle cx={size - 0.5} cy={size - 0.5} r=".38" className="me-goal-disc" />
+      <path d={`M${size - 0.72} ${size - 0.2}v-.6h.46l-.13 .17.13 .17h-.46`} className="me-goal" />
       {hint !== null ? (
         <rect
           x={(hint % size) + 0.24}

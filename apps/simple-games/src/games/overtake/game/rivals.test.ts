@@ -2,10 +2,10 @@
 /**
  * The rivals (docs/OVERTAKE_RULES.md §6): never a Bump, the frozen pace's
  * time ratios, the ±6 % triangle, and no rubber-banding — the rivals in a real
- * race replay the rivals-only run step for step whatever the player does.
+ * race replay the rivals-only run until they physically contact the player.
  */
 import { describe, expect, it } from 'vitest';
-import { FULL_SPEED, MIN_TARGET_SPEED, RIVAL_TIME_RATIOS, SUB } from './constants';
+import { FULL_SPEED, MAX_RACE_STEPS, MIN_TARGET_SPEED, RIVAL_TIME_RATIOS, SUB } from './constants';
 import { controllerFor, type Controller } from './bots';
 import { generateCourse } from './course';
 import { paceCap } from './pace';
@@ -162,7 +162,11 @@ function race(
       : null;
   const rng = createRng(`wander:${level}`);
   const trace: RaceState[] = [];
-  while (state.status === 'running' && state.rivals.some((r) => r.finish === null)) {
+  while (
+    state.status === 'running' &&
+    state.step < MAX_RACE_STEPS &&
+    state.rivals.some((r) => r.finish === null)
+  ) {
     let input: StepInput = COAST;
     if (bot !== null) input = bot.next(state.step, toMutable(state.player));
     else if (style === 'wander' && state.step % 30 === 0) {
@@ -175,7 +179,7 @@ function race(
 }
 
 describe('no rubber-banding (§6)', () => {
-  it('rivals replay the rivals-only run step for step, whatever the player does', () => {
+  it('rivals replay the rivals-only run until physical contact; there is no catch-up adjustment', () => {
     // Every level with one style (rotating), plus all five styles on ten levels.
     const cases: Array<[number, Style]> = LEVELS.map((l) => [l, STYLES[l % STYLES.length]!]);
     for (const l of [3, 14, 25, 36, 47, 58, 69, 80, 91, 100]) {
@@ -184,6 +188,7 @@ describe('no rubber-banding (§6)', () => {
     const solos = new Map<number, RivalsRun>();
     let compared = 0;
     let mismatches = 0;
+    let contacts = 0;
     const firstMismatch: string[] = [];
     for (const [level, style] of cases) {
       const { course, run } = rivals(level);
@@ -195,7 +200,13 @@ describe('no rubber-banding (§6)', () => {
       const { trace } = race(course, level, style);
       for (let i = 0; i < 3; i++) {
         const alone = solo.trace![i]!;
+        let touched = false;
         for (let s = 0; s < trace.length && s < alone.length; s++) {
+          if (trace[s]!.contacts[i]) {
+            touched = true;
+            contacts += 1;
+            break;
+          }
           const a = trace[s]!.rivals[i]!.car;
           const b = alone[s]!;
           compared += 1;
@@ -215,11 +226,14 @@ describe('no rubber-banding (§6)', () => {
           }
         }
         const last = trace[trace.length - 1]!;
-        if (last.rivals[i]!.finish !== null) expect(last.rivals[i]!.finish).toBe(run.finish[i]);
+        if (!touched && last.rivals[i]!.finish !== null)
+          expect(last.rivals[i]!.finish).toBe(run.finish[i]);
       }
     }
     expect(firstMismatch).toEqual([]);
     expect(mismatches).toBe(0);
+    expect(contacts).toBeGreaterThan(0);
+    expect(compared).toBeGreaterThan(100_000);
     report('no-rubber-band: races', cases.length, 'rival states compared', compared);
   }, 60_000);
 

@@ -70,16 +70,18 @@ export const statsSchema: SchemaDef<Stats> = {
   },
 };
 export interface PersistedGame {
-  schemaVersion: 1;
+  schemaVersion: 2;
   size: Size;
   seed: number;
   history: number[];
+  explored: number[];
   elapsedSeconds: number;
   cleared: boolean;
   savedAt: number;
 }
 export function restore(raw: unknown): Session | null {
-  if (!isRecord(raw) || raw.schemaVersion !== 1 || !isSize(raw.size)) return null;
+  if (!isRecord(raw) || (raw.schemaVersion !== 1 && raw.schemaVersion !== 2) || !isSize(raw.size))
+    return null;
   const seed = asInt(raw.seed, 0, 0xffffffff);
   const elapsedSeconds = asInt(raw.elapsedSeconds, 0, 1e12);
   const cleared = asBool(raw.cleared);
@@ -100,14 +102,31 @@ export function restore(raw: unknown): Session | null {
     history.push(target);
   }
   if (position === raw.size * raw.size - 1) return null;
-  return { ...session, position, history, elapsedSeconds, cleared };
+  const explored = new Set([0, ...history]);
+  if (raw.schemaVersion === 2) {
+    if (!Array.isArray(raw.explored) || raw.explored.length > raw.size * raw.size) return null;
+    for (const value of raw.explored) {
+      const cell = asInt(value, 0, raw.size * raw.size - 1);
+      if (cell === null) return null;
+      explored.add(cell);
+    }
+  }
+  return {
+    ...session,
+    position,
+    history,
+    explored: [...explored].sort((a, b) => a - b),
+    elapsedSeconds,
+    cleared,
+  };
 }
 export function toPersisted(session: Session, savedAt: number): PersistedGame {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     size: session.size,
     seed: session.seed,
     history: [...session.history],
+    explored: [...session.explored],
     elapsedSeconds: session.elapsedSeconds,
     cleared: session.cleared,
     savedAt,
@@ -115,7 +134,7 @@ export function toPersisted(session: Session, savedAt: number): PersistedGame {
 }
 export const gameSchema: SchemaDef<PersistedGame | null> = {
   key: ME_STORAGE_KEYS.game,
-  version: 1,
+  version: 2,
   defaultValue: () => null,
   validate: (raw) => {
     if (!isRecord(raw)) return null;

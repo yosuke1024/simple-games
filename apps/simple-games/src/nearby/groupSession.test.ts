@@ -53,6 +53,18 @@ function room(dice: number[] = [1, 6]) {
 }
 
 describe('four-seat host session with the real Ludo rules', () => {
+  it('reopens CPU vacancies only between rounds, including after a finished match', () => {
+    const { session, game } = room();
+    session.ready();
+    expect(session.start()).toBe(true);
+    expect(session.control(1, 'open')).toBe(false);
+    game.finished = () => true;
+    expect(session.control(1, 'open')).toBe(true);
+    expect(session.canStart).toBe(false);
+    expect(session.request('Next', 'Next')).toBe(true);
+    expect(session.approve('Next', 1)).toBe(true);
+  });
+
   it('requires approval and every human ready, then publishes separate seat assignments and waits for all ACKs', () => {
     const { session, add, acknowledge, game } = room();
     add('Alice', 1);

@@ -87,7 +87,8 @@ export const en = {
   room: 'Gathering',
   chat: 'Chat',
   useChat: 'Use chat',
-  chatSettingHint: 'This setting applies to both players and cannot change after starting.',
+  chatSettingHint:
+    'This setting applies to everyone in this gathering and cannot change after starting.',
   chatOn: 'Chat enabled',
   chatOff: 'Chat disabled',
   game: 'Game',
@@ -166,5 +167,46 @@ export const en = {
   bigStraight: 'Big Straight',
   choice: 'Choice',
   yacht: 'Yacht',
+  remotePublicTitle: 'Open games',
+  remotePublicStart: 'Open a game',
+  remotePublicStop: 'Stop recruiting',
+  remotePublicWaiting: 'Waiting for players. Keep this screen open.',
+  remotePublicSearch: 'Find games',
+  remotePublicRefresh: 'Show other games',
+  remotePublicEmpty: 'No open games right now.',
+  remotePublicCreate: 'Host a game',
+  remotePublicJoin: 'Join',
+  remotePublicRoom: 'Game {number}',
+  remotePublicPlayers: '{count}/{capacity} players',
+  remotePublicHostError:
+    'The recruitment update could not be confirmed. Please try again before starting.',
+  remotePublicError:
+    'This game may be full or closed, or a direct connection failed. Refresh to try another game.',
+  remotePublicNote:
+    'Anyone can join an open game. Its game, player count and chat setting are public. You can stop recruiting at any time.',
+  remotePrivate: 'Play with an invitation',
+  remotePublicCpu: 'You can fill empty seats with CPU players and start.',
+  remotePublicCooldown: 'Refresh available in {seconds}s.',
+  remotePublicBusy: 'Finding a game or connecting…',
+  remoteInternet: 'Internet play (beta)',
+  remoteDisclosure:
+    'Cloudflare helps with recruitment, joining and reconnecting. Game and chat data go directly between players. Your public IP address is shared with connected players and Cloudflare, but is not displayed in the app.',
+  remoteBetaNotice:
+    'Beta: some networks may not connect or reconnect. Keep the app open while playing.',
+  remoteConnected: 'Connected',
+  remoteCreate: 'Create invitation',
+  remoteShare: 'Share link',
+  remoteInput: 'Paste an invitation',
+  remoteOpen: 'Open link',
+  remoteRetry: 'Reconnect',
+  remoteInvite:
+    'Send this invitation to one player, then return to this app. They can open it to join; no reply link is needed.',
+  remoteWaiting: 'Waiting for a connection. All players need to keep the app open.',
+  remoteError:
+    'The invitation is invalid, expired, or from an older version, or the connection failed. Check that everyone has the latest test version and try again.',
+  remoteCreateSeat: 'Invite seat {seat}',
+  remoteCopied: 'Copied',
+  remoteCopy: 'Copy link',
+  remoteUnavailable: 'Internet play is not available on this device.',
 };
 export type NearbyMessages = { [K in keyof typeof en]: string };

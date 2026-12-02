@@ -7,7 +7,8 @@ export const tr: MazeEscapeMessages = {
   mazeEscapeBoard: 'Labirent',
   mazeEscapeClear: 'Yolu buldunuz!',
   mazeEscapeClearBody: 'Bayrağa ulaştınız.',
-  mazeEscapeRule1: 'Noktayı sol üstten sağ alttaki bayrağa taşıyın.',
+  mazeEscapeRule1:
+    'Noktayı sol üstten sağ alttaki bayrağa taşıyın. Keşfettiğin yolların çevresindeki sis dağılır.',
   mazeEscapeRule2: 'İlerlemek için bitişik geçide dokunun, kaydırın veya okları kullanın.',
   mazeEscapeRule3:
     'Her adımı geri alabilir veya İpucu ile sonraki adımı görebilirsiniz; süre sınırı yoktur.',
