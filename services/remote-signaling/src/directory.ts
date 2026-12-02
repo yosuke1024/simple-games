@@ -38,6 +38,7 @@ interface Lobby {
   online?: OnlineActor;
   notificationDeviceId?: string;
   parkedUntil?: number;
+  hostReturnWaitMs?: number;
 }
 interface Reservation {
   id: string;
@@ -54,6 +55,7 @@ interface Reservation {
   hostExchangeKey?: string;
   online?: OnlineActor;
   delivery?: { attempts: number; sentAt: number; acknowledged: boolean };
+  hostReturnWaitMs?: number;
 }
 interface Control {
   lobby: string;
@@ -214,7 +216,12 @@ export class PublicDirectory extends DurableObject<Env> {
       r.confirmed
     )
       return;
-    const expires = Math.min(lobby.parkedUntil, r.expires, r.created + 60000);
+    const wait =
+      lobby.hostReturnWaitMs === PUBLIC.hostReturnWait &&
+      r.hostReturnWaitMs === PUBLIC.hostReturnWait
+        ? PUBLIC.hostReturnWait
+        : 60000;
+    const expires = Math.min(lobby.parkedUntil, r.expires, r.created + wait);
     if (expires <= Date.now()) return;
     this.ctx.waitUntil(
       pushRegistry(this.env, lobby.online.accountId, 'notify', {
@@ -228,22 +235,11 @@ export class PublicDirectory extends DurableObject<Env> {
         .catch(() => undefined),
     );
   }
-  private async park(lobby: Lobby, deviceVerified = false): Promise<boolean> {
-    if (
-      !lobby.open ||
-      lobby.closed ||
-      !lobby.online ||
-      !lobby.notificationDeviceId ||
-      lobby.expires <= Date.now()
-    )
-      return false;
-    if (
-      !lobby.parkedUntil &&
-      !deviceVerified &&
-      !(await pushDeviceAvailable(this.env, lobby.online.accountId, lobby.notificationDeviceId))
-    )
-      return false;
-    lobby.parkedUntil ??= Math.min(lobby.expires, Date.now() + PUBLIC.parkMs);
+  private async park(lobby: Lobby, since = Date.now()): Promise<boolean> {
+    if (!lobby.open || lobby.closed || !lobby.online || lobby.expires <= Date.now()) return false;
+    // Keeping an authenticated recruitment alive does not require notification permission.
+    // Delivery still requires an opted-in, currently registered device in PushRegistry.
+    lobby.parkedUntil ??= Math.min(lobby.expires, since + PUBLIC.parkMs);
     if (lobby.parkedUntil <= Date.now()) return false;
     lobby.presence = lobby.parkedUntil;
     this.save(lobby);
@@ -360,6 +356,18 @@ export class PublicDirectory extends DurableObject<Env> {
       .toArray()) {
       const lobby = JSON.parse(row.body) as Lobby;
       try {
+        // OS suspension may deliver neither the background request nor socket close.
+        // A silent online v2 control gets the same finite hold, measured from the
+        // last observed presence rather than extending it each time cleanup runs.
+        if (
+          !lobby.closed &&
+          lobby.parkedUntil === undefined &&
+          lobby.presence <= now &&
+          lobby.expires > now &&
+          (this.control(lobby)?.deserializeAttachment() as Control | undefined)?.version === 2 &&
+          (await this.park(lobby, lobby.presence - PUBLIC.ttl))
+        )
+          continue;
         if (!lobby.closed || lobby.closing)
           await this.close(lobby, lobby.closing ?? this.claimedRooms(lobby));
       } catch {
@@ -441,6 +449,7 @@ export class PublicDirectory extends DurableObject<Env> {
             'chat',
             'hostKey',
             ...('notificationDeviceId' in body ? ['notificationDeviceId'] : []),
+            ...('hostReturnWaitMs' in body ? ['hostReturnWaitMs'] : []),
           ]) ||
           body.v !== 1 ||
           body.game !== game ||
@@ -451,7 +460,9 @@ export class PublicDirectory extends DurableObject<Env> {
           !Number.isInteger(body.humans) ||
           Number(body.humans) < 1 ||
           Number(body.humans) > Number(body.capacity) - body.seats.length ||
-          typeof body.chat !== 'boolean'
+          typeof body.chat !== 'boolean' ||
+          ('hostReturnWaitMs' in body &&
+            (!online || body.hostReturnWaitMs !== PUBLIC.hostReturnWait))
         )
           return failure('body', 400);
         if (
@@ -493,6 +504,9 @@ export class PublicDirectory extends DurableObject<Env> {
           window: now,
           burst: 0,
           ...(online ? { online } : {}),
+          ...(body.hostReturnWaitMs === PUBLIC.hostReturnWait
+            ? { hostReturnWaitMs: PUBLIC.hostReturnWait }
+            : {}),
           ...(typeof body.notificationDeviceId === 'string'
             ? { notificationDeviceId: body.notificationDeviceId }
             : {}),
@@ -587,19 +601,9 @@ export class PublicDirectory extends DurableObject<Env> {
         const snapshot = exactKeys(body, ['seats', 'humans', 'keepRooms']);
         if ((!snapshot && !exactKeys(body, [])) || (snapshot && !this.validPresence(body, lobby)))
           return failure('body', 400);
-        if (
-          !lobby.notificationDeviceId ||
-          !lobby.online ||
-          (!lobby.parkedUntil &&
-            !(await pushDeviceAvailable(
-              this.env,
-              lobby.online.accountId,
-              lobby.notificationDeviceId,
-            )))
-        )
-          return failure('notification', 403);
+        if (!lobby.online) return failure('credential', 403);
         if (snapshot) await this.applyPresence(lobby, body as unknown as Presence);
-        if (!(await this.park(lobby, true))) return failure('notification', 403);
+        if (!(await this.park(lobby))) return failure('closed', 410);
         return json({ parked: true, expires: lobby.parkedUntil });
       }
       if (action === 'connect') {
@@ -630,7 +634,16 @@ export class PublicDirectory extends DurableObject<Env> {
         });
       }
       if (action === 'reserve') {
-        if (!exactKeys(body, ['guestKey', 'exchangeKey'])) return failure('body', 400);
+        if (
+          !exactKeys(body, [
+            'guestKey',
+            'exchangeKey',
+            ...('hostReturnWaitMs' in body ? ['hostReturnWaitMs'] : []),
+          ]) ||
+          ('hostReturnWaitMs' in body &&
+            (!online || body.hostReturnWaitMs !== PUBLIC.hostReturnWait))
+        )
+          return failure('body', 400);
         if (
           !lobby.open ||
           (!this.control(lobby) && !(lobby.parkedUntil && lobby.parkedUntil > now))
@@ -643,6 +656,7 @@ export class PublicDirectory extends DurableObject<Env> {
           !repeated.confirmed &&
           repeated.expires > now &&
           repeated.exchangeKey === body.exchangeKey &&
+          repeated.hostReturnWaitMs === body.hostReturnWaitMs &&
           ((!online && !repeated.online) ||
             (online &&
               repeated.online &&
@@ -672,9 +686,21 @@ export class PublicDirectory extends DurableObject<Env> {
           guestKey: String(body.guestKey),
           exchangeKey: String(body.exchangeKey),
           created: now,
-          expires: Math.min(lobby.expires, now + PUBLIC.reservation),
+          expires: Math.min(
+            lobby.expires,
+            lobby.parkedUntil ?? lobby.expires,
+            now +
+              (online &&
+              lobby.hostReturnWaitMs === PUBLIC.hostReturnWait &&
+              body.hostReturnWaitMs === PUBLIC.hostReturnWait
+                ? PUBLIC.onlineReservation
+                : PUBLIC.reservation),
+          ),
           confirmed: false,
           ...(online ? { online } : {}),
+          ...(body.hostReturnWaitMs === PUBLIC.hostReturnWait
+            ? { hostReturnWaitMs: PUBLIC.hostReturnWait }
+            : {}),
         };
         this.saveReservation(r);
         lobby.reservations++;

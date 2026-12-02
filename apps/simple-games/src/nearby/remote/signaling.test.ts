@@ -214,6 +214,90 @@ describe('bounded signaling API boundary', () => {
 });
 
 describe('public directory boundary', () => {
+  it('accepts the online 150-second reservation across control, reserve, room and ready responses', async () => {
+    const now = Date.now();
+    const api = createOnlineSignaling({
+      clubId: 'club',
+      memberId: 'member',
+      accessToken: 'member-access',
+      expires: now + 300000,
+    }).public!;
+    const lobby = { id, hostToken: token, expires: now + 600000 };
+    const key = 'BA' + 'A'.repeat(85);
+    const reservation = {
+      id: 'c'.repeat(32),
+      seat: 1,
+      reservationToken: 'd'.repeat(80),
+      expires: now + 150000,
+    };
+    const reserved = vi.fn(),
+      failed = vi.fn();
+    const control = api.open('ludo', lobby, reserved, failed);
+    Socket.sockets[0]!.receive({
+      type: 'ready',
+      expires: lobby.expires,
+      presenceExpires: now + 90000,
+    });
+    await control.ready;
+    Socket.sockets[0]!.receive({
+      type: 'reserved',
+      reservation: { ...reservation, guestKey: key, exchangeKey: key },
+    });
+    expect(reserved).toHaveBeenCalledOnce();
+    expect(failed).not.toHaveBeenCalled();
+    control.close();
+    const request = vi.fn(async () => new Response(JSON.stringify(reservation)));
+    vi.stubGlobal('fetch', request);
+    const signal = new AbortController().signal;
+    request.mockResolvedValueOnce(new Response(JSON.stringify(lobby)));
+    await api.create(
+      'ludo',
+      { capacity: 4, seats: [1], humans: 1, chat: false, hostKey: key },
+      signal,
+    );
+    expect(request).toHaveBeenLastCalledWith(
+      SIGNAL_ORIGIN + '/v2/lobbies',
+      expect.objectContaining({ body: expect.stringContaining('"hostReturnWaitMs":120000') }),
+    );
+    await expect(api.reserve('ludo', id, key, key, signal)).resolves.toEqual(reservation);
+    expect(request).toHaveBeenLastCalledWith(
+      SIGNAL_ORIGIN + `/v2/lobbies/ludo/${id}/reservations`,
+      expect.objectContaining({
+        body: JSON.stringify({ guestKey: key, exchangeKey: key, hostReturnWaitMs: 120000 }),
+      }),
+    );
+    const room = {
+      v: 2,
+      id,
+      hostToken: token,
+      guestToken: 'e'.repeat(80),
+      expires: now + RESUME_MS,
+      inviteExpires: reservation.expires,
+    };
+    request.mockResolvedValueOnce(new Response(JSON.stringify(room)));
+    await expect(api.room('ludo', lobby, reservation.id, signal)).resolves.toEqual(room);
+    const ready = {
+      state: 'ready',
+      seat: 1,
+      expires: reservation.expires,
+      envelope: 'encrypted',
+      hostKey: key,
+      exchangeKey: key,
+    };
+    request.mockResolvedValueOnce(new Response(JSON.stringify(ready)));
+    await expect(api.read('ludo', id, reservation, signal)).resolves.toEqual(ready);
+    await expect(signaling.public!.reserve('ludo', id, key, key, signal)).rejects.toThrow(
+      'invalid-reservation',
+    );
+    expect(request).toHaveBeenLastCalledWith(
+      SIGNAL_ORIGIN + `/v1/lobbies/ludo/${id}/reservations`,
+      expect.objectContaining({ body: JSON.stringify({ guestKey: key, exchangeKey: key }) }),
+    );
+    request.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ...reservation, expires: now + 160001 })),
+    );
+    await expect(api.reserve('ludo', id, key, key, signal)).rejects.toThrow('invalid-reservation');
+  });
   it('parks only a club lobby with its authenticated full seat snapshot and bounded deadline', async () => {
     const now = Date.now(),
       credentials = {

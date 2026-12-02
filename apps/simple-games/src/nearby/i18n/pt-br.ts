@@ -208,8 +208,7 @@ export const ptBR: NearbyMessages = {
   onlineRatingUnavailable: 'Não foi possível obter a alteração do rating.',
   matchNotifyRequests: 'Avisar sobre pedidos para entrar',
   matchNotifyBody: 'Alguém quer entrar na sua partida.',
-  matchNotifyUnavailable:
-    'As notificações não estão disponíveis. Mantenha o aplicativo aberto enquanto procura jogadores.',
+  matchNotifyUnavailable: 'As notificações não estão disponíveis.',
   matchNotifyPermission: 'Permita notificações nas Configurações para receber pedidos para entrar.',
   matchNotifyWaiting: 'Aguardando o anfitrião voltar…',
   matchNotifyParked:

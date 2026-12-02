@@ -210,8 +210,7 @@ export const fr: NearbyMessages = {
   onlineRatingUnavailable: 'Impossible de récupérer la variation du classement Elo.',
   matchNotifyRequests: 'Me prévenir des demandes de participation',
   matchNotifyBody: 'Quelqu’un souhaite rejoindre votre partie.',
-  matchNotifyUnavailable:
-    'Les notifications sont indisponibles. Gardez l’application ouverte pendant la recherche de joueurs.',
+  matchNotifyUnavailable: 'Les notifications sont indisponibles.',
   matchNotifyPermission:
     'Autorisez les notifications dans les réglages pour recevoir les demandes de participation.',
   matchNotifyWaiting: 'En attente du retour de l’hôte…',

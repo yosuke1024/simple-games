@@ -240,7 +240,12 @@ async function device(host: any, platform: 'ios' | 'android' = 'ios') {
     201,
   );
 }
-async function create(host: any, deviceId?: string, capacity = 2) {
+async function create(
+  host: any,
+  deviceId?: string,
+  capacity = 2,
+  hostReturnWaitMs: number | null = 120000,
+) {
   const game = capacity === 4 ? 'ludo' : 'reversi';
   const response = await request(
     '/v2/lobbies',
@@ -255,6 +260,7 @@ async function create(host: any, deviceId?: string, capacity = 2) {
       chat: false,
       hostKey: (await key()).public,
       ...(deviceId ? { notificationDeviceId: deviceId } : {}),
+      ...(hostReturnWaitMs === null ? {} : { hostReturnWaitMs }),
     },
     host.accessToken,
   );
@@ -304,13 +310,22 @@ async function control(lobby: any) {
   assert.equal((await peer.next()).type, 'ready');
   return peer;
 }
-async function reserve(lobby: any, guest: any, k?: Awaited<ReturnType<typeof key>>) {
+async function reserve(
+  lobby: any,
+  guest: any,
+  k?: Awaited<ReturnType<typeof key>>,
+  hostReturnWaitMs: number | null = 120000,
+) {
   k ??= await key();
   return parsed(
     await request(
       lobby.path + '/reservations',
       'POST',
-      { guestKey: k.public, exchangeKey: k.public },
+      {
+        guestKey: k.public,
+        exchangeKey: k.public,
+        ...(hostReturnWaitMs === null ? {} : { hostReturnWaitMs }),
+      },
       guest.accessToken,
     ),
     201,
@@ -407,6 +422,289 @@ it('keeps push disabled without complete provider configuration and authenticate
     410,
   );
 });
+it('parks an online lobby without notification permission and resumes the same pending guest', async () => {
+  const host = await user(),
+    guest = await user(),
+    lobby = await create(host),
+    ctl = await control(lobby);
+  const parked = await parsed(
+    await request(
+      lobby.path + '/park',
+      'POST',
+      { seats: [1], humans: 1, keepRooms: [] },
+      host.accessToken,
+      lobby.hostToken,
+    ),
+  );
+  ctl.ws.close(1000);
+  await ctl.closed;
+  assert.ok(parked.expires <= lobby.expires && parked.expires <= Date.now() + 300000);
+  assert.deepEqual(
+    await parsed(
+      await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken),
+    ),
+    parked,
+  );
+  const r = await reserve(lobby, guest);
+  const resumed = await control(lobby);
+  assert.equal((await resumed.next()).reservation.id, r.id);
+  assert.equal(deliveries.length, 0);
+  assert.equal(
+    (
+      await request(
+        lobby.path + '/close',
+        'POST',
+        { keepRooms: [] },
+        host.accessToken,
+        lobby.hostToken,
+      )
+    ).status,
+    200,
+  );
+  resumed.ws.close(1000);
+  await resumed.closed;
+  assert.equal(
+    (await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken)).status,
+    410,
+  );
+});
+it('retains an online lobby after v2 socket loss without a push device, but still closes legacy control', async () => {
+  const host = await user(),
+    guest = await user(),
+    lobby = await create(host),
+    ctl = await control(lobby);
+  ctl.ws.close(1000);
+  await ctl.closed;
+  const r = await reserve(lobby, guest);
+  const resumed = await control(lobby);
+  assert.equal((await resumed.next()).reservation.id, r.id);
+  assert.equal(deliveries.length, 0);
+
+  const legacy = await create(host),
+    legacyControl = new Peer(legacy.path, legacy.hostToken, 'sg-lobby.v1');
+  await legacyControl.opened;
+  legacyControl.ws.close(1000);
+  await legacyControl.closed;
+  assert.equal(
+    (await request(legacy.path + '/park', 'POST', {}, host.accessToken, legacy.hostToken)).status,
+    410,
+  );
+});
+it('retains a lobby when its previously opted-in notification device is no longer registered', async () => {
+  const host = await user(),
+    guest = await user(),
+    registration = await device(host),
+    lobby = await create(host, registration.deviceId),
+    ctl = await control(lobby);
+  await request(
+    '/v2/online/push/device',
+    'DELETE',
+    { deviceId: registration.deviceId },
+    host.accessToken,
+  );
+  await parsed(await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken));
+  ctl.ws.close(1000);
+  await ctl.closed;
+  const r = await reserve(lobby, guest);
+  const resumed = await control(lobby);
+  assert.equal((await resumed.next()).reservation.id, r.id);
+  assert.equal(deliveries.length, 0);
+});
+it('bounds online reservations to 150 seconds and frees cancelled or expired parked seats', async () => {
+  const host = await user(),
+    guest = await user(),
+    lobby = await create(host),
+    ctl = await control(lobby);
+  ctl.ws.close(1000);
+  await ctl.closed;
+  const k = await key(),
+    r = await reserve(lobby, guest, k);
+  assert.ok(r.expires > Date.now() + 120000 && r.expires <= Date.now() + 150000);
+  assert.deepEqual(await reserve(lobby, guest, k), r);
+  assert.equal(
+    (
+      await request(
+        lobby.path + '/reservations',
+        'POST',
+        { guestKey: k.public, exchangeKey: k.public },
+        guest.accessToken,
+      )
+    ).status,
+    409,
+  );
+  const room = await parsed(
+    await request(
+      lobby.path + `/reservations/${r.id}/room`,
+      'POST',
+      {},
+      host.accessToken,
+      lobby.hostToken,
+    ),
+    201,
+  );
+  assert.equal(room.inviteExpires, r.expires);
+  assert.equal(
+    (
+      await request(
+        lobby.path + `/reservations/${r.id}`,
+        'DELETE',
+        undefined,
+        guest.accessToken,
+        r.reservationToken,
+      )
+    ).status,
+    204,
+  );
+  const revoked = new Peer(`/v1/rooms/${room.id}`, room.hostToken, 'sg-signal.v2');
+  await assert.rejects(revoked.opened, /410/);
+  const expired = await reserve(lobby, guest);
+  const storage = await mf.unsafeGetDurableObjectStorage('push-test', 'PublicDirectory', {
+    name: `club:test:${host.actor.clubId}`,
+  });
+  await storage.exec(
+    "UPDATE reservations SET expires=0,body=json_set(body,'$.expires',0) WHERE id=?",
+    expired.id,
+  );
+  assert.equal(
+    (
+      await request(
+        lobby.path + `/reservations/${expired.id}`,
+        'GET',
+        undefined,
+        guest.accessToken,
+        expired.reservationToken,
+      )
+    ).status,
+    410,
+  );
+  assert.equal(
+    (await storage.exec('SELECT id FROM reservations WHERE id=?', expired.id)).length,
+    0,
+  );
+  const replacement = await reserve(lobby, guest);
+  const resumed = await control(lobby);
+  assert.equal((await resumed.next()).reservation.id, replacement.id);
+  assert.equal(replacement.seat, r.seat);
+  assert.equal(deliveries.length, 0);
+});
+it('keeps 90-second reservations and 60-second notices when either online client is older', async () => {
+  const cases = [
+    [null, null],
+    [null, 120000],
+    [120000, null],
+  ] as const;
+  for (const [hostWait, guestWait] of cases) {
+    const host = await user(),
+      guest = await user(),
+      registration = await device(host),
+      lobby = await create(host, registration.deviceId, 2, hostWait),
+      ctl = await control(lobby);
+    ctl.ws.close(1000);
+    await ctl.closed;
+    const sentBefore = deliveries.length,
+      r = await reserve(lobby, guest, undefined, guestWait);
+    assert.ok(r.expires > Date.now() + 60000 && r.expires <= Date.now() + 90000);
+    await until(() => deliveries.length === sentBefore + 1);
+    assert.ok(deliveries[sentBefore]!.body.expires <= Date.now() + 60000);
+    const resumed = await control(lobby);
+    assert.equal((await resumed.next()).reservation.expires, r.expires);
+  }
+});
+it('caps a late guest reservation and notification to the remaining parked deadline', async () => {
+  const host = await user(),
+    guest = await user(),
+    registration = await device(host),
+    lobby = await create(host, registration.deviceId),
+    ctl = await control(lobby);
+  ctl.ws.close(1000);
+  await ctl.closed;
+  const storage = await mf.unsafeGetDurableObjectStorage('push-test', 'PublicDirectory', {
+    name: `club:test:${host.actor.clubId}`,
+  });
+  const expires = Date.now() + 20000;
+  await storage.exec(
+    "UPDATE lobbies SET presence=?,body=json_set(body,'$.presence',?,'$.parkedUntil',?) WHERE id=?",
+    expires,
+    expires,
+    expires,
+    lobby.id,
+  );
+  const r = await reserve(lobby, guest);
+  assert.equal(r.expires, expires);
+  await until(() => deliveries.length === 1);
+  assert.equal(deliveries[0]!.body.expires, expires);
+  await storage.exec(
+    "UPDATE lobbies SET presence=0,body=json_set(body,'$.presence',0,'$.parkedUntil',0) WHERE id=?",
+    lobby.id,
+  );
+  assert.equal(
+    (await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken)).status,
+    410,
+  );
+  assert.equal(
+    (await storage.exec('SELECT id FROM reservations WHERE lobby=?', lobby.id)).length,
+    0,
+  );
+});
+it('parks a silent online v2 host from its last presence without renewing the parked deadline', async () => {
+  const host = await user(),
+    guest = await user(),
+    lobby = await create(host),
+    ctl = await control(lobby);
+  const storage = await mf.unsafeGetDurableObjectStorage('push-test', 'PublicDirectory', {
+    name: `club:test:${host.actor.clubId}`,
+  });
+  // The OS stopped the app without delivering a background request or WebSocket close.
+  const presenceExpired = Date.now() - 1000;
+  await storage.exec(
+    "UPDATE lobbies SET presence=?,body=json_set(body,'$.presence',?) WHERE id=?",
+    presenceExpired,
+    presenceExpired,
+    lobby.id,
+  );
+  const r = await reserve(lobby, guest);
+  const parked = await parsed(
+    await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken),
+  );
+  assert.equal(parked.expires, presenceExpired - 90000 + 300000);
+  ctl.ws.close(1000);
+  await ctl.closed;
+  assert.deepEqual(
+    await parsed(
+      await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken),
+    ),
+    parked,
+  );
+  assert.equal(
+    (
+      await request(
+        lobby.path + `/reservations/${r.id}`,
+        'GET',
+        undefined,
+        guest.accessToken,
+        r.reservationToken,
+      )
+    ).status,
+    200,
+  );
+  const expired = Date.now() - 1;
+  await storage.exec(
+    "UPDATE lobbies SET presence=?,body=json_set(body,'$.presence',?,'$.parkedUntil',?) WHERE id=?",
+    expired,
+    expired,
+    expired,
+    lobby.id,
+  );
+  assert.equal(
+    (await request(lobby.path + '/park', 'POST', {}, host.accessToken, lobby.hostToken)).status,
+    410,
+  );
+  assert.equal(
+    (await storage.exec('SELECT id FROM reservations WHERE lobby=?', lobby.id)).length,
+    0,
+  );
+  assert.equal(deliveries.length, 0);
+});
 it('parks an armed socket even when close wins the HTTP race, sends only to its device, and resumes pending reservations', async () => {
   const host = await user(),
     guest = await user(),
@@ -435,7 +733,8 @@ it('parks an armed socket even when close wins the HTTP race, sends only to its 
   assert.deepEqual(Object.keys(sent.body).sort(), ['aps', 'expires', 'game', 'kind', 'lobbyId']);
   assert.equal(sent.body.kind, 'sg-match');
   assert.equal(sent.body.lobbyId, lobby.id);
-  assert.ok(sent.body.expires <= r.expires && sent.body.expires <= Date.now() + 60000);
+  assert.ok(sent.body.expires > Date.now() + 90000);
+  assert.ok(sent.body.expires <= r.expires && sent.body.expires <= Date.now() + 120000);
   for (let i = 0; i < 2; i++)
     await request(
       lobby.path + `/reservations/${r.id}`,

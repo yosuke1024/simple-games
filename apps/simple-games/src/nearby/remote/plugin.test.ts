@@ -15,6 +15,7 @@ import type {
   PublicCandidate,
 } from './signaling';
 import type { SignalRole } from './signalCrypto';
+import * as signalCrypto from './signalCrypto';
 import { Channel } from '../channel';
 import { NearbyController } from '../controller';
 import { GroupController } from '../groupController';
@@ -180,7 +181,7 @@ function server() {
   };
   return { signal, sockets };
 }
-function publicServer() {
+function publicServer(reservationMs = 90000) {
   const bus = server();
   let notify!: (reservation: PublicReservation) => void;
   let candidate!: PublicCandidate;
@@ -222,7 +223,7 @@ function publicServer() {
       const reservation = {
         id: (++next).toString(16).padStart(32, '0'),
         seat,
-        expires: Date.now() + 90000,
+        expires: Date.now() + reservationMs,
         guestKey,
         exchangeKey,
       };
@@ -291,6 +292,9 @@ function harness(signal: Signaling, online?: OnlineLaunchContext) {
     events,
     pauseGathering: () => {
       gather = false;
+    },
+    resumeGathering: () => {
+      gather = true;
     },
   };
 }
@@ -408,6 +412,360 @@ describe('Club launch credential renewal', () => {
 });
 
 describe('remote signaling transport lifecycle', () => {
+  it('finishes the same provisional group seat when its first admitted snapshot is lost', async () => {
+    const bus = publicServer(150000),
+      contexts = clubLedger('ludo', 2).contexts;
+    bus.api.park = vi.fn(async () => Date.now() + 300000);
+    const host = harness(bus.signal, contexts[0]),
+      guest = harness(bus.signal, contexts[1]);
+    const hc = new GroupController(
+      { host: true, name: 'Host', roomName: 'Table', transport: 'remote' },
+      () => {},
+      host.plugin,
+    );
+    const gc = new GroupController(
+      { host: false, name: 'Guest', roomName: '', transport: 'remote' },
+      () => {},
+      guest.plugin,
+    );
+    controllers.push(hc, gc);
+    let dropState = true;
+    const send = Channel.prototype.send;
+    vi.spyOn(Channel.prototype, 'send').mockImplementation(function (this: Channel, plain: string) {
+      const value = JSON.parse(plain);
+      if (dropState && value.group === 1 && value.type === 'state') return Promise.resolve();
+      return send.call(this, plain);
+    });
+    nativeState.enabled = true;
+    await hc.start();
+    nativeState.enabled = false;
+    await gc.start();
+    hc.preparePublic();
+    await host.plugin.publishPublic({ seats: [1, 2, 3], humans: 1, chatEnabled: false });
+    await guest.plugin.searchPublic();
+    const { peerId } = await guest.plugin.joinPublic(guest.plugin.publicListings[0]!.id);
+    await gc.join(peerId);
+    await vi.waitFor(() => expect(hc.hostSession!.members.size).toBe(1));
+    expect(gc.status).not.toBe('room');
+    const room = hc.hostSession!.options.room;
+    vi.useFakeTimers();
+    nativeState.listener?.({ isActive: false });
+    for (const node of [host, guest]) {
+      node.peers[0]!.iceConnectionState = 'failed';
+      node.peers[0]!.oniceconnectionstatechange?.();
+    }
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(bus.api.release).not.toHaveBeenCalled();
+    dropState = false;
+    nativeState.listener?.({ isActive: true });
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(gc.status).toBe('room'));
+    expect(hc.hostSession!.members.size).toBe(1);
+    expect(hc.hostSession!.members.get(peerId)).toBe(1);
+    expect(gc.snapshot!.room).toBe(room);
+    expect(gc.snapshot!.you).toBe(1);
+    expect(bus.api.reserve).toHaveBeenCalledOnce();
+    expect(bus.api.room).toHaveBeenCalledOnce();
+    expect(bus.api.release).not.toHaveBeenCalled();
+  });
+  it('preserves one-sided admission and its session when the admission receipt is lost before background', async () => {
+    const bus = publicServer(150000),
+      contexts = clubLedger('yacht', 2).contexts;
+    bus.api.park = vi.fn(async () => Date.now() + 300000);
+    const host = harness(bus.signal, contexts[0]),
+      guest = harness(bus.signal, contexts[1]);
+    const hc = new NearbyController(
+      {
+        host: true,
+        name: 'Host',
+        roomName: 'Table',
+        gameId: 'yacht',
+        chatEnabled: false,
+        transport: 'remote',
+      },
+      () => {},
+      host.plugin,
+    );
+    const gc = new NearbyController(
+      {
+        host: false,
+        name: 'Guest',
+        roomName: '',
+        gameId: 'yacht',
+        chatEnabled: false,
+        transport: 'remote',
+      },
+      () => {},
+      guest.plugin,
+    );
+    controllers.push(hc, gc);
+    let dropAdmissionReceipt = true;
+    const send = Channel.prototype.send;
+    vi.spyOn(Channel.prototype, 'send').mockImplementation(function (this: Channel, plain: string) {
+      if (dropAdmissionReceipt && JSON.parse(plain).message?.type === 'admission-ack')
+        return Promise.resolve();
+      return send.call(this, plain);
+    });
+    nativeState.enabled = true;
+    await hc.start();
+    nativeState.enabled = false;
+    await gc.start();
+    await host.plugin.publishPublic({ seats: [1], humans: 1, chatEnabled: false });
+    await guest.plugin.searchPublic();
+    const { peerId } = await guest.plugin.joinPublic(guest.plugin.publicListings[0]!.id);
+    await gc.connect(peerId);
+    await vi.waitFor(() => expect(gc.session?.paired).toBe(true));
+    expect(hc.session?.paired).toBe(false);
+    expect(hc.session?.approvalPending).toBe(true);
+    const sid = hc.session!.sid;
+    expect(gc.session!.sid).toBe(sid);
+    vi.useFakeTimers();
+    nativeState.listener?.({ isActive: false });
+    for (const node of [host, guest]) {
+      node.peers[0]!.iceConnectionState = 'failed';
+      node.peers[0]!.oniceconnectionstatechange?.();
+    }
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(bus.api.release).not.toHaveBeenCalled();
+    dropAdmissionReceipt = false;
+    nativeState.listener?.({ isActive: true });
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(hc.session?.paired && gc.session?.paired).toBe(true));
+    expect(hc.session!.sid).toBe(sid);
+    expect(gc.session!.sid).toBe(sid);
+    expect(bus.api.reserve).toHaveBeenCalledOnce();
+    expect(bus.api.room).toHaveBeenCalledOnce();
+    expect(bus.api.release).not.toHaveBeenCalled();
+  });
+  it.each(['same-host', 'different-host'] as const)(
+    'binds a pending public group admission to its original identity after background (%s)',
+    async (identity) => {
+      const bus = publicServer(150000),
+        contexts = clubLedger('ludo', 2).contexts;
+      bus.api.park = vi.fn(async () => Date.now() + 300000);
+      const host = harness(bus.signal, contexts[0]),
+        guest = harness(bus.signal, contexts[1]);
+      const hc = new GroupController(
+        { host: true, name: 'Host', roomName: 'Table', transport: 'remote' },
+        () => {},
+        host.plugin,
+      );
+      const gc = new GroupController(
+        { host: false, name: 'Guest', roomName: '', transport: 'remote' },
+        () => {},
+        guest.plugin,
+      );
+      controllers.push(hc, gc);
+      nativeState.enabled = true;
+      await hc.start();
+      nativeState.enabled = false;
+      await gc.start();
+      hc.preparePublic();
+      host.pauseGathering();
+      await host.plugin.publishPublic({ seats: [1, 2, 3], humans: 1, chatEnabled: false });
+      await guest.plugin.searchPublic();
+      const { peerId } = await guest.plugin.joinPublic(guest.plugin.publicListings[0]!.id);
+      await gc.join(peerId);
+      await vi.waitFor(() => expect(host.peers[0]?.gathering.size).toBe(1));
+      host.peers[0]!.channel.send.mockImplementation(() => undefined);
+      guest.peers[0]!.channel.send.mockImplementation(() => undefined);
+      host.resumeGathering();
+      host.peers[0]!.iceGatheringState = 'complete';
+      for (const changed of host.peers[0]!.gathering) changed();
+      await vi.waitFor(() =>
+        expect(host.plugin.authenticated() && guest.plugin.authenticated()).toBe(true),
+      );
+      expect(gc.status).not.toBe('room');
+      expect(hc.hostSession!.members.size).toBe(0);
+      vi.useFakeTimers();
+      nativeState.listener?.({ isActive: false });
+      for (const node of [host, guest]) {
+        node.peers[0]!.iceConnectionState = 'failed';
+        node.peers[0]!.oniceconnectionstatechange?.();
+      }
+      expect(guest.events).toContainEqual({
+        type: 'disconnected',
+        peerId,
+        reason: 'public-retrying',
+      });
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(bus.api.release).not.toHaveBeenCalled();
+      const verified: boolean[] = [];
+      if (identity === 'different-host') {
+        const alternate = await signalCrypto.createHostIdentity();
+        const signOffer = signalCrypto.signOffer,
+          verifyOffer = signalCrypto.verifyOffer;
+        vi.spyOn(signalCrypto, 'signOffer').mockImplementation((invite, attempt, description) =>
+          signOffer(invite, attempt, description, alternate.privateKey),
+        );
+        vi.spyOn(signalCrypto, 'verifyOffer').mockImplementation(async (...args) => {
+          const valid = await verifyOffer(...args);
+          verified.push(valid);
+          return valid;
+        });
+      }
+      nativeState.listener?.({ isActive: true });
+      vi.useRealTimers();
+      if (identity === 'different-host') {
+        await vi.waitFor(() => expect(verified).toContain(false));
+        expect(guest.plugin.authenticated()).toBe(false);
+        expect(gc.status).not.toBe('room');
+        expect(hc.hostSession!.members.size).toBe(0);
+        expect(bus.api.reserve).toHaveBeenCalledOnce();
+        expect(bus.api.room).toHaveBeenCalledOnce();
+        return;
+      }
+      await vi.waitFor(() => expect(gc.status).toBe('room'));
+      expect(hc.hostSession!.members.size).toBe(1);
+      expect(bus.api.reserve).toHaveBeenCalledOnce();
+      expect(bus.api.room).toHaveBeenCalledOnce();
+      expect(bus.api.release).not.toHaveBeenCalled();
+    },
+  );
+  it.each(['both', 'host', 'guest'] as const)(
+    'completes public controller admission after background with initial RTC open on %s',
+    async (opened) => {
+      const bus = publicServer(150000),
+        contexts = clubLedger('yacht', 2).contexts;
+      bus.api.park = vi.fn(async () => Date.now() + 300000);
+      const host = harness(bus.signal, contexts[0]),
+        guest = harness(bus.signal, contexts[1]);
+      const hc = new NearbyController(
+        {
+          host: true,
+          name: 'Host',
+          roomName: 'Table',
+          gameId: 'yacht',
+          chatEnabled: false,
+          transport: 'remote',
+        },
+        () => {},
+        host.plugin,
+      );
+      const gc = new NearbyController(
+        {
+          host: false,
+          name: 'Guest',
+          roomName: '',
+          gameId: 'yacht',
+          chatEnabled: false,
+          transport: 'remote',
+        },
+        () => {},
+        guest.plugin,
+      );
+      controllers.push(hc, gc);
+      nativeState.enabled = true;
+      await hc.start();
+      nativeState.enabled = false;
+      await gc.start();
+      host.pauseGathering();
+      await host.plugin.publishPublic({ seats: [1], humans: 1, chatEnabled: false });
+      await guest.plugin.searchPublic();
+      const { peerId } = await guest.plugin.joinPublic(guest.plugin.publicListings[0]!.id);
+      await gc.connect(peerId);
+      await vi.waitFor(() => expect(host.peers[0]?.gathering.size).toBe(1));
+      host.peers[0]!.channel.send.mockImplementation(() => undefined);
+      guest.peers[0]!.channel.send.mockImplementation(() => undefined);
+      if (opened === 'host')
+        vi.spyOn(guest.peers[0]!.channel, 'open').mockImplementation(() => undefined);
+      if (opened === 'guest')
+        vi.spyOn(host.peers[0]!.channel, 'open').mockImplementation(() => undefined);
+      host.resumeGathering();
+      host.peers[0]!.iceGatheringState = 'complete';
+      for (const changed of host.peers[0]!.gathering) changed();
+      await vi.waitFor(() => {
+        expect(host.plugin.authenticated()).toBe(opened !== 'guest');
+        expect(guest.plugin.authenticated()).toBe(opened !== 'host');
+      });
+      expect(hc.session?.paired).toBe(false);
+      expect(gc.session?.paired).toBe(false);
+      vi.useFakeTimers();
+      nativeState.listener?.({ isActive: false });
+      for (const node of [host, guest]) {
+        node.peers[0]!.iceConnectionState = 'failed';
+        node.peers[0]!.oniceconnectionstatechange?.();
+      }
+      if (opened !== 'host')
+        expect(guest.events).toContainEqual({
+          type: 'disconnected',
+          peerId,
+          reason: 'public-retrying',
+        });
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(bus.api.release).not.toHaveBeenCalled();
+      nativeState.listener?.({ isActive: true });
+      vi.useRealTimers();
+      await vi.waitFor(() => expect(hc.session?.paired && gc.session?.paired).toBe(true));
+      expect(bus.api.reserve).toHaveBeenCalledOnce();
+      expect(bus.api.room).toHaveBeenCalledOnce();
+      expect(bus.api.release).not.toHaveBeenCalled();
+    },
+  );
+  it('resumes parked recruitment on an active event even when the inactive event was missed', async () => {
+    nativeState.enabled = true;
+    const bus = publicServer(),
+      host = harness(bus.signal, clubLedger('yacht', 1).contexts[0]);
+    bus.api.park = vi.fn(async () => Date.now() + 300000);
+    await startHost(host.plugin);
+    await host.plugin.publishPublic({ seats: [1], humans: 1, chatEnabled: false });
+    vi.mocked(bus.api.open).mock.calls[0]![3]();
+    expect(host.plugin.publicStatus).toBe('failed');
+    nativeState.listener?.({ isActive: true });
+    await vi.waitFor(() => expect(host.plugin.publicStatus).toBe('waiting'));
+    expect(bus.api.create).toHaveBeenCalledOnce();
+    expect(bus.api.open).toHaveBeenCalledTimes(2);
+    nativeState.listener?.({ isActive: true });
+    await Promise.resolve();
+    expect(bus.api.open).toHaveBeenCalledTimes(2);
+    expect(bus.signal.open).not.toHaveBeenCalled();
+  });
+  it.each(['return', 'cancel'] as const)(
+    'retains an initial guest while the host is backgrounded, until %s',
+    async (action) => {
+      const bus = publicServer(150000),
+        contexts = clubLedger('yacht', 2).contexts;
+      bus.api.park = vi.fn(async () => Date.now() + 300000);
+      const host = harness(bus.signal, contexts[0]),
+        guest = harness(bus.signal, contexts[1]);
+      nativeState.enabled = true;
+      await startHost(host.plugin);
+      nativeState.enabled = false;
+      await guest.plugin.start({ transport: 'remote', role: 'browse', label: label() });
+      host.pauseGathering();
+      await host.plugin.publishPublic({ seats: [1], humans: 1, chatEnabled: false });
+      await guest.plugin.searchPublic();
+      const { peerId } = await guest.plugin.joinPublic(guest.plugin.publicListings[0]!.id);
+      await guest.plugin.connect({ peerId });
+      await vi.waitFor(() => expect(host.peers[0]?.gathering.size).toBe(1));
+      vi.useFakeTimers();
+      nativeState.listener?.({ isActive: false });
+      // The signaling service closes the other pending socket when the host leaves.
+      bus.sockets.find((socket) => socket.role === 'guest')!.callbacks.failed();
+      expect(guest.events.some((event) => event.type === 'disconnected')).toBe(false);
+      expect(bus.api.release).not.toHaveBeenCalled();
+      if (action === 'cancel') {
+        await guest.plugin.stop();
+        const openings = vi.mocked(bus.signal.open).mock.calls.length;
+        await vi.advanceTimersByTimeAsync(150001);
+        expect(bus.signal.open).toHaveBeenCalledTimes(openings);
+        expect(bus.api.release).toHaveBeenCalled();
+        expect(guest.plugin.connectionStatus).toBe('idle');
+        return;
+      }
+      await vi.advanceTimersByTimeAsync(20000);
+      host.resumeGathering();
+      nativeState.listener?.({ isActive: true });
+      vi.useRealTimers();
+      await vi.waitFor(() => expect(guest.plugin.authenticated()).toBe(true));
+      expect(host.plugin.authenticated(peerId)).toBe(true);
+      expect(bus.api.reserve).toHaveBeenCalledOnce();
+      expect(bus.api.room).toHaveBeenCalledOnce();
+      expect(bus.api.create).toHaveBeenCalledOnce();
+      expect(bus.api.release).not.toHaveBeenCalled();
+      expect(bus.signal.revoke).not.toHaveBeenCalled();
+    },
+  );
   it('uses the approved host notification setup for native background park and same-lobby resume', async () => {
     nativeState.enabled = true;
     const bus = publicServer(),
@@ -853,40 +1211,58 @@ describe('remote controllers over authenticated signaling', () => {
       ),
     );
   });
-  it('returns an unseated public group guest to search after direct connection failure', async () => {
-    const bus = publicServer(),
-      host = harness(bus.signal),
-      guest = harness(bus.signal);
-    const hc = new GroupController(
-      { host: true, name: 'Host', roomName: 'Table', transport: 'remote' },
-      () => {},
-      host.plugin,
-    );
-    const gc = new GroupController(
-      { host: false, name: 'Guest', roomName: '', transport: 'remote' },
-      () => {},
-      guest.plugin,
-    );
-    controllers.push(hc, gc);
-    await hc.start();
-    await gc.start();
-    hc.preparePublic();
-    await host.plugin.publishPublic({ seats: [1, 2, 3], humans: 1, chatEnabled: false });
-    guest.pauseGathering();
-    await guest.plugin.searchPublic();
-    const result = await guest.plugin.joinPublic(guest.plugin.publicListings[0]!.id);
-    await vi.waitFor(() => expect(gc.peers.some((peer) => peer.id === result.peerId)).toBe(true));
-    await gc.join(result.peerId);
-    await vi.waitFor(() => expect(guest.peers).toHaveLength(1));
-    bus.sockets.find((socket) => socket.role === 'guest')!.callbacks.failed();
-    await vi.waitFor(() => expect(gc.status).toBe('searching'));
-    expect(guest.plugin.connectionStatus).toBe('idle');
-    expect(guest.plugin.publicStatus).toBe('failed');
-    expect(bus.api.release).toHaveBeenCalled();
-    // The same search result can reserve a different free slot without closing the gathering screen.
-    const retry = await guest.plugin.joinPublic(guest.plugin.publicListings[0]!.id);
-    expect(retry.peerId).not.toBe(result.peerId);
-  });
+  it.each([90000, 150000])(
+    'returns an unseated guest to search when its %i ms reservation expires',
+    async (reservationMs) => {
+      const bus = publicServer(reservationMs),
+        host = harness(bus.signal),
+        guest = harness(bus.signal);
+      const hc = new GroupController(
+        { host: true, name: 'Host', roomName: 'Table', transport: 'remote' },
+        () => {},
+        host.plugin,
+      );
+      const gc = new GroupController(
+        { host: false, name: 'Guest', roomName: '', transport: 'remote' },
+        () => {},
+        guest.plugin,
+      );
+      controllers.push(hc, gc);
+      await hc.start();
+      await gc.start();
+      hc.preparePublic();
+      await host.plugin.publishPublic({ seats: [1, 2, 3], humans: 1, chatEnabled: false });
+      guest.pauseGathering();
+      await guest.plugin.searchPublic();
+      const result = await guest.plugin.joinPublic(guest.plugin.publicListings[0]!.id);
+      await vi.waitFor(() => expect(gc.peers.some((peer) => peer.id === result.peerId)).toBe(true));
+      vi.useFakeTimers();
+      await gc.join(result.peerId);
+      await vi.waitFor(() => expect(guest.peers).toHaveLength(1));
+      const open = bus.signal.open;
+      bus.signal.open = vi.fn((...args: Parameters<Signaling['open']>) => {
+        const exchange = open(...args);
+        if (args[2] === 'guest') queueMicrotask(() => args[4].failed());
+        return exchange;
+      });
+      bus.sockets.find((socket) => socket.role === 'guest')!.callbacks.failed();
+      expect(bus.api.release).not.toHaveBeenCalled();
+      expect(guest.plugin.connectionStatus).toBe('connecting');
+      await vi.advanceTimersByTimeAsync(reservationMs + 1);
+      await vi.waitFor(() => expect(gc.status).toBe('searching'));
+      expect(guest.plugin.connectionStatus).toBe('idle');
+      expect(guest.plugin.publicStatus).toBe('failed');
+      expect(bus.api.release).toHaveBeenCalled();
+      expect(
+        vi.mocked(bus.signal.open).mock.calls.filter((call) => call[2] === 'guest').length,
+      ).toBeLessThanOrEqual(11);
+      vi.useRealTimers();
+      bus.signal.open = open;
+      // The same search result can reserve a different free slot without closing the gathering screen.
+      const retry = await guest.plugin.joinPublic(guest.plugin.publicListings[0]!.id);
+      expect(retry.peerId).not.toBe(result.peerId);
+    },
+  );
   it('fills all four public seats and sends group chat directly without more directory requests', async () => {
     const bus = publicServer();
     const nodes = Array.from({ length: 4 }, () => harness(bus.signal));

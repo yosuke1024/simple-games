@@ -282,6 +282,19 @@ describe('public game discovery', () => {
     expect(publish).toHaveBeenCalledOnce();
   });
 
+  it('leaves online provisional seat publication to the controller until admission is acknowledged', () => {
+    const { plugin, state } = connection();
+    Object.assign(plugin, { online: {} });
+    state.publicStatus = 'waiting';
+    const view = render(
+      <RemotePanel plugin={plugin} host onJoin={vi.fn()} publicSeats={[1, 2, 3]} humans={1} />,
+    );
+    view.rerender(
+      <RemotePanel plugin={plugin} host onJoin={vi.fn()} publicSeats={[2, 3]} humans={2} />,
+    );
+    expect(plugin.updatePublicSeats).not.toHaveBeenCalled();
+  });
+
   it('keeps a close failure visible when all host seats are already connected', () => {
     const { plugin, state } = connection();
     state.status = 'connected';

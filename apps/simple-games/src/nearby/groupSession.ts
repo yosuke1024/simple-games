@@ -190,12 +190,13 @@ export class GroupSession {
   /**
    * The link is gone, not the person: the seat stays held and waits for their return. A person
    * who never acknowledged a state never saw their seat (nor what a return needs), so that seat
-   * is released instead. Returns whether it was.
+   * is released instead. An authenticated online reservation may explicitly retain
+   * that unconfirmed seat during its bounded initial retry. Returns whether released.
    */
-  disconnect(peer: string): boolean {
+  disconnect(peer: string, preserveUnconfirmed = false): boolean {
     this.pending.delete(peer);
     const seat = this.members.get(peer);
-    if (seat !== undefined && !this.seated[seat]) return this.release(seat);
+    if (seat !== undefined && !this.seated[seat] && !preserveUnconfirmed) return this.release(seat);
     if (seat !== undefined) {
       this.seats[seat]!.connected = false;
       this.acknowledgements.delete(peer);

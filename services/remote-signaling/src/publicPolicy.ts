@@ -6,6 +6,8 @@ export const PUBLIC = {
   ttl: 90_000,
   lifetime: 600_000,
   reservation: 90_000,
+  onlineReservation: 150_000,
+  hostReturnWait: 120_000,
   maxLobbies: 50,
   maxReservations: 12,
   controlProtocol: 'sg-lobby.v1',

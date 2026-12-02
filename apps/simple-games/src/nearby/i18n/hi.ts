@@ -208,7 +208,7 @@ export const hi: NearbyMessages = {
   onlineRatingUnavailable: 'रेटिंग में बदलाव प्राप्त नहीं हो सका।',
   matchNotifyRequests: 'शामिल होने के अनुरोधों की सूचना दें',
   matchNotifyBody: 'कोई आपके खेल में शामिल होना चाहता है।',
-  matchNotifyUnavailable: 'सूचनाएँ उपलब्ध नहीं हैं। खिलाड़ियों को आमंत्रित करते समय ऐप खुला रखें।',
+  matchNotifyUnavailable: 'सूचनाएँ उपलब्ध नहीं हैं।',
   matchNotifyPermission:
     'शामिल होने के अनुरोधों की सूचना पाने के लिए सेटिंग में सूचनाओं की अनुमति दें।',
   matchNotifyWaiting: 'होस्ट के लौटने का इंतज़ार है…',

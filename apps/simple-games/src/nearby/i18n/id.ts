@@ -207,8 +207,7 @@ export const id: NearbyMessages = {
   onlineRatingUnavailable: 'Perubahan rating tidak dapat diambil.',
   matchNotifyRequests: 'Beri tahu saat ada permintaan bergabung',
   matchNotifyBody: 'Seseorang ingin bergabung dalam permainan Anda.',
-  matchNotifyUnavailable:
-    'Notifikasi tidak tersedia. Biarkan aplikasi terbuka saat merekrut pemain.',
+  matchNotifyUnavailable: 'Notifikasi tidak tersedia.',
   matchNotifyPermission:
     'Izinkan notifikasi di Pengaturan untuk menerima pemberitahuan permintaan bergabung.',
   matchNotifyWaiting: 'Menunggu tuan rumah kembali…',

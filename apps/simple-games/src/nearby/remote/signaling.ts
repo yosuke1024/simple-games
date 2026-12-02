@@ -378,6 +378,7 @@ const validSeat = (seat: unknown): seat is number =>
   Number.isInteger(seat) && Number(seat) >= 1 && Number(seat) <= 3;
 function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
   const prefix = credentials ? '/v2/lobbies' : '/v1/lobbies';
+  const reservationWindow = credentials ? 150000 : 90000;
   const path = (game: string, id: string, reservation?: string) =>
     lobbyPath(game, id, reservation).replace('/v1/lobbies', prefix);
   let current = credentials;
@@ -412,7 +413,13 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
       const result = await request(
         prefix,
         'POST',
-        { v: 1, game, protocol: PROTOCOL_VERSION, ...value },
+        {
+          v: 1,
+          game,
+          protocol: PROTOCOL_VERSION,
+          ...value,
+          ...(credentials ? { hostReturnWaitMs: 120000 } : {}),
+        },
         undefined,
         signal,
       );
@@ -548,7 +555,7 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
             !validSeat(r.seat) ||
             !validPublicKey(r.guestKey) ||
             !validPublicKey(r.exchangeKey) ||
-            !validExpiry(r.expires, 90000)
+            !validExpiry(r.expires, reservationWindow)
           )
             throw new Error('invalid-reservation');
           if (!acknowledged) throw new Error('public-not-ready');
@@ -567,7 +574,7 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
       const value = await request(
         path(game, id) + '/reservations',
         'POST',
-        { guestKey, exchangeKey },
+        { guestKey, exchangeKey, ...(credentials ? { hostReturnWaitMs: 120000 } : {}) },
         undefined,
         signal,
       );
@@ -575,7 +582,7 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
         !hex(value.id, 32) ||
         !validToken(value.reservationToken) ||
         !validSeat(value.seat) ||
-        !validExpiry(value.expires, 90000)
+        !validExpiry(value.expires, reservationWindow)
       )
         throw new Error('invalid-reservation');
       return value as unknown as GuestReservation;
@@ -594,7 +601,7 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
         !validToken(room.hostToken) ||
         !validToken(room.guestToken) ||
         room.hostToken === room.guestToken ||
-        !validExpiry(room.inviteExpires, 90000) ||
+        !validExpiry(room.inviteExpires, reservationWindow) ||
         !validExpiry(room.expires, RESUME_MS) ||
         Number(room.expires) < Number(room.inviteExpires)
       )
@@ -620,7 +627,7 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
       );
       if (
         value.seat !== reservation.seat ||
-        !validExpiry(value.expires, 90000) ||
+        !validExpiry(value.expires, reservationWindow) ||
         Number(value.expires) > reservation.expires ||
         (value.state !== 'pending' && value.state !== 'ready')
       )

@@ -227,6 +227,32 @@ describe('four-seat host session with the real Ludo rules', () => {
     expect(session.request('Alice', 'Alice')).toBe(true); // They can simply apply again.
   });
 
+  it('retains an unconfirmed online seat only when its controller explicitly owns the retry', () => {
+    const { session } = room();
+    expect(session.request('Alice', 'Alice')).toBe(true);
+    expect(session.approve('Alice', 1)).toBe(true);
+    expect(session.disconnect('Alice', true)).toBe(false);
+    expect(session.isHeld(1)).toBe(true);
+    expect(session.seats[1]).toMatchObject({
+      control: 'human',
+      name: 'Alice',
+      connected: false,
+      ready: false,
+    });
+    expect(session.resume('Alice', 1)).toBe(true);
+    expect(session.seats[1]).toMatchObject({
+      control: 'human',
+      name: 'Alice',
+      connected: true,
+      ready: false,
+    });
+    expect(session.round).toBe(0);
+    // Cancellation/expiry remains final; retaining a transport does not make a seat permanent.
+    expect(session.release(1)).toBe(true);
+    expect(session.isHeld(1)).toBe(false);
+    expect(session.resume('Alice', 1)).toBe(false);
+  });
+
   it('gives a deliberately left seat to a CPU at once and stops holding it', () => {
     const { session, add, act, acknowledge } = room();
     add('Alice', 1);

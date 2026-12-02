@@ -231,6 +231,7 @@ describe('public discovery, reservation, and proof-bound signaling', { timeout: 
     assert.equal(presence.type, 'presence');
     assert.ok(presence.presenceExpires >= ready.presenceExpires);
     const r = (await (await reserve(lobby, await key())).json()) as Reservation;
+    assert.ok(r.expires > Date.now() + 60000 && r.expires <= Date.now() + 90000);
     assert.equal((await ctl.next()).reservation.id, r.id);
     const storage = await mf.unsafeGetDurableObjectStorage('public-test', 'PublicDirectory', {
       name: 'yacht',

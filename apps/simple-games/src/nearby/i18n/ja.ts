@@ -195,7 +195,7 @@ export const ja: NearbyMessages = {
   onlineRatingUnavailable: 'レートの変更を取得できませんでした。',
   matchNotifyRequests: '参加希望を通知',
   matchNotifyBody: '対戦への参加希望が届きました。',
-  matchNotifyUnavailable: '通知を利用できません。募集の間はアプリを開いてください。',
+  matchNotifyUnavailable: '通知を利用できません。',
   matchNotifyPermission: '参加希望を通知するには、設定で通知を許可してください。',
   matchNotifyWaiting: 'ホストが戻るのを待っています…',
   matchNotifyParked: 'アプリを離れても最大5分間、募集を続けます。',

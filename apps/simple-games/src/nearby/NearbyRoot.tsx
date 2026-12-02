@@ -1163,7 +1163,7 @@ function NearbyGameRoot({
               <>
                 <h2>
                   {setup.transport === 'remote' && !session?.peerName
-                    ? n('remoteWaiting')
+                    ? n(onlineLaunch ? (setup.host ? 'groupOpen' : 'connecting') : 'remoteWaiting')
                     : session?.peerName
                       ? setup.host
                         ? n('request', { name: session.peerName })

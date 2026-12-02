@@ -95,9 +95,8 @@ export function OnlineNotificationChoice({
         <p className="club-quiet" role="status">
           {n(notice)}
         </p>
-      ) : value ? (
-        <p className="club-quiet">{n('matchNotifyParked')}</p>
       ) : null}
+      <p className="club-quiet">{n('matchNotifyParked')}</p>
     </>
   );
 }

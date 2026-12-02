@@ -29,6 +29,7 @@ interface Hooks {
     label: string;
     listing?: string;
     active: boolean;
+    online?: boolean;
   } | null;
   changed(): void;
   now?(): number;
@@ -52,6 +53,7 @@ interface Hosting {
   reservations: Map<string, Hosted>;
   timer?: ReturnType<typeof setInterval>;
   notifications?: PublicOptions['notifications'];
+  parkable: boolean;
   parked?: boolean;
   parkUntil?: number;
   parkJob?: Promise<void>;
@@ -154,7 +156,7 @@ export class PublicLobbyClient {
   }
   async publish(options: PublicOptions) {
     let context = this.context(true);
-    if (this.hosting?.parked && this.hosting.notifications) return this.resume();
+    if (this.hosting?.parked && this.hosting.parkable) return this.resume();
     if (options.notifications && !this.api?.park) throw new Error('notifications-unavailable');
     if (this.hosting || this.abort || !context.listing) throw new Error('already-publishing');
     await this.close();
@@ -201,6 +203,7 @@ export class PublicLobbyClient {
         reservations: new Map(),
         deferred: new Map(),
         notifications: options.notifications,
+        parkable: !!this.api?.park && (!!context.online || !!options.notifications),
       };
       this.hosting = hosting;
       if (hosting.notifications) {
@@ -257,7 +260,7 @@ export class PublicLobbyClient {
       },
       () => {
         if (this.hosting !== hosting || hosting.control !== control || hosting.parked) return;
-        if (hosting.notifications) {
+        if (hosting.parkable) {
           hosting.parked = true;
           this.parkDeadline(hosting, Math.min(hosting.lobby.expires, this.now() + 300000));
           clearInterval(hosting.timer);
@@ -280,7 +283,7 @@ export class PublicLobbyClient {
   }
   async background() {
     const hosting = this.hosting;
-    if (!hosting?.notifications || this.abort || !this.api?.park) return this.close();
+    if (!hosting?.parkable || this.abort || !this.api?.park) return this.close();
     if (hosting.parkJob) return hosting.parkJob;
     if (hosting.parked && hosting.parkUntil) return;
     hosting.parked = true;
@@ -390,8 +393,11 @@ export class PublicLobbyClient {
     this.presence(hosting);
   }
   private async reserved(hosting: Hosting, reservation: PublicReservation) {
+    const context = this.hooks.context();
     if (
       this.hosting !== hosting ||
+      !context ||
+      !context.host ||
       !hosting.seats.includes(reservation.seat) ||
       hosting.reservations.has(reservation.id)
     )
@@ -404,10 +410,10 @@ export class PublicLobbyClient {
       hosting.reservations.get(reservation.id) === held &&
       !held.abort.signal.aborted &&
       hosting.seats.includes(reservation.seat) &&
-      !!this.hooks.context()?.active;
+      reservation.expires > this.now();
     const timer = setTimeout(
       () => held.abort.abort(),
-      Math.max(1, Math.min(60000, reservation.expires - this.now())),
+      Math.max(1, Math.min(context.online ? 120000 : 60000, reservation.expires - this.now())),
     );
     try {
       const room = await retry(
@@ -416,7 +422,6 @@ export class PublicLobbyClient {
       );
       held.room = room.id;
       if (!current()) throw new Error('cancelled');
-      const context = this.context(true);
       const invite: Invitation = {
         v: 2,
         kind: 'offer',
@@ -504,7 +509,7 @@ export class PublicLobbyClient {
     const abort = new AbortController();
     this.abort = abort;
     const generation = ++this.generation;
-    const timer = setTimeout(() => abort.abort(), 60000);
+    const timer = setTimeout(() => abort.abort(), context.online ? 120000 : 60000);
     this.change('joining');
     let joining: Joining | null = null;
     try {

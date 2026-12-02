@@ -204,7 +204,7 @@ export const tr: NearbyMessages = {
   onlineRatingUnavailable: 'Puan değişikliği alınamadı.',
   matchNotifyRequests: 'Katılma isteklerini bildir',
   matchNotifyBody: 'Birisi oyununuza katılmak istiyor.',
-  matchNotifyUnavailable: 'Bildirimler kullanılamıyor. Oyuncu ararken uygulamayı açık tutun.',
+  matchNotifyUnavailable: 'Bildirimler kullanılamıyor.',
   matchNotifyPermission: 'Katılma isteklerini almak için Ayarlar’da bildirimlere izin verin.',
   matchNotifyWaiting: 'Oda sahibinin dönmesi bekleniyor…',
   matchNotifyParked: 'Uygulamadan ayrıldığınızda oyuncu arama en fazla 5 dakika devam eder.',

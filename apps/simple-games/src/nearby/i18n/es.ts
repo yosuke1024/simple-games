@@ -208,8 +208,7 @@ export const es: NearbyMessages = {
   onlineRatingUnavailable: 'No se pudo obtener el cambio de puntuación.',
   matchNotifyRequests: 'Avisarme de solicitudes para unirse',
   matchNotifyBody: 'Alguien quiere unirse a tu partida.',
-  matchNotifyUnavailable:
-    'Las notificaciones no están disponibles. Mantén la aplicación abierta mientras buscas jugadores.',
+  matchNotifyUnavailable: 'Las notificaciones no están disponibles.',
   matchNotifyPermission:
     'Permite las notificaciones en Ajustes para recibir solicitudes para unirse.',
   matchNotifyWaiting: 'Esperando a que regrese el anfitrión…',

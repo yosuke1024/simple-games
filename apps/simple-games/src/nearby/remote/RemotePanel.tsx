@@ -87,7 +87,9 @@ export function RemotePanel({
   const publicState = plugin.publicStatus;
   const publicSeatKey = publicSeats.join(',');
   useEffect(() => {
-    if (!host || publicState !== 'waiting') return;
+    // Online controllers keep provisional seats reserved until admission is acknowledged.
+    // Raw UI snapshots can already show a human in that seat before the ACK arrives.
+    if (plugin.online || !host || publicState !== 'waiting') return;
     plugin.updatePublicSeats(publicSeats, humans);
     // Seat values, not the array made during the parent render, determine updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,7 +145,13 @@ export function RemotePanel({
                   {publicWaiting ? (
                     <>
                       <p role="status">
-                        {n(plugin.publicPendingCount > 0 ? 'connecting' : 'remotePublicWaiting')}
+                        {n(
+                          plugin.publicPendingCount > 0
+                            ? 'connecting'
+                            : plugin.online
+                              ? 'groupOpen'
+                              : 'remotePublicWaiting',
+                        )}
                       </p>
                       <button
                         type="button"

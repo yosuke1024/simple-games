@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { randomId } from './auth';
 import { failure, json, type Env } from './env';
 import { object } from './policy';
+import { PUBLIC } from './publicPolicy';
 import { pushLocale } from './pushCopy';
 import {
   deviceBody,
@@ -152,7 +153,7 @@ export class PushRegistry extends DurableObject<Env> {
         !/^[a-z0-9-]{1,64}$/.test(body.game) ||
         !Number.isSafeInteger(body.expires) ||
         Number(body.expires) <= now ||
-        Number(body.expires) > now + 90000
+        Number(body.expires) > now + PUBLIC.hostReturnWait
       )
         return failure('body', 400);
       const eventId = `${body.lobbyId}:${body.reservationId}`,

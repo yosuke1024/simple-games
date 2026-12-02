@@ -33,7 +33,7 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-function fixture(now?: () => number) {
+function fixture(now?: () => number, online = false) {
   let notify!: (r: PublicReservation) => void;
   const control = { ready: Promise.resolve(), presence: vi.fn(), close: vi.fn() };
   const api: PublicSignaling = {
@@ -70,7 +70,15 @@ function fixture(now?: () => number) {
   let active = true;
   const hooks = {
     ...(now ? { now } : {}),
-    context: () => ({ game: 'ludo' as const, host: true, capacity: 4, label, listing, active }),
+    context: () => ({
+      game: 'ludo' as const,
+      host: true,
+      capacity: 4,
+      label,
+      listing,
+      active,
+      ...(online ? { online: true } : {}),
+    }),
     changed: vi.fn(),
     host: vi.fn(),
     guest: vi.fn(),
@@ -178,6 +186,68 @@ describe('public waiting room lifecycle', () => {
     body: 'Someone wants to join your game.',
     locale: 'en',
   };
+  it('retains an online recruitment without optional notifications when the host leaves the app', async () => {
+    const f = fixture(undefined, true);
+    const configured = vi.mocked(matchNotifications.configureOnline).mock.calls.length;
+    await f.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+    expect(matchNotifications.configureOnline).toHaveBeenCalledTimes(configured);
+    f.background();
+    await f.client.background();
+    expect(f.client.status).toBe('parked');
+    expect(f.api.park).toHaveBeenCalledOnce();
+    expect(f.api.close).not.toHaveBeenCalled();
+    f.foreground();
+    await f.client.resume();
+    expect(f.client.status).toBe('waiting');
+    expect(f.api.create).toHaveBeenCalledOnce();
+    expect(f.api.open).toHaveBeenCalledTimes(2);
+  });
+  it.each(['resume', 'cancel'] as const)(
+    'retains in-flight invitation preparation while parked until %s',
+    async (action) => {
+      const f = fixture(undefined, true);
+      const room = await f.api.room(
+        'ludo',
+        { id: id(1), hostToken: 'h'.repeat(80), expires: Date.now() + 600000 },
+        id(2),
+        new AbortController().signal,
+      );
+      let finish!: () => void;
+      vi.mocked(f.api.room)
+        .mockClear()
+        .mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              finish = () => resolve(room);
+            }),
+        );
+      await f.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+      const r = await reservation();
+      f.reserved(r);
+      f.background();
+      await f.client.background();
+      if (action === 'cancel') await f.client.close();
+      finish();
+      if (action === 'cancel') {
+        await vi.waitFor(() => expect(f.api.release).toHaveBeenCalled());
+        expect(f.api.fulfill).not.toHaveBeenCalled();
+        expect(f.hooks.host).not.toHaveBeenCalled();
+        f.foreground();
+        await f.client.resume();
+        expect(f.api.open).toHaveBeenCalledOnce();
+        expect(f.client.pendingCount).toBe(0);
+        return;
+      }
+      await vi.waitFor(() => expect(f.api.fulfill).toHaveBeenCalledOnce());
+      expect(f.hooks.host).toHaveBeenCalledOnce();
+      expect(f.api.release).not.toHaveBeenCalled();
+      f.foreground();
+      await f.client.resume();
+      f.reserved(r);
+      expect(f.api.room).toHaveBeenCalledOnce();
+      expect(f.client.pendingCount).toBe(1);
+    },
+  );
   it('arms only an opted-in lobby, parks in background and resumes the same identity and room', async () => {
     const f = fixture();
     await f.client.publish({ seats: [1, 2, 3], humans: 1, chatEnabled: false, notifications });
@@ -535,40 +605,65 @@ describe('public waiting room lifecycle', () => {
     await rejected;
     expect(f.api.create).toHaveBeenCalledOnce();
   });
-  it('bounds guest reservation polling to one minute and releases the failed seat', async () => {
-    const f = fixture();
-    const host = await createHostIdentity();
-    f.hooks.context = () => ({
-      game: 'ludo',
-      host: false,
-      capacity: 4,
-      label,
-      listing,
-      active: true,
-    });
-    f.client.candidates = [
-      {
-        id: id(1),
+  it.each([
+    { online: false, reservationMs: 90000, waitMs: 60000 },
+    { online: true, reservationMs: 150000, waitMs: 120000 },
+    { online: true, reservationMs: 90000, waitMs: 90000 },
+  ])(
+    'bounds host-return polling to $waitMs ms with a $reservationMs ms reservation (online=$online)',
+    async ({ online, reservationMs, waitMs }) => {
+      const f = fixture(undefined, online);
+      const host = await createHostIdentity();
+      f.hooks.context = () => ({
         game: 'ludo',
-        protocol: PROTOCOL_VERSION,
+        host: false,
         capacity: 4,
-        humans: 1,
-        chatEnabled: false,
-        hostKey: host.publicKey,
-        expires: Date.now() + 600000,
-      },
-    ];
-    vi.useFakeTimers();
-    const joining = f.client.join(id(1));
-    const rejected = expect(joining).rejects.toThrow();
-    await vi.waitFor(() => expect(f.api.read).toHaveBeenCalled());
-    await vi.advanceTimersByTimeAsync(60001);
-    await rejected;
-    expect(f.api.release).toHaveBeenCalledOnce();
-    expect(f.client.status).toBe('failed');
-    const reads = vi.mocked(f.api.read).mock.calls.length;
-    expect(reads).toBeLessThanOrEqual(31);
-    await vi.advanceTimersByTimeAsync(60000);
-    expect(f.api.read).toHaveBeenCalledTimes(reads);
-  });
+        label,
+        listing,
+        active: true,
+        ...(online ? { online: true } : {}),
+      });
+      f.client.candidates = [
+        {
+          id: id(1),
+          game: 'ludo',
+          protocol: PROTOCOL_VERSION,
+          capacity: 4,
+          humans: 1,
+          chatEnabled: false,
+          hostKey: host.publicKey,
+          expires: Date.now() + 600000,
+        },
+      ];
+      const reservationExpires = Date.now() + reservationMs;
+      vi.mocked(f.api.reserve).mockResolvedValue({
+        id: id(2),
+        seat: 1,
+        reservationToken: 'r'.repeat(80),
+        expires: reservationExpires,
+      });
+      vi.mocked(f.api.read).mockResolvedValue({
+        state: 'pending',
+        seat: 1,
+        expires: reservationExpires,
+      });
+      vi.useFakeTimers();
+      const joining = f.client.join(id(1));
+      const rejected = expect(joining).rejects.toThrow();
+      await vi.waitFor(() => expect(f.api.read).toHaveBeenCalled());
+      if (online) {
+        await vi.advanceTimersByTimeAsync(60000);
+        expect(f.api.release).not.toHaveBeenCalled();
+        expect(f.client.status).toBe('joining');
+      }
+      await vi.advanceTimersByTimeAsync(waitMs - (online ? 60000 : 0) + 1);
+      await rejected;
+      expect(f.api.release).toHaveBeenCalledOnce();
+      expect(f.client.status).toBe('failed');
+      const reads = vi.mocked(f.api.read).mock.calls.length;
+      expect(reads).toBeLessThanOrEqual(waitMs / 2000 + 1);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(f.api.read).toHaveBeenCalledTimes(reads);
+    },
+  );
 });

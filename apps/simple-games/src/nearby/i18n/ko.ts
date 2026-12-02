@@ -200,7 +200,7 @@ export const ko: NearbyMessages = {
   onlineRatingUnavailable: '레이팅 변경을 불러오지 못했습니다.',
   matchNotifyRequests: '참가 요청 알림 받기',
   matchNotifyBody: '내 게임에 참가하려는 사람이 있습니다.',
-  matchNotifyUnavailable: '알림을 사용할 수 없습니다. 모집 중에는 앱을 열어 두세요.',
+  matchNotifyUnavailable: '알림을 사용할 수 없습니다.',
   matchNotifyPermission: '참가 요청을 알림으로 받으려면 설정에서 알림을 허용하세요.',
   matchNotifyWaiting: '호스트가 돌아오기를 기다리는 중…',
   matchNotifyParked: '앱을 떠나도 최대 5분 동안 모집이 계속됩니다.',

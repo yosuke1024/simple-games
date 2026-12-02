@@ -204,7 +204,7 @@ export const vi: NearbyMessages = {
   onlineRatingUnavailable: 'Không thể lấy thay đổi điểm xếp hạng.',
   matchNotifyRequests: 'Thông báo khi có yêu cầu tham gia',
   matchNotifyBody: 'Có người muốn tham gia trò chơi của bạn.',
-  matchNotifyUnavailable: 'Không thể dùng thông báo. Hãy mở ứng dụng trong khi tìm người chơi.',
+  matchNotifyUnavailable: 'Không thể dùng thông báo.',
   matchNotifyPermission: 'Cho phép thông báo trong Cài đặt để nhận yêu cầu tham gia.',
   matchNotifyWaiting: 'Đang đợi chủ phòng quay lại…',
   matchNotifyParked: 'Việc tìm người chơi tiếp tục tối đa 5 phút khi bạn rời ứng dụng.',

@@ -110,6 +110,62 @@ Room creation records the authenticated host/guest/member/seat mapping for match
 Legacy anonymous creation is disabled when `ONLINE_ENABLED=1`; previously issued credentials
 can only resume their existing bounded connection, not open new anonymous play.
 
+### Leaving recruitment and returning
+
+An authenticated online host may park its existing lobby without a notification registration.
+`POST /v2/lobbies/{game}/{id}/park` accepts `{}` or the current
+`{seats,humans,keepRooms}` snapshot and returns `{parked:true,expires}`. It uses the ordinary
+club access token plus host ticket. A lost acknowledged v2 control socket also parks the lobby.
+Backgrounding closes the control connection; the directory keeps the recruitment for at most
+five minutes, bounded by its original ten-minute lifetime. A missed close/park signal falls back
+to a lease bounded by the last observed presence plus five minutes, never repeated extensions.
+An explicit stop, disband or started match closes admission instead of parking it. Legacy
+anonymous lobbies retain their existing close-on-disconnect behavior.
+
+Push registration remains optional and is required only to send APNs/FCM notifications. Missing,
+revoked or invalid registrations must not delete the recruitment. Notifications have a TTL of
+at most 120 seconds when both clients advertise the capability below, otherwise the existing
+60 seconds. Both are capped by reservation and parked-lobby expiry. They do not start a match
+or seat a participant without the normal authenticated admission flow.
+
+New online hosts and guests opt in with `hostReturnWaitMs:120000` in both creation and reservation
+requests. Only when both support it does a reservation last up to 150 seconds; a mixed-version
+pair keeps the existing 90-second reservation. Each reservation is also bounded by lobby/park
+expiry. New guests wait up to 120 seconds for host return, or the shorter actual reservation
+expiry. The optional field accepts only `120000` and is stored with the lobby/reservation.
+An idempotent reservation retry must retain the same guest keys, actor and capability; it does
+not extend the original expiry. Legacy anonymous bodies and their 90-second reservations remain
+unchanged. Deploy service support before distributing clients that send this additive field.
+
+Interrupted initial connections retry the same reservation and room at most 12 times, including
+the first attempt, with 3/6/12/15-second capped backoff and the original invitation deadline.
+Foregrounding/manual retry does not reset the initial counter or expiry. The existing room
+limits (six paired negotiations, 18 accepted sockets, 60 seconds per negotiation) remain in force;
+rejected occupied-socket retries do not allocate a new room. Initial admission is not complete
+merely because a DataChannel opens. Explicit cancellation and expiry release the seat and revoke
+pending connection credentials. Established peer recovery retains its three-attempt/120-second
+client limit.
+
+Two-player clients preserve their logical Session and Delivery outbox across interrupted first
+Channel/hello/admission exchanges. The online transport re-verifies the original room, seat,
+host signing key, guest challenge identity and attempt-bound SDP before exposing connected/data
+events. Only this authenticated online transport can establish continuation independently of
+the inner HMAC. Clients still send an existing continuation HMAC for old-peer compatibility. Empty-session
+and first-Delivery/resume ordering tolerance is limited to the original, not-yet-paired online
+Session. Native/anonymous continuation HMAC checks are unchanged.
+
+Fixed-seat hosts retain a provisional reservation until the guest acknowledges the first current
+room snapshot. Before that ACK, presence continues to include its reserved seat in `seats` and
+excludes it from `humans`; the directory reservation itself prevents a second guest taking it.
+The host must not withdraw that seat with an empty `keepRooms`, which would revoke admission.
+Reaching capacity with a provisional last guest must not close the listing before that ACK.
+After ACK, mark the peer joined first, then withdraw its seat while keeping its connected room.
+A provisional reconnect must match the original authenticated public peer, invitation seat and
+held participant identity/name; blocked/released peers cannot use this path. Confirmed group
+continuation keeps its existing HMAC proof. Expiry/cancellation releases provisional state and
+does not reopen a seat the host explicitly changed to CPU.
+These bounded setup requests do not relay gameplay or chat and do not change API rate limits.
+
 ## Round admission and results
 
 All routes below use a club accessToken. Members outside the exact round club/roster cannot

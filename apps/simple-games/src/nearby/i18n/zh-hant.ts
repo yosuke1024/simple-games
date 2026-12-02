@@ -193,7 +193,7 @@ export const zhHant: NearbyMessages = {
   onlineRatingUnavailable: '無法取得等級分變化。',
   matchNotifyRequests: '收到加入請求時通知我',
   matchNotifyBody: '有人想加入你的遊戲。',
-  matchNotifyUnavailable: '通知無法使用。招募期間請保持應用程式開啟。',
+  matchNotifyUnavailable: '通知無法使用。',
   matchNotifyPermission: '請在設定中允許通知，以接收加入請求。',
   matchNotifyWaiting: '正在等待房主返回…',
   matchNotifyParked: '離開應用程式後，招募最多繼續 5 分鐘。',

@@ -210,8 +210,7 @@ export const de: NearbyMessages = {
   onlineRatingUnavailable: 'Die Wertungsänderung konnte nicht abgerufen werden.',
   matchNotifyRequests: 'Über Beitrittsanfragen benachrichtigen',
   matchNotifyBody: 'Jemand möchte deinem Spiel beitreten.',
-  matchNotifyUnavailable:
-    'Benachrichtigungen sind nicht verfügbar. Lass die App während der Spielersuche geöffnet.',
+  matchNotifyUnavailable: 'Benachrichtigungen sind nicht verfügbar.',
   matchNotifyPermission:
     'Erlaube Benachrichtigungen in den Einstellungen, um Beitrittsanfragen zu erhalten.',
   matchNotifyWaiting: 'Warten auf die Rückkehr des Gastgebers…',

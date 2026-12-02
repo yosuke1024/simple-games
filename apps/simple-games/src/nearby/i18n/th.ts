@@ -200,7 +200,7 @@ export const th: NearbyMessages = {
   onlineRatingUnavailable: 'ไม่สามารถดึงข้อมูลการเปลี่ยนแปลงเรตได้',
   matchNotifyRequests: 'แจ้งเตือนเมื่อมีคำขอเข้าร่วม',
   matchNotifyBody: 'มีคนต้องการเข้าร่วมเกมของคุณ',
-  matchNotifyUnavailable: 'ใช้การแจ้งเตือนไม่ได้ โปรดเปิดแอปไว้ระหว่างรับสมัครผู้เล่น',
+  matchNotifyUnavailable: 'ใช้การแจ้งเตือนไม่ได้',
   matchNotifyPermission: 'อนุญาตการแจ้งเตือนในการตั้งค่าเพื่อรับแจ้งคำขอเข้าร่วม',
   matchNotifyWaiting: 'กำลังรอเจ้าของห้องกลับมา…',
   matchNotifyParked: 'การรับสมัครจะดำเนินต่อไปสูงสุด 5 นาทีขณะที่คุณออกจากแอป',

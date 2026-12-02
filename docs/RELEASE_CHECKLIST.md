@@ -1,5 +1,18 @@
 # Simple Games — リリースチェックリスト
 
+## 2026-12-02: 1.8.14 (10899) 募集中の離脱・復帰
+
+募集後に別ゲーム・別アプリへ移る経路を修正し、既存の内部検証を継続する。
+TestFlight内部グループとGoogle Play内部テストのみ。一般公開は1.9.x。
+[検証記録](plans/2026-12-02-recruitment-away-resume.md)と
+workspaceの`release-artifacts/1.8.14-10899/`へ実施状態を記録する。
+
+- [ ] 自動回帰検査・互換性検査を通し、同一のソースSHAとタグを固定する。
+- [ ] サービスの本番設定・通知設定を維持して適用し、保持・復帰・取消を実サービスで確認する。
+- [ ] 同一SHAのCI・署名済み成果物監査とApple検証を成功させる。
+- [ ] TestFlight `Dev Team`とGoogle Play内部テストで配布状態を読み戻す。
+- [ ] 両実機を更新し、募集後の別ゲーム・背景移動、参加者到着、復帰して接続・着手を確認する。
+
 ## 2026-12-02: 1.8.13 (10898) 実機で確認した接続・戻り先の修正
 
 配布先はTestFlight内部グループとGoogle Play内部テスト。一般公開は1.9.x。
@@ -516,23 +529,17 @@ Maze Escape(No. 62・64〜66)。Falling Blocks(No. 63)は 2026-10-29 に先行�
       移し、`public/simple-games/index.html` にカードを足す。landing の PR で対応する(マージまでチェックしない)。
       練習セット([PUZZLE_PRACTICE_SET.md](PUZZLE_PRACTICE_SET.md))の 5 本は含まないので、practice ページは対象外
 - [ ] 各ルール文書が「正式収録の前に」と書いていた確認と、製品オーナーの確認待ちの暫定は、**未了のまま収録した**
-      (各文書の冒頭の注記。製品オーナーの判断で収録 — 上の指示)。主なもの:
-      - (2026-10-31 に実施。7 本はそのまま、Invaders と Overtake は改名 — 上の 2026-10-31 の「題名 2 本の改名」の節)
-        題の商標データベースと両ストアの検索 — **9 本**: Unblock Puzzle(「Unblock」は既存作と共有する語 —
-        冒頭「題の確認」)/ Gem Swap / Pipe Link / Bounce Up / Echo Pads / Overtake / Make the Target / Tangram /
-        Invaders(名称・商標の確認)。**題の確認はストアに名前を書く前の事項なので、掲載文を Console / App Store
-        Connect に反映する前に製品オーナーの判断が要る**
-      - 規則・比較対象の出典の確認: Make the Target(§14 — 出典と閲覧日、ストア掲載の前)、Gem Swap(特殊宝石・
-        レベルマップ・時間制のモードの記述)
-      - スキーマ凍結の前にそろえるはずだった数え方: Pipe Link の `pn.stats` でデイリーを `medium` に混ぜない規則
-        (§8、暫定)と、Tangram のデイリーを Medium の行に数えるか(§12 のまとめ 3)。**凍結したので、
-        変えるなら移行になる**
-      - Tangram の確認待ち(§12 のまとめ): 影絵の名前(v1 は番号だけ)・結果カードの第一ボタン・伝統図形・
-        木目の改訂で残った問い。Echo Pads の「直前と同じ列を避けるか」。Unblock Puzzle の木目の見た目の選択
-      - Overtake と Tangram の Phase 0(実機試作)、Bounce Up と Overtake の横向きの実機での見直し、Gem Swap の
-        360×524 の窓での実測と実機の 1 局
-      - [GAME_LIFECYCLE.md](GAME_LIFECYCLE.md) の暫定の例外(製品オーナーの確認待ち): Bridges / Loop Puzzle /
-        Unblock Puzzle の読み込み時の再証明と、Overtake のループの中の `planLane`(30 Hz)
+      (各文書の冒頭の注記。製品オーナーの判断で収録 — 上の指示)。主なもの: - (2026-10-31 に実施。7 本はそのまま、Invaders と Overtake は改名 — 上の 2026-10-31 の「題名 2 本の改名」の節)
+      題の商標データベースと両ストアの検索 — **9 本**: Unblock Puzzle(「Unblock」は既存作と共有する語 —
+      冒頭「題の確認」)/ Gem Swap / Pipe Link / Bounce Up / Echo Pads / Overtake / Make the Target / Tangram /
+      Invaders(名称・商標の確認)。**題の確認はストアに名前を書く前の事項なので、掲載文を Console / App Store
+      Connect に反映する前に製品オーナーの判断が要る** - 規則・比較対象の出典の確認: Make the Target(§14 — 出典と閲覧日、ストア掲載の前)、Gem Swap(特殊宝石・
+      レベルマップ・時間制のモードの記述) - スキーマ凍結の前にそろえるはずだった数え方: Pipe Link の `pn.stats` でデイリーを `medium` に混ぜない規則
+      (§8、暫定)と、Tangram のデイリーを Medium の行に数えるか(§12 のまとめ 3)。**凍結したので、
+      変えるなら移行になる** - Tangram の確認待ち(§12 のまとめ): 影絵の名前(v1 は番号だけ)・結果カードの第一ボタン・伝統図形・
+      木目の改訂で残った問い。Echo Pads の「直前と同じ列を避けるか」。Unblock Puzzle の木目の見た目の選択 - Overtake と Tangram の Phase 0(実機試作)、Bounce Up と Overtake の横向きの実機での見直し、Gem Swap の
+      360×524 の窓での実測と実機の 1 局 - [GAME_LIFECYCLE.md](GAME_LIFECYCLE.md) の暫定の例外(製品オーナーの確認待ち): Bridges / Loop Puzzle /
+      Unblock Puzzle の読み込み時の再証明と、Overtake のループの中の `planLane`(30 Hz)
 - [x] iOS の `MARKETING_VERSION` 1.7.0 / `CURRENT_PROJECT_VERSION` 10700。Android の versionName / versionCode は
       タグ `v1.7.0` から決まる(10700)
 - [x] 2026-10-29、このブランチの debug APK(versionName 1.7.0-debug / versionCode 10700)を Android 17 エミュレータ

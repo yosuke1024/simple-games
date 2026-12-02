@@ -202,7 +202,7 @@ export const en = {
   onlineRatingUnavailable: 'Rating change could not be retrieved.',
   matchNotifyRequests: 'Notify me of join requests',
   matchNotifyBody: 'Someone wants to join your game.',
-  matchNotifyUnavailable: 'Notifications are unavailable. Keep the app open while recruiting.',
+  matchNotifyUnavailable: 'Notifications are unavailable.',
   matchNotifyPermission: 'Allow notifications in Settings to be notified of join requests.',
   matchNotifyWaiting: 'Waiting for the host to return…',
   matchNotifyParked: 'Recruiting continues for up to 5 minutes while you are away.',
