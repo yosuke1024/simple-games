@@ -132,10 +132,11 @@ export const th: Messages = {
   viewLicenses: 'ดูสัญญาอนุญาต',
 
   // Ads & support
-  removeAdsTitle: 'ลบโฆษณาและสนับสนุน Simple Games',
-  adSupportBody:
-    'Simple Games แสดงแบนเนอร์โฆษณาขนาดเล็กหนึ่งอันเฉพาะเมื่อออนไลน์ เพื่อช่วยให้ผมดูแลและพัฒนาแอป หากไม่ต้องการโฆษณา ซื้อเพียงครั้งเดียวก็ลบได้ถาวร',
-  removeAdsAction: 'ลบโฆษณา',
+  removeAdsTitle: 'ลบโฆษณาแบนเนอร์',
+  adSupportBody: 'ซื้อครั้งเดียวเพื่อลบโฆษณาแบนเนอร์อย่างถาวรและสนับสนุน Simple Games',
+  removeAdsAction: 'ลบโฆษณาแบนเนอร์',
+  adRemovalClubBenefit:
+    'สิทธิประโยชน์จากการซื้อ: ใน Club House แต่ละวัน หากจำนวนแมตช์ที่เหลือน้อยกว่า 5 จะเติมให้เป็น 5 โฆษณาเพื่อรับแมตช์เพิ่มจะไม่ถูกลบ',
   restorePurchase: 'กู้คืนการซื้อ',
   purchaseThanks: 'ลบแบนเนอร์โฆษณาแล้ว ขอบคุณที่สนับสนุน Simple Games',
 

@@ -9,6 +9,7 @@ import type { NearbyGameId } from '@/app/nearbyGate';
 import type { OnlineHostSetup, OnlineLaunchContext, OnlineListing } from '@/ui/clubOnlineBridge';
 import { OnlineNotificationChoice, searchOnlineListings } from '@/app/nearbyGate';
 import type { ClubConnection } from '@/storage/schemas';
+import { OnlineBetaMark } from '@/ui/components/OnlineBetaMark';
 import { gameTitle } from '../contract/challenge';
 import { ScreenFrame } from '../ui/common';
 import {
@@ -58,6 +59,7 @@ export function OnlineTabs({
                 ? 'clubOnlinePlay'
                 : 'clubOnlineRankings',
           )}
+          {tab !== 'records' && <OnlineBetaMark />}
         </button>
       ))}
     </div>
@@ -111,7 +113,9 @@ export function OnlineBalance({
         <summary>{t('howToPlay')}</summary>
         <div className="club-online-help-body">
           <p className="club-quiet">{t('clubOnlineShared')}</p>
-          <p className="club-quiet">{t('clubOnlineDaily')}</p>
+          <p className="club-quiet">
+            {t('clubOnlineDaily', { n: model.account?.dailyFloor ?? 3 })}
+          </p>
           <p className="club-quiet">{t('clubOnlineAdSupport')}</p>
           {!showRetry ? refreshButton : null}
           <OnlineDeletionSupport model={model} />

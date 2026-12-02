@@ -132,10 +132,11 @@ export const ja: Messages = {
   viewLicenses: 'ライセンスを見る',
 
   // Ads & support
-  removeAdsTitle: '広告を削除して Simple Games を支援',
-  adSupportBody:
-    'Simple Games では、アプリの維持と改善のため、オンライン時のみ小さなバナー広告を表示しています。広告を表示したくない場合は、一度だけの購入で永久に削除できます。',
-  removeAdsAction: '広告を削除',
+  removeAdsTitle: 'バナー広告を非表示',
+  adSupportBody: '一度の購入でバナー広告を永久に非表示にし、Simple Gamesを支援できます。',
+  removeAdsAction: 'バナー広告を非表示',
+  adRemovalClubBenefit:
+    '購入特典：Club Houseでは毎日、残り5回未満なら5回に補充。回数追加のリワード広告は非表示の対象外です。',
   restorePurchase: '購入を復元',
   purchaseThanks: 'バナー広告は削除されています。Simple Games を支援いただきありがとうございます。',
 

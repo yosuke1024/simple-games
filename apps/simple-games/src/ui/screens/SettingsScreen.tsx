@@ -412,40 +412,35 @@ export function SettingsScreen({
         {adsExist ? (
           <section className="settings-group" aria-label={t('removeAdsTitle')}>
             <h2 className="settings-group-title">{t('removeAdsTitle')}</h2>
-            {purchased ? (
-              <p className="settings-note">{t('purchaseThanks')}</p>
-            ) : (
+            <p className="settings-note">{t(purchased ? 'purchaseThanks' : 'adSupportBody')}</p>
+            <p className="settings-note">{t('adRemovalClubBenefit')}</p>
+            {purchasable ? (
               <>
-                <p className="settings-note">{t('adSupportBody')}</p>
-                {purchasable ? (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        setBusy(true);
-                        void purchaseAdRemoval().finally(() => setBusy(false));
-                      }}
-                    >
-                      {t('removeAdsAction')}
-                      {price ? <span className="btn-note">{price}</span> : null}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      disabled={busy}
-                      onClick={() => {
-                        setBusy(true);
-                        void restoreAdRemoval().finally(() => setBusy(false));
-                      }}
-                    >
-                      {t('restorePurchase')}
-                    </button>
-                  </>
-                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setBusy(true);
+                    void purchaseAdRemoval().finally(() => setBusy(false));
+                  }}
+                >
+                  {t('removeAdsAction')}
+                  {price ? <span className="btn-note">{price}</span> : null}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setBusy(true);
+                    void restoreAdRemoval().finally(() => setBusy(false));
+                  }}
+                >
+                  {t('restorePurchase')}
+                </button>
               </>
-            )}
+            ) : null}
           </section>
         ) : null}
 

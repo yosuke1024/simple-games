@@ -220,7 +220,7 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
 報告が来たとき最優先で見る場所であり、新しい言語で最初に確認する場所でもある。
 
 1. **課金**: `removeAdsTitle` / `adSupportBody` / `removeAdsAction` /
-   `restorePurchase` / `purchaseThanks` / `backupPurchaseNote`。
+   `restorePurchase` / `purchaseThanks` / `backupPurchaseNote` / `adRemovalClubBenefit`。
    「一度だけの購入」「永久に」がぼやけていないか。サブスクと読めないか。
    `adSupportBody` は、ポリシー本文を外に出したあともアプリ内に残る
    「広告と課金がある」という事実の説明であり、オフラインでも読める(下記 3)。
@@ -529,6 +529,14 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
 見えないキーは、テストに載らない限り「未使用」に見えて削除リスクを負う。
 
 ## 文言設計
+
+2026-12-02の購入表示改定では、`removeAdsTitle` / `adSupportBody` / `removeAdsAction`を
+バナー非表示に限定し、`adRemovalClubBenefit`にClub Houseの日次最低回数5回と
+回数追加用リワード広告の対象外を短く記載した。`clubOnlineDaily`の固定3を`{n}`へ変更し、
+サーバーが確認した3または5を表示する。全14言語の変更はAI作成で、日本語も作者未読。
+変更した購入キーの既存承認36件を削除し、新しい特典説明も高リスクキーに含めた。
+独立逆翻訳・作者レビュー・母語話者による自然さの確認は未実施。内部検証と一般公開前の
+strict gateを区別し、ユーザーの機能承認を翻訳の承認に読み替えない。
 
 2026-11-07 の結果共有の改定: `shareChallenge` と新しい `shareCardAction` は英語を
 `source` とし、日本語を含む他 13 言語は AI が執筆した `machine`。執筆者以外の AI が

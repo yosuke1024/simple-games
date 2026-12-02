@@ -25,6 +25,7 @@ import { useSettings } from '@/state/SettingsContext';
 import type { ClubConnection, PendingClubJoin } from '@/storage/schemas';
 import type { ClubInvite, ClubRootProps } from '@/ui/clubBridge';
 import { IconChevronRight } from '@/ui/components/icons';
+import { OnlineBetaMark, ONLINE_BETA_LABEL } from '@/ui/components/OnlineBetaMark';
 import { PRIVATE_CLUBS_ENABLED, MANAGED_CLUB_ORIGIN } from '@/ui/clubFeatures';
 import {
   acceptAutoSend,
@@ -671,12 +672,13 @@ export function ClubRoot({
                 <button
                   type="button"
                   className="club-text-btn club-entry-play"
-                  aria-label={`${c.clubName} · ${t('clubOnlinePlay')}`}
+                  aria-label={`${c.clubName} · ${t('clubOnlinePlay')} ${ONLINE_BETA_LABEL}`}
                   onClick={() =>
                     push({ kind: 'club', endpoint: c.endpoint, panel: 'none', tab: 'play' })
                   }
                 >
                   {t('clubOnlinePlay')}
+                  <OnlineBetaMark />
                 </button>
               ) : null}
             </div>

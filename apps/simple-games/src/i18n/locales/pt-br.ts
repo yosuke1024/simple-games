@@ -134,10 +134,12 @@ export const ptBR: Messages = {
   viewLicenses: 'Ver licenças',
 
   // Ads & support
-  removeAdsTitle: 'Remover anúncios e apoiar o Simple Games',
+  removeAdsTitle: 'Remover anúncios em banner',
   adSupportBody:
-    'O Simple Games se mantém com um pequeno banner de anúncio enquanto você está online. Isso me ajuda a manter e melhorar o app. Prefere sem anúncios? Uma única compra os remove permanentemente.',
-  removeAdsAction: 'Remover anúncios',
+    'Uma compra única remove os anúncios em banner permanentemente e apoia o Simple Games.',
+  removeAdsAction: 'Remover anúncios em banner',
+  adRemovalClubBenefit:
+    'Benefício da compra: no Club House, a cada dia um saldo abaixo de 5 partidas é reposto até 5. Os anúncios com recompensa para adicionar partidas não são removidos.',
   restorePurchase: 'Restaurar compra',
   purchaseThanks: 'Os banners de anúncio foram removidos. Obrigado por apoiar o Simple Games.',
 

@@ -24,6 +24,7 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   // 課金 — 「一度だけの購入」がサブスクに読めないこと
   'removeAdsTitle',
   'adSupportBody',
+  'adRemovalClubBenefit',
   'removeAdsAction',
   'restorePurchase',
   'purchaseThanks',

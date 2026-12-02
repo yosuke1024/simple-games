@@ -6,3 +6,11 @@ SIGNING_SECRET=local-development-only-replace-with-32-random-bytes
 # ADMOB_TEST_IOS_REWARDED_UNIT=ca-app-pub-3940256099942544/1712485313
 # A separate local support-only secret; never reuse a Club or signing key.
 # ONLINE_ERASURE_SECRET=replace-with-a-separate-32-character-random-secret
+# Purchase verification uses SEPARATE credentials; see PURCHASE_SETUP.md.
+# APPLE_IAP_KEY_ID=dedicated-in-app-purchase-key-id
+# APPLE_IAP_ISSUER_ID=app-store-connect-issuer-uuid
+# APPLE_IAP_PRIVATE_KEY=complete-pkcs8-private-key
+# APPLE_IAP_APP_ID=verified-numeric-simple-games-app-id
+# PLAY_BILLING_SERVICE_ACCOUNT_JSON=dedicated-read-only-purchase-service-account-json
+# Default off. Only enable explicitly on the dedicated internal beta; disable for public1.9.x.
+# ALLOW_TEST_PURCHASES=1

@@ -11,6 +11,7 @@ import {
   type VerifiedMembership,
 } from './onlineMembership';
 import { unitComponent, verifyRewardCallback } from './rewardVerification';
+import { purchaseAccount } from './purchaseRoutes';
 
 export class OnlineAccessError extends Error {
   constructor(
@@ -151,7 +152,10 @@ export async function onlineRoute(
   let body: Record<string, unknown> = {};
   if (request.method === 'POST') {
     try {
-      const value = await limitedBody(request, 12000);
+      const value = await limitedBody(
+        request,
+        path === '/v2/online/purchases/verify' ? 34000 : 12000,
+      );
       if (!object(value)) return failure('body', 400);
       body = value;
     } catch {
@@ -168,7 +172,9 @@ export async function onlineRoute(
     return onlineLedger(env, 'bootstrap', { ...body, admissionKey: ip });
   }
   if (path === '/v2/online/balance' && request.method === 'GET')
-    return onlineLedger(env, 'balance', { accountId: await accountIdentity(request, env) });
+    return purchaseAccount(env, await accountIdentity(request, env));
+  if (path === '/v2/online/purchases/verify' && request.method === 'POST')
+    return purchaseAccount(env, await accountIdentity(request, env), body);
   if (path === '/v2/online/account/deletion-request' && request.method === 'POST') {
     if (Object.keys(body).length) return failure('body', 400);
     return onlineLedger(env, 'deletion-request', {

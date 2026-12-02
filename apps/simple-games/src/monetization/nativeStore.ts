@@ -125,6 +125,59 @@ export function isEntitlingTransaction(transaction: Transaction): boolean {
   return rules ? rules.isEntitling(transaction) : false;
 }
 
+/** A store assertion for the online verifier, never a locally granted allowance. */
+export type AdRemovalPurchaseProof =
+  { platform: 'ios'; signedTransaction: string } | { platform: 'android'; purchaseToken: string };
+
+/**
+ * Read only on an explicit Club House visit or a completed purchase/restore.
+ * No StoreKit sync/sign-in dialog, purchase flow, persistent proof or log output.
+ * Missing data is not a revocation: Play can also return an empty list on failure.
+ */
+export async function readAdRemovalPurchaseProof(): Promise<AdRemovalPurchaseProof | null> {
+  if (import.meta.env.MODE === 'web') return null;
+  const platform = Capacitor.getPlatform();
+  const selected = platformRules();
+  if (!selected) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const response = await Promise.race([
+      NativePurchases.getPurchases(selected.purchasesQuery()),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 8000);
+      }),
+    ]);
+    if (!response || !Array.isArray(response.purchases)) return null;
+    for (const purchase of response.purchases) {
+      if (purchase.productIdentifier !== AD_REMOVAL_PRODUCT_ID || !selected.isEntitling(purchase))
+        continue;
+      if (platform === 'ios') {
+        const proof = purchase.jwsRepresentation;
+        if (
+          typeof proof === 'string' &&
+          proof.length <= 32768 &&
+          /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(proof)
+        )
+          return { platform: 'ios', signedTransaction: proof };
+      } else if (platform === 'android') {
+        const proof = purchase.purchaseToken;
+        if (
+          typeof proof === 'string' &&
+          proof.length > 0 &&
+          proof.length <= 8192 &&
+          !/\s/.test(proof)
+        )
+          return { platform: 'android', purchaseToken: proof };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const nativeStore: AdRemovalStore = {
   isAvailable: () => storeAvailable,
 

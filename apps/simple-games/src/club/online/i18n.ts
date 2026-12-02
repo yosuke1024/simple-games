@@ -8,6 +8,7 @@ import type { Locale } from '@/i18n';
 // from games/dots-and-boxes/i18n. No game or Nearby runtime is imported here.
 
 export const en = {
+  clubOnlinePurchasePending: 'Could not confirm your purchase benefit. Try again later.',
   clubOnlineSeats: '{count} player slots',
   clubOnlineUseChat: 'Use chat',
   clubOnlineChatHint:
@@ -32,7 +33,7 @@ export const en = {
   clubOnlineCount: '{n} matches',
   clubOnlineShared: 'Shared across all Clubs',
   clubOnlineDaily:
-    'Each new day brings the balance up to 3 if it is below 3. Extra matches carry over.',
+    'Each new day brings the balance up to {n} if it is below {n}. Extra matches carry over.',
   clubOnlineAdd: 'Watch an ad to add 5 matches',
   clubOnlineAdSupport:
     'Online play has server costs, so it includes free matches and optional ads for extra matches.',
@@ -81,6 +82,7 @@ export const en = {
 } as const;
 export type OnlineMessages = Record<keyof typeof en, string>;
 export const ja: OnlineMessages = {
+  clubOnlinePurchasePending: '購入特典を確認できませんでした。後でもう一度お試しください。',
   clubOnlineSeats: 'プレイヤーは{count}席',
   clubOnlineUseChat: 'チャットを使う',
   clubOnlineChatHint: 'この設定は集まりの全員に適用されます。開始後は変更できません。',
@@ -103,7 +105,7 @@ export const ja: OnlineMessages = {
   clubOnlineBalance: '残り対戦回数',
   clubOnlineCount: '{n}回',
   clubOnlineShared: '全クラブ共通',
-  clubOnlineDaily: '日付が変わると、残り3回未満の場合は3回になります。追加分は持ち越せます。',
+  clubOnlineDaily: '日付が変わると、残り{n}回未満の場合は{n}回になります。追加分は持ち越せます。',
   clubOnlineAdd: '広告を見て5回追加',
   clubOnlineAdSupport:
     'インターネット対戦にはサーバー運営費用がかかるため、無料回数と、任意の広告による追加回数を設けています。',
@@ -151,6 +153,7 @@ export const ja: OnlineMessages = {
   clubOnlineDeletionCopied: 'コードをコピーしました',
 };
 const hi: OnlineMessages = {
+  clubOnlinePurchasePending: 'आपकी खरीदारी के लाभ की पुष्टि नहीं हो सकी। बाद में फिर कोशिश करें।',
   clubOnlineSeats: 'खिलाड़ियों की {count} सीटें',
   clubOnlineUseChat: 'चैट का उपयोग करें',
   clubOnlineChatHint:
@@ -175,7 +178,7 @@ const hi: OnlineMessages = {
   clubOnlineCount: '{n} मुकाबले',
   clubOnlineShared: 'सभी क्लबों में एक ही शेष गिनती',
   clubOnlineDaily:
-    'नया दिन शुरू होने पर, अगर 3 से कम मुकाबले बचे हैं तो गिनती 3 हो जाती है। अतिरिक्त मुकाबले अगले दिन भी रहते हैं।',
+    'नया दिन शुरू होने पर, अगर {n} से कम मुकाबले बचे हैं तो गिनती {n} हो जाती है। अतिरिक्त मुकाबले अगले दिन भी रहते हैं।',
   clubOnlineAdd: 'विज्ञापन देखकर 5 मुकाबले जोड़ें',
   clubOnlineAdSupport:
     'ऑनलाइन खेल में सर्वर का खर्च होता है, इसलिए कुछ मुकाबले मुफ़्त हैं और वैकल्पिक विज्ञापन देखकर अतिरिक्त मुकाबले मिलते हैं।',
@@ -225,6 +228,7 @@ const hi: OnlineMessages = {
   clubOnlineDeletionCopied: 'कोड कॉपी हो गया',
 };
 const th: OnlineMessages = {
+  clubOnlinePurchasePending: 'ยืนยันสิทธิประโยชน์จากการซื้อไม่ได้ โปรดลองอีกครั้งภายหลัง',
   clubOnlineSeats: 'ที่นั่งผู้เล่น {count} ที่',
   clubOnlineUseChat: 'ใช้แชท',
   clubOnlineChatHint: 'การตั้งค่านี้มีผลกับทุกคนในกลุ่ม และเปลี่ยนไม่ได้หลังเริ่ม',
@@ -248,7 +252,7 @@ const th: OnlineMessages = {
   clubOnlineCount: '{n} ครั้ง',
   clubOnlineShared: 'ใช้ยอดคงเหลือร่วมกันทุกคลับ',
   clubOnlineDaily:
-    'เมื่อขึ้นวันใหม่ หากเหลือน้อยกว่า 3 ครั้ง จะเติมให้เป็น 3 ครั้ง จำนวนครั้งที่เพิ่มไว้ยกไปวันถัดไปได้',
+    'เมื่อขึ้นวันใหม่ หากเหลือน้อยกว่า {n} ครั้ง จะเติมให้เป็น {n} ครั้ง จำนวนครั้งที่เพิ่มไว้ยกไปวันถัดไปได้',
   clubOnlineAdd: 'ดูโฆษณาเพื่อเพิ่ม 5 ครั้ง',
   clubOnlineAdSupport:
     'การเล่นออนไลน์มีค่าใช้จ่ายเซิร์ฟเวอร์ จึงมีจำนวนครั้งที่เล่นได้ฟรีและตัวเลือกดูโฆษณาเพื่อเพิ่มจำนวนครั้ง',
@@ -296,6 +300,7 @@ const th: OnlineMessages = {
   clubOnlineDeletionCopied: 'คัดลอกรหัสแล้ว',
 };
 const id: OnlineMessages = {
+  clubOnlinePurchasePending: 'Manfaat pembelian Anda belum dapat dikonfirmasi. Coba lagi nanti.',
   clubOnlineSeats: '{count} kursi pemain',
   clubOnlineUseChat: 'Gunakan obrolan',
   clubOnlineChatHint:
@@ -320,7 +325,7 @@ const id: OnlineMessages = {
   clubOnlineCount: '{n} pertandingan',
   clubOnlineShared: 'Satu saldo untuk semua Klub',
   clubOnlineDaily:
-    'Saat hari berganti, saldo di bawah 3 diisi hingga 3. Pertandingan tambahan tetap tersimpan.',
+    'Saat hari berganti, saldo di bawah {n} diisi hingga {n}. Pertandingan tambahan tetap tersimpan.',
   clubOnlineAdd: 'Tonton iklan untuk menambah 5 pertandingan',
   clubOnlineAdSupport:
     'Main online memerlukan biaya server, jadi tersedia pertandingan gratis dan iklan opsional untuk menambah pertandingan.',
@@ -371,6 +376,7 @@ const id: OnlineMessages = {
   clubOnlineDeletionCopied: 'Kode disalin',
 };
 const vi: OnlineMessages = {
+  clubOnlinePurchasePending: 'Chưa thể xác nhận quyền lợi mua hàng của bạn. Vui lòng thử lại sau.',
   clubOnlineSeats: '{count} vị trí người chơi',
   clubOnlineUseChat: 'Dùng trò chuyện',
   clubOnlineChatHint:
@@ -395,7 +401,7 @@ const vi: OnlineMessages = {
   clubOnlineCount: '{n} lượt đấu',
   clubOnlineShared: 'Dùng chung cho mọi Câu lạc bộ',
   clubOnlineDaily:
-    'Sang ngày mới, nếu còn dưới 3 lượt thì số lượt được nâng lên 3. Lượt bổ sung được giữ lại sang ngày sau.',
+    'Sang ngày mới, nếu còn dưới {n} lượt thì số lượt được nâng lên {n}. Lượt bổ sung được giữ lại sang ngày sau.',
   clubOnlineAdd: 'Xem quảng cáo để thêm 5 lượt đấu',
   clubOnlineAdSupport:
     'Chơi trực tuyến có chi phí máy chủ, nên có lượt đấu miễn phí và lựa chọn xem quảng cáo để thêm lượt.',
@@ -446,6 +452,7 @@ const vi: OnlineMessages = {
   clubOnlineDeletionCopied: 'Đã sao chép mã',
 };
 const ko: OnlineMessages = {
+  clubOnlinePurchasePending: '구매 혜택을 확인하지 못했습니다. 나중에 다시 시도해 주세요.',
   clubOnlineSeats: '플레이어 자리 {count}개',
   clubOnlineUseChat: '채팅 사용',
   clubOnlineChatHint: '이 설정은 모임의 모든 사람에게 적용되며 시작 후에는 변경할 수 없습니다.',
@@ -469,7 +476,7 @@ const ko: OnlineMessages = {
   clubOnlineCount: '{n}회',
   clubOnlineShared: '모든 클럽에서 공통 사용',
   clubOnlineDaily:
-    '날짜가 바뀌면 남은 횟수가 3회 미만일 때 3회로 채워집니다. 추가한 횟수는 다음 날에도 유지됩니다.',
+    '날짜가 바뀌면 남은 횟수가 {n}회 미만일 때 {n}회로 채워집니다. 추가한 횟수는 다음 날에도 유지됩니다.',
   clubOnlineAdd: '광고를 보고 5회 추가',
   clubOnlineAdSupport:
     '인터넷 대전에는 서버 운영비가 들어 무료 횟수와 선택적 광고 시청을 통한 추가 횟수를 제공합니다.',
@@ -518,6 +525,7 @@ const ko: OnlineMessages = {
   clubOnlineDeletionCopied: '코드를 복사했습니다',
 };
 const zhHans: OnlineMessages = {
+  clubOnlinePurchasePending: '无法确认你的购买权益。请稍后重试。',
   clubOnlineSeats: '{count}个玩家席位',
   clubOnlineUseChat: '使用聊天',
   clubOnlineChatHint: '此设置对本次聚会的所有人都生效，开始后无法更改。',
@@ -539,7 +547,7 @@ const zhHans: OnlineMessages = {
   clubOnlineBalance: '剩余对战次数',
   clubOnlineCount: '{n}次',
   clubOnlineShared: '所有俱乐部共用',
-  clubOnlineDaily: '日期变更时，剩余不足3次则补至3次。额外次数不会因日期变更而减少。',
+  clubOnlineDaily: '日期变更时，剩余不足{n}次则补至{n}次。额外次数不会因日期变更而减少。',
   clubOnlineAdd: '观看广告，增加5次',
   clubOnlineAdSupport:
     '在线对战需要服务器运营费用，因此提供免费次数，并可自行选择观看广告来增加次数。',
@@ -583,6 +591,7 @@ const zhHans: OnlineMessages = {
   clubOnlineDeletionCopied: '已复制代码',
 };
 const zhHant: OnlineMessages = {
+  clubOnlinePurchasePending: '無法確認你的購買權益。請稍後再試。',
   clubOnlineSeats: '{count}個玩家席位',
   clubOnlineUseChat: '使用聊天',
   clubOnlineChatHint: '此設定對本次聚會的所有人都生效，開始後無法變更。',
@@ -604,7 +613,7 @@ const zhHant: OnlineMessages = {
   clubOnlineBalance: '剩餘對戰次數',
   clubOnlineCount: '{n}次',
   clubOnlineShared: '所有俱樂部共用',
-  clubOnlineDaily: '日期變更時，剩餘不足3次則補至3次。額外次數不會因日期變更而減少。',
+  clubOnlineDaily: '日期變更時，剩餘不足{n}次則補至{n}次。額外次數不會因日期變更而減少。',
   clubOnlineAdd: '觀看廣告，增加5次',
   clubOnlineAdSupport:
     '線上對戰需要伺服器營運費用，因此提供免費次數，也可自行選擇觀看廣告來增加次數。',
@@ -648,6 +657,8 @@ const zhHant: OnlineMessages = {
   clubOnlineDeletionCopied: '已複製代碼',
 };
 const es: OnlineMessages = {
+  clubOnlinePurchasePending:
+    'No se pudo confirmar el beneficio de tu compra. Inténtalo de nuevo más tarde.',
   clubOnlineSeats: '{count} puestos de jugadores',
   clubOnlineUseChat: 'Usar chat',
   clubOnlineChatHint:
@@ -672,7 +683,7 @@ const es: OnlineMessages = {
   clubOnlineCount: '{n} partidas',
   clubOnlineShared: 'Un saldo para todos los Clubs',
   clubOnlineDaily:
-    'Al cambiar de día, el saldo sube a 3 si está por debajo de 3. Las partidas adicionales se conservan.',
+    'Al cambiar de día, el saldo sube a {n} si está por debajo de {n}. Las partidas adicionales se conservan.',
   clubOnlineAdd: 'Ver un anuncio para añadir 5 partidas',
   clubOnlineAdSupport:
     'El juego en línea tiene costos de servidor, por lo que incluye partidas gratuitas y anuncios opcionales para añadir partidas.',
@@ -722,6 +733,8 @@ const es: OnlineMessages = {
   clubOnlineDeletionCopied: 'Código copiado',
 };
 const ptBr: OnlineMessages = {
+  clubOnlinePurchasePending:
+    'Não foi possível confirmar o benefício da sua compra. Tente novamente mais tarde.',
   clubOnlineSeats: '{count} lugares de jogadores',
   clubOnlineUseChat: 'Usar chat',
   clubOnlineChatHint:
@@ -746,7 +759,7 @@ const ptBr: OnlineMessages = {
   clubOnlineCount: '{n} partidas',
   clubOnlineShared: 'Um saldo para todos os Clubes',
   clubOnlineDaily:
-    'Ao mudar o dia, o saldo sobe para 3 se estiver abaixo de 3. As partidas adicionais são mantidas.',
+    'Ao mudar o dia, o saldo sobe para {n} se estiver abaixo de {n}. As partidas adicionais são mantidas.',
   clubOnlineAdd: 'Assistir a um anúncio para adicionar 5 partidas',
   clubOnlineAdSupport:
     'O jogo online tem custos de servidor, por isso inclui partidas gratuitas e anúncios opcionais para adicionar partidas.',
@@ -797,6 +810,7 @@ const ptBr: OnlineMessages = {
   clubOnlineDeletionCopied: 'Código copiado',
 };
 const fr: OnlineMessages = {
+  clubOnlinePurchasePending: 'Impossible de confirmer votre avantage d’achat. Réessayez plus tard.',
   clubOnlineSeats: '{count} places de joueurs',
   clubOnlineUseChat: 'Utiliser le chat',
   clubOnlineChatHint:
@@ -821,7 +835,7 @@ const fr: OnlineMessages = {
   clubOnlineCount: '{n} parties',
   clubOnlineShared: 'Un solde commun à tous les Clubs',
   clubOnlineDaily:
-    'À chaque nouveau jour, le solde passe à 3 s’il est inférieur à 3. Les parties supplémentaires sont conservées.',
+    'À chaque nouveau jour, le solde passe à {n} s’il est inférieur à {n}. Les parties supplémentaires sont conservées.',
   clubOnlineAdd: 'Voir une publicité pour ajouter 5 parties',
   clubOnlineAdSupport:
     'Le jeu en ligne a des frais de serveur : il propose donc des parties gratuites et des publicités facultatives pour en ajouter.',
@@ -872,6 +886,8 @@ const fr: OnlineMessages = {
   clubOnlineDeletionCopied: 'Code copié',
 };
 const de: OnlineMessages = {
+  clubOnlinePurchasePending:
+    'Dein Kaufvorteil konnte nicht bestätigt werden. Versuche es später erneut.',
   clubOnlineSeats: '{count} Spielerplätze',
   clubOnlineUseChat: 'Chat verwenden',
   clubOnlineChatHint:
@@ -896,7 +912,7 @@ const de: OnlineMessages = {
   clubOnlineCount: '{n} Partien',
   clubOnlineShared: 'Ein Guthaben für alle Clubs',
   clubOnlineDaily:
-    'An jedem neuen Tag wird ein Guthaben unter 3 auf 3 aufgefüllt. Zusätzliche Partien bleiben erhalten.',
+    'An jedem neuen Tag wird ein Guthaben unter {n} auf {n} aufgefüllt. Zusätzliche Partien bleiben erhalten.',
   clubOnlineAdd: 'Werbung ansehen und 5 Partien hinzufügen',
   clubOnlineAdSupport:
     'Online-Spielen verursacht Serverkosten. Deshalb gibt es kostenlose Partien und freiwillige Werbung für zusätzliche Partien.',
@@ -948,6 +964,7 @@ const de: OnlineMessages = {
   clubOnlineDeletionCopied: 'Code kopiert',
 };
 const tr: OnlineMessages = {
+  clubOnlinePurchasePending: 'Satın alma avantajınız doğrulanamadı. Daha sonra tekrar deneyin.',
   clubOnlineSeats: '{count} oyuncu yeri',
   clubOnlineUseChat: 'Sohbeti kullan',
   clubOnlineChatHint:
@@ -972,7 +989,7 @@ const tr: OnlineMessages = {
   clubOnlineCount: '{n} maç',
   clubOnlineShared: 'Tüm Kulüplerde ortak bakiye',
   clubOnlineDaily:
-    'Gün değiştiğinde bakiye 3’ün altındaysa 3’e tamamlanır. Ek maçlar sonraki güne aktarılır.',
+    'Her yeni günde, {n} maçtan az kalan bakiye {n} maça tamamlanır. Ek maçlar sonraki günlere aktarılır.',
   clubOnlineAdd: 'Reklam izleyerek 5 maç ekle',
   clubOnlineAdSupport:
     'Çevrimiçi oyunun sunucu giderleri olduğundan ücretsiz maçlar ve ek maçlar için isteğe bağlı reklamlar sunulur.',

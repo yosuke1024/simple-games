@@ -1731,7 +1731,7 @@ describe('the Club House slot', () => {
       fireEvent.click(screen.getByRole('button', { name: club.clubName }));
       expect(onOpenClub).toHaveBeenLastCalledWith('home', club.endpoint, 'records');
       fireEvent.click(
-        screen.getByRole('button', { name: `${en.clubPlayShortcut} · ${club.clubName}` }),
+        screen.getByRole('button', { name: `${en.clubPlayShortcut} BETA · ${club.clubName}` }),
       );
       expect(onOpenClub).toHaveBeenLastCalledWith('home', club.endpoint, 'play');
     }
@@ -1740,7 +1740,9 @@ describe('the Club House slot', () => {
   it('keeps direct club access without offering online play when unavailable', () => {
     renderWith([family, friends]);
     expect(screen.getByRole('button', { name: 'Family' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: `${en.clubPlayShortcut} · Family` })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: `${en.clubPlayShortcut} BETA · Family` }),
+    ).toBeNull();
   });
 
   it('remembers the fold, removes hidden doors from navigation, and follows expand/collapse all', async () => {

@@ -129,10 +129,11 @@ export const zhHans: Messages = {
   viewLicenses: '查看许可证',
 
   // Ads & support
-  removeAdsTitle: '移除广告，支持 Simple Games',
-  adSupportBody:
-    'Simple Games 在你联网时显示一条小小的横幅广告，用于帮我维持和改进这款应用。不想看广告？一次性购买即可永久移除。',
-  removeAdsAction: '移除广告',
+  removeAdsTitle: '移除横幅广告',
+  adSupportBody: '一次购买即可永久移除横幅广告，并支持 Simple Games。',
+  removeAdsAction: '移除横幅广告',
+  adRemovalClubBenefit:
+    '购买权益：Club House每天剩余对战次数不足5次时补足至5次。用于增加对战次数的激励广告不在移除范围内。',
   restorePurchase: '恢复购买',
   purchaseThanks: '横幅广告已移除。感谢你支持 Simple Games。',
 

@@ -132,10 +132,12 @@ export const ko: Messages = {
   viewLicenses: '라이선스 보기',
 
   // Ads & support
-  removeAdsTitle: '광고 제거하고 Simple Games 후원하기',
+  removeAdsTitle: '배너 광고 제거',
   adSupportBody:
-    'Simple Games는 온라인일 때 작은 배너 광고 하나로 유지됩니다. 광고는 제가 앱을 유지하고 개선하는 데 쓰입니다. 광고 없이 쓰고 싶다면, 한 번만 구매하면 영구히 제거됩니다.',
-  removeAdsAction: '광고 제거',
+    '한 번 구매하면 배너 광고가 영구적으로 제거되며 Simple Games를 후원할 수 있습니다.',
+  removeAdsAction: '배너 광고 제거',
+  adRemovalClubBenefit:
+    '구매 혜택: Club House에서 매일 남은 대전 횟수가 5회 미만이면 5회로 채워집니다. 대전 횟수 추가용 보상형 광고는 제거되지 않습니다.',
   restorePurchase: '구매 복원',
   purchaseThanks: '배너 광고가 제거되었습니다. Simple Games를 후원해 주셔서 감사합니다.',
 

@@ -13,6 +13,14 @@ export interface Env {
   APNS_PRIVATE_KEY?: string;
   APNS_TOPIC?: string;
   FCM_SERVICE_ACCOUNT_JSON?: string;
+  /** Separate purchase verification credentials; never reuse notification keys. */
+  APPLE_IAP_KEY_ID?: string;
+  APPLE_IAP_ISSUER_ID?: string;
+  APPLE_IAP_PRIVATE_KEY?: string;
+  APPLE_IAP_APP_ID?: string;
+  PLAY_BILLING_SERVICE_ACCOUNT_JSON?: string;
+  /** Default off. Dedicated internal beta only; disable before public release. */
+  ALLOW_TEST_PURCHASES?: string;
   ONLINE_ENABLED?: string;
   ONLINE_ENVIRONMENT?: string;
   ONLINE_CLUB_ORIGINS?: string;

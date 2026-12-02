@@ -98,6 +98,7 @@ import {
   IconHistory,
 } from '../components/icons';
 import { GameBetaBadge } from '../components/GameBetaBadge';
+import { OnlineBetaMark, ONLINE_BETA_LABEL } from '../components/OnlineBetaMark';
 import { MoreFromPixApps } from '../components/MoreFromPixApps';
 import { WebAdSlot } from '../components/WebAdSlot';
 import { WebAppStoreCard } from '../components/WebAppStoreCard';
@@ -842,10 +843,11 @@ export function CollectionHomeScreen({
                       <button
                         type="button"
                         className="home-club-play"
-                        aria-label={`${t('clubPlayShortcut')} · ${club.clubName}`}
+                        aria-label={`${t('clubPlayShortcut')} ${ONLINE_BETA_LABEL} · ${club.clubName}`}
                         onClick={() => onOpenClub('home', club.endpoint, 'play')}
                       >
                         {t('clubPlayShortcut')}
+                        <OnlineBetaMark />
                       </button>
                     )}
                   </div>

@@ -1,6 +1,6 @@
 {
   "channel": "internal",
-  "version": "1.8.14",
-  "build": 10900,
-  "nextPublicVersionFloor": "1.9.1"
+  "version": "1.8.15",
+  "build": 10901,
+  "nextPublicVersionFloor": "1.9.2"
 }

@@ -114,8 +114,10 @@ describe('Club records and direct online entry', () => {
     await screen.findByRole('heading', { name: 'Play: Friends' });
     fireEvent.click(screen.getByRole('button', { name: 'Switch Club' }));
     await screen.findByRole('button', { name: 'Family' });
-    expect(screen.getByRole('button', { name: 'Family · clubOnlinePlay' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Family · clubOnlinePlay' }));
+    expect(
+      screen.getByRole('button', { name: 'Family · clubOnlinePlay BETA' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Family · clubOnlinePlay BETA' }));
     await screen.findByRole('heading', { name: 'Play: Family' });
   });
   it('falls back to joined Clubs when a direct endpoint is no longer joined', async () => {

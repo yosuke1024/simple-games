@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build } from 'esbuild';
+import { buildWorker as build } from './buildWorker.ts';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import WebSocket from 'ws';
 import { applyQuota, GAME_CAPACITY, PUBLIC_GAME_PROTOCOL } from '../src/publicPolicy.ts';

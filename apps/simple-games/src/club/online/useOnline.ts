@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { showRewardedAd, rewardedAdsAvailable } from '@/services/ads/rewarded';
 import type { MessageKey } from '@/i18n';
+import { subscribeAdRemovalPurchase } from '@/monetization/adRemoval';
 import { OnlineApiError, OnlineClient, type OnlineAccount } from './api';
 import {
   changeOnlineIdentity,
@@ -60,6 +61,8 @@ export function useOnline(enabled: boolean, activeSession = false) {
   const abort = useRef<AbortController | null>(null);
   const serverClock = useRef({ time: Date.now(), observed: performance.now() });
   const attemptedDay = useRef<string | null>(null);
+  const purchaseBusy = useRef(false);
+  const purchasePending = useRef(false);
   const active = useCallback(() => alive.current && enabledRef.current, []);
   const foreground = useCallback(
     () => active() && document.visibilityState === 'visible',
@@ -74,6 +77,27 @@ export function useOnline(enabled: boolean, activeSession = false) {
         setAccount(value);
       }),
   );
+  const checkPurchase = useCallback(async () => {
+    purchasePending.current = true;
+    if (purchaseBusy.current || !foreground()) return;
+    purchaseBusy.current = true;
+    try {
+      // Only visits or store-completion events request this work. A store/network
+      // failure does not schedule another attempt or block the existing balance.
+      while (purchasePending.current && foreground()) {
+        purchasePending.current = false;
+        try {
+          const confirmed = await client.syncPurchase(foreground);
+          if (confirmed && active())
+            setNotice((current) => (current === 'clubOnlinePurchasePending' ? null : current));
+        } catch {
+          if (active()) setNotice('clubOnlinePurchasePending');
+        }
+      }
+    } finally {
+      purchaseBusy.current = false;
+    }
+  }, [client, foreground, active]);
   const refresh = useCallback(async () => {
     if (!foreground() || requestBusy.current) return;
     requestBusy.current = true;
@@ -85,6 +109,7 @@ export function useOnline(enabled: boolean, activeSession = false) {
       const identity = await readOnlineIdentity();
       if (!foreground()) return;
       setConsent(identity?.consentVersion === ONLINE_DISCLOSURE_VERSION);
+      void checkPurchase();
       await client.resumeRewards(foreground);
     } catch (error) {
       if (active()) setNotice(onlineErrorKey(error));
@@ -92,7 +117,14 @@ export function useOnline(enabled: boolean, activeSession = false) {
       requestBusy.current = false;
       if (active()) setBusy(false);
     }
-  }, [client, foreground, active]);
+  }, [client, foreground, active, checkPurchase]);
+  useEffect(
+    () =>
+      subscribeAdRemovalPurchase(() => {
+        void checkPurchase();
+      }),
+    [checkPurchase],
+  );
   useEffect(() => {
     alive.current = true;
     if (enabled) void refresh();

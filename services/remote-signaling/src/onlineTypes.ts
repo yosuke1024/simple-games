@@ -6,6 +6,8 @@ export interface OnlineAccount {
   day: string;
   /** Server-derived time; clients must never grant the daily floor themselves. */
   serverTime: number;
+  /** Verified store purchase benefit; absent on older servers means 3. */
+  dailyFloor?: 3 | 5;
 }
 export interface AccountResponse {
   v: 1;

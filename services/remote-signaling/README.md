@@ -10,7 +10,8 @@ The [API contract](API.md) is agreed with the native client. This service exchan
 at most one encrypted offer and answer per pair attempt. It never accepts gameplay,
 chat, history or ongoing-relay message types. It cannot decrypt or inspect the
 encrypted bundle; its one-message/role limit, role ordering and short deadline are
-the enforcement boundary. There are no runtime dependencies.
+the enforcement boundary. Optional verified purchase benefits use Apple's official server
+library; their separate credentials and release gates are in [PURCHASE_SETUP.md](PURCHASE_SETUP.md).
 
 [Public waiting rooms](PUBLIC_API.md) add foreground-only recruiting, indexed search
 for at most three candidates, and atomic 90-second seat reservations. Invitations are

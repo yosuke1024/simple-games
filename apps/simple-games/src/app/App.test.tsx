@@ -192,8 +192,10 @@ describe('shared settings', () => {
     // jsdom is not a native platform, so this renders the web build: it shows
     // no banner and sells nothing, so it must not say it does. The per-platform
     // wording is pinned in ui/screens/SettingsScreen.test.tsx.
-    expect(screen.queryByText(/small banner ad/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Remove Ads$/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/A one-time purchase permanently removes banner ads/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Remove banner ads$/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View Source Code' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Report a Bug' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View Licenses' })).toBeInTheDocument();

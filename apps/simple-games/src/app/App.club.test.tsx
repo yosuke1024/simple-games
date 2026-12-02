@@ -316,7 +316,7 @@ describe('a device that has joined', () => {
     expect(screen.getByTestId('selected-club-tab')).toHaveTextContent('records');
     fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
     fireEvent.click(
-      screen.getByRole('button', { name: `${en.clubPlayShortcut} · ${connection.clubName}` }),
+      screen.getByRole('button', { name: `${en.clubPlayShortcut} BETA · ${connection.clubName}` }),
     );
     await settle();
     expect(screen.getByTestId('selected-club')).toHaveTextContent(connection.endpoint);
@@ -334,7 +334,9 @@ describe('a device that has joined', () => {
     await settle();
     expect(screen.getByRole('button', { name: connection.clubName })).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: `${en.clubPlayShortcut} · ${connection.clubName}` }),
+      screen.queryByRole('button', {
+        name: `${en.clubPlayShortcut} BETA · ${connection.clubName}`,
+      }),
     ).toBeNull();
   });
 

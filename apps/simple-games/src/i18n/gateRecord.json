@@ -21,24 +21,6 @@
   ],
   "approvals": {
     "hi": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:da15fa0a929f5c6fd3ebb1d6669b20355cfe68c805e169514e01fda9e2649a95",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:d324bef29ad2ca40b4087bcbe797292239cfb45ff0fc20dc7cf8e7241442bb5c",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:a944d2b8327def109784a294aa81b7362873a0037d3020f673ed70cacc1844b4",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:cd4705a89d8e5787df5e4aee9b82444edd3fdcb598a4d1855b1ec322dfc3db52",
@@ -305,24 +287,6 @@
       }
     },
     "th": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:fa6d40a2367cb107ddab0fb2af141b7162de6bc9ada6c805e7f44c8d9084b7ff",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:7fa2a81a63bd6b1de3404ec61faa6eabb8c70fce459b89e04341220ea5467246",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:2f8030d9a15c3a8b0fee40c0388c8461a85d70780bdf3be626942f6a7f4ac7fc",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:8ab6234913a18eefffe1841570b6a12f6bf53eb1a5617b5c2063a0b83c594044",
@@ -589,24 +553,6 @@
       }
     },
     "id": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:8690e215db80ae68ea4b79fd376b773fba4ed9a8abfc55dc5a7107787d13226b",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:3fdfc1568c5966792f7bf011a04bf59b543a01ff04e3294ab2c82b634c3b8b04",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:58aed3b9f98ebbaab79301ad2c6d8cbf1534396f1effe80bc2f7e9fef55a8b01",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:5d82717fea76c06faebece66860ce634e277a90a9d371dc962b278b8fdf2f58d",
@@ -873,24 +819,6 @@
       }
     },
     "vi": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:20b9cf030596a0be7e8f3ae260fba64d9416b635d9828a2986ce1a50d08f820d",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:080f192bb0001794f74040a4511c701ea76c77d1dbd959eef3a2a276d69aa76e",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:f79a2c5e5687aa75ec0df5bdacc8eaad7e654d2ca869db54b14f40d8fd020c6a",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:42705ccfffbb3fa6180248af98d80aaf7be671de243bdd75bd6eee87444caf1e",
@@ -1157,24 +1085,6 @@
       }
     },
     "ko": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:ab65e8d53dea3684e0fdf0052b81f9bdf0e6f53036ab1231dea9febbe58e5236",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:b05b084aabd24a98933ecc2319f54daf35fe105fc46d411f9e15305cf26f3d80",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:f3be22dec487196e7531ecbd99d36f9100121d851651505535c898045b4875d3",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:d682c7d6531fe5e98f340c69c7af10c8750ddcc6d8c6fc9093c3c5ce8b274152",
@@ -1441,24 +1351,6 @@
       }
     },
     "zh-hans": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:01bc22cf2af4c80328eeee362244ea91e2a5f37c6a7e2e68bc2dc77755b0920b",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:0ba1c049b23cc9cb486ac9a4aba92cd532888ad7d8eac355a32c321ed1a5acf6",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:f71759bc95bd488c39ee49d0b18f9b7c6ce9c89f89f18174f87853400946e17c",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:5da9b45c27766d05867531751f27fa347c0836b4cb77ef94fdf6221d6086d01d",
@@ -1725,24 +1617,6 @@
       }
     },
     "zh-hant": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:dda00d27e714da8befab9fa254202891649b3ab01dd1188bba9bd652b49c0ce6",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:6e43f76e3ed7290f2847bc68f6c98c13e638eba8951cf37cbc2b18d34d38f698",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:52d42b6edbe8371770fcffbabf674706096e54c74e756526ec31038ed9043bdc",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:4a2a9374117c07c6728d866691f9e68b714f88c2150093986ad07600e9139412",
@@ -2009,24 +1883,6 @@
       }
     },
     "es": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:b1c598007136d28f47d0beb84e5a13ab9050ba6614b75e4285e20eee37598750",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:6c443e2c0bc5aab0e3730834b7cab0d112c1bfd89ec007f908b241f66a941ed3",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:36c49c06a76538e37c07503e0eb9fc4657b2f172cb6c8a44c868b9abe0aa7ed6",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:69c75dab93d6df122b845d7f18482ed691bde9b314bb74a6855e43ebf0463c23",
@@ -2293,24 +2149,6 @@
       }
     },
     "pt-br": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:3913a4d9b0acdd7a7d458b046ae406418cea610dead82fc214beec4bdf8dcf02",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:9d2b303959f6b15e64e27e40c1f0d972015df8dc5b18a14bf61bc4130bb54ddb",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:3522b4797dab492e257749fc44738cd6a584163ffd7b3b77e082bbe453b21ed2",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:69c75dab93d6df122b845d7f18482ed691bde9b314bb74a6855e43ebf0463c23",
@@ -2577,24 +2415,6 @@
       }
     },
     "fr": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:1eadc3b9b732d74b20f07948392ddbb6e50284384d9ad0bf6793d85963fd07fd",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:9cff4f69d681afe1c799d7963c096ea64ee7492315e3bcbac355ae1f3ce66fa7",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:a70415845c5b1c49c6a26718734a39615b8fb0a7b0dd82d7cdb9a07955d658ba",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:19328c79236d2c23a158867bfa9c53da834f3a3516d2b7e9ee6c08afbc46cb7b",
@@ -2861,24 +2681,6 @@
       }
     },
     "de": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:ed4009921984fa1554f2a0b1bb4f53d6baf39fd55f399fd65573eb3aa7c86158",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:3d2d11be5deb8f2d9c66ff4f7b470a1c62b6d255a9bad2e7fedbb2e0f6883a8d",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:7e81efbac5f3bb513e11fa96b40fafcc5b30d780bd8328a21e23c569d5ad5cf4",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:3696d844a41307ef5867f87a372d706b987e18602317da5ecb96e6dca0d40a42",
@@ -3145,24 +2947,6 @@
       }
     },
     "tr": {
-      "removeAdsTitle": {
-        "source": "sha256:875d84c6da3dea9d010eea3cf749da4ddaaa287e68fec56345d9fcf7a4ddbb5f",
-        "target": "sha256:ac6169620838ee6dc5f30026d5403050d3db5afc1b87e84b48160caac7cf7128",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "adSupportBody": {
-        "source": "sha256:0bf4abe465f8a6ac3b6c674c3e760dd94acf3749972e41a38ca37d1506a95557",
-        "target": "sha256:756b37f71e440a4e247af470198e0dea0f4eb05b04123c4881994833d94dce02",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
-      "removeAdsAction": {
-        "source": "sha256:ac8b4b580a241f37c61d75d6621e4ca2daf6fffa62146f8f981b24454ec265f8",
-        "target": "sha256:1bd3cc830ebbf88827f5aa480739dc3872c257c03e88e7bffde4b3e06c4f8738",
-        "reviewedOn": "2026-08-03",
-        "by": "claude-blind-agent"
-      },
       "restorePurchase": {
         "source": "sha256:d1a951f8d95cc7716fcb29eb85240f84dd1bc878ab547d883bcaa0322c93c30e",
         "target": "sha256:1f7105a5a3b96b517c6125c1208d142b233960ffdf1e17e05f4ecbe766586cd1",

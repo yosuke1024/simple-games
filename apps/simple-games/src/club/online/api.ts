@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { REMOTE_SIGNAL_ORIGIN } from '@/app/remoteLinkFormat';
 import { isNearbyGameId } from '@/app/nearbyGameIds';
 import type { ClubConnection } from '@/storage/schemas';
+import type { AdRemovalPurchaseProof } from '@/monetization/nativeStore';
 import type {
   OnlineCredentials,
   OnlineLaunchContext,
@@ -27,6 +28,8 @@ export interface OnlineAccount {
   timeZone: string;
   day: string;
   serverTime: number;
+  /** Server-verified minimum at day rollover; absent on older service responses. */
+  dailyFloor?: 3 | 5;
 }
 interface AccountResponse {
   v: 1;
@@ -108,7 +111,8 @@ export function validAccount(value: unknown): value is OnlineAccount {
     validTimeZone(value.timeZone) &&
     typeof value.day === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(value.day) &&
-    count(value.serverTime)
+    count(value.serverTime) &&
+    (value.dailyFloor === undefined || value.dailyFloor === 3 || value.dailyFloor === 5)
   );
 }
 export function validSession(value: unknown): value is OnlineSession {
@@ -199,9 +203,12 @@ export class OnlineClient {
   private latestAccount: OnlineAccount | null = null;
   private observedAt = performance.now();
   private readonly fetchImpl: typeof fetch;
+  private purchaseTask: Promise<OnlineAccount | null> | null = null;
   constructor(
     fetchImpl: typeof fetch = globalThis.fetch,
     private readonly onAccount?: (account: OnlineAccount) => void,
+    private readonly purchaseProof: () => Promise<AdRemovalPurchaseProof | null> = async () =>
+      (await import('@/monetization/nativeStore')).readAdRemovalPurchaseProof(),
   ) {
     // WebView fetch requires the global receiver, even when an unbound fetch
     // was supplied by the hook. Calling it on OnlineClient throws before I/O.
@@ -303,6 +310,31 @@ export class OnlineClient {
       this.bootstrap = null;
     });
     return this.bootstrap;
+  }
+  /** Optional, bounded proof refresh for an existing online account; never a local grant. */
+  async syncPurchase(active: () => boolean = () => true): Promise<OnlineAccount | null> {
+    this.current();
+    if (!this.accountToken || !onlineAvailable() || !active()) return null;
+    if (this.purchaseTask) return this.purchaseTask;
+    const token = this.accountToken;
+    this.purchaseTask = (async () => {
+      const proof = await this.purchaseProof();
+      this.current();
+      if (!proof || !active()) return null;
+      const raw = await this.request('/purchases/verify', token, proof);
+      this.current();
+      if (
+        !object(raw) ||
+        raw.v !== 1 ||
+        !validAccount(raw.account) ||
+        raw.account.dailyFloor === undefined
+      )
+        throw new OnlineApiError('invalid-response');
+      return this.publish(raw.account);
+    })().finally(() => {
+      this.purchaseTask = null;
+    });
+    return this.purchaseTask;
   }
   private async token() {
     if (!this.accountToken) await this.account();

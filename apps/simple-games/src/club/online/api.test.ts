@@ -63,6 +63,98 @@ beforeEach(() => {
 });
 
 describe('Club online client', () => {
+  it('accepts only a server daily floor of 3 or 5, while older account responses remain valid', () => {
+    expect(validAccount(account)).toBe(true);
+    expect(validAccount({ ...account, dailyFloor: 3 })).toBe(true);
+    expect(validAccount({ ...account, dailyFloor: 5 })).toBe(true);
+    for (const dailyFloor of [0, 4, 6, '5', null, true])
+      expect(validAccount({ ...account, dailyFloor })).toBe(false);
+  });
+  it.each([
+    { platform: 'ios' as const, signedTransaction: 'header.payload.signature' },
+    { platform: 'android' as const, purchaseToken: 'store-token' },
+  ])('submits only the $platform store proof and trusts the returned allowance', async (proof) => {
+    const paid = { ...account, balance: 7, dailyFloor: 5 as const };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockResolvedValueOnce(reply({ v: 1, account: paid }));
+    const provider = vi.fn(async () => proof);
+    const publish = vi.fn();
+    const client = new OnlineClient(fetchImpl, publish, provider);
+    expect(await client.syncPurchase()).toBeNull(); // Never creates an online account from billing alone.
+    expect(provider).not.toHaveBeenCalled();
+    await client.account();
+    expect(await client.syncPurchase()).toEqual(paid);
+    expect(fetchImpl.mock.calls[1]![0]).toMatch(/\/v2\/online\/purchases\/verify$/);
+    expect(fetchImpl.mock.calls[1]![1]).toMatchObject({
+      method: 'POST',
+      headers: { Authorization: 'Bearer account-secret' },
+    });
+    expect(JSON.parse(fetchImpl.mock.calls[1]![1].body)).toEqual(proof);
+    expect(publish).toHaveBeenLastCalledWith(paid);
+    expect([...store.values()].join(' ')).not.toContain(Object.values(proof)[1]);
+  });
+  it('does not revoke a verified allowance when the local proof is absent or verification is unreachable', async () => {
+    const paid = { ...account, balance: 8, dailyFloor: 5 as const };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account: paid }))
+      .mockRejectedValueOnce(new TypeError('offline'));
+    const provider = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ platform: 'android', purchaseToken: 'owned-token' });
+    const publish = vi.fn();
+    const client = new OnlineClient(fetchImpl, publish, provider);
+    await client.account();
+    expect(await client.syncPurchase()).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    await expect(client.syncPurchase()).rejects.toThrow('unreachable');
+    expect(publish).toHaveBeenCalledExactlyOnceWith(paid);
+  });
+  it('can apply a server-confirmed lower floor without locally changing its balance', async () => {
+    const revoked = { ...account, balance: 8, dailyFloor: 3 as const };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        reply({
+          v: 1,
+          accountToken: 'account-secret',
+          account: { ...account, balance: 8, dailyFloor: 5 },
+        }),
+      )
+      .mockResolvedValueOnce(reply({ v: 1, account: revoked }));
+    const client = new OnlineClient(fetchImpl, undefined, async () => ({
+      platform: 'ios',
+      signedTransaction: 'header.payload.signature',
+    }));
+    await client.account();
+    expect(await client.syncPurchase()).toEqual(revoked);
+  });
+  it('coalesces proof queries and discards a late proof after leaving the online screen', async () => {
+    let finish!: (value: { platform: 'android'; purchaseToken: string }) => void;
+    const provider = vi.fn(
+      () =>
+        new Promise<{ platform: 'android'; purchaseToken: string }>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }));
+    const client = new OnlineClient(fetchImpl, undefined, provider);
+    await client.account();
+    let active = true;
+    const a = client.syncPurchase(() => active),
+      b = client.syncPurchase(() => active);
+    active = false;
+    finish({ platform: 'android', purchaseToken: 'late-token' });
+    expect(await a).toBeNull();
+    expect(await b).toBeNull();
+    expect(provider).toHaveBeenCalledOnce();
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
   it('checks server notification availability and sends only explicit registration fields', async () => {
     await consent();
     const fetchImpl = vi

@@ -1170,6 +1170,15 @@
   --accent-ring-soft: rgba(166, 157, 195, 0.14);
 }
 
+/* Club House online entry labels use a small β, without a separate badge box. */
+.online-beta-mark {
+  display: inline-block;
+  font-size: 0.7em;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: super;
+}
+
 /* ---------- Web early release (docs/WEB_VERSION.md「先行公開」) ----------
    The BETA mark a title wears while it is in the browser version only. The
    badge is text in a small capsule rather than a colour: it has to read the

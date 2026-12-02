@@ -30,7 +30,8 @@ independent of the rotating signing secret. Re-bootstrap after rotation restores
 account, membership, balance and rating; it does not allocate a new account.
 The account's IANA zone is validated once (invalid values use UTC) and cannot be changed by
 subsequent bootstrap or balance requests. Server time determines the local calendar date.
-When that date advances, balance becomes `max(balance, 3)`, never balance + 3. The floor and
+When that date advances, balance becomes `max(balance, dailyFloor)`: normally 3, or 5 for
+the verified Remove Ads purchase benefit below. It is never additive. The floor and
 every reward/debit are serialized atomically in the ledger. There is no separate free balance.
 All timestamps are epoch milliseconds. `membership.clubId` is a stable 32-hex hash of the
 verified endpoint and native Club ID; it is not the native `c_...` identifier. The native
@@ -39,6 +40,68 @@ bootstraps the same account and reads its server balance; it does not import cre
 New accounts have a separate beta admission budget of 200/hour, 1,000/day and 12/IP/hour;
 existing-key bootstrap never consumes that new-account budget. Bootstrap also uses the
 existing 4/IP/minute short request quota. These are service cost ceilings, not proof of a human.
+
+## Verified Remove Ads purchase benefit
+
+`POST /v2/online/purchases/verify`, account bearer, accepts exactly one of:
+
+```json
+{"platform":"ios","signedTransaction":"<StoreKit2 JWS>"}
+{"platform":"android","purchaseToken":"<Google Play purchase token>"}
+```
+
+The response is `{v:1,account}`. `account.dailyFloor` is 3 or 5; older servers omit it and
+clients use 3. The route allows 34,000 body bytes (JWS at most 32,768 characters; Android
+token at most 8,192); other online routes retain their existing 12,000-byte limit. Neither
+`purchased:true`, local `sg.iap`, banner fail-safe suppression nor Managed-owner privileges
+are purchase proof. The purchase remains banner-only; optional rewarded ads still add five
+matches and are not removed by this benefit.
+
+For the fixed `com.pixapps.simplegames` app and `remove_ads` product, the server checks
+Apple's signed certificate chain and transaction, then fetches and verifies the current App
+Store Server API transaction. Google tokens are checked against the purchases.productsv2
+API with a dedicated read-only purchase credential. Apple nonconsumable `PURCHASED` ownership
+is required; Family Sharing, local/Xcode transactions, a different app/product, pending,
+refunded/revoked or consumed purchases do not qualify. Old signed purchase dates are valid
+when the live provider still confirms ownership; an arbitrary recent-JWS requirement would
+exclude legitimate existing buyers.
+
+Verification promotes the shared balance to at least five once on that account's current day.
+Every future daily promotion and reward/debit remains atomic. Repeat verification, restore,
+refund/reactivation or switching store proofs on the same day does not refill it again.
+One verified purchase binds to one online account at a time. Restoring on a new installation
+transfers the benefit, preserving both accounts' already earned balances. The purchase also
+records its last promotion day in the first claim's fixed IANA time zone, preventing repeated
+same-day refills by reinstalling or transferring across time zones. A transfer after that
+purchase's daily promotion can therefore show `dailyFloor:5` without refilling the new
+installation again that day. A private backup of the same installation key needs no transfer.
+
+Provider I/O occurs outside the serialized ledger. A generation check rejects a stale refresh
+that returns after transfer or erasure. Successful verification is fresh for 24 hours. Balance
+reads refresh stale references at most hourly; unknown/provider failures keep the last verified
+benefit only until seven days after the last success, without resetting promotion markers.
+Definite revocation disables future five-match floors immediately, with no balance clawback.
+Proof attempts are limited to six per account/hour and 3,000 per service/UTC day; cached fresh
+ownership does not consume an attempt. Each provider fetch has a five-second timeout and
+rejects redirects. No timers poll a store while the app is unused. Missing provider configuration
+returns `purchase-unavailable` (503), never grants ownership. Invalid proof returns
+`purchase-invalid` (400); throttling returns `rate` (429).
+
+Store identity is hashed with platform/environment/app/product domain separation. The provider
+lookup reference (Apple original transaction ID or Google token) is AES-GCM encrypted at rest,
+bound to that hash, and never returned to a client or logged. The incoming Apple JWS is not
+persisted. `SIGNING_SECRET` currently derives the encryption key; retain it on ordinary deploys.
+A planned rotation must re-encrypt references first or clients must re-submit proofs; unreadable
+references never extend the seven-day grace. Account erasure removes the reference and account
+binding and retains only unlinked anti-duplicate metadata (purchase hash, grant date/timezone,
+store/environment, deletion metadata). A Durable Object alarm schedules automatic deletion
+after 48 hours, with bounded request cleanup as fallback. No ledger stores payment-card details.
+
+`ALLOW_TEST_PURCHASES` defaults off. Only the dedicated internal beta may explicitly set it to
+`1` for TestFlight/App Store sandbox and Play test purchases. Store-reported environment is
+verified and included in the identity hash. Turning the flag off makes existing test bindings
+ineligible for future floors too. Disable it and prove test receipts yield floor3 before the
+public 1.9.x release. Setup and real-provider release gates: [PURCHASE_SETUP.md](PURCHASE_SETUP.md).
 
 ## Account erasure support
 
@@ -64,6 +127,8 @@ directory/socket metadata follows its existing bounded expiry, and P2P copies on
 be remotely erased. The code is consumed in the same transaction. Reusing the installation key
 later creates a new account, never restores the erased balance or rating. Pending signed ad
 callbacks refer to erased nonces and cannot grant credit or recreate an account.
+The affected-count response now includes `purchases`; purchase erasure/short anti-duplicate
+retention follows the rules above. Provider lookup refreshes in flight cannot recreate the account.
 
 The support CLI is `scripts/erase-online-account.mjs`. It reads the code and operator secret
 from permission-restricted files, saves the preview privately, and requires the returned

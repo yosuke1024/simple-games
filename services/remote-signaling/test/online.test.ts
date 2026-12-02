@@ -2,7 +2,7 @@ import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import WebSocket from 'ws';
-import { build } from 'esbuild';
+import { buildWorker as build } from './buildWorker.ts';
 import { Miniflare, Response as MiniflareResponse, convertV4MiniflareOptions } from 'miniflare';
 import type {
   AccountResponse,
@@ -21,6 +21,12 @@ let configuration: Parameters<typeof convertV4MiniflareOptions>[0];
 let revoked: Set<string>, sequence: number;
 let allowedGames: string[] | null;
 let googleKeys: unknown, keyFetches: number, googleUnavailable: boolean;
+let storePurchase: Record<string, unknown> | null,
+  purchaseFetches: number,
+  storeUnavailable: boolean;
+const billingKey = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  .privateKey.export({ type: 'pkcs8', format: 'pem' })
+  .toString();
 const sockets = new Set<WebSocket>();
 const registered = new Map<string, { memberId: string; club: string; nickname: string }>();
 type User = OnlineSessionResponse & { actor: OnlineActor; memberToken: string; club: string };
@@ -44,6 +50,9 @@ beforeEach(async () => {
   googleKeys = null;
   keyFetches = 0;
   googleUnavailable = false;
+  storePurchase = null;
+  purchaseFetches = 0;
+  storeUnavailable = false;
   configuration = {
     workers: [
       {
@@ -60,6 +69,11 @@ beforeEach(async () => {
           CLUB_VERIFICATION_SECRET: serviceSecret,
           ONLINE_ERASURE_SECRET: erasureSecret,
           ADMOB_TEST_ANDROID_REWARDED_UNIT: unit,
+          APPLE_IAP_APP_ID: '1234567890',
+          PLAY_BILLING_SERVICE_ACCOUNT_JSON: JSON.stringify({
+            client_email: 'purchase@test.iam.gserviceaccount.com',
+            private_key: billingKey,
+          }),
         },
         durableObjects: {
           ROOMS: { className: 'SignalingRoom', useSQLite: true },
@@ -73,6 +87,25 @@ beforeEach(async () => {
         outboundService: async (request) => {
           const url = new URL(request.url),
             club = /\/clubs\/(c_[^/]+)/.exec(url.pathname)?.[1] ?? 'c_public';
+          if (url.href === 'https://oauth2.googleapis.com/token')
+            return MiniflareResponse.json({
+              access_token: 'test-purchase-access',
+              expires_in: 3600,
+            });
+          if (url.origin === 'https://androidpublisher.googleapis.com') {
+            purchaseFetches++;
+            assert.equal(request.headers.get('Authorization'), 'Bearer test-purchase-access');
+            assert(
+              url.pathname.startsWith(
+                '/androidpublisher/v3/applications/com.pixapps.simplegames/purchases/productsv2/tokens/',
+              ),
+            );
+            return storeUnavailable
+              ? new MiniflareResponse('', { status: 503 })
+              : storePurchase
+                ? MiniflareResponse.json(storePurchase)
+                : new MiniflareResponse('', { status: 404 });
+          }
           if (url.href === 'https://www.gstatic.com/admob/reward/verifier-keys.json') {
             keyFetches++;
             return googleUnavailable
@@ -240,6 +273,159 @@ async function readyAndCommit(users: User[], state: OnlineRoundStatus) {
 }
 
 describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
+  const paidProduct = () => ({
+    purchaseStateContext: { purchaseState: 'PURCHASED' },
+    productLineItem: [
+      {
+        productId: 'remove_ads',
+        productOfferDetails: {
+          quantity: 1,
+          refundableQuantity: 1,
+          consumptionState: 'CONSUMPTION_STATE_YET_TO_BE_CONSUMED',
+        },
+      },
+    ],
+  });
+  const purchaseBody = { platform: 'android', purchaseToken: 'private-test-purchase-token' };
+  const verifyPaid = async (account: User) =>
+    parsed(
+      await request('/v2/online/purchases/verify', 'POST', purchaseBody, account.accountToken),
+    );
+  const paidBalance = async (account: User) =>
+    (await parsed(await request('/v2/online/balance', 'GET', undefined, account.accountToken)))
+      .account;
+  it('purchase HTTP verifies ownership and applies same-day/next-day floor without repeated refills', async () => {
+    storePurchase = paidProduct();
+    const owner = await user();
+    const db = await storage();
+    await db.exec('UPDATE online_accounts SET balance=2 WHERE id=?', owner.account.id);
+    const granted = await verifyPaid(owner);
+    assert.equal(granted.account.balance, 5);
+    assert.equal(granted.account.dailyFloor, 5);
+    assert.equal(purchaseFetches, 1);
+    assert(
+      !JSON.stringify(await db.exec('SELECT * FROM online_purchases')).includes(
+        purchaseBody.purchaseToken,
+      ),
+    );
+    await db.exec('UPDATE online_accounts SET balance=1 WHERE id=?', owner.account.id);
+    assert.equal((await verifyPaid(owner)).account.balance, 1);
+    assert.equal(purchaseFetches, 1);
+    await db.exec(
+      "UPDATE online_accounts SET balance=2,day='2000-01-01' WHERE id=?",
+      owner.account.id,
+    );
+    await db.exec("UPDATE online_purchase_accounts SET grant_day='2000-01-01'");
+    await db.exec("UPDATE online_purchases SET grant_day='2000-01-01'");
+    assert.equal((await paidBalance(owner)).balance, 5);
+    await db.exec(
+      "UPDATE online_accounts SET balance=9,day='2000-01-01' WHERE id=?",
+      owner.account.id,
+    );
+    await db.exec("UPDATE online_purchase_accounts SET grant_day='2000-01-01'");
+    await db.exec("UPDATE online_purchases SET grant_day='2000-01-01'");
+    assert.equal((await paidBalance(owner)).balance, 9);
+  });
+  it('purchase HTTP transfers one benefit, preserves earned balances and erases provider lookup material', async () => {
+    storePurchase = paidProduct();
+    const first = await user(),
+      second = await user();
+    await verifyPaid(first);
+    const db = await storage();
+    await db.exec('UPDATE online_accounts SET balance=8 WHERE id=?', first.account.id);
+    const restored = await verifyPaid(second);
+    assert.equal(restored.account.dailyFloor, 5);
+    assert.equal(restored.account.balance, 3);
+    assert.equal((await paidBalance(first)).dailyFloor, 3);
+    assert.equal((await paidBalance(first)).balance, 8);
+    const code = await parsed(
+      await request('/v2/online/account/deletion-request', 'POST', {}, second.accountToken),
+    );
+    const preview = await parsed(
+      await request(
+        '/v2/online/support/erasure-preview',
+        'POST',
+        { requestCode: code.requestCode },
+        erasureSecret,
+      ),
+    );
+    assert.equal(preview.counts.purchases, 1);
+    await parsed(
+      await request(
+        '/v2/online/support/erase',
+        'POST',
+        { requestCode: code.requestCode, confirmationToken: preview.confirmationToken },
+        erasureSecret,
+      ),
+    );
+    const tombstone = (await db.exec('SELECT * FROM online_purchases'))[0]!;
+    assert.equal(tombstone.account, null);
+    assert.equal(tombstone.reference, '');
+    const third = await user();
+    assert.equal((await verifyPaid(third)).account.balance, 3);
+  });
+  it('purchase HTTP keeps outage grace bounded and handles refund/reactivation without a second same-day grant', async () => {
+    storePurchase = paidProduct();
+    const owner = await user();
+    await verifyPaid(owner);
+    const db = await storage();
+    await db.exec('UPDATE online_accounts SET balance=2 WHERE id=?', owner.account.id);
+    await db.exec('UPDATE online_purchases SET verified=?,next_check=0', Date.now() - 86400001);
+    storeUnavailable = true;
+    assert.equal((await paidBalance(owner)).dailyFloor, 5);
+    const attempts = purchaseFetches;
+    await paidBalance(owner);
+    assert.equal(purchaseFetches, attempts);
+    await db.exec(
+      'UPDATE online_purchases SET verified=?,next_check=0',
+      Date.now() - 7 * 86400000 - 1,
+    );
+    assert.equal((await paidBalance(owner)).dailyFloor, 3);
+    storeUnavailable = false;
+    storePurchase = { ...paidProduct(), purchaseStateContext: { purchaseState: 'CANCELLED' } };
+    await db.exec('UPDATE online_purchases SET next_check=0');
+    assert.equal((await paidBalance(owner)).dailyFloor, 3);
+    storePurchase = paidProduct();
+    const restored = await verifyPaid(owner);
+    assert.equal(restored.account.dailyFloor, 5);
+    assert.equal(restored.account.balance, 2);
+  });
+  it('purchase HTTP rejects client flags and real Workers Apple verifier rejects forged JWS', async () => {
+    const owner = await user();
+    await parsed(
+      await request('/v2/online/purchases/verify', 'POST', { purchased: true }, owner.accountToken),
+      400,
+    );
+    await parsed(
+      await request('/v2/online/purchases/verify', 'POST', purchaseBody, owner.accessToken),
+      401,
+    );
+    const payload = Buffer.from(
+      JSON.stringify({
+        bundleId: 'com.pixapps.simplegames',
+        productId: 'remove_ads',
+        environment: 'Production',
+        originalTransactionId: '12345',
+      }),
+    ).toString('base64url');
+    const forged =
+      Buffer.from(JSON.stringify({ alg: 'ES256', x5c: [] })).toString('base64url') +
+      '.' +
+      payload +
+      '.ZmFrZQ';
+    const failure = await parsed(
+      await request(
+        '/v2/online/purchases/verify',
+        'POST',
+        { platform: 'ios', signedTransaction: forged },
+        owner.accountToken,
+      ),
+      400,
+    );
+    assert.equal(failure.error, 'purchase-invalid');
+    assert.equal((await paidBalance(owner)).dailyFloor, 3);
+    assert.equal(purchaseFetches, 0);
+  });
   it('acknowledges only Google-signed console probes without admitting their unit or granting rewards', async () => {
     const bindings = (configuration as { workers: Array<{ bindings: Record<string, string> }> })
       .workers[0]!.bindings;
@@ -384,7 +570,13 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
       ),
     );
     assert.equal(preview.accountId, owner.account.id);
-    assert.deepEqual(preview.counts, { memberships: 2, rewards: 1, rounds: 1, connections: 1 });
+    assert.deepEqual(preview.counts, {
+      purchases: 0,
+      memberships: 2,
+      rewards: 1,
+      rounds: 1,
+      connections: 1,
+    });
     assert.equal(await balance(owner), 2); // Issuance/preview does not erase or reset.
     await parsed(
       await request(

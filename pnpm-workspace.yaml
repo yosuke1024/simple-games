@@ -1,9 +1,11 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
 
 # pnpm 10 blocks dependency build scripts by default; allow only what we need.
 # sharp is not listed: it only ever came in through @capacitor/assets, which is now
 # invoked with pnpm dlx instead of being a dependency (see docs/BRAND.md).
 onlyBuiltDependencies:
   - esbuild
+patchedDependencies:
+  '@capgo/native-purchases@8.6.4': patches/@capgo__native-purchases@8.6.4.patch

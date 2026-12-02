@@ -14,6 +14,8 @@ const mock = vi.hoisted(() => ({
   show: vi.fn(),
   ensure: vi.fn(),
   change: vi.fn(),
+  purchase: vi.fn(),
+  purchaseSignal: null as (() => void) | null,
   publish: null as ((value: OnlineAccount) => void) | null,
 }));
 vi.mock('./api', () => ({
@@ -26,6 +28,15 @@ vi.mock('./api', () => ({
     resumeRewards = mock.resume;
     prepareReward = mock.prepare;
     reward = mock.reward;
+    syncPurchase = mock.purchase;
+  },
+}));
+vi.mock('@/monetization/adRemoval', () => ({
+  subscribeAdRemovalPurchase: (listener: () => void) => {
+    mock.purchaseSignal = listener;
+    return () => {
+      mock.purchaseSignal = null;
+    };
   },
 }));
 vi.mock('./storage', () => ({
@@ -77,6 +88,7 @@ beforeEach(() => {
   mock.show.mockReset().mockResolvedValue({ status: 'earned' });
   mock.ensure.mockReset().mockResolvedValue(mock.identity);
   mock.change.mockReset().mockResolvedValue(mock.identity);
+  mock.purchase.mockReset().mockResolvedValue(null);
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() =>
     mock.visible ? 'visible' : 'hidden',
   );
@@ -88,6 +100,45 @@ afterEach(() => {
 });
 
 describe('online credit and reward lifecycle', () => {
+  it('checks purchase proof on a visible visit and a completed store action without blocking the balance', async () => {
+    const task = deferred<null>();
+    mock.purchase.mockReturnValueOnce(task.promise);
+    const { result } = renderHook(() => useOnline(true));
+    await flush();
+    expect(mock.purchase).toHaveBeenCalledOnce();
+    expect(result.current.account).toEqual(account);
+    expect(result.current.busy).toBe(false);
+    act(() => {
+      mock.purchaseSignal?.();
+    });
+    expect(mock.purchase).toHaveBeenCalledOnce();
+    await act(async () => task.resolve(null));
+    await flush();
+    expect(mock.purchase).toHaveBeenCalledTimes(2);
+  });
+  it('keeps a benefit verification failure separate from balance availability and does not retry automatically', async () => {
+    mock.purchase.mockRejectedValue(new Error('store unavailable'));
+    const { result } = renderHook(() => useOnline(true));
+    await flush();
+    expect(result.current.account).toEqual(account);
+    expect(result.current.notice).toBe('clubOnlinePurchasePending');
+    await act(async () => vi.advanceTimersByTimeAsync(60000));
+    expect(mock.purchase).toHaveBeenCalledOnce();
+  });
+  it('clears only a pending purchase notice when a later store action is verified', async () => {
+    mock.purchase
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ...account, balance: 5, dailyFloor: 5 });
+    const { result } = renderHook(() => useOnline(true));
+    await flush();
+    expect(result.current.notice).toBe('clubOnlinePurchasePending');
+    act(() => {
+      mock.purchaseSignal?.();
+    });
+    await flush();
+    expect(result.current.notice).toBeNull();
+    expect(mock.purchase).toHaveBeenCalledTimes(2);
+  });
   it('asks once for the combined disclosure when upgrading an earlier online consent', async () => {
     mock.identity.consentVersion = 1;
     const { result } = renderHook(() => useOnline(true));

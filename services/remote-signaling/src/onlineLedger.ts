@@ -21,6 +21,8 @@ import type {
   OnlineRoundStatus,
 } from './onlineTypes';
 import type { VerifiedReward } from './rewardVerification';
+import { PurchaseLedger, type PurchaseRefresh } from './purchaseLedger';
+import type { VerifiedPurchase } from './purchaseVerification';
 
 interface AccountRow {
   id: string;
@@ -74,6 +76,7 @@ const reject = (code: string, status = 400): never => {
  * Gameplay is never sent here. Records are bounded by admission limits and retention.
  */
 export class OnlineLedger extends DurableObject<Env> {
+  private purchases: PurchaseLedger;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     for (const sql of [
@@ -101,6 +104,7 @@ export class OnlineLedger extends DurableObject<Env> {
       ),
     ])
       ctx.storage.sql.exec(sql);
+    this.purchases = new PurchaseLedger(ctx.storage.sql, env);
   }
   private row<T>(sql: string, ...bindings: SqlStorageValue[]): T | undefined {
     return this.ctx.storage.sql.exec(sql, ...bindings).toArray()[0] as unknown as T | undefined;
@@ -108,13 +112,27 @@ export class OnlineLedger extends DurableObject<Env> {
   private rows<T>(sql: string, ...bindings: SqlStorageValue[]): T[] {
     return this.ctx.storage.sql.exec(sql, ...bindings).toArray() as unknown as T[];
   }
+  private async schedulePurchaseCleanup() {
+    const next = this.purchases.nextCleanup();
+    if (next !== undefined) await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, next));
+  }
+  async alarm() {
+    this.purchases.cleanup(Date.now());
+    await this.schedulePurchaseCleanup();
+  }
   private account(id: string, now: number): OnlineAccount {
     const row = this.row<AccountRow>('SELECT * FROM online_accounts WHERE id=?', id);
     if (!row) return reject('credential', 401);
     const day = calendarDay(row.time_zone, now);
+    const benefit = this.purchases.floor(id, day, now);
+    const oldBalance = row.balance;
+    const oldDay = row.day;
     if (day > row.day) {
       row.balance = Math.max(row.balance, 3);
       row.day = day;
+    }
+    if (benefit.promote) row.balance = Math.max(row.balance, 5);
+    if (oldDay !== row.day || oldBalance !== row.balance) {
       this.ctx.storage.sql.exec(
         'UPDATE online_accounts SET balance=?,day=? WHERE id=?',
         row.balance,
@@ -122,7 +140,14 @@ export class OnlineLedger extends DurableObject<Env> {
         id,
       );
     }
-    return { id, balance: row.balance, timeZone: row.time_zone, day: row.day, serverTime: now };
+    return {
+      id,
+      balance: row.balance,
+      timeZone: row.time_zone,
+      day: row.day,
+      serverTime: now,
+      dailyFloor: benefit.dailyFloor,
+    };
   }
   private async accountResponse(id: string, now: number) {
     const row = this.row<AccountRow>('SELECT * FROM online_accounts WHERE id=?', id);
@@ -198,6 +223,7 @@ export class OnlineLedger extends DurableObject<Env> {
       roundsWhere,
       connectionsWhere,
       counts: {
+        purchases: this.purchases.count(accountId),
         memberships: this.row<{ n: number }>(
           'SELECT COUNT(*) AS n FROM online_memberships WHERE account=?',
           accountId,
@@ -412,6 +438,29 @@ export class OnlineLedger extends DurableObject<Env> {
         }
         if (action === 'balance')
           return json({ v: 1, account: this.account(String(body.accountId), now) });
+        if (action === 'purchase-prepare') {
+          const accountId = String(body.accountId);
+          const account = this.account(accountId, now);
+          const prepared = this.purchases.prepare(accountId, now, body.claim === true);
+          return json({ ...prepared, account });
+        }
+        if (action === 'purchase-commit') {
+          const accountId = String(body.accountId);
+          const row = this.row<AccountRow>('SELECT * FROM online_accounts WHERE id=?', accountId);
+          if (!row) return failure('credential', 401);
+          this.ctx.storage.transactionSync(() => {
+            this.purchases.commit(
+              accountId,
+              body.purchase as unknown as VerifiedPurchase,
+              String(body.reference),
+              row.time_zone,
+              now,
+              body.refresh as PurchaseRefresh | undefined,
+            );
+          });
+          await this.schedulePurchaseCleanup();
+          return json({ v: 1, account: this.account(accountId, now) });
+        }
         if (action === 'deletion-request') {
           const accountId = String(body.accountId);
           this.account(accountId, now);
@@ -474,6 +523,7 @@ export class OnlineLedger extends DurableObject<Env> {
             if (!cleaned.ok) return failure('cleanup', 503);
           }
           this.ctx.storage.transactionSync(() => {
+            this.purchases.erase(accountId, now);
             this.ctx.storage.sql.exec(
               `DELETE FROM online_rounds WHERE ${roundsWhere}`,
               ...Array(4).fill(accountId),
@@ -491,6 +541,7 @@ export class OnlineLedger extends DurableObject<Env> {
             );
             this.ctx.storage.sql.exec('DELETE FROM online_accounts WHERE id=?', accountId);
           });
+          await this.schedulePurchaseCleanup();
           return json({ v: 1, deleted: true, counts });
         }
         if (action === 'session') {

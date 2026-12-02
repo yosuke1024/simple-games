@@ -248,6 +248,26 @@ describe('online deletion support code', () => {
 });
 
 describe('Club shared credits and member matching', () => {
+  it('uses the server-confirmed daily floor and keeps the shared balance and reward action', () => {
+    const state = model();
+    state.account!.balance = 8;
+    const { rerender } = render(<OnlineBalance model={state} />);
+    fireEvent.click(screen.getByText('How to Play'));
+    expect(screen.getByText(/brings the balance up to 3 if it is below 3/)).toBeVisible();
+
+    state.account = { ...state.account!, dailyFloor: 5 };
+    rerender(<OnlineBalance model={state} />);
+    expect(screen.getByText(/brings the balance up to 5 if it is below 5/)).toBeVisible();
+    expect(screen.queryByText(/brings the balance up to 3/)).not.toBeInTheDocument();
+    expect(screen.getByText('8 matches')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Watch an ad to add 5 matches' }));
+    expect(state.watch).toHaveBeenCalledTimes(1);
+
+    state.account = { ...state.account!, dailyFloor: 3 };
+    rerender(<OnlineBalance model={state} />);
+    expect(screen.getByText(/brings the balance up to 3 if it is below 3/)).toBeVisible();
+  });
+
   it('keeps the ad action next to the shared balance even above the daily floor', () => {
     const state = model();
     state.account!.balance = 8;

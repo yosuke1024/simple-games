@@ -2,7 +2,7 @@ import { before, beforeEach, afterEach, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes, verify } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { build } from 'esbuild';
+import { buildWorker as build } from './buildWorker.ts';
 import { Miniflare, Response as MFResponse, convertV4MiniflareOptions } from 'miniflare';
 import WebSocket from 'ws';
 import { verifyValue } from '../src/auth.ts';
