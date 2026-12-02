@@ -41,7 +41,9 @@ const INTERNAL_RELEASE = join(HERE, '..', 'internal-release.json');
 /** Android の versionCode と同じ式(android-release.yml「Resolve version from tag」)。 */
 export function buildNumberFor(version) {
   const [major, minor, patch] = version.split('.').map(Number);
-  return major * 10000 + minor * 100 + patch;
+  const base = major * 10000 + minor * 100 + patch;
+  // 10900/10901 were shipped internally before public 1.9.0. Keep all future builds increasing.
+  return base >= 10900 ? base + 2 : base;
 }
 
 /** 先頭ゼロを認めないのは Android と同じ理由: 1.01.0 と 1.1.0 が同じ番号になる。 */
@@ -62,7 +64,7 @@ export function validateVersion(version) {
   return null;
 }
 
-/** 内部テストの番号は次の minor 版より小さく保つ。1.9.0 の公開を妨げない。 */
+/** 原則は次のminor未満。越える場合も、明示した次minor内の公開下限未満に限定する。 */
 export function internalReleaseErrors(manifest) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     return ['内部テスト manifest はオブジェクトで指定してください。'];
@@ -72,7 +74,16 @@ export function internalReleaseErrors(manifest) {
   const invalid = validateVersion(manifest.version);
   if (invalid) errors.push(invalid);
   const base = invalid ? 0 : buildNumberFor(manifest.version);
-  const ceiling = Math.floor(base / 100) * 100 + 100;
+  const [major, minor] = invalid ? [0, 0] : manifest.version.split('.').map(Number);
+  const nextMinor = buildNumberFor(minor === 99 ? `${major + 1}.0.0` : `${major}.${minor + 1}.0`);
+  let ceiling = nextMinor;
+  if (Object.hasOwn(manifest, 'nextPublicVersionFloor')) {
+    const invalidFloor = validateVersion(manifest.nextPublicVersionFloor);
+    const floor = invalidFloor ? 0 : buildNumberFor(manifest.nextPublicVersionFloor);
+    if (invalidFloor || floor < nextMinor || floor >= nextMinor + 100) {
+      errors.push('nextPublicVersionFloor は直後の minor 内の正規の公開版を指定してください。');
+    } else ceiling = floor;
+  }
   if (
     !Number.isSafeInteger(manifest.build) ||
     manifest.build <= base ||
@@ -80,10 +91,22 @@ export function internalReleaseErrors(manifest) {
     manifest.build > 2100000000
   ) {
     errors.push(
-      '内部テストの build は通常の番号より大きく、次の minor 版の番号より小さくしてください。',
+      '内部テストの build は通常の番号より大きく、次の minor 版または明示した公開下限の番号より小さくしてください。',
     );
   }
   return errors;
+}
+
+/** 公開版へ移る時は、表示版とは別に実際の内部配布番号を必ず超える。 */
+export function publicReleaseErrors(version, manifest) {
+  if (!manifest) return [];
+  const errors = internalReleaseErrors(manifest);
+  const invalid = validateVersion(version);
+  if (invalid) errors.push(invalid);
+  if (errors.length) return errors;
+  return buildNumberFor(version) <= manifest.build
+    ? [`公開版のビルド番号は配布済みの ${manifest.build} を超える必要があります。`]
+    : [];
 }
 
 function readInternalRelease() {
@@ -204,17 +227,28 @@ function check(tag) {
   console.log(`ok  iOS: MARKETING_VERSION ${version} / CURRENT_PROJECT_VERSION ${build}`);
 }
 
-function set(version, internalBuild) {
+function set(version, internalBuild, publicFloor) {
   const invalid = validateVersion(version);
   if (invalid) {
     console.error(invalid);
     process.exit(1);
   }
   const source = readPbxproj();
+  const previous = readInternalRelease();
+  if (internalBuild === undefined) {
+    const errors = publicReleaseErrors(version, previous);
+    if (errors.length) throw new Error(errors.join('\n'));
+  }
+  const floor = publicFloor ?? previous?.nextPublicVersionFloor;
   const manifest =
     internalBuild === undefined
       ? undefined
-      : { channel: 'internal', version, build: Number(internalBuild) };
+      : {
+          channel: 'internal',
+          version,
+          build: Number(internalBuild),
+          ...(floor === undefined ? {} : { nextPublicVersionFloor: floor }),
+        };
   if (manifest !== undefined) {
     const errors = internalReleaseErrors(manifest);
     if (errors.length) throw new Error(errors.join('\n'));
@@ -258,10 +292,17 @@ function main() {
     if (command === 'set-internal' && !/^[1-9][0-9]*$/.test(rest[1] ?? '')) {
       throw new Error('set-internal には整数のビルド番号が必要です。');
     }
-    set(rest[0], command === 'set-internal' ? rest[1] : undefined);
+    const floorIndex = rest.indexOf('--public-floor');
+    if (floorIndex !== -1 && (command !== 'set-internal' || !rest[floorIndex + 1]))
+      throw new Error('--public-floor は set-internal に公開版の下限とともに指定してください。');
+    set(
+      rest[0],
+      command === 'set-internal' ? rest[1] : undefined,
+      floorIndex === -1 ? undefined : rest[floorIndex + 1],
+    );
   } else {
     console.error(
-      '使い方: node scripts/ios-version.mjs check [--tag <tag>] | resolve --tag <tag> | set <version> | set-internal <version> <build>',
+      '使い方: node scripts/ios-version.mjs check [--tag <tag>] | resolve --tag <tag> | set <version> | set-internal <version> <build> [--public-floor <version>]',
     );
     process.exit(1);
   }

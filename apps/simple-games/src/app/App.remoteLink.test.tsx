@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_LINK_SCHEME } from '@simple-games/brand';
@@ -100,26 +100,25 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('native remote invitation delivery', () => {
-  it('opens a cold-start invitation in its game setup with the link still available for consent', async () => {
+  it('does not create a membership-free room from a previous-version cold-start invitation', async () => {
     fixture.launch = link('offer', 'ludo');
     await initShortcutLaunch();
     renderApp();
-    expect(await screen.findByTestId('remote-game')).toHaveTextContent('ludo');
-    expect(screen.getByTestId('remote-link')).toHaveTextContent(fixture.launch);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('remote-room')).not.toBeInTheDocument();
+    expect(screen.getByText('Collection')).toBeVisible();
   });
-  it('delivers a warm reply to a retained room without remounting or replacing its game', async () => {
+  it('does not admit anonymous warm invitations into Club House online play', async () => {
     renderApp();
     open(link('offer'));
-    expect(await screen.findByTestId('remote-game')).toHaveTextContent('yacht');
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-    const mounted = fixture.mounts;
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    open(link('answer'));
-    expect(screen.getByTestId('remote-room')).toHaveAttribute('data-visible', 'true');
-    expect(screen.getByTestId('remote-link')).toHaveTextContent(link('answer'));
     open(link('offer', 'ludo'));
-    expect(screen.getByTestId('remote-game')).toHaveTextContent('yacht');
-    expect(fixture.mounts).toBe(mounted);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('remote-room')).not.toBeInTheDocument();
+    expect(fixture.mounts).toBe(0);
   });
   it('does not create a room for an orphan reply or malformed invitation', () => {
     renderApp();

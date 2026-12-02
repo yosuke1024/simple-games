@@ -36,6 +36,12 @@ export const LOCALE_PROVENANCE: Record<Locale, Provenance> = {
   tr: 'machine',
 };
 
+// 2026-12-02: removeAdsTitle/adSupportBody/removeAdsAction/adRemovalClubBenefit
+// and clubOnlineDaily were revised by AI, including Japanese. The existing
+// locale-level `ja: author` does not claim author approval of these revisions.
+// Changed purchase approvals were removed; independent back-translation and
+// author review are pending (docs/I18N_POLICY.md).
+
 /** The locales the release gate applies to: every one no native has read. */
 export function machineLocales(): Locale[] {
   return (Object.keys(LOCALE_PROVENANCE) as Locale[]).filter(

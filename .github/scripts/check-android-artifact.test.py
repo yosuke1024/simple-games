@@ -10,11 +10,13 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 import zipfile
-from android_permission_policy import source_errors, CONTINUITY
+from android_permission_policy import source_errors, CONTINUITY, NOTIFICATIONS
 
 A = "{http://schemas.android.com/apk/res/android}"
 SCRIPT = Path(__file__).with_name("check-android-artifact.sh")
 PLUGIN = "Lcom/pixapps/simplegames/nearby/NearbyPlayPlugin;"
+NOTIFICATION_PLUGIN = "Lcom/pixapps/simplegames/notifications/MatchNotificationsPlugin;"
+MESSAGE_SERVICE = "Lcom/pixapps/simplegames/notifications/MatchMessagingService;"
 LEGACY = ("BLUETOOTH", "BLUETOOTH_ADMIN", "ACCESS_FINE_LOCATION")
 MODERN = ("BLUETOOTH_SCAN", "BLUETOOTH_ADVERTISE", "BLUETOOTH_CONNECT")
 # Capacitor's annotation interfaces, which proguard-rules.pro keeps (R8 compiled the
@@ -39,12 +41,17 @@ def manifest():
         if name == "BLUETOOTH_SCAN":
             permission.set(A + "usesPermissionFlags", "neverForLocation")
     ET.SubElement(root, "uses-feature", {A + "name": "android.hardware.bluetooth_le", A + "required": "false"})
-    for name in CONTINUITY:
+    for name in CONTINUITY + NOTIFICATIONS:
         ET.SubElement(root, "uses-permission", {A + "name": name})
     for name in ("android.hardware.bluetooth", "android.hardware.location"):
         ET.SubElement(root, "uses-feature", {A + "name": name, A + "required": "false"})
     app = ET.SubElement(root, "application")
     ET.SubElement(app, "service", {A + "name": ".nearby.NearbyConnectionService", A + "exported": "false", A + "foregroundServiceType": "connectedDevice", A + "stopWithTask": "true"})
+    for name in ("firebase_messaging_auto_init_enabled", "firebase_analytics_collection_enabled"):
+        ET.SubElement(app, "meta-data", {A + "name": name, A + "value": "false"})
+    service = ET.SubElement(app, "service", {A + "name": ".notifications.MatchMessagingService", A + "exported": "false"})
+    intent = ET.SubElement(service, "intent-filter")
+    ET.SubElement(intent, "action", {A + "name": "com.google.firebase.MESSAGING_EVENT"})
     return root
 
 
@@ -53,7 +60,7 @@ def permission(root, name):
 
 
 class AndroidArtifactTest(unittest.TestCase):
-    def audit(self, root, descriptors=(PLUGIN,), mode="off", mapping=KEPT_MAPPING):
+    def audit(self, root, descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE), mode="off", mapping=KEPT_MAPPING):
         with tempfile.TemporaryDirectory(prefix="nearby-artifact-test-") as directory:
             app = Path(directory)
             merged = app / "build/intermediates/merged_manifests/release/fixture/AndroidManifest.xml"
@@ -150,6 +157,21 @@ class AndroidArtifactTest(unittest.TestCase):
             root.find("application/service").set(A + key, value)
             self.rejected(root, "NearbyConnectionService")
 
+    def test_notification_permissions_and_opt_in_remain_bounded(self):
+        for name in NOTIFICATIONS:
+            root = manifest()
+            root.remove(next(el for el in root.findall("uses-permission") if el.get(A + "name") == name))
+            self.rejected(root, name)
+        for key in ("firebase_messaging_auto_init_enabled", "firebase_analytics_collection_enabled"):
+            root = manifest()
+            next(el for el in root.findall("application/meta-data") if el.get(A + "name") == key).set(A + "value", "true")
+            self.rejected(root, key)
+        root = manifest()
+        root.findall("application/service")[1].set(A + "exported", "true")
+        self.rejected(root, "MatchMessagingService")
+        self.rejected(manifest(), "MatchNotificationsPlugin", descriptors=(PLUGIN, MESSAGE_SERVICE))
+        self.rejected(manifest(), "MatchMessagingService", descriptors=(PLUGIN, NOTIFICATION_PLUGIN))
+
     def test_other_permissions_remain_denied(self):
         for name in ("ACCESS_BACKGROUND_LOCATION", "ACCESS_LOCAL_NETWORK", "NEARBY_WIFI_DEVICES"):
             root = manifest()
@@ -158,7 +180,7 @@ class AndroidArtifactTest(unittest.TestCase):
 
     def test_rejects_removed_product_plugin_and_prototype_leak(self):
         self.rejected(manifest(), "NearbyPlayPlugin", descriptors=())
-        self.rejected(manifest(), "PoC", descriptors=(PLUGIN, "Lcom/pixapps/nearbypoc/NearbyPocPlugin;"))
+        self.rejected(manifest(), "PoC", descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE, "Lcom/pixapps/nearbypoc/NearbyPocPlugin;"))
 
     def test_rejects_renamed_capacitor_annotation_or_missing_mapping(self):
         for name in ANNOTATIONS:
@@ -168,7 +190,7 @@ class AndroidArtifactTest(unittest.TestCase):
         self.rejected(manifest(), "mapping", mapping=None)
 
     def test_meta_off_still_excludes_meta_classes(self):
-        self.rejected(manifest(), "com/facebook", descriptors=(PLUGIN, "Lcom/facebook/core/Core;"))
+        self.rejected(manifest(), "com/facebook", descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE, "Lcom/facebook/core/Core;"))
 
     def test_meta_on_still_requires_explicit_opt_out_flags(self):
         root = manifest()
@@ -177,9 +199,9 @@ class AndroidArtifactTest(unittest.TestCase):
             ET.SubElement(app, "meta-data", {A + "name": "com.facebook.sdk." + name, A + "value": "false"})
         query = ET.SubElement(root, "queries")
         ET.SubElement(query, "provider", {A + "authorities": "com.facebook.katana.provider.AttributionIdProvider"})
-        self.accepted(root, mode="on", descriptors=(PLUGIN, "Lcom/facebook/core/Core;"))
-        app.find("meta-data").set(A + "value", "true")
-        self.rejected(root, "false", mode="on", descriptors=(PLUGIN, "Lcom/facebook/core/Core;"))
+        self.accepted(root, mode="on", descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE, "Lcom/facebook/core/Core;"))
+        next(el for el in app.findall("meta-data") if el.get(A + "name") == "com.facebook.sdk.AutoInitEnabled").set(A + "value", "true")
+        self.rejected(root, "false", mode="on", descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE, "Lcom/facebook/core/Core;"))
 
 
 class AndroidSourcePermissionTest(unittest.TestCase):
@@ -192,7 +214,7 @@ class AndroidSourcePermissionTest(unittest.TestCase):
         root = manifest()
         ET.SubElement(root, "uses-permission", {A + "name": "android.permission.ACCESS_NETWORK_STATE"})
         errors = source_errors(root, is_product=False)
-        self.assertEqual(len(errors), 10)
+        self.assertEqual(len(errors), 12)
         self.assertTrue(all("許可リスト外" in error for error in errors))
 
     def test_core_source_allowlist_is_preserved(self):

@@ -4,7 +4,14 @@ export const de: Messages = {
   findNearbyOpponents: 'Mitspieler in der Nähe finden',
   findNearbyOpponentsNote: 'Bluetooth oder dasselbe WLAN · spielübergreifend',
 
-  playTogether: 'Mit jemandem spielen',
+  clubPlayShortcut: 'Spielen',
+  clubOverview: 'Club-House-Startseite',
+
+  onlinePlayEntry: 'Online im Club spielen',
+  onlinePlayNote: 'Spiele mit Mitgliedern deines Club House.',
+  onlineWaitingReturn: 'Zum Spielraum zurück',
+  onlineArrivalReturn: 'Ein Spieler ist beigetreten. Kehre zurück, wenn du bereit bist.',
+  playTogether: 'Mit Personen in der Nähe spielen',
   returnToTogether: 'Zurück zum Mehrspieler',
   playTogetherNote: 'Verbinde dich mit jemandem in der Nähe für eine Partie.',
   playTogetherAppOnlyNote: 'Nur in der App verfügbar.',
@@ -128,10 +135,12 @@ export const de: Messages = {
   viewLicenses: 'Lizenzen ansehen',
 
   // Ads & support
-  removeAdsTitle: 'Werbung entfernen & Simple Games unterstützen',
+  removeAdsTitle: 'Bannerwerbung entfernen',
   adSupportBody:
-    'Simple Games finanziert sich online über ein kleines Banner. Das hilft mir, die App zu pflegen und zu verbessern. Lieber ohne Werbung? Ein einmaliger Kauf entfernt sie dauerhaft.',
-  removeAdsAction: 'Werbung entfernen',
+    'Ein einmaliger Kauf entfernt Bannerwerbung dauerhaft und unterstützt Simple Games.',
+  removeAdsAction: 'Bannerwerbung entfernen',
+  adRemovalClubBenefit:
+    'Kaufvorteil: In Club House wird ein Guthaben unter 5 Partien täglich auf 5 aufgefüllt. Belohnungswerbung für zusätzliche Partien wird nicht entfernt.',
   restorePurchase: 'Kauf wiederherstellen',
   purchaseThanks: 'Bannerwerbung ist entfernt. Danke, dass du Simple Games unterstützt.',
 

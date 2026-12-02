@@ -206,7 +206,7 @@ describe('shared hidden-information game UI', () => {
         [flags]: JSON.stringify({ schemaVersion: 1, tutorialCompleted: true }),
       });
       render(<Root onExit={vi.fn()} kv={kv} onPlayTogether={open} />, { wrapper: Settings });
-      const button = await screen.findByRole('button', { name: /Play with someone/ });
+      const button = await screen.findByRole('button', { name: /Play nearby/ });
       fireEvent.click(button);
       expect(open).toHaveBeenCalledOnce();
       expect(button).toBeInTheDocument();

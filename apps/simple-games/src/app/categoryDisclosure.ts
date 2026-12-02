@@ -8,6 +8,9 @@ import { GAME_CATEGORIES, type GameCategoryId } from './registry';
 let state = categoryDisclosureSchema.defaultValue();
 let kvStore: KVStore = preferencesKV;
 
+/** A non-game section in the existing local layout record; no game snapshot is needed. */
+export const CLUB_DISCLOSURE_ID = 'club-house';
+
 export async function initCategoryDisclosure(kv: KVStore = preferencesKV): Promise<void> {
   kvStore = kv;
   state = await loadRecord(categoryDisclosureSchema, kv);
@@ -40,7 +43,18 @@ export function toggleCategory(id: GameCategoryId): readonly CollapsedCategory[]
   );
 }
 
-export function setAllCategoriesCollapsed(collapsed: boolean): readonly CollapsedCategory[] {
+export function toggleClubDisclosure(): readonly CollapsedCategory[] {
+  return save(
+    state.collapsed.some((entry) => entry.id === CLUB_DISCLOSURE_ID)
+      ? state.collapsed.filter((entry) => entry.id !== CLUB_DISCLOSURE_ID)
+      : [...state.collapsed, { id: CLUB_DISCLOSURE_ID, gameIds: [] }],
+  );
+}
+
+export function setAllCategoriesCollapsed(
+  collapsed: boolean,
+  includeClub = false,
+): readonly CollapsedCategory[] {
   if (!collapsed) return save([]);
   // Keep snapshots of already closed shelves: closing all must not dismiss new games.
   return save([
@@ -48,6 +62,9 @@ export function setAllCategoriesCollapsed(collapsed: boolean): readonly Collapse
     ...GAME_CATEGORIES.filter(
       (category) => !state.collapsed.some((entry) => entry.id === category.id),
     ).map((category) => snapshot(category.id)),
+    ...(includeClub && !state.collapsed.some((entry) => entry.id === CLUB_DISCLOSURE_ID)
+      ? [{ id: CLUB_DISCLOSURE_ID, gameIds: [] }]
+      : []),
   ]);
 }
 

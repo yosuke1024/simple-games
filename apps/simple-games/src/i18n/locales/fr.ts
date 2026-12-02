@@ -4,7 +4,14 @@ export const fr: Messages = {
   findNearbyOpponents: 'Trouver des adversaires à proximité',
   findNearbyOpponentsNote: 'Bluetooth ou même Wi-Fi · tous les jeux compatibles',
 
-  playTogether: 'Jouer à deux',
+  clubPlayShortcut: 'Jouer',
+  clubOverview: 'Accueil Club House',
+
+  onlinePlayEntry: 'Jouer en ligne au club',
+  onlinePlayNote: 'Jouez avec les membres de votre Club House.',
+  onlineWaitingReturn: 'Revenir au salon de jeu',
+  onlineArrivalReturn: 'Un joueur a rejoint. Revenez quand vous êtes prêt.',
+  playTogether: 'Jouer avec des personnes à proximité',
   returnToTogether: 'Retour au multijoueur',
   playTogetherNote: 'Connectez-vous à une personne à proximité pour une partie.',
   playTogetherAppOnlyNote: 'Disponible uniquement dans l’application.',
@@ -128,10 +135,12 @@ export const fr: Messages = {
   viewLicenses: 'Voir les licences',
 
   // Ads & support
-  removeAdsTitle: 'Retirer les pubs et soutenir Simple Games',
+  removeAdsTitle: 'Supprimer les bannières publicitaires',
   adSupportBody:
-    "Simple Games est financé par une petite bannière publicitaire lorsque vous êtes en ligne. Elle m'aide à entretenir et à améliorer l'application. Vous préférez sans publicité ? Un achat unique les retire définitivement.",
-  removeAdsAction: 'Retirer les pubs',
+    'Un achat unique supprime définitivement les bannières publicitaires et soutient Simple Games.',
+  removeAdsAction: 'Supprimer les bannières',
+  adRemovalClubBenefit:
+    'Avantage de l’achat : dans Club House, chaque jour un solde inférieur à 5 parties est rechargé à 5. Les publicités récompensées pour ajouter des parties ne sont pas supprimées.',
   restorePurchase: "Restaurer l'achat",
   purchaseThanks: 'Les bannières publicitaires sont retirées. Merci de soutenir Simple Games.',
 

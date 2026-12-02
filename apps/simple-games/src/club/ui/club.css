@@ -474,3 +474,126 @@
   color: var(--accent);
   font-weight: 700;
 }
+.club-online-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border, #555);
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+.club-online-tabs button {
+  flex: 1;
+  padding: 0.75rem 0.25rem;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+}
+.club-online-tabs button[aria-selected='true'] {
+  border-bottom-color: currentColor;
+}
+.club-online-balance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px 2px;
+  margin: 0;
+  min-width: 0;
+}
+.club-online-balance-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.club-online-balance-heading strong {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.club-online-add {
+  padding: 6px 0;
+  text-align: start;
+  white-space: normal;
+}
+.club-online-help {
+  min-width: 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.club-online-help[open] {
+  grid-column: 1 / -1;
+}
+.club-online-help summary,
+.club-online-deletion summary {
+  min-height: var(--tap-size);
+  box-sizing: border-box;
+  padding-block: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.club-online-help-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  color: var(--ink);
+}
+.club-online-help-body > .club-text-btn {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+.club-online-balance-status {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+}
+.club-online-balance-status .club-note {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.club-online-balance-status .club-text-btn {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+.club-online-room {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+.club-online-ranking li {
+  padding: 0.75rem 0;
+}
+.club-online-ranking strong {
+  float: inline-end;
+  margin-inline-start: 1rem;
+}
+
+/* Club identity and the direct Play entry stay visible without a second screen. */
+.club-entry-row,
+.club-online-context {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.club-entry-row > .club-line {
+  flex: 1;
+  min-width: 0;
+}
+.club-entry-play {
+  flex: 0 0 auto;
+}
+.club-online-context {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}

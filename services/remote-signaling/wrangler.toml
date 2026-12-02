@@ -8,12 +8,18 @@ preview_urls = false
 
 [vars]
 SERVICE_ENABLED = "1"
+ONLINE_ENABLED = "0"
+PUSH_ENABLED = "0"
+ONLINE_ENVIRONMENT = "production"
+ONLINE_CLUB_ORIGINS = "https://club.pixapps.ai"
 
 [observability]
 enabled = false
 
 [limits]
-cpu_ms = 25
+# Bounded headroom for official Apple certificate verification on cold requests.
+# Purchase I/O remains capped at 6/account/hour and 3,000/service/day.
+cpu_ms = 500
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -34,6 +40,22 @@ class_name = "PublicDirectory"
 [[migrations]]
 tag = "remote-public-v1"
 new_sqlite_classes = ["PublicDirectory"]
+
+[[durable_objects.bindings]]
+name = "ONLINE"
+class_name = "OnlineLedger"
+
+[[migrations]]
+tag = "clubhouse-online-v1"
+new_sqlite_classes = ["OnlineLedger"]
+
+[[durable_objects.bindings]]
+name = "PUSH"
+class_name = "PushRegistry"
+
+[[migrations]]
+tag = "clubhouse-push-v1"
+new_sqlite_classes = ["PushRegistry"]
 
 # Unique namespace: do not reuse another product's namespace/counters.
 [[ratelimits]]

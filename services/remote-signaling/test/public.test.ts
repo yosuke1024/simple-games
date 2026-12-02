@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build } from 'esbuild';
+import { buildWorker as build } from './buildWorker.ts';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import WebSocket from 'ws';
 import { applyQuota, GAME_CAPACITY, PUBLIC_GAME_PROTOCOL } from '../src/publicPolicy.ts';
@@ -102,8 +102,8 @@ class Peer {
   }
 }
 const path = (l: Lobby) => `/v1/lobbies/${l.game}/${l.id}`;
-async function control(l: Lobby) {
-  const peer = new Peer(path(l), 'sg-lobby.v1', l.hostToken);
+async function control(l: Lobby, version = 1) {
+  const peer = new Peer(path(l), `sg-lobby.v${version}`, l.hostToken);
   await peer.opened;
   return peer;
 }
@@ -128,8 +128,14 @@ async function fulfill(l: Lobby, r: Reservation, k: Awaited<ReturnType<typeof ke
   );
   assert.equal(response.status, 200);
 }
-async function search(game = 'ludo', chat: boolean | null = null) {
-  const response = await request('/v1/lobbies/search', 'POST', { v: 1, game, protocol: 7, chat });
+async function search(game = 'ludo', chat: boolean | null = null, retainIds?: string[]) {
+  const response = await request('/v1/lobbies/search', 'POST', {
+    v: 1,
+    game,
+    protocol: 7,
+    chat,
+    ...(retainIds ? { retainIds } : {}),
+  });
   assert.equal(response.status, 200);
   return ((await response.json()) as { candidates: any[] }).candidates;
 }
@@ -213,6 +219,218 @@ afterEach(async () => {
 });
 after(() => {});
 describe('public discovery, reservation, and proof-bound signaling', { timeout: 90_000 }, () => {
+  it('acknowledges v2 public presence and stops reservation retries after host acknowledgement', async () => {
+    const lobby = await created('yacht', [1]),
+      ctl = await control(lobby, 2);
+    const ready = await ctl.next();
+    assert.equal(ready.type, 'ready');
+    assert.equal(ready.expires, lobby.expires);
+    assert.ok(ready.presenceExpires > Date.now() && ready.presenceExpires <= Date.now() + 90000);
+    ctl.send({ type: 'presence', seats: [1], humans: 1, keepRooms: [] });
+    const presence = await ctl.next();
+    assert.equal(presence.type, 'presence');
+    assert.ok(presence.presenceExpires >= ready.presenceExpires);
+    const r = (await (await reserve(lobby, await key())).json()) as Reservation;
+    assert.ok(r.expires > Date.now() + 60000 && r.expires <= Date.now() + 90000);
+    assert.equal((await ctl.next()).reservation.id, r.id);
+    const storage = await mf.unsafeGetDurableObjectStorage('public-test', 'PublicDirectory', {
+      name: 'yacht',
+    });
+    await storage.exec(
+      "UPDATE reservations SET body=json_set(body,'$.delivery.sentAt',0) WHERE id=?",
+      r.id,
+    );
+    await request(path(lobby) + `/reservations/${r.id}`, 'GET', undefined, r.reservationToken);
+    assert.equal((await ctl.next()).reservation.id, r.id);
+    ctl.send({ type: 'ack', reservationId: r.id });
+    // A subsequent presence reply is an ordering barrier for ACK processing.
+    ctl.send({ type: 'presence', seats: [1], humans: 1, keepRooms: [] });
+    assert.equal((await ctl.next()).type, 'presence');
+    await mf.unsafeEvictDurableObject('public-test', 'PublicDirectory', {
+      name: 'yacht',
+      webSockets: 'hibernate',
+    });
+    await storage.exec(
+      "UPDATE reservations SET body=json_set(body,'$.delivery.sentAt',0) WHERE id=?",
+      r.id,
+    );
+    ctl.send({ type: 'sync' });
+    ctl.send({ type: 'presence', seats: [1], humans: 1, keepRooms: [] });
+    assert.equal((await ctl.next()).type, 'presence');
+    const row = await storage.exec('SELECT body FROM reservations WHERE id=?', r.id);
+    assert.equal(JSON.parse(row[0]!.body as string).delivery.attempts, 2);
+  });
+  it('caps unacknowledged reservation notifications without extending their deadline', async () => {
+    const lobby = await created('yacht', [1]),
+      ctl = await control(lobby, 2);
+    await ctl.next();
+    const r = (await (await reserve(lobby, await key())).json()) as Reservation;
+    await ctl.next();
+    const storage = await mf.unsafeGetDurableObjectStorage('public-test', 'PublicDirectory', {
+      name: 'yacht',
+    });
+    for (let attempt = 2; attempt <= 4; attempt++) {
+      await storage.exec(
+        "UPDATE reservations SET body=json_set(body,'$.delivery.sentAt',0) WHERE id=?",
+        r.id,
+      );
+      const poll = await request(
+        path(lobby) + `/reservations/${r.id}`,
+        'GET',
+        undefined,
+        r.reservationToken,
+      );
+      assert.equal(((await poll.json()) as Reservation).expires, r.expires);
+      if (attempt <= 3) assert.equal((await ctl.next()).reservation.id, r.id);
+    }
+    ctl.send({ type: 'presence', seats: [1], humans: 1, keepRooms: [] });
+    assert.equal((await ctl.next()).type, 'presence');
+    const row = await storage.exec('SELECT body FROM reservations WHERE id=?', r.id);
+    assert.equal(JSON.parse(row[0]!.body as string).delivery.attempts, 3);
+  });
+  it('allows three guests to acknowledge and update seats together but bounds v2 control bursts', async () => {
+    const lobby = await created(),
+      ctl = await control(lobby, 2);
+    await ctl.next();
+    ctl.send({ type: 'presence', seats: [1, 2, 3], humans: 1, keepRooms: [] });
+    assert.equal((await ctl.next()).type, 'presence');
+    const reservations: Reservation[] = [];
+    for (let i = 0; i < 3; i++) {
+      const r = (await (await reserve(lobby, await key())).json()) as Reservation;
+      assert.equal((await ctl.next()).reservation.id, r.id);
+      reservations.push(r);
+    }
+    for (const [i, r] of reservations.entries()) {
+      ctl.send({ type: 'ack', reservationId: r.id });
+      const presence = {
+        type: 'presence',
+        seats: [1, 2, 3].filter((seat) => seat > i + 1),
+        humans: i + 2,
+        keepRooms: [],
+      };
+      // Joined-room and controller-seat updates can both occur in the same turn.
+      ctl.send(presence);
+      ctl.send(presence);
+      assert.equal((await ctl.next()).type, 'presence');
+      assert.equal((await ctl.next()).type, 'presence');
+    }
+    const storage = await mf.unsafeGetDurableObjectStorage('public-test', 'PublicDirectory', {
+      name: 'ludo',
+    });
+    const row = await storage.exec('SELECT body FROM lobbies WHERE id=?', lobby.id);
+    const state = JSON.parse(row[0]!.body as string);
+    assert.equal(state.humans, 4);
+    assert.equal(state.closed, false);
+    assert.equal(state.burst, 10);
+    for (let i = 0; i < 7; i++) ctl.send({ type: 'sync' });
+    assert.equal(await ctl.closed, 1000);
+  });
+  it('recovers a failed host notification and safely repeats reserve and fulfill requests', async () => {
+    const lobby = await created('yacht', [1]),
+      ctl = await control(lobby, 2),
+      k = await key();
+    await ctl.next();
+    assert.equal((await request('/__test-notify-fault/yacht')).status, 204);
+    const response = await reserve(lobby, k);
+    assert.equal(response.status, 201);
+    const r = (await response.json()) as Reservation;
+    const repeated = await reserve(lobby, k);
+    assert.equal(repeated.status, 201);
+    assert.deepEqual(await repeated.json(), r);
+    const changed = await request(path(lobby) + '/reservations', 'POST', {
+      guestKey: k.public,
+      exchangeKey: (await key()).public,
+    });
+    assert.equal(changed.status, 409);
+    const storage = await mf.unsafeGetDurableObjectStorage('public-test', 'PublicDirectory', {
+      name: 'yacht',
+    });
+    await storage.exec(
+      "UPDATE reservations SET body=json_set(body,'$.delivery.sentAt',0) WHERE id=?",
+      r.id,
+    );
+    ctl.send({ type: 'sync' });
+    assert.equal((await ctl.next()).reservation.id, r.id);
+    const room = await allocate(lobby, r);
+    assert.deepEqual(await allocate(lobby, r), room);
+    const payload = { envelope: 'A'.repeat(100), exchangeKey: k.public };
+    for (let retry = 0; retry < 2; retry++) {
+      assert.equal(
+        (
+          await request(
+            path(lobby) + `/reservations/${r.id}/fulfill`,
+            'POST',
+            payload,
+            lobby.hostToken,
+          )
+        ).status,
+        200,
+      );
+    }
+    assert.equal(
+      (
+        await request(
+          path(lobby) + `/reservations/${r.id}/fulfill`,
+          'POST',
+          { ...payload, envelope: 'B'.repeat(100) },
+          lobby.hostToken,
+        )
+      ).status,
+      400,
+    );
+    const row = await storage.exec('SELECT body FROM lobbies WHERE id=?', lobby.id);
+    assert.equal(JSON.parse(row[0]!.body as string).reservations, 1);
+  });
+  it('retains eligible candidates in order and replaces closed or full entries', async () => {
+    const a = await created(),
+      b = await created(),
+      c = await created(),
+      d = await created('ludo', [2, 3], 2);
+    for (const lobby of [a, b, c, d]) await control(lobby);
+    assert.deepEqual(
+      (await search('ludo', null, [b.id, a.id, c.id])).map((x) => x.id),
+      [b.id, a.id, c.id],
+    );
+    await request(path(b) + '/close', 'POST', { keepRooms: [] }, b.hostToken);
+    assert.deepEqual(
+      (await search('ludo', null, [b.id, a.id, c.id])).map((x) => x.id),
+      [a.id, c.id, d.id],
+    );
+    await reserve(a, await key());
+    await reserve(a, await key());
+    await reserve(a, await key());
+    assert.deepEqual(
+      (await search('ludo', null, [a.id, c.id])).map((x) => x.id),
+      [c.id, d.id],
+    );
+    assert.equal((await search('ludo', true, [c.id, d.id])).length, 0);
+    const storage = await mf.unsafeGetDurableObjectStorage('public-test', 'PublicDirectory', {
+      name: 'ludo',
+    });
+    await storage.exec(
+      "UPDATE lobbies SET presence=0,body=json_set(body,'$.presence',0) WHERE id=?",
+      c.id,
+    );
+    assert.deepEqual(
+      (await search('ludo', null, [c.id, d.id])).map((x) => x.id),
+      [d.id],
+    );
+    assert.equal((await search('yacht', null, [d.id])).length, 0);
+    for (const retainIds of [[c.id, c.id], [a.id, b.id, c.id, d.id], ['invalid'], null]) {
+      assert.equal(
+        (
+          await request('/v1/lobbies/search', 'POST', {
+            v: 1,
+            game: 'ludo',
+            protocol: 7,
+            chat: null,
+            retainIds,
+          })
+        ).status,
+        400,
+      );
+    }
+  });
   it('returns only three matching candidates, favors human count, and discloses no credentials', async () => {
     const cpu = await created('ludo', [1], 1),
       two = await created('ludo', [2, 3], 2),
@@ -440,6 +658,25 @@ describe('public discovery, reservation, and proof-bound signaling', { timeout: 
     );
     assert.equal((await search('yacht')).length, 0);
     assert.equal(await ctl.closed, 1000);
+  });
+  it('does not keep anonymous v2 control lobbies beyond their presence deadline', async () => {
+    const lobby = await created('yacht', [1]),
+      ctl = new Peer(path(lobby), 'sg-lobby.v2', lobby.hostToken);
+    await ctl.opened;
+    assert.equal((await ctl.next()).type, 'ready');
+    const storage = await mf.unsafeGetDurableObjectStorage('public-test', 'PublicDirectory', {
+      name: 'yacht',
+    });
+    const presenceExpired = Date.now() - 1;
+    await storage.exec(
+      "UPDATE lobbies SET presence=?,body=json_set(body,'$.presence',?) WHERE id=?",
+      presenceExpired,
+      presenceExpired,
+      lobby.id,
+    );
+    assert.equal((await search('yacht')).length, 0);
+    assert.equal(await ctl.closed, 1000);
+    assert.equal((await reserve(lobby, await key())).status, 410);
   });
   it('caps explicit candidate searches and rejects game payloads on the host control socket', async () => {
     const lobby = await created('yacht', [1]),

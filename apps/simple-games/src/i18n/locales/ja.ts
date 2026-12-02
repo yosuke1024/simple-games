@@ -4,7 +4,14 @@ export const ja: Messages = {
   findNearbyOpponents: '近くの対戦相手を探す',
   findNearbyOpponentsNote: 'Bluetooth・同じWi-Fiで対戦',
 
-  playTogether: '誰かと遊ぶ',
+  clubPlayShortcut: '対戦',
+  clubOverview: 'Club Houseトップ',
+
+  onlinePlayEntry: 'クラブでネット対戦',
+  onlinePlayNote: 'Club House のメンバーと対戦します。',
+  onlineWaitingReturn: '対戦ルームに戻る',
+  onlineArrivalReturn: '参加者が来ました。準備ができたら戻ってください。',
+  playTogether: '近くの人と対戦',
   returnToTogether: '対戦に戻る',
   playTogetherNote: '近くの人と接続して対戦',
   playTogetherAppOnlyNote: 'アプリ専用の機能です',
@@ -125,10 +132,11 @@ export const ja: Messages = {
   viewLicenses: 'ライセンスを見る',
 
   // Ads & support
-  removeAdsTitle: '広告を削除して Simple Games を支援',
-  adSupportBody:
-    'Simple Games では、アプリの維持と改善のため、オンライン時のみ小さなバナー広告を表示しています。広告を表示したくない場合は、一度だけの購入で永久に削除できます。',
-  removeAdsAction: '広告を削除',
+  removeAdsTitle: 'バナー広告を非表示',
+  adSupportBody: '一度の購入でバナー広告を永久に非表示にし、Simple Gamesを支援できます。',
+  removeAdsAction: 'バナー広告を非表示',
+  adRemovalClubBenefit:
+    '購入特典：Club Houseでは毎日、残り5回未満なら5回に補充。回数追加のリワード広告は非表示の対象外です。',
   restorePurchase: '購入を復元',
   purchaseThanks: 'バナー広告は削除されています。Simple Games を支援いただきありがとうございます。',
 

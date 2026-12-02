@@ -417,7 +417,7 @@ describe('home', () => {
     await settle();
 
     expect(
-      screen.queryByRole('button', { name: /Play with someone|Back to multiplayer/ }),
+      screen.queryByRole('button', { name: /Play nearby|Back to multiplayer/ }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Connect with someone nearby for a match.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New Game' })).toBeInTheDocument();
@@ -428,7 +428,7 @@ describe('home', () => {
     const { onExit } = renderGame(tutorialDone, { onPlayTogether });
     await settle();
 
-    const button = screen.getByRole('button', { name: /^Play with someone/ });
+    const button = screen.getByRole('button', { name: /^Play nearby/ });
     expect(button).toHaveTextContent('Connect with someone nearby for a match.');
     fireEvent.click(button);
     await settle();
@@ -454,7 +454,7 @@ describe('home', () => {
 
       fireEvent.click(
         screen.getByRole('button', {
-          name: playTogetherActive ? /^Back to multiplayer/ : /^Play with someone/,
+          name: playTogetherActive ? /^Back to multiplayer/ : /^Play nearby/,
         }),
       );
       await settle();

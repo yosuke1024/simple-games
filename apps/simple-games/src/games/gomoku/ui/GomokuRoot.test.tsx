@@ -609,7 +609,7 @@ describe('nearby entry preserves the CPU game', () => {
     renderGame(tutorialDone);
     await screen.findByRole('button', { name: /Easy/ });
     expect(
-      screen.queryByRole('button', { name: /Play with someone|Back to multiplayer/ }),
+      screen.queryByRole('button', { name: /Play nearby|Back to multiplayer/ }),
     ).not.toBeInTheDocument();
   });
   it.each([false, true])('only invokes the shell with an active gathering=%s', async (active) => {
@@ -628,7 +628,7 @@ describe('nearby entry preserves the CPU game', () => {
     await act(async () => undefined);
     const before = new Map(deviceStore);
     fireEvent.click(
-      screen.getByRole('button', { name: active ? /Back to multiplayer/ : /Play with someone/ }),
+      screen.getByRole('button', { name: active ? /Back to multiplayer/ : /Play nearby/ }),
     );
     await act(async () => undefined);
     expect(onPlayTogether).toHaveBeenCalledTimes(1);

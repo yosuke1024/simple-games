@@ -35,6 +35,7 @@ public class NearbyPlayPlugin extends Plugin {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Transport transport;
     private boolean multiPeer;
+    private boolean notificationHost;
     private PluginCall pendingStart;
     private long generation;
     private long serviceLease;
@@ -161,6 +162,7 @@ public class NearbyPlayPlugin extends Plugin {
         };
         try {
             multiPeer = call.getData().has("maxPeers");
+            notificationHost = "advertise".equals(call.getString("role"));
             transport = multiPeer
                 ? new MultiPeerTransport(getContext().getApplicationContext(), events, call.getString("transport"))
                 : "ble".equals(call.getString("transport"))
@@ -280,6 +282,8 @@ public class NearbyPlayPlugin extends Plugin {
     private void event(String type, String... pairs) {
         JSObject event = new JSObject(); event.put("type", type);
         for (int i = 0; i < pairs.length; i += 2) event.put(pairs[i], pairs[i + 1]);
+        if (!foreground.isForeground() && notificationHost && "connected".equals(type))
+            com.pixapps.simplegames.notifications.MatchNotificationCenter.get(getContext()).nearbyRequest(event.optString("peerId", "single"));
         if (foreground.isForeground()) notifyListeners("nearbyEvent", event);
         else if (!backgroundEvents.offer(event, event.toString().getBytes(StandardCharsets.UTF_8).length)) {
             // Partial replay would silently lose authenticated frames. End this physical link;

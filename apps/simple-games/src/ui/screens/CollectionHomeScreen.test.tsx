@@ -1694,7 +1694,12 @@ describe('the hardware back button on the collection', () => {
 });
 
 describe('the Club House slot', () => {
-  const renderWith = (clubConnections: { clubName: string }[]) => {
+  const family = { endpoint: 'https://club.example/family', clubName: 'Family' };
+  const friends = { endpoint: 'https://club.example/friends', clubName: 'Friends' };
+  const renderWith = (
+    clubConnections: { endpoint: string; clubName: string }[],
+    clubPlayAvailable = false,
+  ) => {
     const onOpenClub = vi.fn();
     render(
       <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
@@ -1703,6 +1708,7 @@ describe('the Club House slot', () => {
           onOpenSettings={() => undefined}
           onOpenClub={onOpenClub}
           clubConnections={clubConnections}
+          clubPlayAvailable={clubPlayAvailable}
         />
       </SettingsProvider>,
     );
@@ -1710,11 +1716,63 @@ describe('the Club House slot', () => {
   };
 
   it('offers joining one more Club under the joined ones (2026-10-24)', () => {
-    const onOpenClub = renderWith([{ clubName: 'Family' }]);
+    const onOpenClub = renderWith([family]);
     fireEvent.click(screen.getByRole('button', { name: 'Join a new Club House' }));
     expect(onOpenClub).toHaveBeenCalledWith('join');
     fireEvent.click(screen.getByRole('button', { name: /Family/ }));
+    expect(onOpenClub).toHaveBeenLastCalledWith('home', family.endpoint, 'records');
+    fireEvent.click(screen.getByRole('button', { name: en.clubOverview }));
     expect(onOpenClub).toHaveBeenLastCalledWith('home');
+  });
+
+  it('opens each club directly and gives each native club its own online shortcut', () => {
+    const onOpenClub = renderWith([family, friends], true);
+    for (const club of [family, friends]) {
+      fireEvent.click(screen.getByRole('button', { name: club.clubName }));
+      expect(onOpenClub).toHaveBeenLastCalledWith('home', club.endpoint, 'records');
+      fireEvent.click(
+        screen.getByRole('button', { name: `${en.clubPlayShortcut} BETA · ${club.clubName}` }),
+      );
+      expect(onOpenClub).toHaveBeenLastCalledWith('home', club.endpoint, 'play');
+    }
+  });
+
+  it('keeps direct club access without offering online play when unavailable', () => {
+    renderWith([family, friends]);
+    expect(screen.getByRole('button', { name: 'Family' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: `${en.clubPlayShortcut} BETA · Family` }),
+    ).toBeNull();
+  });
+
+  it('remembers the fold, removes hidden doors from navigation, and follows expand/collapse all', async () => {
+    const kv = createMemoryKV();
+    await initCategoryDisclosure(kv);
+    const onOpenClub = renderWith([family, friends], true);
+    const heading = screen.getByRole('button', { name: en.clubEntry });
+    expect(heading).toHaveAttribute('aria-expanded', 'true');
+    expect(heading).toHaveAttribute('aria-controls', 'home-club-doors');
+    fireEvent.click(heading);
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Family' })).toBeNull();
+    expect(screen.queryByRole('button', { name: en.clubJoinNew })).toBeNull();
+    expect(onOpenClub).not.toHaveBeenCalled();
+
+    cleanup();
+    await initCategoryDisclosure(kv);
+    renderWith([family, friends], true);
+    expect(screen.getByRole('button', { name: en.clubEntry })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    fireEvent.click(screen.getByRole('button', { name: en.expandAllCategories }));
+    expect(screen.getByRole('button', { name: 'Family' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: en.collapseAllCategories }));
+    expect(screen.queryByRole('button', { name: 'Family' })).toBeNull();
+    expect(screen.getByRole('button', { name: en.clubEntry })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it('keeps the one quiet Play together row on a device that has joined nothing', () => {

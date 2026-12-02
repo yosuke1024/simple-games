@@ -4,7 +4,14 @@ export const tr: Messages = {
   findNearbyOpponents: 'Yakındaki rakipleri bul',
   findNearbyOpponentsNote: 'Bluetooth veya aynı Wi-Fi · oyunlar arasında',
 
-  playTogether: 'Biriyle oyna',
+  clubPlayShortcut: 'Oyna',
+  clubOverview: 'Club House ana sayfası',
+
+  onlinePlayEntry: 'Kulüpte çevrimiçi oyna',
+  onlinePlayNote: 'Club House üyelerinizle oynayın.',
+  onlineWaitingReturn: 'Oyun odasına dön',
+  onlineArrivalReturn: 'Bir oyuncu katıldı. Hazır olduğunuzda dönün.',
+  playTogether: 'Yakındakilerle oyna',
   returnToTogether: 'Birlikte oyuna dön',
   playTogetherNote: 'Bir maç için yakındaki biriyle bağlan.',
   playTogetherAppOnlyNote: 'Yalnızca uygulamada kullanılabilir.',
@@ -127,10 +134,12 @@ export const tr: Messages = {
   viewLicenses: 'Lisansları Görüntüle',
 
   // Ads & support
-  removeAdsTitle: "Reklamları Kaldır ve Simple Games'e Destek Ol",
+  removeAdsTitle: 'Banner reklamları kaldır',
   adSupportBody:
-    'Simple Games, çevrimiçiyken gösterilen küçük bir banner reklamla desteklenir. Bu, uygulamayı sürdürmeme ve geliştirmeme yardımcı olur. Reklam istemiyor musun? Tek seferlik bir satın alma reklamları kalıcı olarak kaldırır.',
-  removeAdsAction: 'Reklamları Kaldır',
+    'Tek seferlik satın alma, banner reklamları kalıcı olarak kaldırır ve Simple Games’i destekler.',
+  removeAdsAction: 'Banner reklamları kaldır',
+  adRemovalClubBenefit:
+    'Satın alma avantajı: Club House’ta her gün kalan maç sayısı 5’in altındaysa 5’e tamamlanır. Ek maç sağlayan ödüllü reklamlar kaldırılmaz.',
   restorePurchase: 'Satın Almayı Geri Yükle',
   purchaseThanks: "Banner reklamlar kaldırıldı. Simple Games'e destek olduğun için teşekkürler.",
 

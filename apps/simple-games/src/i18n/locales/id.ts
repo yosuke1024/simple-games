@@ -4,7 +4,14 @@ export const id: Messages = {
   findNearbyOpponents: 'Cari lawan di sekitar',
   findNearbyOpponentsNote: 'Bluetooth atau Wi-Fi yang sama · lintas game',
 
-  playTogether: 'Main bersama',
+  clubPlayShortcut: 'Main',
+  clubOverview: 'Beranda Club House',
+
+  onlinePlayEntry: 'Main online di klub',
+  onlinePlayNote: 'Main bersama anggota Club House Anda.',
+  onlineWaitingReturn: 'Kembali ke ruang permainan',
+  onlineArrivalReturn: 'Seorang pemain bergabung. Kembali saat siap.',
+  playTogether: 'Main dengan orang di sekitar',
   returnToTogether: 'Kembali bermain bersama',
   playTogetherNote: 'Terhubung dengan orang di dekat Anda untuk bertanding.',
   playTogetherAppOnlyNote: 'Hanya tersedia di aplikasi.',
@@ -127,10 +134,12 @@ export const id: Messages = {
   viewLicenses: 'Lihat Lisensi',
 
   // Ads & support
-  removeAdsTitle: 'Hapus Iklan & Dukung Simple Games',
+  removeAdsTitle: 'Hapus iklan banner',
   adSupportBody:
-    'Simple Games menampilkan satu banner iklan kecil hanya saat online, untuk membantu saya merawat dan mengembangkan aplikasi. Tidak ingin iklan? Sekali beli, iklan hilang selamanya.',
-  removeAdsAction: 'Hapus Iklan',
+    'Pembelian satu kali menghapus iklan banner secara permanen dan mendukung Simple Games.',
+  removeAdsAction: 'Hapus iklan banner',
+  adRemovalClubBenefit:
+    'Manfaat pembelian: di Club House, setiap hari sisa pertandingan di bawah 5 diisi hingga 5. Iklan berhadiah untuk menambah pertandingan tidak dihapus.',
   restorePurchase: 'Pulihkan Pembelian',
   purchaseThanks: 'Banner iklan sudah dihapus. Terima kasih telah mendukung Simple Games.',
 

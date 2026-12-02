@@ -1,3 +1,4 @@
+import type { OnlineStatusSnapshot } from './online';
 import { BannerSlot } from '../ui/components/BannerSlot';
 import { useWaitingViewport } from './useWaitingViewport';
 import { createRemotePlugin, RemotePanel, type RemoteConnection } from './remoteGate';
@@ -24,6 +25,10 @@ import type { Transport } from './native';
 import { ReportDialog } from './ReportDialog';
 import { listingKey, type ReportTarget } from './report';
 import { GroupChatPanel } from './GroupChatPanel';
+import { OnlineRatingNotice } from './OnlineRatingNotice';
+import { useNearbyNotifications } from './useNearbyNotifications';
+
+const pageIsForeground = () => document.visibilityState !== 'hidden';
 
 export interface GroupSelection {
   gameId?: NearbyGameId;
@@ -41,18 +46,22 @@ export default function GroupRoot({
   loadedGame,
   remoteLink,
   onRemoteLinkConsumed,
+  onlineLaunch,
+  onOnlineStatusChange,
 }: NearbyRootProps & { initial?: GroupSelection; loadedGame?: NearbyGroupGame }) {
   const n = useNearbyText();
   const game = loadedGame?.game ?? ludoGroupGame;
   const Board = loadedGame?.Board;
   const { locale, t } = useSettings();
   const title = t(GAME_NAME_KEYS[game.id]);
+  const alerts = useNearbyNotifications(game.id, title);
   const [setup, setSetup] = useState<GroupSetup>(() => ({
-    host: !initial && !remoteLink,
-    name: initial?.name ?? '',
+    host: !initial && !remoteLink && !onlineLaunch?.initialListing,
+    name: onlineLaunch?.displayName ?? initial?.name ?? '',
     roomName:
-      initial?.roomName ?? `${title} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
-    transport: initial?.transport ?? (remoteLink ? 'remote' : 'ble'),
+      initial?.roomName ??
+      `${[...title].slice(0, 19).join('')} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
+    transport: initial?.transport ?? (onlineLaunch || remoteLink ? 'remote' : 'ble'),
     chatEnabled: false,
   }));
   const [controller, setController] = useState<GroupController | null>(null);
@@ -60,12 +69,16 @@ export default function GroupRoot({
   const live = useRef(true);
   const starting = useRef(false);
   const startAttempt = useRef(0);
+  const nativeForeground = useRef(true);
   const shown = useRef(visible);
   shown.current = visible;
   const historyRequest = useRef(0);
-  const nameEdited = useRef(!!initial);
+  const nameEdited = useRef(!!initial || !!onlineLaunch);
   const [, render] = useState(0);
-  const [accepted, setAccepted] = useState(!!initial);
+  const trustedOnline = onlineLaunch?.onlineDisclosureAccepted === true;
+  const automaticOnlineLaunch =
+    trustedOnline && !!(onlineLaunch.initialListing || onlineLaunch.hostSetup);
+  const [accepted, setAccepted] = useState(!!initial || trustedOnline);
   const [question, setQuestion] = useState<
     | { type: 'leave' }
     | { type: 'clear' }
@@ -76,14 +89,22 @@ export default function GroupRoot({
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [hiddenListings, setHiddenListings] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
-  const [remoteUnavailable, setRemoteUnavailable] = useState(false);
+  const [remoteFailure, setRemoteFailure] = useState<'remoteUnavailable' | 'remoteError' | null>(
+    null,
+  );
   const [remote, setRemote] = useState<RemoteConnection | null>(null);
+  useEffect(() => remote?.subscribe?.(() => render((v) => v + 1)), [remote]);
   const [history, setHistory] = useState<SavedGroup[] | null>(null);
   const [error, setError] = useState(false);
   const active = !!controller && controller.status !== 'ended';
   const snapshot = controller?.snapshot;
   const host = controller?.hostSession;
   const state = snapshot?.state;
+  const clearArrivalNotifications = alerts.clear;
+  const localNotificationEnded = controller?.status === 'ended' || state != null;
+  useEffect(() => {
+    if (localNotificationEnded) void clearArrivalNotifications();
+  }, [localNotificationEnded, clearArrivalNotifications]);
   const adWaiting =
     setup.transport === 'remote' && !history && (state == null || game.finished(state));
   const waitingHeight = useWaitingViewport(visible && adWaiting);
@@ -109,21 +130,58 @@ export default function GroupRoot({
     }
   };
   const begin = async (label?: string) => {
-    if (starting.current || !live.current || (!setup.host && !shown.current)) return;
+    if (!shown.current || !pageIsForeground() || !nativeForeground.current) {
+      if (automaticOnlineLaunch) setRemoteFailure('remoteError');
+      return;
+    }
+    if (
+      starting.current ||
+      alerts.busy ||
+      !live.current ||
+      !shown.current ||
+      !pageIsForeground() ||
+      !accepted
+    )
+      return;
     const attempt = ++startAttempt.current;
     starting.current = true;
     setBusy(true);
     historyRequest.current++;
     try {
       await current.current?.stop();
-      if (!live.current || attempt !== startAttempt.current || (!setup.host && !shown.current))
+      if (
+        !live.current ||
+        attempt !== startAttempt.current ||
+        !shown.current ||
+        !nativeForeground.current ||
+        !pageIsForeground()
+      )
         return;
       setHistory(null);
       setHiddenListings(new Set());
       setError(false);
-      setRemoteUnavailable(false);
-      const remotePlugin = setup.transport === 'remote' ? await createRemotePlugin() : undefined;
-      if (!live.current || attempt !== startAttempt.current) return;
+      setRemoteFailure(null);
+      const remotePlugin =
+        setup.transport === 'remote' ? await createRemotePlugin(onlineLaunch) : undefined;
+      if (
+        !live.current ||
+        attempt !== startAttempt.current ||
+        !shown.current ||
+        !nativeForeground.current ||
+        !pageIsForeground()
+      )
+        return;
+      if (setup.host && setup.transport !== 'remote' && alerts.enabled) await alerts.arm();
+      if (
+        !live.current ||
+        attempt !== startAttempt.current ||
+        !shown.current ||
+        !nativeForeground.current ||
+        !pageIsForeground()
+      ) {
+        await alerts.clear();
+        return;
+      }
       setRemote(remotePlugin ?? null);
       const next = new GroupController(
         { ...setup, name: setup.name.trim(), roomName: setup.roomName.trim() },
@@ -136,9 +194,40 @@ export default function GroupRoot({
       current.current = next;
       setController(next);
       await next.start(label);
-    } catch {
-      if (live.current) {
-        if (setup.transport === 'remote') setRemoteUnavailable(true);
+      if (
+        trustedOnline &&
+        setup.host &&
+        remotePlugin &&
+        next.status !== 'ended' &&
+        live.current &&
+        shown.current &&
+        attempt === startAttempt.current &&
+        nativeForeground.current &&
+        pageIsForeground()
+      ) {
+        next.preparePublic();
+        const room = next.hostSession;
+        if (room)
+          await remotePlugin.publishPublic({
+            language: locale,
+            chatEnabled: setup.chatEnabled ?? false,
+            humans: room.seats.filter((seat) => seat.control === 'human').length,
+            seats: room.seats.flatMap((seat, index) =>
+              index > 0 && seat.control === 'open' && !seat.connected && !room.isHeld(index)
+                ? [index]
+                : [],
+            ),
+          });
+      }
+    } catch (error) {
+      if (setup.transport !== 'remote') await alerts.clear();
+      if (live.current && attempt === startAttempt.current) {
+        if (setup.transport === 'remote')
+          setRemoteFailure(
+            error instanceof Error && error.message === 'unsupported'
+              ? 'remoteUnavailable'
+              : 'remoteError',
+          );
         else setError(true);
       }
     } finally {
@@ -208,8 +297,12 @@ export default function GroupRoot({
   };
   useEffect(() => {
     live.current = true;
-    if (initial) void begin(initial.label);
-    else
+    let currentLaunch = true;
+    if (initial || automaticOnlineLaunch) {
+      void Promise.resolve().then(() => {
+        if (currentLaunch) void begin(initial?.label);
+      });
+    } else
       void loadHistory()
         .then((data) => {
           if (live.current && !nameEdited.current && data.displayName)
@@ -219,7 +312,11 @@ export default function GroupRoot({
           if (live.current) setError(true);
         });
     return () => {
+      currentLaunch = false;
       live.current = false;
+      // Cancel the current async launch, not the generation captured at mount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      startAttempt.current++;
       void current.current?.stop();
     };
     // A selected room starts once; later prop updates do not recreate its connections.
@@ -229,6 +326,42 @@ export default function GroupRoot({
   useEffect(() => {
     onActiveChange?.(retainedRoom);
   }, [retainedRoom, onActiveChange]);
+  useEffect(() => {
+    controller?.setScreenVisible?.(visible);
+  }, [controller, visible]);
+  const onlineStatus = onlineLaunch
+    ? JSON.stringify({
+        clubId: onlineLaunch.clubId,
+        gameId: game.id,
+        phase:
+          controller?.status === 'ended'
+            ? 'ended'
+            : state != null && !game.finished(state)
+              ? 'playing'
+              : controller?.onlineRound?.paused
+                ? 'paused'
+                : remote?.publicStatus === 'waiting'
+                  ? 'recruiting'
+                  : snapshot
+                    ? 'waiting'
+                    : controller
+                      ? 'paused'
+                      : 'setup',
+        arrived: Math.max(
+          0,
+          (snapshot?.seats.filter((seat) => seat.control === 'human' && seat.connected).length ??
+            1) - 1,
+        ),
+        needsAttention:
+          !visible &&
+          (state == null || game.finished(state)) &&
+          (snapshot?.seats.filter((seat) => seat.control === 'human' && seat.connected).length ??
+            1) > 1,
+      } satisfies OnlineStatusSnapshot)
+    : '';
+  useEffect(() => {
+    if (onlineStatus) onOnlineStatusChange?.(JSON.parse(onlineStatus) as OnlineStatusSnapshot);
+  }, [onlineStatus, onOnlineStatusChange]);
   const leaveView = useCallback(async () => {
     const generation = ++historyRequest.current;
     startAttempt.current++;
@@ -241,6 +374,7 @@ export default function GroupRoot({
     if (visible) return;
     historyRequest.current++;
     startAttempt.current++;
+    if (starting.current) setRemoteFailure('remoteError');
     const room = current.current;
     if (room && !room.setup.host && room.snapshot === null && room.status !== 'ended')
       void room.stop();
@@ -253,11 +387,21 @@ export default function GroupRoot({
   }, [onRegisterStop]);
   useEffect(() => {
     let mounted = true;
-    const visibility = () => current.current?.setForeground(document.visibilityState !== 'hidden');
+    const foreground = (active: boolean) => {
+      if (!active && starting.current) {
+        startAttempt.current++;
+        setRemoteFailure('remoteError');
+      }
+      current.current?.setForeground(active);
+    };
+    const visibility = () => foreground(pageIsForeground() && nativeForeground.current);
     document.addEventListener('visibilitychange', visibility);
     const listener = Capacitor.isNativePlatform()
       ? CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-          if (mounted) current.current?.setForeground(isActive);
+          if (mounted) {
+            nativeForeground.current = isActive;
+            foreground(isActive && pageIsForeground());
+          }
         })
       : null;
     return () => {
@@ -379,6 +523,20 @@ export default function GroupRoot({
               {n('clear')}
             </button>
           </>
+        ) : !controller && automaticOnlineLaunch ? (
+          <div className="nearby-stack">
+            <p>{onlineLaunch.clubName}</p>
+            {remoteFailure ? (
+              <>
+                <p role="alert">{n(remoteFailure)}</p>
+                <button className="btn btn-primary" disabled={busy} onClick={() => void begin()}>
+                  {n('remoteRetry')}
+                </button>
+              </>
+            ) : (
+              <p role="status">{n('connecting')}</p>
+            )}
+          </div>
         ) : !controller ? (
           <form
             className="nearby-stack"
@@ -387,102 +545,119 @@ export default function GroupRoot({
               void begin();
             }}
           >
-            <p>{n('groupConnection', { count: game.capacity })}</p>
-            <p className="nearby-note">{n('groupHostStops')}</p>
-            <fieldset className="nearby-choices">
-              <legend>{n('playTogether')}</legend>
-              {[true, false].map((isHost) => (
-                <label key={String(isHost)}>
-                  <input
-                    type="radio"
-                    name="group-role"
-                    checked={setup.host === isHost}
-                    onChange={() => setSetup((s) => ({ ...s, host: isHost }))}
-                  />
-                  {n(isHost ? 'create' : 'join')}
-                </label>
-              ))}
-            </fieldset>
-            <label className="nearby-field">
-              {n('name')}
-              <input
-                value={setup.name}
-                maxLength={48}
-                onChange={(e) => {
-                  nameEdited.current = true;
-                  setSetup((s) => ({ ...s, name: e.target.value }));
-                }}
-              />
-            </label>
-            <p className="nearby-note">{n('nameHint')}</p>
-            {setup.host && (
+            {!onlineLaunch && (
               <>
+                <p>{n('groupConnection', { count: game.capacity })}</p>
+                <p className="nearby-note">{n('groupHostStops')}</p>
+                <fieldset className="nearby-choices">
+                  <legend>{n('playTogether')}</legend>
+                  {[true, false].map((isHost) => (
+                    <label key={String(isHost)}>
+                      <input
+                        type="radio"
+                        name="group-role"
+                        checked={setup.host === isHost}
+                        onChange={() => setSetup((s) => ({ ...s, host: isHost }))}
+                      />
+                      {n(isHost ? 'create' : 'join')}
+                    </label>
+                  ))}
+                </fieldset>
                 <label className="nearby-field">
-                  {n('roomName')}
+                  {n('name')}
                   <input
-                    value={setup.roomName}
+                    value={setup.name}
+                    readOnly={!!onlineLaunch}
                     maxLength={48}
-                    onChange={(e) => setSetup((s) => ({ ...s, roomName: e.target.value }))}
-                  />
-                </label>
-                <p className="nearby-note">{n('roomNameHint')}</p>
-                <label className="nearby-check">
-                  <input
-                    type="checkbox"
-                    checked={setup.chatEnabled === true}
-                    aria-describedby="group-chat-setting-hint"
-                    onChange={(event) =>
-                      setSetup((s) => ({ ...s, chatEnabled: event.target.checked }))
-                    }
-                  />
-                  {n('useChat')}
-                </label>
-                <p id="group-chat-setting-hint" className="nearby-note">
-                  {n('chatSettingHint')}
-                </p>
-              </>
-            )}
-            <fieldset className="nearby-choices">
-              <legend>{n('chooseConnection')}</legend>
-              {(['ble', 'lan', 'remote'] as const).map((transport) => (
-                <label key={transport}>
-                  <input
-                    type="radio"
-                    name="group-transport"
-                    checked={setup.transport === transport}
-                    onChange={() => {
-                      setSetup((s) => ({ ...s, transport }));
-                      if (transport === 'remote') setAccepted(false);
+                    onChange={(e) => {
+                      nameEdited.current = true;
+                      setSetup((s) => ({ ...s, name: e.target.value }));
                     }}
                   />
-                  {transport === 'remote'
-                    ? n('remoteInternet')
-                    : n(transport === 'ble' ? 'bluetooth' : 'wifi')}
                 </label>
-              ))}
-            </fieldset>
-            {remoteUnavailable && <p role="alert">{n('remoteUnavailable')}</p>}
-            {setup.transport === 'remote' && (
+                <p className="nearby-note">{n('nameHint')}</p>
+              </>
+            )}
+            {setup.host && (
+              <>
+                {!onlineLaunch && (
+                  <>
+                    <label className="nearby-field">
+                      {n('roomName')}
+                      <input
+                        value={setup.roomName}
+                        maxLength={48}
+                        onChange={(e) => setSetup((s) => ({ ...s, roomName: e.target.value }))}
+                      />
+                    </label>
+                    <p className="nearby-note">{n('roomNameHint')}</p>
+                  </>
+                )}
+                {setup.transport !== 'remote' && (
+                  <>
+                    <label className="nearby-check">
+                      <input
+                        type="checkbox"
+                        checked={setup.chatEnabled === true}
+                        aria-describedby="group-chat-setting-hint"
+                        onChange={(event) =>
+                          setSetup((s) => ({ ...s, chatEnabled: event.target.checked }))
+                        }
+                      />
+                      {n('useChat')}
+                    </label>
+                    <p id="group-chat-setting-hint" className="nearby-note">
+                      {n('chatSettingHint')}
+                    </p>
+                  </>
+                )}
+              </>
+            )}
+            {!onlineLaunch && (
+              <fieldset className="nearby-choices">
+                <legend>{n('chooseConnection')}</legend>
+                {(['ble', 'lan'] as const).map((transport) => (
+                  <label key={transport}>
+                    <input
+                      type="radio"
+                      name="group-transport"
+                      checked={setup.transport === transport}
+                      onChange={() => setSetup((s) => ({ ...s, transport }))}
+                    />
+                    {n(transport === 'ble' ? 'bluetooth' : 'wifi')}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {setup.host && setup.transport !== 'remote' ? alerts.control : null}
+            {onlineLaunch && <p className="nearby-note">{onlineLaunch.clubName}</p>}
+            {remoteFailure && <p role="alert">{n(remoteFailure)}</p>}
+            {!trustedOnline && setup.transport === 'remote' && (
               <>
                 <p className="nearby-note">{n('remoteBetaNotice')}</p>
                 <p className="nearby-note">{n('remoteDisclosure')}</p>
                 <p className="nearby-note">{n('remotePublicNote')}</p>
               </>
             )}
-            <p className="nearby-note">{n('conduct')}</p>
-            <label className="nearby-check">
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={(e) => setAccepted(e.target.checked)}
-              />
-              {n('accept')}
-            </label>
+            {!trustedOnline && (
+              <>
+                <p className="nearby-note">{n('conduct')}</p>
+                <label className="nearby-check">
+                  <input
+                    type="checkbox"
+                    checked={accepted}
+                    onChange={(e) => setAccepted(e.target.checked)}
+                  />
+                  {n('accept')}
+                </label>
+              </>
+            )}
             <button
               className="btn btn-primary"
               disabled={
                 busy ||
                 !accepted ||
+                alerts.busy ||
                 !isPlayerName(setup.name.trim()) ||
                 !isAllowedNearbyText(setup.name) ||
                 (setup.host &&
@@ -491,7 +666,9 @@ export default function GroupRoot({
             >
               {n(
                 setup.host
-                  ? 'create'
+                  ? trustedOnline
+                    ? 'remotePublicStart'
+                    : 'create'
                   : setup.transport === 'remote'
                     ? remoteLink
                       ? 'remoteOpen'
@@ -510,12 +687,39 @@ export default function GroupRoot({
           </form>
         ) : (
           <>
+            {controller.onlineRound?.error && <p role="alert">{n('onlineStartError')}</p>}
+            {controller.onlineRound?.resultError && (
+              <div role="alert">
+                <p>{n('onlineResultError')}</p>
+                <button
+                  className="btn btn-secondary"
+                  disabled={controller.onlineRound.resultsBusy}
+                  onClick={() => {
+                    void controller.onlineRound?.retryResults();
+                  }}
+                >
+                  {n('onlineResultRetry')}
+                </button>
+              </div>
+            )}
+            {onlineLaunch && (
+              <p className="nearby-note">
+                {n(
+                  ['blackjack', 'spades'].includes(game.id)
+                    ? 'onlineUnratedGame'
+                    : snapshot?.seats.some((seat) => seat.control !== 'human')
+                      ? 'onlineUnratedCpu'
+                      : 'onlineRated',
+                )}
+              </p>
+            )}
             {remote &&
               controller.status !== 'ended' &&
               (!state || game.finished(state) || controller.status === 'reconnecting') && (
                 <Suspense fallback={null}>
                   <RemotePanel
                     plugin={remote}
+                    launching={busy}
                     host={setup.host}
                     language={locale}
                     chatEnabled={setup.chatEnabled}
@@ -556,7 +760,7 @@ export default function GroupRoot({
                       setController(null);
                       setRemote(null);
                       setSetup((value) => ({ ...value, host: true }));
-                      setAccepted(false);
+                      setAccepted(trustedOnline);
                     }}
                     incomingLink={remoteLink}
                     onLinkConsumed={onRemoteLinkConsumed}
@@ -650,7 +854,9 @@ export default function GroupRoot({
               ))}
             {snapshot && (
               <>
-                <p className="nearby-note">{n(snapshot.chatEnabled ? 'chatOn' : 'chatOff')}</p>
+                {setup.transport !== 'remote' && (
+                  <p className="nearby-note">{n(snapshot.chatEnabled ? 'chatOn' : 'chatOff')}</p>
+                )}
                 <details
                   className="group-seat-controls"
                   key={state ? `round-${snapshot.round}` : 'lobby'}
@@ -701,22 +907,24 @@ export default function GroupRoot({
                 </details>
                 {active && (!state || result) && (
                   <div className="nearby-actions">
-                    <button
-                      className="btn btn-primary"
-                      disabled={
-                        snapshot.seats[snapshot.you]?.ready ||
-                        snapshot.seats[snapshot.you]?.control !== 'human' ||
-                        (!host && controller.status !== 'room')
-                      }
-                      onClick={() => controller.ready()}
-                    >
-                      {n('ready')}
-                    </button>
+                    {!host && (
+                      <button
+                        className="btn btn-primary"
+                        disabled={
+                          snapshot.seats[snapshot.you]?.ready ||
+                          snapshot.seats[snapshot.you]?.control !== 'human' ||
+                          (!host && controller.status !== 'room')
+                        }
+                        onClick={() => void controller.ready()}
+                      >
+                        {n('ready')}
+                      </button>
+                    )}
                     {host && (
                       <button
                         className="btn btn-primary"
-                        disabled={!controller.canStartRound}
-                        onClick={() => controller.startRound()}
+                        disabled={busy || !controller.canReadyAndStart}
+                        onClick={() => void controller.readyAndStart()}
                       >
                         {n('groupStart')}
                       </button>
@@ -768,8 +976,12 @@ export default function GroupRoot({
                       : n('groupWinner', { name: resultNames[result.winner]! })}
                   </p>
                 )}
-                {snapshot.chatEnabled && (
+                {result && (
+                  <OnlineRatingNotice online={controller.onlineRound} round={snapshot.round} />
+                )}
+                {setup.transport !== 'remote' && snapshot.chatEnabled && (
                   <GroupChatPanel
+                    systemMessages={<OnlineRatingNotice online={controller.onlineRound} chat />}
                     messages={controller.messages}
                     ownSeat={snapshot.you}
                     canSend={controller.canChat && visible && !busy && !question && !report}
@@ -804,6 +1016,10 @@ export default function GroupRoot({
                   className="btn btn-primary"
                   disabled={busy}
                   onClick={() => {
+                    if (onlineLaunch) {
+                      void begin();
+                      return;
+                    }
                     setController(null);
                     current.current = null;
                     setQuestion(null);
@@ -811,7 +1027,7 @@ export default function GroupRoot({
                     setHiddenListings(new Set());
                   }}
                 >
-                  {n('groupBackToSetup')}
+                  {n(onlineLaunch ? 'remoteRetry' : 'groupBackToSetup')}
                 </button>
               </>
             ) : (

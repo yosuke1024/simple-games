@@ -30,4 +30,4 @@ include ':capacitor-splash-screen'
 project(':capacitor-splash-screen').projectDir = new File('../../../node_modules/.pnpm/@capacitor+splash-screen@8.0.2_@capacitor+core@8.4.2/node_modules/@capacitor/splash-screen/android')
 
 include ':capgo-native-purchases'
-project(':capgo-native-purchases').projectDir = new File('../../../node_modules/.pnpm/@capgo+native-purchases@8.6.4_@capacitor+core@8.4.2/node_modules/@capgo/native-purchases/android')
+project(':capgo-native-purchases').projectDir = new File('../../../node_modules/.pnpm/@capgo+native-purchases@8.6.4_patch_hash=76c8d742438e95d0ca4346ae84b588f1c17404d9100a4e_f2597b01503d3884f6c6ce405faa24bc/node_modules/@capgo/native-purchases/android')

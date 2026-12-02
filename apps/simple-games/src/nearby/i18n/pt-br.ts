@@ -17,7 +17,7 @@ export const ptBR: NearbyMessages = {
   groupSwitch: 'Controle do lugar {seat}',
   groupWaiting:
     'Aguardando os jogadores ficarem prontos ou se reconectarem. O anfitrião pode passar um lugar para a CPU.',
-  groupStart: 'Iniciar partida',
+  groupStart: 'Começar com estes jogadores',
   groupJoinSeat: 'Aprovar para o lugar {seat}',
   groupHostLeft: 'O anfitrião se desconectou ou encerrou o grupo.',
   groupBackToSetup: 'Voltar à configuração',
@@ -189,11 +189,31 @@ export const ptBR: NearbyMessages = {
   remotePublicError:
     'A partida pode estar cheia ou fechada, ou a conexão direta falhou. Atualize para tentar outra partida.',
   remotePublicNote:
-    'Qualquer pessoa pode entrar em uma partida aberta. O jogo, o número de jogadores e a configuração do chat são públicos. Você pode parar de buscar jogadores a qualquer momento.',
+    'Membros deste Club House podem entrar. O jogo, número de jogadores e configuração de chat aparecem no clube. Você pode parar de buscar a qualquer momento.',
   remotePrivate: 'Jogar com convite',
   remotePublicCpu: 'Você pode preencher os lugares vazios com jogadores CPU e começar.',
   remotePublicCooldown: 'Você pode atualizar em {seconds} s.',
   remotePublicBusy: 'Buscando partida ou conectando…',
+  onlineStartError: 'Confira suas partidas online restantes e confirme novamente que está pronto.',
+  onlineResultError:
+    'Seu resultado ainda não foi enviado. Todos precisam enviar o mesmo resultado para confirmá-lo.',
+  onlineResultRetry: 'Reenviar resultado',
+  onlineUnratedGame: 'Este jogo não altera a classificação do clube.',
+  onlineUnratedCpu: 'Partidas com CPU não contam para a classificação.',
+  onlineRatingChange: '{club} · Seu rating: {before} → {after} ({change})',
+  onlineRatingPending: 'Verificando rating…',
+  onlineRatingUnchanged: 'Esta partida não altera seu rating.',
+  onlineRatingCheck: 'Verificar rating',
+  onlineRatingSystem: 'Resultado da partida',
+  onlineRatingUnavailable: 'Não foi possível obter a alteração do rating.',
+  matchNotifyRequests: 'Avisar sobre pedidos para entrar',
+  matchNotifyBody: 'Alguém quer entrar na sua partida.',
+  matchNotifyUnavailable: 'As notificações não estão disponíveis.',
+  matchNotifyPermission: 'Permita notificações nas Configurações para receber pedidos para entrar.',
+  matchNotifyWaiting: 'Aguardando o anfitrião voltar…',
+  matchNotifyParked:
+    'A busca por jogadores continua por até 5 minutos enquanto você está fora do aplicativo.',
+  onlineRated: 'Esta partida conta para sua classificação no clube.',
   remoteInternet: 'Jogo pela internet (beta)',
   remoteDisclosure:
     'A Cloudflare auxilia na busca de jogadores, na entrada e na reconexão. Os dados do jogo e do chat passam diretamente entre jogadores. Seu endereço IP público é compartilhado com os jogadores conectados e a Cloudflare, mas não é exibido no app.',

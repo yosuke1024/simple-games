@@ -494,6 +494,45 @@ describe('Club connections record (docs/architecture/club.md §4-1)', () => {
     });
   });
 
+  it.each([1, 2] as const)(
+    'preserves online consent version %s and a valid last club',
+    async (consentVersion) => {
+      const online = {
+        installationKey: 'ab'.repeat(32),
+        consentVersion,
+        lastClubEndpoint: 'https://club.pixapps.ai/clubs/weekend',
+      };
+      const kv = createMemoryKV({
+        [STORAGE_KEYS.club]: JSON.stringify({
+          schemaVersion: 1,
+          connections: [connection()],
+          online,
+        }),
+      });
+      expect((await loadRecord(clubConnectionsSchema, kv)).online).toEqual(online);
+    },
+  );
+
+  it.each([
+    'https://club.pixapps.ai?token=secret',
+    'https://user:secret@club.pixapps.ai',
+    'http://192.168.1.2',
+    'https://club.pixapps.ai/other',
+  ])(
+    'drops an unsafe navigation preference without losing the online identity: %s',
+    async (lastClubEndpoint) => {
+      const installationKey = 'ab'.repeat(32);
+      const kv = createMemoryKV({
+        [STORAGE_KEYS.club]: JSON.stringify({
+          schemaVersion: 1,
+          connections: [connection()],
+          online: { installationKey, consentVersion: 99, lastClubEndpoint },
+        }),
+      });
+      expect((await loadRecord(clubConnectionsSchema, kv)).online).toEqual({ installationKey });
+    },
+  );
+
   it('caps the connections per device', async () => {
     const many = Array.from({ length: CLUB_CONNECTIONS_MAX + 3 }, (_, i) =>
       connection({ endpoint: `https://club${i}.example.com` }),

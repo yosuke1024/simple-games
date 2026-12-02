@@ -39,8 +39,11 @@ const fixture = vi.hoisted(() => ({
   remove: vi.fn(),
   clear: vi.fn(),
   addListener: vi.fn(),
+  notifications: { requestPermission: vi.fn(), getStatus: vi.fn(), configureNearby: vi.fn() },
   radio: {},
   adsRemoved: false,
+  publishPublic: vi.fn(async () => {}),
+  createRemote: vi.fn(),
   // 'web' is jsdom's own answer; 'android' and 'ios' are the two apps.
   platform: 'web' as 'web' | 'android' | 'ios',
 }));
@@ -49,7 +52,8 @@ vi.mock('@capacitor/core', () => ({
     isNativePlatform: () => fixture.platform !== 'web',
     getPlatform: () => fixture.platform,
   },
-  registerPlugin: () => fixture.radio,
+  registerPlugin: (name: string) =>
+    name === 'MatchNotifications' ? fixture.notifications : fixture.radio,
 }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: fixture.addListener } }));
 vi.mock('../services/ads/banner', () => ({
@@ -59,7 +63,7 @@ vi.mock('../services/ads/banner', () => ({
 }));
 vi.mock('../monetization/useAdRemoval', () => ({ useAdRemovalActive: () => fixture.adsRemoved }));
 vi.mock('./remoteGate', () => ({
-  createRemotePlugin: async () => ({ publicStatus: 'idle' }),
+  createRemotePlugin: fixture.createRemote,
   RemotePanel: () => null,
 }));
 
@@ -152,6 +156,23 @@ vi.mock('./groupController', async () => {
     decline = vi.fn((peer: string) => this.hostSession?.reject(peer));
     control = vi.fn((seat: number, control: Control) => this.hostSession?.control(seat, control));
     ready = vi.fn(() => this.hostSession?.ready());
+    preparePublic = vi.fn();
+    get canReadyAndStart() {
+      return (
+        !!this.hostSession &&
+        this.hostSession.joinOpen &&
+        this.hostSession.seats.every(
+          (seat, i) =>
+            seat.control === 'cpu' ||
+            (seat.control === 'human' && seat.connected && (i === 0 || seat.ready)),
+        )
+      );
+    }
+    readyAndStart = vi.fn(() => {
+      if (!this.canReadyAndStart) return;
+      this.hostSession!.ready();
+      this.hostSession!.start();
+    });
     get canStartRound() {
       return this.hostSession?.canStart ?? false;
     }
@@ -176,16 +197,41 @@ vi.mock('./groupController', async () => {
   return { GroupController: FakeController, ludoGroupGame: game };
 });
 
+const clubLaunch: import('./online').OnlineLaunchContext = {
+  id: 'launch',
+  onlineDisclosureAccepted: true,
+  clubId: 'club',
+  clubName: 'Club',
+  memberId: 'member',
+  displayName: 'Host',
+  gameId: 'ludo',
+  accessToken: 'token',
+  expires: Date.now() + 300000,
+  api: {
+    propose: vi.fn(),
+    ready: vi.fn(),
+    commit: vi.fn(),
+    cancel: vi.fn(),
+    get: vi.fn(),
+    result: vi.fn(),
+  },
+};
 const text = (key: keyof NearbyMessages, vars?: Record<string, string | number>) =>
   nearbyText('en', key, vars);
 const last = () => fixture.controllers.at(-1)!;
-async function mount(initial?: GroupSelection, strict = false, loadedGame?: NearbyGroupGame) {
+async function mount(
+  initial?: GroupSelection,
+  strict = false,
+  loadedGame?: NearbyGroupGame,
+  onlineLaunch?: import('./online').OnlineLaunchContext,
+) {
   const onExit = vi.fn();
   const onActiveChange = vi.fn();
   const props = {
     onExit,
     onActiveChange,
     initial,
+    onlineLaunch,
     gameId: loadedGame?.game.id ?? ('ludo' as const),
     loadedGame,
   };
@@ -235,6 +281,9 @@ function guestSnapshot(): GroupSnapshot {
   };
 }
 beforeEach(() => {
+  fixture.createRemote
+    .mockReset()
+    .mockResolvedValue({ publicStatus: 'idle', publishPublic: fixture.publishPublic });
   vi.clearAllMocks();
   fixture.platform = 'web';
   fixture.adsRemoved = false;
@@ -260,9 +309,8 @@ afterEach(cleanup);
 describe('Ludo group room', () => {
   it('keeps one remote waiting banner outside the scroll area and unmounts it for hidden or playing rooms', async () => {
     fixture.platform = 'android';
-    const view = await mount();
-    expect(view.container.querySelector('.banner-slot')).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: text('remoteInternet') }));
+    const view = await mount(undefined, false, undefined, clubLaunch);
+    expect(screen.queryByRole('radio', { name: text('remoteInternet') })).toBeNull();
     const slot = view.container.querySelector('.banner-slot')!;
     expect(slot.parentElement).toHaveClass('nearby-ad-waiting');
     expect(view.container.querySelector('.nearby-content')!.contains(slot)).toBe(false);
@@ -275,17 +323,56 @@ describe('Ludo group room', () => {
     expect(view.container.querySelector('.banner-slot')).toBeNull();
     fixture.adsRemoved = false;
     view.setVisible(true);
-    fireEvent.change(screen.getByLabelText(text('name')), { target: { value: 'Host' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: text('accept') }));
+    expect(screen.queryByLabelText(text('name'))).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: text('accept') })).toBeNull();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: text('create') }));
+      fireEvent.click(screen.getByRole('button', { name: text('remotePublicStart') }));
     });
     expect(view.container.querySelectorAll('.banner-slot')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: text('ready') }));
     fireEvent.click(screen.getByRole('button', { name: text('groupStart') }));
     expect(last().hostSession!.round).toBe(1);
     expect(view.container.querySelector('.banner-slot')).toBeNull();
     expect(document.documentElement).not.toHaveAttribute('data-sg-app-banner');
+  });
+
+  it('connects a Club-selected fixed-seat room once, without reopening its setup', async () => {
+    const selected = {
+      id: 'selected-room',
+      game: 'ludo' as const,
+      protocol: 7,
+      capacity: 4,
+      humans: 2,
+      chatEnabled: false,
+      hostKey: 'key',
+      expires: Date.now() + 10000,
+    };
+    await mount(undefined, true, undefined, { ...clubLaunch, initialListing: selected });
+    expect(fixture.controllers).toHaveLength(1);
+    expect(last().start).toHaveBeenCalledOnce();
+    expect(last().setup).toMatchObject({ host: false, transport: 'remote' });
+    expect(screen.queryByLabelText(text('name'))).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: text('accept') })).toBeNull();
+    expect(screen.queryByRole('radio', { name: text('create') })).toBeNull();
+    expect(fixture.publishPublic).not.toHaveBeenCalled();
+    act(() => {
+      last().status = 'ended';
+      last().notify();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('remoteRetry') }));
+    });
+    expect(fixture.controllers).toHaveLength(2);
+    expect(last().setup).toMatchObject({ host: false, name: 'Host', transport: 'remote' });
+    expect(last().start).toHaveBeenCalledOnce();
+  });
+  it('publishes the Club host from its single setup action and does not start a match', async () => {
+    await mount(undefined, false, undefined, clubLaunch);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('remotePublicStart') }));
+    });
+    expect(fixture.publishPublic).toHaveBeenCalledOnce();
+    expect(last().hostSession!.round).toBe(0);
+    expect(screen.queryByRole('button', { name: text('ready') })).toBeNull();
   });
 
   it('shows four fixed seats and starts with host plus three CPUs after host Ready', async () => {
@@ -299,8 +386,7 @@ describe('Ludo group room', () => {
         within(cards[seat - 1] as HTMLElement).getByText(text('groupCpuName', { seat })),
       ).toBeVisible();
     }
-    expect(screen.getByRole('button', { name: text('groupStart') })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: text('ready') }));
+    expect(screen.queryByRole('button', { name: text('ready') })).toBeNull();
     expect(screen.getByRole('button', { name: text('groupStart') })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: text('groupStart') }));
     expect(last().hostSession?.round).toBe(1);
@@ -322,7 +408,6 @@ describe('Ludo group room', () => {
     });
     expect(session.seats.map((seat) => seat.control)).toEqual(['human', 'human', 'human', 'cpu']);
     expect(screen.getByLabelText(text('groupSwitch', { seat: 4 }))).toHaveValue('cpu');
-    fireEvent.click(screen.getByRole('button', { name: text('ready') }));
     expect(screen.getByRole('button', { name: text('groupStart') })).toBeDisabled();
     act(() => {
       session.ready('guest-a');
@@ -372,7 +457,6 @@ describe('Ludo group room', () => {
     );
     expect(last().approve).toHaveBeenCalledWith('guest-a', 2);
     expect(session.seats[2]).toMatchObject({ name: 'Aki', control: 'human', connected: true });
-    fireEvent.click(screen.getByRole('button', { name: text('ready') }));
     expect(screen.getByRole('button', { name: text('groupStart') })).toBeDisabled();
     act(() => {
       session.ready('guest-a');
@@ -1007,7 +1091,6 @@ it.each([
   fireEvent.change(screen.getByLabelText(text('name')), { target: { value: 'Host' } });
   fireEvent.click(screen.getByRole('checkbox', { name: text('accept') }));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: text('create') })));
-  fireEvent.click(screen.getByRole('button', { name: text('ready') }));
   fireEvent.click(screen.getByRole('button', { name: text('groupStart') }));
   const state = last().snapshot!.state;
   expect(loaded.game.valid(state, 0)).toBe(true);
@@ -1015,4 +1098,114 @@ it.each([
   ui.setVisible(false);
   expect(last().snapshot!.state).toEqual(state);
   expect(last().stop).not.toHaveBeenCalled();
+});
+
+describe('submitted Club fixed-seat host settings', () => {
+  const launch = { ...clubLaunch, hostSetup: { chatEnabled: true } };
+  it('starts and publishes once under StrictMode without a second settings action', async () => {
+    await mount(undefined, true, undefined, launch);
+    expect(fixture.controllers).toHaveLength(1);
+    expect(last().start).toHaveBeenCalledOnce();
+    expect(last().setup).toMatchObject({ host: true, chatEnabled: false });
+    expect(fixture.publishPublic).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        language: 'en',
+        chatEnabled: false,
+        humans: 1,
+      }),
+    );
+    expect(last().hostSession!.round).toBe(0);
+    expect(screen.queryByRole('button', { name: text('remotePublicStart') })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: text('useChat') })).toBeNull();
+  });
+  it('disables stale chat settings when plugin creation fails and the host retries', async () => {
+    fixture.createRemote.mockRejectedValueOnce(new Error('offline'));
+    await mount(undefined, false, undefined, launch);
+    expect(screen.getByRole('alert')).toHaveTextContent(text('remoteError'));
+    expect(screen.queryByText(text('remoteUnavailable'))).toBeNull();
+    expect(fixture.controllers).toHaveLength(0);
+    expect(screen.queryByRole('checkbox', { name: text('useChat') })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('remoteRetry') }));
+    });
+    expect(last().setup.chatEnabled).toBe(false);
+    expect(fixture.publishPublic).toHaveBeenCalledOnce();
+  });
+  it.each([
+    ['club-membership-required', 'remoteError'],
+    ['unsupported', 'remoteUnavailable'],
+  ] as const)('distinguishes a %s failure from device support', async (reason, message) => {
+    fixture.createRemote.mockRejectedValueOnce(new Error(reason));
+    await mount(undefined, false, undefined, launch);
+    expect(screen.getByRole('alert')).toHaveTextContent(text(message));
+    expect(screen.getByRole('button', { name: text('remoteRetry') })).toBeEnabled();
+    expect(fixture.controllers).toHaveLength(0);
+  });
+  it.each(['document', 'native'] as const)(
+    'cancels a pending launch across background and return until explicit retry (%s)',
+    async (mode) => {
+      fixture.platform = 'ios';
+      let resolve!: (value: unknown) => void;
+      fixture.createRemote.mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+      await mount(undefined, false, undefined, launch);
+      if (mode === 'document') {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        fireEvent(document, new Event('visibilitychange'));
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          value: 'visible',
+        });
+        fireEvent(document, new Event('visibilitychange'));
+      } else {
+        const callback = fixture.addListener.mock.calls.find(
+          ([event]) => event === 'appStateChange',
+        )![1];
+        act(() => {
+          callback({ isActive: false });
+          callback({ isActive: true });
+        });
+      }
+      await act(async () =>
+        resolve({ publicStatus: 'idle', publishPublic: fixture.publishPublic }),
+      );
+      expect(fixture.controllers).toHaveLength(0);
+      expect(fixture.publishPublic).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(text('remoteError'));
+      expect(screen.queryByText(text('remoteUnavailable'))).toBeNull();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: text('remoteRetry') }));
+      });
+      expect(last().setup.chatEnabled).toBe(false);
+      expect(fixture.publishPublic).toHaveBeenCalledOnce();
+    },
+  );
+});
+
+describe('group host optional arrival notifications', () => {
+  it('arms one group gathering after opt-in and clears it on destruction', async () => {
+    fixture.platform = 'android';
+    fixture.notifications.requestPermission.mockResolvedValue({ permission: 'granted' });
+    fixture.notifications.getStatus.mockResolvedValue({ permission: 'granted' });
+    fixture.notifications.configureNearby.mockResolvedValue(undefined);
+    const view = await mount();
+    expect(fixture.notifications.requestPermission).not.toHaveBeenCalled();
+    await act(async () =>
+      fireEvent.click(screen.getByRole('checkbox', { name: text('matchNotifyRequests') })),
+    );
+    fireEvent.change(screen.getByLabelText(text('name')), { target: { value: 'Host' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: text('accept') }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: text('create') })));
+    expect(last().start).toHaveBeenCalledOnce();
+    expect(fixture.notifications.configureNearby).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true, game: 'ludo' }),
+    );
+    view.unmount();
+    await act(async () => {});
+    expect(fixture.notifications.configureNearby).toHaveBeenLastCalledWith({ enabled: false });
+  });
 });

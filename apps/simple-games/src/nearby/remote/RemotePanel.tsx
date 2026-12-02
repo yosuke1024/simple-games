@@ -6,6 +6,7 @@ import type { RemotePanelProps } from '../remoteGate';
 export function RemotePanel({
   plugin,
   host,
+  launching = false,
   onJoin,
   onReconnect,
   reconnecting,
@@ -46,7 +47,7 @@ export function RemotePanel({
     }
   };
   useEffect(() => {
-    if (!incomingLink || busy || consumed.current === incomingLink) return;
+    if (!incomingLink || launching || busy || consumed.current === incomingLink) return;
     consumed.current = incomingLink;
     searched.current = plugin;
     setPrivateOpen(true);
@@ -60,10 +61,11 @@ export function RemotePanel({
     }, 'private');
     // Consume once even when controller callbacks change while joining.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [incomingLink, plugin, busy]);
+  }, [incomingLink, plugin, busy, launching]);
   useEffect(() => {
     if (
       host ||
+      launching ||
       incomingLink ||
       reconnecting ||
       searched.current === plugin ||
@@ -71,14 +73,23 @@ export function RemotePanel({
     )
       return;
     searched.current = plugin;
-    void run(() => plugin.searchPublic({}));
+    const selected = plugin.online?.initialListing;
+    if (selected)
+      void run(async () => {
+        plugin.selectListing(selected);
+        const result = await plugin.joinPublic(selected.id);
+        if (result.peerId) await onJoin(result.peerId);
+      });
+    else void run(() => plugin.searchPublic({}));
     // The player already chose Search in setup. Later refreshes are explicit.
-  }, [host, incomingLink, reconnecting, plugin]);
+  }, [host, launching, incomingLink, reconnecting, plugin, onJoin]);
 
   const publicState = plugin.publicStatus;
   const publicSeatKey = publicSeats.join(',');
   useEffect(() => {
-    if (!host || publicState !== 'waiting') return;
+    // Online controllers keep provisional seats reserved until admission is acknowledged.
+    // Raw UI snapshots can already show a human in that seat before the ACK arrives.
+    if (plugin.online || !host || publicState !== 'waiting') return;
     plugin.updatePublicSeats(publicSeats, humans);
     // Seat values, not the array made during the parent render, determine updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,7 +104,8 @@ export function RemotePanel({
   const outputs = plugin.outgoingLinks;
   const status = plugin.connectionStatus;
   const publicWaiting = publicState === 'waiting';
-  const publicBusy = busy || ['publishing', 'searching', 'joining'].includes(publicState);
+  const publicBusy =
+    launching || busy || ['publishing', 'parked', 'searching', 'joining'].includes(publicState);
   const connected = plugin.authenticated();
   const failed = error || status === 'failed' || publicState === 'failed';
   if (
@@ -108,7 +120,7 @@ export function RemotePanel({
   return (
     <section className="nearby-card nearby-stack" aria-label={n('remoteInternet')}>
       <h3>{n('remoteInternet')}</h3>
-      <p className="nearby-note">{n('remoteBetaNotice')}</p>
+      {!plugin.online && <p className="nearby-note">{n('remoteBetaNotice')}</p>}
       {reconnecting ? (
         <>
           <button
@@ -125,14 +137,22 @@ export function RemotePanel({
         <>
           {!incomingLink && (!connected || host) && (
             <div className="nearby-stack remote-public">
-              <h4>{n('remotePublicTitle')}</h4>
+              {!plugin.online && <h4>{n('remotePublicTitle')}</h4>}
               {host ? (
                 <>
-                  <p className="nearby-note">{n('remotePublicNote')}</p>
+                  {!plugin.online && <p className="nearby-note">{n('remotePublicNote')}</p>}
                   {seats.length > 1 && <p className="nearby-note">{n('remotePublicCpu')}</p>}
                   {publicWaiting ? (
                     <>
-                      <p role="status">{n('remotePublicWaiting')}</p>
+                      <p role="status">
+                        {n(
+                          plugin.publicPendingCount > 0
+                            ? 'connecting'
+                            : plugin.online
+                              ? 'groupOpen'
+                              : 'remotePublicWaiting',
+                        )}
+                      </p>
                       <button
                         type="button"
                         className="btn btn-secondary"
@@ -164,6 +184,26 @@ export function RemotePanel({
                     </button>
                   )}
                 </>
+              ) : plugin.online?.initialListing ? (
+                <>
+                  {failed && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={publicBusy}
+                      onClick={() =>
+                        void run(async () => {
+                          const selected = plugin.online!.initialListing!;
+                          plugin.selectListing(selected);
+                          const result = await plugin.joinPublic(selected.id);
+                          if (result.peerId) await onJoin(result.peerId);
+                        })
+                      }
+                    >
+                      {n('remoteRetry')}
+                    </button>
+                  )}
+                </>
               ) : (
                 <>
                   {plugin.publicListings.slice(0, 3).map((listing, index) => (
@@ -175,9 +215,6 @@ export function RemotePanel({
                             count: listing.humans,
                             capacity: listing.capacity,
                           })}
-                        </span>
-                        <span className="nearby-note">
-                          {n(listing.chatEnabled ? 'chatOn' : 'chatOff')}
                         </span>
                       </div>
                       <button
@@ -233,7 +270,7 @@ export function RemotePanel({
               )}
             </div>
           )}
-          {!publicWaiting && publicState !== 'joining' && (
+          {!plugin.online && !publicWaiting && publicState !== 'joining' && (
             <details
               open={privateOpen || outputs.length > 0}
               onToggle={(event) => setPrivateOpen(event.currentTarget.open)}

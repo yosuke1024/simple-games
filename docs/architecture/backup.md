@@ -6,6 +6,12 @@ docs/ARCHITECTURE.md から参照される全文(2026-09-08 追加、issue #160)
 
 ## Nearby Play の端末限定データ
 
+2026-12-01のClubオンライン対戦では、`sg.club.online.installationKey` を他の会員鍵と一緒に運ぶ。
+会員鍵だけ移して対戦台帳へ戻れなくなることを防ぐためで、同じキーは同じサーバー残高・レートを参照する。
+残高の値・レートの値・オンライン同意・確認中の広告受付はバックアップへ含めない。
+コピーしたファイルで対戦回数が増えることはない。復元前には保持中の対戦だけを停止し、
+Nearbyの端末限定履歴は消さない。完全置換は古いオンラインクライアントの世代も無効化する。
+
 Nearby Play の履歴（募集名・参加者名を含む）・次回入力用の表示名・ローカルブロック用識別子はこのバックアップへ含めない。
 専用native file（Android noBackupFilesDir／iOS backup除外Application Support）に保存するため、
 Preferencesのkey一覧を列挙しても流出しない。復元で消さず、履歴削除・Nearby全削除・

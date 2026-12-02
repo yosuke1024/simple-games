@@ -1,5 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { OnlinePlayContext } from '../ui/onlinePlayBridge';
+import type { OnlineLaunchContext, OnlineStatusSnapshot } from '../ui/clubOnlineBridge';
+import type { ClubRootProps } from '../ui/clubBridge';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameRootProps } from './registry';
 import type { NearbyGameId } from './nearbyGate';
@@ -13,6 +16,15 @@ const state = vi.hoisted(() => ({
   cleared: vi.fn(async () => {}),
   stopBarrier: null as Promise<void> | null,
   shouldPromptReview: vi.fn(() => false),
+  onlineStatus: null as null | ((value: OnlineStatusSnapshot) => void),
+  notificationReturn: null as null | (() => void),
+}));
+vi.mock('./clubGate', async (original) => ({
+  ...(await original<typeof import('./clubGate')>()),
+  loadClubForEntry: async () => ({
+    ClubRoot: OnlineClub,
+    createBridge: () => ({ sendResult: async () => [] }),
+  }),
 }));
 vi.mock('@capacitor/core', async (original) => {
   const actual = await original<typeof import('@capacitor/core')>();
@@ -43,6 +55,12 @@ vi.mock('./nearbyGate', async (original) => ({
     return RetainedPeer;
   },
   clearNearbyLocalData: state.cleared,
+  listenForMatchReturn: async (callback: () => void) => {
+    state.notificationReturn = callback;
+    return () => {
+      if (state.notificationReturn === callback) state.notificationReturn = null;
+    };
+  },
 }));
 vi.mock('./lazyRoots', () => ({
   getLazyRoot: () => GameHome,
@@ -75,16 +93,63 @@ import { App } from './App';
 import { getRecentGames, resetRecentGamesForTesting } from './recentGames';
 
 function GameHome({ onExit, onPlayTogether, playTogetherActive }: GameRootProps) {
+  const openOnline = useContext(OnlinePlayContext);
   return (
     <>
       <h1>Game home</h1>
+      {openOnline && <button onClick={openOnline.open}>Club online play</button>}
       {onPlayTogether && (
         <button onClick={onPlayTogether}>
-          {playTogetherActive ? 'Return to match' : 'Play with someone'}
+          {playTogetherActive ? 'Return to match' : 'Play nearby'}
         </button>
       )}
       <button onClick={onExit}>All games</button>
     </>
+  );
+}
+const onlineLaunch: OnlineLaunchContext = {
+  onlineDisclosureAccepted: true,
+  id: 'launch',
+  clubId: 'scope-club',
+  clubName: 'Test Club',
+  clubEndpoint: 'https://club.pixapps.ai/clubs/test',
+  memberId: 'member',
+  displayName: 'Member',
+  gameId: 'yacht',
+  accessToken: 'secret',
+  expires: Date.now() + 300000,
+  api: {
+    propose: vi.fn(),
+    ready: vi.fn(),
+    commit: vi.fn(),
+    cancel: vi.fn(),
+    get: vi.fn(),
+    result: vi.fn(),
+  },
+};
+function OnlineClub({
+  onlineGame,
+  onlineEndpoint,
+  clubEndpoint,
+  clubTab,
+  onPlayOnline,
+  onBack,
+}: ClubRootProps) {
+  return (
+    <section>
+      <h1>Club online browser</h1>
+      <p data-testid="club-game-filter">{onlineGame ?? 'all'}</p>
+      <p data-testid="club-endpoint">{onlineEndpoint ?? ''}</p>
+      <p data-testid="club-direct-endpoint">{clubEndpoint ?? ''}</p>
+      <p data-testid="club-direct-tab">{clubTab ?? ''}</p>
+      <button onClick={() => onPlayOnline?.({ ...onlineLaunch, gameId: onlineGame ?? 'yacht' })}>
+        Start club room
+      </button>
+      <button onClick={() => onPlayOnline?.({ ...onlineLaunch, gameId: 'gomoku' })}>
+        Start changed club room
+      </button>
+      <button onClick={onBack}>Leave club</button>
+    </section>
   );
 }
 
@@ -98,6 +163,8 @@ function RetainedPeer({
   onExit,
   onActiveChange,
   onRegisterStop,
+  onlineLaunch: online,
+  onOnlineStatusChange,
 }: {
   gameId: NearbyGameId | null;
   onGameSelected?: (gameId: NearbyGameId) => void;
@@ -106,6 +173,8 @@ function RetainedPeer({
   onExit: () => void;
   onActiveChange: (active: boolean) => void;
   onRegisterStop: (stop: (() => Promise<void>) | null) => void;
+  onlineLaunch?: OnlineLaunchContext;
+  onOnlineStatusChange?: (value: OnlineStatusSnapshot) => void;
 }) {
   const [active, setActive] = useState(false);
   const [turn, setTurn] = useState(1);
@@ -122,7 +191,18 @@ function RetainedPeer({
   }, []);
   useEffect(() => {
     onActiveChange(active);
-  }, [active, onActiveChange]);
+    if (online && active)
+      onOnlineStatusChange?.({
+        clubId: online.clubId,
+        gameId: online.gameId,
+        phase: 'recruiting',
+        arrived: 0,
+        needsAttention: false,
+      });
+  }, [active, onActiveChange, online, onOnlineStatusChange]);
+  useEffect(() => {
+    state.onlineStatus = onOnlineStatusChange ?? null;
+  }, [onOnlineStatusChange]);
   useEffect(() => {
     onRegisterStop(stop);
     return () => {
@@ -176,12 +256,13 @@ function chooseYacht() {
 }
 function openPeer() {
   chooseYacht();
-  fireEvent.click(screen.getByRole('button', { name: 'Play with someone' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play nearby' }));
 }
 beforeEach(() => {
   vi.clearAllMocks();
   state.platform = 'android';
   state.stopBarrier = null;
+  state.notificationReturn = null;
   window.history.replaceState(null, '', '/');
   resetRecentGamesForTesting();
 });
@@ -192,14 +273,78 @@ afterEach(() => {
 });
 
 describe('multiplayer entrances retain one session', () => {
+  it('returns from a validated notification only while the peer session is still active', async () => {
+    renderShell();
+    openPeer();
+    expect(state.notificationReturn).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await flush();
+    const oldReturn = state.notificationReturn!;
+    fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
+    expect(screen.getByTestId('peer')).not.toBeVisible();
+    act(() => oldReturn());
+    expect(screen.getByTestId('peer')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'End connection' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
+    act(() => oldReturn());
+    expect(screen.queryByTestId('peer')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Game home' })).toBeVisible();
+  });
+  it('returns to the game actually selected in the Club instead of the original game filter', async () => {
+    renderShell();
+    chooseYacht();
+    fireEvent.click(screen.getByRole('button', { name: 'Club online play' }));
+    await flush();
+    expect(screen.getByTestId('club-game-filter')).toHaveTextContent('yacht');
+    fireEvent.click(screen.getByRole('button', { name: 'Start changed club room' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
+    expect(screen.getByTestId('club-game-filter')).toHaveTextContent('gomoku');
+    expect(screen.getByTestId('club-direct-tab')).toHaveTextContent('play');
+  });
+  it('enters online play through the selected Club game and retains it while playing solo', async () => {
+    renderShell();
+    chooseYacht();
+    fireEvent.click(screen.getByRole('button', { name: 'Club online play' }));
+    await flush();
+    expect(screen.getByTestId('club-game-filter')).toHaveTextContent('yacht');
+    fireEvent.click(screen.getByRole('button', { name: 'Start club room' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
+    expect(screen.getByTestId('club-endpoint')).toHaveTextContent(onlineLaunch.clubEndpoint!);
+    expect(screen.getByTestId('club-direct-endpoint')).toHaveTextContent(
+      onlineLaunch.clubEndpoint!,
+    );
+    expect(screen.getByTestId('club-direct-tab')).toHaveTextContent('play');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
+    expect(screen.queryByRole('button', { name: /Find nearby opponents/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Chess' }).at(-1)!);
+    expect(screen.queryByRole('button', { name: 'Play nearby' })).not.toBeInTheDocument();
+    act(() =>
+      state.onlineStatus?.({
+        clubId: 'scope-club',
+        gameId: 'yacht',
+        phase: 'waiting',
+        arrived: 1,
+        needsAttention: true,
+      }),
+    );
+    expect(screen.getByRole('heading', { name: 'Game home' })).toBeVisible();
+    expect(screen.getByTestId('peer')).toHaveAttribute('data-visible', 'false');
+    fireEvent.click(screen.getByRole('button', { name: /A player joined/ }));
+    expect(screen.getByRole('heading', { name: 'yacht with someone' })).toBeVisible();
+    expect(state.mounted).toHaveBeenCalledTimes(1);
+    expect(state.stopped).not.toHaveBeenCalled();
+  });
   it('shows the all-game discovery door without loading the feature on paint', () => {
     renderShell();
     expect(screen.getByRole('button', { name: /Find nearby opponents/ })).toBeVisible();
     expect(state.loaded).not.toHaveBeenCalled();
     chooseYacht();
-    expect(screen.getByRole('button', { name: 'Play with someone' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play nearby' })).toBeInTheDocument();
     expect(state.loaded).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Play with someone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play nearby' }));
     expect(screen.getByRole('heading', { name: 'yacht with someone' })).toBeInTheDocument();
   });
   it('enters without a game and returns to the same selected match through the collection', () => {
@@ -247,7 +392,7 @@ describe('multiplayer entrances retain one session', () => {
     expect(screen.getByRole('heading', { name: 'Game home' })).toBeVisible();
     expect(screen.queryByTestId('peer')).not.toBeInTheDocument();
     expect(state.unmounted).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Play with someone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play nearby' }));
     expect(screen.getByRole('heading', { name: 'chess with someone' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
     fireEvent.click(screen.getByRole('button', { name: 'All games' }));
@@ -256,12 +401,12 @@ describe('multiplayer entrances retain one session', () => {
   it('does not offer multiplayer for an unsupported game or in the browser', () => {
     const first = renderShell();
     fireEvent.click(screen.getByRole('button', { name: 'Sudoku' }));
-    expect(screen.queryByRole('button', { name: 'Play with someone' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Play nearby' })).not.toBeInTheDocument();
     first.unmount();
     state.platform = 'web';
     renderShell();
     chooseYacht();
-    expect(screen.queryByRole('button', { name: 'Play with someone' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Play nearby' })).not.toBeInTheDocument();
     expect(state.loaded).not.toHaveBeenCalled();
   });
   it('keeps one peer session and its turn when returning through the game home and collection', () => {
@@ -291,7 +436,7 @@ describe('multiplayer entrances retain one session', () => {
     await flush();
     fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
     expect(state.unmounted).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Play with someone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play nearby' }));
     expect(screen.getByText('Turn 1')).toBeVisible();
     expect(state.mounted).toHaveBeenCalledTimes(2);
   });
@@ -326,14 +471,14 @@ describe('multiplayer entrances retain one session', () => {
     expect(state.unmounted).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Leave settings' }));
     chooseYacht();
-    expect(screen.queryByRole('button', { name: 'Play with someone' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Play nearby' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Return to match' })).not.toBeInTheDocument();
     await act(async () => {
       finishStop();
     });
     expect(state.unmounted).toHaveBeenCalledTimes(1);
     expect(state.cleared).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Play with someone' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play nearby' })).toBeInTheDocument();
   });
 });
 

@@ -17,7 +17,7 @@ export const fr: NearbyMessages = {
   groupSwitch: 'Contrôle de la place {seat}',
   groupWaiting:
     'En attente des joueurs prêts ou reconnectés. L’hôte peut confier une place au CPU.',
-  groupStart: 'Commencer la partie',
+  groupStart: 'Commencer avec ces joueurs',
   groupJoinSeat: 'Accepter à la place {seat}',
   groupHostLeft: 'L’hôte s’est déconnecté ou a terminé la rencontre.',
   groupBackToSetup: 'Retour aux réglages',
@@ -190,11 +190,33 @@ export const fr: NearbyMessages = {
   remotePublicError:
     'La partie est peut-être complète ou fermée, ou la connexion directe a échoué. Actualisez pour essayer une autre partie.',
   remotePublicNote:
-    'Tout le monde peut rejoindre une partie ouverte. Le jeu, le nombre de joueurs et le réglage du chat sont publics. Vous pouvez arrêter le recrutement à tout moment.',
+    'Les membres de ce Club House peuvent rejoindre. Le jeu, le nombre de joueurs et le réglage du chat apparaissent dans le club. Vous pouvez arrêter la recherche à tout moment.',
   remotePrivate: 'Jouer sur invitation',
   remotePublicCpu: 'Vous pouvez remplir les places libres avec des joueurs CPU et commencer.',
   remotePublicCooldown: 'Actualisation possible dans {seconds} s.',
   remotePublicBusy: 'Recherche de partie ou connexion…',
+  onlineStartError:
+    'Vérifiez vos parties en ligne restantes, puis confirmez à nouveau que vous êtes prêt.',
+  onlineResultError:
+    'Votre résultat n’a pas été envoyé. Tous doivent envoyer le même résultat pour le confirmer.',
+  onlineResultRetry: 'Renvoyer le résultat',
+  onlineUnratedGame: 'Ce jeu ne modifie pas la cote du club.',
+  onlineUnratedCpu: 'Les parties avec une IA ne comptent pas pour la cote.',
+  onlineRatingChange: '{club} · Votre classement Elo : {before} → {after} ({change})',
+  onlineRatingPending: 'Vérification du classement Elo…',
+  onlineRatingUnchanged: 'Cette partie ne modifie pas votre classement Elo.',
+  onlineRatingCheck: 'Vérifier le classement Elo',
+  onlineRatingSystem: 'Résultat de la partie',
+  onlineRatingUnavailable: 'Impossible de récupérer la variation du classement Elo.',
+  matchNotifyRequests: 'Me prévenir des demandes de participation',
+  matchNotifyBody: 'Quelqu’un souhaite rejoindre votre partie.',
+  matchNotifyUnavailable: 'Les notifications sont indisponibles.',
+  matchNotifyPermission:
+    'Autorisez les notifications dans les réglages pour recevoir les demandes de participation.',
+  matchNotifyWaiting: 'En attente du retour de l’hôte…',
+  matchNotifyParked:
+    'La recherche de joueurs se poursuit pendant 5 minutes maximum lorsque vous quittez l’application.',
+  onlineRated: 'Cette partie compte pour votre cote du club.',
   remoteInternet: 'Jeu en ligne (bêta)',
   remoteDisclosure:
     'Cloudflare aide au recrutement, à la connexion et à la reconnexion. Les données du jeu et du chat passent directement entre les joueurs. Votre adresse IP publique est partagée avec les joueurs connectés et Cloudflare, mais n’est pas affichée dans l’application.',

@@ -23,6 +23,7 @@ const isGone = (e: unknown): boolean =>
   e instanceof ClubApiError && (e.code === 'unauthorized' || e.code === 'not_found');
 
 export interface JoinRequest {
+  autoSend?: boolean;
   endpoint: string;
   /** Null joins an open server (the Public Club House). */
   inviteToken: string | null;
@@ -51,7 +52,7 @@ export function joinOrRestore(
   fetchImpl?: typeof fetch,
 ): Promise<JoinOutcome>;
 export async function joinOrRestore(
-  { endpoint, inviteToken, nickname, allowPending }: JoinRequest,
+  { endpoint, inviteToken, nickname, allowPending, autoSend = true }: JoinRequest,
   kv?: KVStore,
   fetchImpl?: typeof fetch,
 ): Promise<JoinOutcome | PendingJoinOutcome> {
@@ -80,17 +81,18 @@ export async function joinOrRestore(
       // not cost the still-valid credentials (it would create the duplicate member this prevents).
       // The typed name wins; the server's own is kept when they already agree.
       const renamed = club.me.nickname === nickname ? club.me : await client.renameSelf(nickname);
+      const { autoSend: _previousConsent, ...membership } = departed;
       return {
         restored: true,
         connection: {
-          ...departed,
+          ...membership,
           clubId: club.club.id,
           clubName: club.club.name,
           memberId: club.me.id,
           nickname: renamed.nickname,
           role: club.me.role,
           // The disclosure was on the screen that asked for this join.
-          autoSend: true,
+          ...(autoSend ? { autoSend: true as const } : {}),
         },
       };
     }
@@ -102,6 +104,7 @@ export async function joinOrRestore(
   if ('requestToken' in joined) {
     return {
       pending: {
+        ...(autoSend ? {} : { autoSend: false }),
         endpoint,
         requestId: joined.request.id,
         requestToken: joined.requestToken,
@@ -123,7 +126,7 @@ export async function joinOrRestore(
       nickname: joined.member.nickname,
       role: joined.member.role,
       joinedAt: joined.member.joinedAt,
-      autoSend: true,
+      ...(autoSend ? { autoSend: true as const } : {}),
     },
   };
 }
@@ -166,7 +169,7 @@ export async function checkPendingJoin(
         role: status.member.role,
         joinedAt: status.member.joinedAt,
         // The request was sent from the screen that showed the disclosure.
-        autoSend: true,
+        ...(pending.autoSend !== false ? { autoSend: true as const } : {}),
       },
     };
   }

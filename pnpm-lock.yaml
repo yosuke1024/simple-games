@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@capgo/native-purchases@8.6.4':
+    hash: 76c8d742438e95d0ca4346ae84b588f1c17404d9100a4e2fb5bf8d9f83afbb9d
+    path: patches/@capgo__native-purchases@8.6.4.patch
+
 importers:
 
   .:
@@ -49,7 +54,7 @@ importers:
         version: 8.0.2(@capacitor/core@8.4.2)
       '@capgo/native-purchases':
         specifier: ^8.6.4
-        version: 8.6.4(@capacitor/core@8.4.2)
+        version: 8.6.4(patch_hash=76c8d742438e95d0ca4346ae84b588f1c17404d9100a4e2fb5bf8d9f83afbb9d)(@capacitor/core@8.4.2)
       '@fontsource/nunito':
         specifier: ^5.3.0
         version: 5.3.0
@@ -2032,7 +2037,7 @@ snapshots:
 
   '@capacitor/synapse@1.0.4': {}
 
-  '@capgo/native-purchases@8.6.4(@capacitor/core@8.4.2)':
+  '@capgo/native-purchases@8.6.4(patch_hash=76c8d742438e95d0ca4346ae84b588f1c17404d9100a4e2fb5bf8d9f83afbb9d)(@capacitor/core@8.4.2)':
     dependencies:
       '@capacitor/core': 8.4.2
 

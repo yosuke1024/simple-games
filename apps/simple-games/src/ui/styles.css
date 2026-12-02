@@ -1170,6 +1170,15 @@
   --accent-ring-soft: rgba(166, 157, 195, 0.14);
 }
 
+/* Club House online entry labels use a small β, without a separate badge box. */
+.online-beta-mark {
+  display: inline-block;
+  font-size: 0.7em;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: super;
+}
+
 /* ---------- Web early release (docs/WEB_VERSION.md「先行公開」) ----------
    The BETA mark a title wears while it is in the browser version only. The
    badge is text in a small capsule rather than a colour: it has to read the
@@ -1873,7 +1882,8 @@ button:disabled {
   background: var(--line);
 }
 
-.game-category > .category-heading {
+.game-category > .category-heading,
+.home-club > .category-heading {
   display: block;
   margin-bottom: 4px;
 }
@@ -1968,11 +1978,8 @@ button:disabled {
   border-radius: 4px;
 }
 
-/* The Club House's one slot on the home (docs/architecture/club.md §2-2,
-   §2-3). Quieter than every shelf around it: no card, no tile, no accent —
-   soft ink on the paper, the size of a caption. Joined, a heading over one
-   line of club names; not joined, a two-line text row. Either way the title
-   wears a line glyph in that same ink (.home-entry-title, below). */
+/* The Club House's one slot: cached club doors fold under the same kind of
+   heading as the game categories. No cards, remote counts, or activity badges. */
 .home-club {
   width: 100%;
   max-width: 420px;
@@ -1984,7 +1991,8 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: var(--tap-size);
   text-align: start;
   color: var(--ink-soft);
@@ -1994,6 +2002,35 @@ button:disabled {
 .home-club-names {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.home-club-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-club-play {
+  flex: none;
+  max-width: 45%;
+  min-height: var(--tap-size);
+  padding: 6px 8px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.home-club-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  padding-inline-start: 26px;
+}
+
+.home-club-links .home-club-join {
+  padding-inline-start: 0;
 }
 
 .home-club-join {
@@ -3925,4 +3962,40 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* A retained club waiting room has a compact return row, outside game controls and ads. */
+.online-session-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.online-session-main {
+  flex: 1;
+  min-height: 0;
+  /* The collection scrolls the document, including its long-press cancel
+     watch. Let long screens reach that scroller; an inner hidden/auto
+     overflow would clip the collection or change its scroll owner. */
+  overflow: visible;
+}
+.retained-peer-root {
+  height: 100%;
+}
+.online-session-return {
+  flex: 0 0 auto;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 4px
+    max(8px, env(safe-area-inset-left, 0px));
+  background: var(--surface, Canvas);
+}
+.online-session-return .btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 0.8rem;
+}
+.online-session-return + .online-session-main .screen {
+  padding-top: 0;
 }

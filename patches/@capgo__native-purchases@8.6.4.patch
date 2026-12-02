@@ -1,0 +1,143 @@
+diff --git a/android/src/main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java b/android/src/main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java
+index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d27ab7cae 100644
+--- a/android/src/main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java
++++ b/android/src/main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java
+@@ -219,11 +219,8 @@ public class NativePurchasesPlugin extends Plugin {
+ 
+     private void handlePurchase(Purchase purchase, PluginCall purchaseCall) {
+         Log.d(TAG, "handlePurchase() called");
+-        Log.d(TAG, "Purchase details: " + purchase.toString());
+-        Log.i(NativePurchasesPlugin.TAG, "handlePurchase" + purchase);
+         Log.i(NativePurchasesPlugin.TAG, "getPurchaseState" + purchase.getPurchaseState());
+         Log.d(TAG, "Purchase state: " + purchase.getPurchaseState());
+-        Log.d(TAG, "Purchase token: " + purchase.getPurchaseToken());
+         Log.d(TAG, "Is acknowledged: " + purchase.isAcknowledged());
+ 
+         if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+@@ -289,7 +286,7 @@ public class NativePurchasesPlugin extends Plugin {
+                 // This would require additional Google Play API calls to get subscription details
+             }
+ 
+-            Log.d(TAG, "Resolving purchase call with transactionId: " + purchase.getPurchaseToken());
++            Log.d(TAG, "Resolving completed purchase");
+             if (purchaseCall != null) {
+                 purchaseCall.resolve(ret);
+             } else {
+@@ -318,7 +315,7 @@ public class NativePurchasesPlugin extends Plugin {
+     }
+ 
+     private void acknowledgePurchase(String purchaseToken) {
+-        Log.d(TAG, "acknowledgePurchase() called with token: " + purchaseToken);
++        Log.d(TAG, "acknowledgePurchase() called");
+         AcknowledgePurchaseParams acknowledgePurchaseParams = AcknowledgePurchaseParams.newBuilder()
+             .setPurchaseToken(purchaseToken)
+             .build();
+@@ -653,7 +650,7 @@ public class NativePurchasesPlugin extends Plugin {
+                                     Log.d(TAG, "Using first available offer: " + selectedOfferDetails.getBasePlanId());
+                                 }
+                                 productDetailsParams.setOfferToken(selectedOfferDetails.getOfferToken());
+-                                Log.d(TAG, "Set offer token: " + selectedOfferDetails.getOfferToken());
++                                Log.d(TAG, "Offer selected");
+                             }
+                             productDetailsParamsList.add(productDetailsParams.build());
+                         }
+@@ -701,7 +698,7 @@ public class NativePurchasesPlugin extends Plugin {
+         if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+             assert purchases != null;
+             for (Purchase purchase : purchases) {
+-                Log.d(TAG, "Processing purchase: " + purchase.getOrderId());
++                Log.d(TAG, "Processing purchase");
+                 Log.d(TAG, "Purchase state: " + purchase.getPurchaseState());
+                 if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                     PurchaseAction action = PurchaseActionDecider.decide(false, purchase);
+@@ -721,17 +718,16 @@ public class NativePurchasesPlugin extends Plugin {
+     private void onConsumeResponse(BillingResult billingResult, String purchaseToken) {
+         Log.d(TAG, "onConsumeResponse() called");
+         Log.d(TAG, "Consume result: " + billingResult.getResponseCode() + " - " + billingResult.getDebugMessage());
+-        Log.d(TAG, "Purchase token: " + purchaseToken);
+ 
+         if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+             // Handle the success of the consume operation.
+             // For example, you can update the UI to reflect that the item has been consumed.
+             Log.d(TAG, "Consume operation successful");
+-            Log.i(NativePurchasesPlugin.TAG, "onConsumeResponse OK " + billingResult + purchaseToken);
++            Log.i(NativePurchasesPlugin.TAG, "onConsumeResponse OK, code: " + billingResult.getResponseCode());
+         } else {
+             // Handle error responses.
+             Log.d(TAG, "Consume operation failed");
+-            Log.i(NativePurchasesPlugin.TAG, "onConsumeResponse OTHER " + billingResult + purchaseToken);
++            Log.i(NativePurchasesPlugin.TAG, "onConsumeResponse OTHER, code: " + billingResult.getResponseCode());
+         }
+     }
+ 
+@@ -852,7 +848,7 @@ public class NativePurchasesPlugin extends Plugin {
+                             double price = product.optDouble("price", 0.0);
+                             Log.d(TAG, "Plan identifier: " + productDetails.getProductId());
+                             Log.d(TAG, "Base plan ID: " + selectedOfferDetails.getBasePlanId());
+-                            Log.d(TAG, "Offer token: " + selectedOfferDetails.getOfferToken());
++                            Log.d(TAG, "Offer details available");
+                             Log.d(TAG, "Price: " + price);
+                             Log.d(TAG, "Formatted price: " + product.getString("priceString"));
+                             Log.d(TAG, "Currency: " + product.getString("currencyCode"));
+@@ -1101,7 +1097,7 @@ public class NativePurchasesPlugin extends Plugin {
+                         Log.d(TAG, "In-app purchases query result: " + billingResult.getResponseCode());
+                         if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
+                             for (Purchase purchase : purchases) {
+-                                Log.d(TAG, "Processing in-app purchase: " + purchase.getOrderId());
++                                Log.d(TAG, "Processing in-app purchase");
+                                 AccountIdentifiers accountIdentifiers = purchase.getAccountIdentifiers();
+                                 String purchaseAccountId = accountIdentifiers != null ? accountIdentifiers.getObfuscatedAccountId() : null;
+                                 if (hasAccountFilter && (purchaseAccountId == null || !purchaseAccountId.equals(accountFilter))) {
+@@ -1154,7 +1150,7 @@ public class NativePurchasesPlugin extends Plugin {
+                         Log.d(TAG, "Subscription purchases query result: " + billingResult.getResponseCode());
+                         if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
+                             for (Purchase purchase : purchases) {
+-                                Log.d(TAG, "Processing subscription purchase: " + purchase.getOrderId());
++                                Log.d(TAG, "Processing subscription purchase");
+                                 AccountIdentifiers accountIdentifiers = purchase.getAccountIdentifiers();
+                                 String purchaseAccountId = accountIdentifiers != null ? accountIdentifiers.getObfuscatedAccountId() : null;
+                                 if (hasAccountFilter && (purchaseAccountId == null || !purchaseAccountId.equals(accountFilter))) {
+@@ -1236,7 +1232,7 @@ public class NativePurchasesPlugin extends Plugin {
+             return;
+         }
+ 
+-        Log.d(TAG, "Manually acknowledging purchase with token: " + purchaseToken);
++        Log.d(TAG, "Manually acknowledging purchase");
+         withBillingClient(call, () -> {
+             AcknowledgePurchaseParams acknowledgePurchaseParams = AcknowledgePurchaseParams.newBuilder()
+                 .setPurchaseToken(purchaseToken)
+@@ -1276,7 +1272,7 @@ public class NativePurchasesPlugin extends Plugin {
+             return;
+         }
+ 
+-        Log.d(TAG, "Consuming purchase with token: " + purchaseToken);
++        Log.d(TAG, "Consuming purchase");
+         withBillingClient(call, () -> {
+             ConsumeParams consumeParams = ConsumeParams.newBuilder().setPurchaseToken(purchaseToken).build();
+ 
+diff --git a/ios/Sources/NativePurchasesPlugin/NativePurchasesPlugin.swift b/ios/Sources/NativePurchasesPlugin/NativePurchasesPlugin.swift
+index 4978b931b4b7e6d5968ae43e5f9b0822d4bf07c3..01f1e6b44a78f65f7c8a00e3c33f7660ec4f7624 100644
+--- a/ios/Sources/NativePurchasesPlugin/NativePurchasesPlugin.swift
++++ b/ios/Sources/NativePurchasesPlugin/NativePurchasesPlugin.swift
+@@ -131,10 +131,10 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
+                 }
+ 
+                 let result = try await product.purchase(options: purchaseOptions)
+-                print("purchaseProduct result \(result)")
++                print("purchaseProduct completed; handling verification status")
+                 await self.handlePurchaseResult(result, call: call, autoFinish: autoAcknowledge)
+             } catch {
+-                print(error)
++                print("purchaseProduct failed with code \((error as NSError).code)")
+                 call.reject(error.localizedDescription)
+             }
+         }
+@@ -273,7 +273,7 @@ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
+                 return
+             }
+ 
+-            print("Manually finishing transaction: \(transaction.id)")
++            print("Manually finishing transaction")
+             await transaction.finish()
+             await MainActor.run {
+                 print("Transaction finished successfully")

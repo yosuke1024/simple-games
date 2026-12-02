@@ -29,7 +29,12 @@ import {
   resetAdRemovalForTesting,
   restoreAdRemoval,
 } from './adRemoval';
-import { initNativeStore, isEntitlingTransaction, resetNativeStoreForTesting } from './nativeStore';
+import {
+  initNativeStore,
+  isEntitlingTransaction,
+  resetNativeStoreForTesting,
+  readAdRemovalPurchaseProof,
+} from './nativeStore';
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -69,6 +74,85 @@ describe('platform selection', () => {
       productIdentifier: 'remove_ads',
       productType: 'inapp',
     });
+  });
+});
+
+describe('read-only online purchase proof', () => {
+  it('extracts only a settled remove_ads Play token without requiring a product/availability probe', async () => {
+    plugin.getPurchases.mockResolvedValue({
+      purchases: [
+        { productIdentifier: 'other', purchaseState: '1', purchaseToken: 'other-token' },
+        { productIdentifier: 'remove_ads', purchaseState: '2', purchaseToken: 'pending-token' },
+        { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'owned-token' },
+      ],
+    });
+    expect(await readAdRemovalPurchaseProof()).toEqual({
+      platform: 'android',
+      purchaseToken: 'owned-token',
+    });
+    expect(plugin.getPurchases).toHaveBeenCalledWith({ productType: 'inapp' });
+    expect(plugin.getProduct).not.toHaveBeenCalled();
+    expect(plugin.isBillingSupported).not.toHaveBeenCalled();
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+  it('reads current StoreKit entitlements and never falls back to receipt or a revoked transaction', async () => {
+    capacitorMock.platform = 'ios';
+    plugin.getPurchases.mockResolvedValue({
+      purchases: [
+        {
+          productIdentifier: 'remove_ads',
+          revocationDate: '2026-12-02',
+          jwsRepresentation: 'revoked.payload.signature',
+        },
+        { productIdentifier: 'remove_ads', receipt: 'legacy-receipt' },
+        { productIdentifier: 'remove_ads', jwsRepresentation: 'header.payload.signature' },
+      ],
+    });
+    expect(await readAdRemovalPurchaseProof()).toEqual({
+      platform: 'ios',
+      signedTransaction: 'header.payload.signature',
+    });
+    expect(plugin.getPurchases).toHaveBeenCalledWith({
+      productType: 'inapp',
+      onlyCurrentEntitlements: true,
+    });
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+  });
+  it('returns no assertion for unavailable, empty, malformed or nonnative store responses', async () => {
+    plugin.getPurchases.mockRejectedValueOnce(new Error('offline'));
+    expect(await readAdRemovalPurchaseProof()).toBeNull();
+    plugin.getPurchases.mockResolvedValueOnce({ purchases: [] });
+    expect(await readAdRemovalPurchaseProof()).toBeNull();
+    plugin.getPurchases.mockResolvedValueOnce({
+      purchases: [
+        { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'bad token' },
+      ],
+    });
+    expect(await readAdRemovalPurchaseProof()).toBeNull();
+    capacitorMock.platform = 'web';
+    const calls = plugin.getPurchases.mock.calls.length;
+    expect(await readAdRemovalPurchaseProof()).toBeNull();
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(calls);
+  });
+  it('bounds an unresponsive store query and ignores its late proof', async () => {
+    vi.useFakeTimers();
+    let resolve!: (value: unknown) => void;
+    plugin.getPurchases.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    const proof = readAdRemovalPurchaseProof();
+    await vi.advanceTimersByTimeAsync(8000);
+    await expect(proof).resolves.toBeNull();
+    resolve({
+      purchases: [
+        { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'late-token' },
+      ],
+    });
+    vi.useRealTimers();
   });
 });
 

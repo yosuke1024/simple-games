@@ -5,6 +5,31 @@ export interface Env {
   ADMISSION: DurableObjectNamespace;
   EDGE_RATE: RateLimit;
   DIRECTORY: DurableObjectNamespace;
+  ONLINE?: DurableObjectNamespace;
+  PUSH?: DurableObjectNamespace;
+  PUSH_ENABLED?: string;
+  APNS_KEY_ID?: string;
+  APNS_TEAM_ID?: string;
+  APNS_PRIVATE_KEY?: string;
+  APNS_TOPIC?: string;
+  FCM_SERVICE_ACCOUNT_JSON?: string;
+  /** Separate purchase verification credentials; never reuse notification keys. */
+  APPLE_IAP_KEY_ID?: string;
+  APPLE_IAP_ISSUER_ID?: string;
+  APPLE_IAP_PRIVATE_KEY?: string;
+  APPLE_IAP_APP_ID?: string;
+  PLAY_BILLING_SERVICE_ACCOUNT_JSON?: string;
+  /** Default off. Dedicated internal beta only; disable before public release. */
+  ALLOW_TEST_PURCHASES?: string;
+  ONLINE_ENABLED?: string;
+  ONLINE_ENVIRONMENT?: string;
+  ONLINE_CLUB_ORIGINS?: string;
+  CLUB_VERIFICATION_SECRET?: string;
+  ONLINE_ERASURE_SECRET?: string;
+  ADMOB_ANDROID_REWARDED_UNIT?: string;
+  ADMOB_IOS_REWARDED_UNIT?: string;
+  ADMOB_TEST_ANDROID_REWARDED_UNIT?: string;
+  ADMOB_TEST_IOS_REWARDED_UNIT?: string;
 }
 export function json(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {

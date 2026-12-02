@@ -137,11 +137,27 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Configure optional match notifications
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.SIMPLE_GAMES_GOOGLE_SERVICES_JSON }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            umask 077
+            printf '%s' "$GOOGLE_SERVICES_JSON" > apps/simple-games/android/app/google-services.json
+          elif [ "$REF_TYPE" = tag ]; then
+            echo '::error::Simple Games notification configuration is missing.'
+            exit 1
+          fi
+          if [ "$REF_TYPE" = tag ]; then
+            echo 'MATCH_PUSH_REQUIRED=true' >> "$GITHUB_ENV"
+          fi
+
       # Ad mode is three-way (docs/ADS_POLICY.md):
-      #   production — unit IDs from repository secrets. The two IDs are a pair
-      #                and are injected together or not at all: only the banner
-      #                ID would bake a production unit into a build whose
-      #                manifest still carries Google's test app ID.
+      #   production — the app ID and at least one unit ID from secrets.
+      #                A production unit must never be paired with the test
+      #                app ID. A missing unit disables only that ad surface.
       #   test       — dispatch-only (`ads: test`): Google's official test ads,
       #                for checking ad behaviour on a device. No secrets used,
       #                no revenue. A tag never gets here: tag pushes carry no
@@ -149,10 +165,8 @@ jobs:
       #                outright so a release build can never ship test ads.
       #   disabled   — secrets not configured: the build ships with ads
       #                disabled (never test IDs, never hardcoded production
-      #                IDs). The collection has one AdMob app and exactly one
-      #                ad format, so there is one banner secret and no
-      #                interstitial/rewarded ID to inject — those formats do
-      #                not exist.
+      #                IDs). Banner and explicit Club House reward units share
+      #                the existing platform-specific AdMob application ID.
       # Secret names carry the platform (ADMOB_ANDROID_*) because AdMob app
       # and unit IDs are per-OS: a future iOS lane adds ADMOB_IOS_* beside
       # them instead of overloading these.
@@ -161,6 +175,7 @@ jobs:
           ADS_INPUT: ${{ inputs.ads || 'production' }}
           REF_TYPE: ${{ github.ref_type }}
           BANNER_ID: ${{ secrets.ADMOB_ANDROID_BANNER_ID }}
+          REWARDED_ID: ${{ secrets.ADMOB_ANDROID_REWARDED_ID }}
           APP_ID: ${{ secrets.ADMOB_ANDROID_APP_ID }}
         run: |
           set -euo pipefail
@@ -171,14 +186,14 @@ jobs:
             fi
             echo "SG_ADS_MODE=test" >> "$GITHUB_ENV"
             echo "- 広告: **テスト広告**(Google 公式テスト ID — 公開不可のビルド)" >> "$GITHUB_STEP_SUMMARY"
-          elif [ -n "$BANNER_ID" ] && [ -n "$APP_ID" ]; then
+          elif [ -n "$APP_ID" ] && { [ -n "$BANNER_ID" ] || [ -n "$REWARDED_ID" ]; }; then
             echo "SG_ADS_MODE=production" >> "$GITHUB_ENV"
             echo "- 広告: 本番 AdMob ID でビルド" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "SG_ADS_MODE=disabled" >> "$GITHUB_ENV"
-            echo "- 広告: **無効**(ADMOB_ANDROID_APP_ID / ADMOB_ANDROID_BANNER_ID の secret が未設定)" >> "$GITHUB_STEP_SUMMARY"
-            if [ -n "$BANNER_ID$APP_ID" ]; then
-              echo "::warning::AdMob の secret が片方だけ設定されています。両方揃うまで広告なしでビルドします。"
+            echo "- 広告: **無効**(ADMOB_ANDROID_APP_ID と広告ユニットの secret が揃っていません)" >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$BANNER_ID$REWARDED_ID$APP_ID" ]; then
+              echo "::warning::AdMob の app ID と unit ID が揃っていません。揃うまで広告なしでビルドします。"
             else
               echo "::warning::AdMob の secret が未設定のため、広告なしのビルドになりました。"
             fi
@@ -229,6 +244,7 @@ jobs:
         run: pnpm --filter ./apps/simple-games build
         env:
           VITE_ADMOB_ANDROID_BANNER_ID: ${{ env.SG_ADS_MODE == 'production' && secrets.ADMOB_ANDROID_BANNER_ID || '' }}
+          VITE_ADMOB_ANDROID_REWARDED_ID: ${{ env.SG_ADS_MODE == 'production' && secrets.ADMOB_ANDROID_REWARDED_ID || '' }}
           VITE_ADMOB_USE_TEST_ADS: ${{ env.SG_ADS_MODE == 'test' && 'true' || '' }}
 
       # `pnpm --filter <pkg> exec cap` does not resolve the workspace binary on

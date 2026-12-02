@@ -1,8 +1,10 @@
 import type { NearbyGameId } from '../gameTypes';
 import type { PublicOptions, PublicStatus } from '../remoteGate';
 import { randomId } from '../native';
+import { matchNotifications } from '../notifications';
 import { INVITATION_MS, RESUME_MS, type Invitation } from './invitation';
 import { createHostIdentity } from './signalCrypto';
+import { PublicRequestError } from './signaling';
 import {
   createExchangeIdentity,
   createGuestIdentity,
@@ -27,8 +29,10 @@ interface Hooks {
     label: string;
     listing?: string;
     active: boolean;
+    online?: boolean;
   } | null;
   changed(): void;
+  now?(): number;
   host(invite: Invitation, hostToken: string, privateKey: CryptoKey): void;
   guest(invite: Invitation, identity: GuestIdentity): void;
   remove(peer: string): void;
@@ -48,6 +52,16 @@ interface Hosting {
   humans: number;
   reservations: Map<string, Hosted>;
   timer?: ReturnType<typeof setInterval>;
+  notifications?: PublicOptions['notifications'];
+  parkable: boolean;
+  parked?: boolean;
+  parkUntil?: number;
+  parkJob?: Promise<void>;
+  resumeJob?: Promise<void>;
+  resumeAttempts?: number;
+  resumeTimer?: ReturnType<typeof setTimeout>;
+  expiryTimer?: ReturnType<typeof setTimeout>;
+  deferred: Map<string, PublicReservation>;
 }
 interface Joining {
   game: NearbyGameId;
@@ -55,6 +69,53 @@ interface Joining {
   reservation: GuestReservation;
   room?: string;
   joined: boolean;
+  released?: boolean;
+}
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(new Error('cancelled'));
+    };
+    const timer = setTimeout(
+      () => {
+        signal.removeEventListener('abort', cancel);
+        resolve();
+      },
+      Math.min(ms, 60000),
+    );
+    if (signal.aborted) cancel();
+    else signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+async function retry<T>(action: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    if (signal.aborted) throw new Error('cancelled');
+    try {
+      return await action();
+    } catch (error) {
+      if (signal.aborted || !(error instanceof PublicRequestError) || attempt >= 2) throw error;
+      await wait(Math.max(1000 * 2 ** attempt, error.retryAfterMs), signal);
+    }
+  }
+}
+let notificationTarget: {
+  source: 'online';
+  lobbyId: string;
+  game: NearbyGameId;
+  expires: number;
+} | null = null;
+let notificationQueue = Promise.resolve();
+let notificationClock = () => Date.now();
+function queueNotification(operation: () => Promise<void>) {
+  const job = notificationQueue.then(operation);
+  notificationQueue = job.catch(() => undefined);
+  return job;
+}
+export function currentOnlineNotificationTarget() {
+  return notificationTarget && notificationTarget.expires > notificationClock()
+    ? { ...notificationTarget }
+    : null;
 }
 /** Only waiting-room metadata/one encrypted invitation crosses the directory boundary. */
 export class PublicLobbyClient {
@@ -67,10 +128,17 @@ export class PublicLobbyClient {
   private joining: Joining | null = null;
   private abort: AbortController | null = null;
   private generation = 0;
+  private foregroundWaiters = new Set<() => void>();
+  get pendingCount() {
+    return [...(this.hosting?.reservations.values() ?? [])].filter((held) => !held.joined).length;
+  }
   constructor(
     private readonly api: PublicSignaling | undefined,
     private readonly hooks: Hooks,
   ) {}
+  private now() {
+    return this.hooks.now?.() ?? Date.now();
+  }
   private change(status: PublicStatus) {
     this.status = status;
     this.hooks.changed();
@@ -93,6 +161,11 @@ export class PublicLobbyClient {
   }
   async publish(options: PublicOptions) {
     let context = this.context(true);
+    if (this.hosting?.parked && this.hosting.parkable) {
+      this.hosting.resumeAttempts = 0;
+      return this.resume();
+    }
+    if (options.notifications && !this.api?.park) throw new Error('notifications-unavailable');
     if (this.hosting || this.abort || !context.listing) throw new Error('already-publishing');
     await this.close();
     context = this.context(true);
@@ -119,6 +192,9 @@ export class PublicLobbyClient {
           hostKey: identity.publicKey,
           seats,
           humans: options.humans,
+          ...(options.notifications
+            ? { notificationDeviceId: options.notifications.deviceId }
+            : {}),
         },
         abort.signal,
       );
@@ -133,26 +209,45 @@ export class PublicLobbyClient {
         seats,
         humans: options.humans,
         reservations: new Map(),
+        deferred: new Map(),
+        notifications: options.notifications,
+        parkable: !!this.api?.park && (!!context.online || !!options.notifications),
       };
       this.hosting = hosting;
-      hosting.control = this.api!.open(
-        context.game,
-        lobby,
-        (reservation) => {
-          void this.reserved(hosting, reservation);
-        },
-        () => {
-          if (this.hosting === hosting) {
-            void this.close().catch(() => undefined);
-            this.change('failed');
-          }
-        },
-      );
+      if (hosting.notifications) {
+        const { title, body } = hosting.notifications;
+        notificationTarget = {
+          source: 'online',
+          lobbyId: lobby.id,
+          game: context.game,
+          expires: lobby.expires,
+        };
+        notificationClock = () => this.now();
+        await queueNotification(() =>
+          matchNotifications.configureOnline({
+            lobbyId: lobby.id,
+            game: context.game,
+            expires: lobby.expires,
+            serverNow: this.now(),
+            title,
+            body,
+          }),
+        );
+        if (this.hosting !== hosting || abort.signal.aborted || !this.hooks.context()?.active)
+          throw new Error('cancelled');
+      }
+      this.openControl(hosting);
+      this.presence(hosting);
+      await hosting.control!.ready;
+      if (this.hosting !== hosting || abort.signal.aborted || !this.hooks.context()?.active)
+        throw new Error('cancelled');
       hosting.timer = setInterval(() => this.presence(hosting), 30000);
       this.change('waiting');
-      this.presence(hosting);
     } catch (error) {
-      if (generation === this.generation) this.change('failed');
+      if (generation === this.generation) {
+        await this.close().catch(() => undefined);
+        this.change('failed');
+      }
       throw error;
     } finally {
       if (this.abort === abort) this.abort = null;
@@ -161,8 +256,157 @@ export class PublicLobbyClient {
   private keep(hosting: Hosting) {
     return [...hosting.reservations.values()].filter((r) => r.joined && r.room).map((r) => r.room!);
   }
+  private openControl(hosting: Hosting) {
+    const control = this.api!.open(
+      hosting.game,
+      hosting.lobby,
+      (reservation) => {
+        if (this.hosting !== hosting) return;
+        if (hosting.parked || !this.hooks.context()?.active)
+          hosting.deferred.set(reservation.id, reservation);
+        else void this.reserved(hosting, reservation);
+      },
+      () => {
+        if (this.hosting !== hosting || hosting.control !== control || hosting.parked) return;
+        if (hosting.parkable) {
+          this.retainControl(hosting);
+        } else void this.close().catch(() => undefined);
+        this.change('failed');
+      },
+    );
+    hosting.control = control;
+  }
+  private parkDeadline(hosting: Hosting, expires: number) {
+    expires = Math.min(expires, hosting.parkUntil ?? Infinity, hosting.lobby.expires);
+    hosting.parkUntil = expires;
+    clearTimeout(hosting.expiryTimer);
+    hosting.expiryTimer = setTimeout(
+      () => {
+        if (this.hosting === hosting && hosting.parkUntil) void this.close().catch(() => undefined);
+      },
+      Math.max(1, expires - this.now()),
+    );
+    if (notificationTarget?.lobbyId === hosting.lobby.id) notificationTarget.expires = expires;
+  }
+  async background() {
+    // A guest waiting for the host has a reservation but no Pair yet. Leaving the
+    // app pauses its polling; only cancellation or the original deadline releases it.
+    const context = this.hooks.context();
+    if (context?.online && !context.host && (this.joining || this.status === 'joining')) return;
+    const hosting = this.hosting;
+    if (!hosting?.parkable || this.abort || !this.api?.park) return this.close();
+    clearTimeout(hosting.resumeTimer);
+    hosting.resumeTimer = undefined;
+    if (hosting.parkJob) return hosting.parkJob;
+    if (hosting.parked && hosting.parkUntil) return;
+    hosting.parked = true;
+    clearInterval(hosting.timer);
+    this.parkDeadline(hosting, this.now() + 300000);
+    this.change('parked');
+    hosting.parkJob = this.api
+      .park(hosting.game, hosting.lobby, {
+        seats: hosting.seats,
+        humans: hosting.humans,
+        keepRooms: this.keep(hosting),
+      })
+      .then((expires) => {
+        if (this.hosting === hosting && hosting.parked) this.parkDeadline(hosting, expires);
+      })
+      .catch(() => {
+        // A suspended request may have reached the server. Closing here would
+        // turn an uncertain acknowledgement into an explicit recruitment cancel.
+        // Closing the old control lets the server apply its own bounded park;
+        // a later control handshake must still validate the original host token.
+      })
+      .finally(() => {
+        hosting.control?.close();
+        hosting.parkJob = undefined;
+      });
+    return hosting.parkJob;
+  }
+  async resume() {
+    for (const resume of this.foregroundWaiters) resume();
+    const hosting = this.hosting;
+    if (!hosting?.parked || !this.hooks.context()?.active) return;
+    await hosting.parkJob;
+    if (this.hosting !== hosting || !hosting.parked || !this.hooks.context()?.active) return;
+    if (hosting.resumeJob) return hosting.resumeJob;
+    hosting.resumeJob = this.resumeHost(hosting).finally(() => {
+      hosting.resumeJob = undefined;
+    });
+    return hosting.resumeJob;
+  }
+  private retryControl(hosting: Hosting) {
+    if (
+      this.hosting !== hosting ||
+      !hosting.parked ||
+      !this.hooks.context()?.active ||
+      hosting.resumeTimer ||
+      (hosting.resumeAttempts ?? 0) >= 4
+    )
+      return;
+    const delay =
+      [3000, 6000, 12000][Math.min(Math.max(0, (hosting.resumeAttempts ?? 0) - 1), 2)] ?? 12000;
+    hosting.resumeTimer = setTimeout(
+      () => {
+        hosting.resumeTimer = undefined;
+        void this.resume().catch(() => undefined);
+      },
+      Math.min(delay, Math.max(1, (hosting.parkUntil ?? this.now()) - this.now())),
+    );
+  }
+  private retainControl(hosting: Hosting) {
+    hosting.parked = true;
+    clearInterval(hosting.timer);
+    this.parkDeadline(hosting, this.now() + 300000);
+    this.retryControl(hosting);
+  }
+  private async resumeHost(hosting: Hosting) {
+    if (!hosting.parkUntil || hosting.parkUntil <= this.now()) {
+      await this.close();
+      this.change('failed');
+      return;
+    }
+    if ((hosting.resumeAttempts ?? 0) >= 4) return;
+    hosting.resumeAttempts = (hosting.resumeAttempts ?? 0) + 1;
+    clearTimeout(hosting.resumeTimer);
+    hosting.resumeTimer = undefined;
+    hosting.parked = false;
+    this.change('publishing');
+    let control: PublicControl | undefined;
+    try {
+      this.openControl(hosting);
+      control = hosting.control!;
+      this.presence(hosting);
+      await control.ready;
+      if (
+        this.hosting !== hosting ||
+        hosting.parked ||
+        !this.hooks.context()?.active ||
+        hosting.control !== control
+      )
+        return;
+      hosting.parkUntil = undefined;
+      clearTimeout(hosting.expiryTimer);
+      hosting.resumeAttempts = 0;
+      if (notificationTarget?.lobbyId === hosting.lobby.id)
+        notificationTarget.expires = hosting.lobby.expires;
+      hosting.timer = setInterval(() => this.presence(hosting), 30000);
+      this.change('waiting');
+      for (const r of hosting.deferred.values())
+        if (r.expires > this.now()) void this.reserved(hosting, r);
+      hosting.deferred.clear();
+    } catch (error) {
+      if (this.hosting === hosting && (!control || hosting.control === control)) {
+        control?.close();
+        this.retainControl(hosting);
+        this.change('failed');
+      }
+      throw error;
+    }
+  }
   private presence(hosting: Hosting) {
-    if (this.hosting !== hosting || !this.hooks.context()?.active) return;
+    if (this.hosting !== hosting || hosting.parked || !this.hooks.context()?.active) return;
     try {
       hosting.control?.presence({
         seats: hosting.seats,
@@ -170,7 +414,10 @@ export class PublicLobbyClient {
         keepRooms: this.keep(hosting),
       });
     } catch {
-      void this.close().catch(() => undefined);
+      if (hosting.parkable) {
+        hosting.control?.close();
+        this.retainControl(hosting);
+      } else void this.close().catch(() => undefined);
       this.change('failed');
     }
   }
@@ -202,34 +449,35 @@ export class PublicLobbyClient {
     this.presence(hosting);
   }
   private async reserved(hosting: Hosting, reservation: PublicReservation) {
+    const context = this.hooks.context();
     if (
       this.hosting !== hosting ||
+      !context ||
+      !context.host ||
       !hosting.seats.includes(reservation.seat) ||
       hosting.reservations.has(reservation.id)
     )
       return;
     const held: Hosted = { reservation, joined: false, abort: new AbortController() };
     hosting.reservations.set(reservation.id, held);
+    this.hooks.changed();
     const current = () =>
       this.hosting === hosting &&
       hosting.reservations.get(reservation.id) === held &&
       !held.abort.signal.aborted &&
       hosting.seats.includes(reservation.seat) &&
-      !!this.hooks.context()?.active;
+      reservation.expires > this.now();
     const timer = setTimeout(
       () => held.abort.abort(),
-      Math.max(1, Math.min(60000, reservation.expires - Date.now())),
+      Math.max(1, Math.min(context.online ? 120000 : 60000, reservation.expires - this.now())),
     );
     try {
-      const room = await this.api!.room(
-        hosting.game,
-        hosting.lobby,
-        reservation.id,
+      const room = await retry(
+        () => this.api!.room(hosting.game, hosting.lobby, reservation.id, held.abort.signal),
         held.abort.signal,
       );
       held.room = room.id;
       if (!current()) throw new Error('cancelled');
-      const context = this.context(true);
       const invite: Invitation = {
         v: 2,
         kind: 'offer',
@@ -237,8 +485,8 @@ export class PublicLobbyClient {
         secret: randomId() + randomId(),
         hostKey: hosting.identity.publicKey,
         guestToken: room.guestToken,
-        expires: Math.min(room.inviteExpires, reservation.expires, Date.now() + INVITATION_MS),
-        resumeExpires: Math.min(room.expires, Date.now() + RESUME_MS),
+        expires: Math.min(room.inviteExpires, reservation.expires, this.now() + INVITATION_MS),
+        resumeExpires: Math.min(room.expires, this.now() + RESUME_MS),
         label: context.label,
         listing: context.listing!,
         seat: reservation.seat,
@@ -254,12 +502,16 @@ export class PublicLobbyClient {
       });
       if (!current()) throw new Error('cancelled');
       this.hooks.host(invite, room.hostToken, hosting.identity.privateKey);
-      await this.api!.fulfill(
-        hosting.game,
-        hosting.lobby,
-        reservation.id,
-        envelope,
-        exchange.publicKey,
+      await retry(
+        () =>
+          this.api!.fulfill(
+            hosting.game,
+            hosting.lobby,
+            reservation.id,
+            envelope,
+            exchange.publicKey,
+            held.abort.signal,
+          ),
         held.abort.signal,
       );
       if (!current()) throw new Error('cancelled');
@@ -276,6 +528,7 @@ export class PublicLobbyClient {
       }
     } finally {
       clearTimeout(timer);
+      this.hooks.changed();
     }
   }
   async search(options?: { chatEnabled?: boolean }) {
@@ -305,35 +558,70 @@ export class PublicLobbyClient {
   }
   async join(id: string): Promise<{ peerId: string }> {
     const context = this.context(false);
-    const candidate = this.candidates.find(
-      (value) => value.id === id && value.expires > Date.now(),
-    );
+    // A search snapshot can expire while its host keeps recruiting. The atomic reserve
+    // revalidates this exact lobby's membership, presence and seats; never switch hosts.
+    const candidate = this.candidates.find((value) => value.id === id);
     if (!candidate || this.abort || this.joining) throw new Error('public-unavailable');
     const abort = new AbortController();
     this.abort = abort;
     const generation = ++this.generation;
-    const timer = setTimeout(() => abort.abort(), 60000);
+    const waitMs = context.online ? 120000 : 60000;
+    const deadline = this.now() + waitMs;
+    const timer = setTimeout(() => abort.abort(), waitMs);
+    const foreground = async () => {
+      if (context.online && !this.hooks.context()?.active) {
+        await new Promise<void>((resolve, reject) => {
+          const finish = () => {
+            this.foregroundWaiters.delete(resume);
+            abort.signal.removeEventListener('abort', cancel);
+          };
+          const resume = () => {
+            if (!this.hooks.context()?.active) return;
+            finish();
+            resolve();
+          };
+          const cancel = () => {
+            finish();
+            reject(new Error('cancelled'));
+          };
+          this.foregroundWaiters.add(resume);
+          if (abort.signal.aborted) cancel();
+          else abort.signal.addEventListener('abort', cancel, { once: true });
+        });
+      }
+      if (abort.signal.aborted || this.now() >= deadline) throw new Error('cancelled');
+    };
     this.change('joining');
     let joining: Joining | null = null;
     try {
       const identity = await createGuestIdentity();
+      await foreground();
       if (abort.signal.aborted) throw new Error('cancelled');
-      const reservation = await this.api!.reserve(
-        context.game,
-        id,
-        identity.signing.publicKey,
-        identity.exchange.publicKey,
-        abort.signal,
-      );
+      const reservation = await retry(async () => {
+        await foreground();
+        return this.api!.reserve(
+          context.game,
+          id,
+          identity.signing.publicKey,
+          identity.exchange.publicKey,
+          abort.signal,
+        );
+      }, abort.signal);
       joining = { game: context.game, lobby: id, reservation, joined: false };
       this.joining = joining;
       while (
         !abort.signal.aborted &&
         generation === this.generation &&
-        reservation.expires > Date.now()
+        reservation.expires > this.now()
       ) {
-        const response = await this.api!.read(context.game, id, reservation, abort.signal);
+        await foreground();
+        if (reservation.expires <= this.now()) throw new Error('reservation-expired');
+        const response = await retry(async () => {
+          await foreground();
+          return this.api!.read(context.game, id, reservation, abort.signal);
+        }, abort.signal);
         if (response.state === 'ready') {
+          await foreground();
           if (response.hostKey !== candidate.hostKey) throw new Error('host-key-changed');
           const invite = await openPublicInvitation(
             response.envelope,
@@ -347,7 +635,9 @@ export class PublicLobbyClient {
               guestExchangeKey: identity.exchange.publicKey,
               hostKey: candidate.hostKey,
             },
+            this.now(),
           );
+          await foreground();
           if (
             abort.signal.aborted ||
             generation !== this.generation ||
@@ -358,17 +648,7 @@ export class PublicLobbyClient {
           this.hooks.guest(invite, identity);
           return { peerId: invite.id };
         }
-        await new Promise<void>((resolve, reject) => {
-          const cancel = () => {
-            clearTimeout(wait);
-            reject(new Error('cancelled'));
-          };
-          const wait = setTimeout(() => {
-            abort.signal.removeEventListener('abort', cancel);
-            resolve();
-          }, 2000);
-          abort.signal.addEventListener('abort', cancel, { once: true });
-        });
+        await wait(2000, abort.signal);
       }
       throw new Error('reservation-expired');
     } catch (error) {
@@ -382,13 +662,15 @@ export class PublicLobbyClient {
   }
   private async releaseGuest(joining: Joining) {
     if (this.joining === joining) this.joining = null;
-    if (!joining.joined)
+    if (!joining.joined && !joining.released) {
+      joining.released = true;
       await this.api!.release(
         joining.game,
         joining.lobby,
         joining.reservation.id,
         joining.reservation.reservationToken,
       ).catch(() => undefined);
+    }
   }
   isPublic(peer: string) {
     return (
@@ -411,7 +693,10 @@ export class PublicLobbyClient {
         held.joined = true;
         changed = true;
       }
-    if (changed) this.presence(hosting);
+    if (changed) {
+      this.presence(hosting);
+      this.hooks.changed();
+    }
   }
   async close() {
     ++this.generation;
@@ -430,6 +715,14 @@ export class PublicLobbyClient {
     }
     this.closing = hosting;
     clearInterval(hosting.timer);
+    clearTimeout(hosting.resumeTimer);
+    clearTimeout(hosting.expiryTimer);
+    if (notificationTarget?.lobbyId === hosting.lobby.id) {
+      notificationTarget = null;
+      void queueNotification(() =>
+        matchNotifications.clearOnline({ lobbyId: hosting.lobby.id }),
+      ).catch(() => undefined);
+    }
     // Invalidate local admission before any async request, including callbacks already queued.
     for (const held of hosting.reservations.values())
       if (!held.joined) {
@@ -480,6 +773,7 @@ export class PublicLobbyClient {
         joining.reservation.reservationToken,
       ).catch(() => undefined);
     }
+    this.hooks.changed();
   }
   disconnected(peer: string) {
     const joining = this.joining;

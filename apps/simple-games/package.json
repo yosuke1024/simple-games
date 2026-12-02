@@ -8,6 +8,8 @@
     "dev": "vite",
     "dev:web": "vite --mode web",
     "build": "vite build",
+    "build:native": "node scripts/build-native.mjs",
+    "build:native:check": "node --test scripts/build-native.test.mjs",
     "build:web": "vite build --mode web",
     "preview": "vite preview",
     "preview:web": "vite preview --mode web",

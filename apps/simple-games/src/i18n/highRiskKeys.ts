@@ -24,6 +24,7 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   // 課金 — 「一度だけの購入」がサブスクに読めないこと
   'removeAdsTitle',
   'adSupportBody',
+  'adRemovalClubBenefit',
   'removeAdsAction',
   'restorePurchase',
   'purchaseThanks',
@@ -135,4 +136,19 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   // private — and the approval box is said the other way round (ticked = no approval).
   'backupClubNote',
   'clubAutoApprove',
+  // Club online play: shared refill rules, an optional rewarded action, and disclosures.
+  'clubOnlineDaily',
+  'clubOnlineAdd',
+  'clubOnlineAdSupport',
+  'clubOnlineAdPending',
+  'clubOnlineNoCredits',
+  'clubOnlineDisclosure',
+  'clubOnlineRankHelp',
+  'clubOnlineJoinDisclosure',
+  'clubOnlineShareRecords',
+  // Issuing a support code is not deletion; scope, expiry and finality must stay explicit.
+  'clubOnlineDeletionTitle',
+  'clubOnlineDeletionHelp',
+  'clubOnlineDeletionCreate',
+  'clubOnlineDeletionExpiry',
 ];

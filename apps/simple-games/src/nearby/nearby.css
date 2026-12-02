@@ -151,6 +151,13 @@
   gap: 12px;
   padding: 4px;
 }
+.nearby-rating-notice {
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+.nearby-rating-notice p {
+  margin: 0.25rem 0;
+}
 .nearby-message {
   padding: 12px 14px;
   border-radius: 12px;

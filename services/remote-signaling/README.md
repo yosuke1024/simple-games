@@ -10,7 +10,8 @@ The [API contract](API.md) is agreed with the native client. This service exchan
 at most one encrypted offer and answer per pair attempt. It never accepts gameplay,
 chat, history or ongoing-relay message types. It cannot decrypt or inspect the
 encrypted bundle; its one-message/role limit, role ordering and short deadline are
-the enforcement boundary. There are no runtime dependencies.
+the enforcement boundary. Optional verified purchase benefits use Apple's official server
+library; their separate credentials and release gates are in [PURCHASE_SETUP.md](PURCHASE_SETUP.md).
 
 [Public waiting rooms](PUBLIC_API.md) add foreground-only recruiting, indexed search
 for at most three candidates, and atomic 90-second seat reservations. Invitations are
@@ -115,6 +116,13 @@ authenticated direct connection opened. Reconnection carries no board or chat st
 No active timers prevent hibernation: waiting uses DO socket attachments and alarms.
 
 ## Privacy and operations
+
+Club House v2 adds an opt-in account/credit/result ledger. Its exact routes, token lifetimes,
+retention, membership verification and deployment gates are in [ONLINE_API.md](ONLINE_API.md).
+`ONLINE_ENABLED=0` remains the default. The metadata-only retention below describes the
+legacy signaling records, not the persistent Club balance and rating ledger. AdMob SSV is
+the one signed server callback that necessarily carries Google callback fields in its URL;
+application account/member credentials never go in URLs and request logging stays disabled.
 
 Application logging is absent, Workers observability is disabled, and no analytics,
 tail consumer, storage export, or request-body capture is configured. Do not enable

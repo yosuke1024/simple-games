@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { settingsSchema } from '@/storage/schemas';
+import { OnlinePlayContext } from '../onlinePlayBridge';
 import { PlayTogetherButton } from './PlayTogetherButton';
 
 afterEach(() => {
@@ -19,7 +20,7 @@ it.each(['en', 'ja'] as const)('shows a disabled app-only notice in Web (%s)', (
   );
   const button = screen.getByRole('button');
   expect(button).toBeDisabled();
-  expect(button).toHaveTextContent(language === 'ja' ? '誰かと遊ぶ' : 'Play with someone');
+  expect(button).toHaveTextContent(language === 'ja' ? '近くの人と対戦' : 'Play nearby');
   expect(button).toHaveTextContent(
     language === 'ja' ? 'アプリ専用の機能です' : 'Available in the app only.',
   );
@@ -40,4 +41,19 @@ it('keeps the native resume action available', () => {
   fireEvent.click(button);
   expect(onPlayTogether).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('Available in the app only.')).not.toBeInTheDocument();
+});
+
+it('offers only the explicit Club return while an online session is retained', () => {
+  vi.stubEnv('MODE', 'production');
+  const open = vi.fn();
+  render(
+    <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
+      <OnlinePlayContext.Provider value={{ open, active: true }}>
+        <PlayTogetherButton />
+      </OnlinePlayContext.Provider>
+    </SettingsProvider>,
+  );
+  expect(screen.queryByRole('button', { name: /Play nearby/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Return to the game room/ }));
+  expect(open).toHaveBeenCalledOnce();
 });

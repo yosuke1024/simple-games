@@ -4,7 +4,14 @@ export const zhHant: Messages = {
   findNearbyOpponents: '尋找附近的對手',
   findNearbyOpponentsNote: '藍牙或同一 Wi-Fi · 跨遊戲尋找',
 
-  playTogether: '與他人一起玩',
+  clubPlayShortcut: '對戰',
+  clubOverview: 'Club House首頁',
+
+  onlinePlayEntry: '俱樂部線上對戰',
+  onlinePlayNote: '與 Club House 的成員對戰。',
+  onlineWaitingReturn: '返回對戰房間',
+  onlineArrivalReturn: '有玩家加入。準備好後請返回。',
+  playTogether: '與附近的人對戰',
   returnToTogether: '返回對戰',
   playTogetherNote: '連接附近的人，一起對戰。',
   playTogetherAppOnlyNote: '僅限在應用程式中使用。',
@@ -122,10 +129,11 @@ export const zhHant: Messages = {
   viewLicenses: '查看授權',
 
   // Ads & support
-  removeAdsTitle: '移除廣告，支持 Simple Games',
-  adSupportBody:
-    'Simple Games 會在你連上網路時顯示一則小小的橫幅廣告，用來幫我維持與改進這個應用程式。不想看廣告嗎？只要一次性購買，就能永久移除。',
-  removeAdsAction: '移除廣告',
+  removeAdsTitle: '移除橫幅廣告',
+  adSupportBody: '一次購買即可永久移除橫幅廣告，並支持 Simple Games。',
+  removeAdsAction: '移除橫幅廣告',
+  adRemovalClubBenefit:
+    '購買權益：Club House每天剩餘對戰次數不足5次時補足至5次。用於增加對戰次數的獎勵廣告不在移除範圍內。',
   restorePurchase: '恢復購買',
   purchaseThanks: '橫幅廣告已移除。感謝你支持 Simple Games。',
 

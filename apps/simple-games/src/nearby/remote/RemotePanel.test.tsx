@@ -15,12 +15,18 @@ function connection() {
     status: RemoteConnection['connectionStatus'];
     links: Array<{ peerId: string; seat: number; link: string }>;
     publicStatus: PublicStatus;
+    pendingCount?: number;
     listings: PublicListing[];
     availableAt: number;
   } = { status: 'idle', links: [], publicStatus: 'idle', listings: [], availableAt: 0 };
   const plugin: RemoteConnection = {
+    selectListing: vi.fn(),
+    onlineRoomId: () => undefined,
     get publicStatus() {
       return state.publicStatus;
+    },
+    get publicPendingCount() {
+      return state.pendingCount ?? 0;
     },
     get publicListings() {
       return state.listings;
@@ -65,6 +71,49 @@ function connection() {
 }
 
 describe('remote beta invitation flow', () => {
+  it('distinguishes a connecting guest from an empty recruiting lobby without inflating the human count', () => {
+    const { plugin, state, notify } = connection();
+    state.publicStatus = 'waiting';
+    render(<RemotePanel plugin={plugin} host onJoin={vi.fn()} />);
+    expect(screen.getByText(en.remotePublicWaiting)).toBeTruthy();
+    state.pendingCount = 1;
+    notify();
+    expect(screen.getByText(en.connecting)).toBeTruthy();
+    expect(screen.queryByText(en.remotePublicWaiting)).toBeNull();
+    state.pendingCount = 0;
+    notify();
+    expect(screen.getByText(en.remotePublicWaiting)).toBeTruthy();
+  });
+  it('joins the Club-selected room only after controller startup, and retries that same room explicitly', async () => {
+    const { plugin } = connection();
+    const selected = {
+      id: 'chosen',
+      game: 'yacht' as const,
+      capacity: 2,
+      humans: 1,
+      chatEnabled: false,
+      protocol: 7,
+      hostKey: 'host-key',
+      expires: Date.now() + 10000,
+    };
+    Object.assign(plugin, { online: { initialListing: selected } });
+    vi.mocked(plugin.joinPublic).mockRejectedValueOnce(new Error('temporary-connect-failure'));
+    const join = vi.fn();
+    const view = render(<RemotePanel plugin={plugin} host={false} launching onJoin={join} />);
+    expect(plugin.joinPublic).not.toHaveBeenCalled();
+    view.rerender(<RemotePanel plugin={plugin} host={false} launching={false} onJoin={join} />);
+    await waitFor(() => expect(plugin.joinPublic).toHaveBeenCalledExactlyOnceWith('chosen'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.remotePublicError);
+    expect(plugin.searchPublic).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: en.remotePublicRefresh })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: en.remoteRetry }));
+    await waitFor(() => expect(join).toHaveBeenCalledExactlyOnceWith('public-guest'));
+    expect(plugin.joinPublic).toHaveBeenCalledTimes(2);
+    expect(plugin.joinPublic).toHaveBeenLastCalledWith('chosen');
+    expect(plugin.selectListing).toHaveBeenLastCalledWith(selected);
+    expect(plugin.searchPublic).not.toHaveBeenCalled();
+  });
+
   it('lets a host share invitations without asking for a reply link', () => {
     const { plugin, state } = connection();
     state.links = [{ peerId: 'guest', seat: 1, link: 'test-invitation' }];
@@ -231,6 +280,19 @@ describe('public game discovery', () => {
     fireEvent.click(screen.getByRole('button', { name: en.remotePublicStop }));
     await waitFor(() => expect(plugin.closePublic).toHaveBeenCalledOnce());
     expect(publish).toHaveBeenCalledOnce();
+  });
+
+  it('leaves online provisional seat publication to the controller until admission is acknowledged', () => {
+    const { plugin, state } = connection();
+    Object.assign(plugin, { online: {} });
+    state.publicStatus = 'waiting';
+    const view = render(
+      <RemotePanel plugin={plugin} host onJoin={vi.fn()} publicSeats={[1, 2, 3]} humans={1} />,
+    );
+    view.rerender(
+      <RemotePanel plugin={plugin} host onJoin={vi.fn()} publicSeats={[2, 3]} humans={2} />,
+    );
+    expect(plugin.updatePublicSeats).not.toHaveBeenCalled();
   });
 
   it('keeps a close failure visible when all host seats are already connected', () => {

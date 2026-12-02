@@ -1,3 +1,4 @@
+import { OnlineRound } from './onlineRound';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { isNearbyGameId } from '../app/nearbyGameIds';
 import type { GameAdapter, NearbyGameId, Random } from './gameTypes';
@@ -25,7 +26,7 @@ import {
   type NearbyPlugin,
   type Transport,
 } from './native';
-import { isPlayerName, isRoomName, Session } from './session';
+import { isPlayerName, isRoomName, Session, PROTOCOL_VERSION } from './session';
 import { radioOwners as owners } from './ownership';
 import type { RemoteConnection } from './remoteGate';
 
@@ -62,6 +63,12 @@ export class NearbyController {
   storageFailed = false;
   gathering: Gathering | null = null;
   private data: HistoryData | null = null;
+  readonly onlineRound?: OnlineRound;
+  private screenVisible = true;
+  private onlineIncoming = Promise.resolve();
+  private committingOnline = false;
+  private rematchIntent: { session: Session; round: number } | null = null;
+  private awayTimer?: ReturnType<typeof setTimeout>;
   private active = false;
   private listener: PluginListenerHandle | null = null;
   private channel: Channel | null = null;
@@ -85,7 +92,7 @@ export class NearbyController {
   private selectedRoomName: string | undefined;
   private selectingPeer: DiscoveredPeer | null = null;
   private delivery = new Delivery(
-    (plain) => this.session?.receive(plain),
+    (plain) => this.receivePlain(plain),
     () => this.observe(),
   );
 
@@ -94,7 +101,111 @@ export class NearbyController {
     private readonly changed: () => void,
     private readonly plugin: NearbyPlugin = nearbyPlugin,
     private adapter?: GameAdapter,
-  ) {}
+  ) {
+    const online = (plugin as Partial<RemoteConnection>).online;
+    if (online && currentSetup.transport === 'remote')
+      this.onlineRound = new OnlineRound(online, currentSetup.host, {
+        current: () => {
+          const session = this.session;
+          const roomId = (this.plugin as RemoteConnection).onlineRoomId();
+          if (!this.active || !session?.paired || !session.gameProposed || !roomId) return null;
+          return {
+            sessionId: session.sid,
+            round: session.proposedRound,
+            game: session.gameId,
+            participants: [{ seat: 0 }, { seat: 1, roomId }],
+            cpuSeats: [],
+            seat: session.seat,
+            visible: this.screenVisible && !this.background,
+          };
+        },
+        send: (value) => {
+          if (this.session?.paired)
+            this.delivery.send({
+              ...value,
+              v: PROTOCOL_VERSION,
+              sid: this.session.sid,
+              gameId: this.session.gameId,
+            });
+        },
+        changed: () => this.observe(),
+        visible: () => this.screenVisible && !this.background,
+        pause: () => {
+          const remote = this.plugin as RemoteConnection;
+          void (
+            this.background && remote.backgroundPublic
+              ? remote.backgroundPublic()
+              : remote.closePublic()
+          ).catch(() => undefined);
+        },
+        unready: () => this.session?.unready(),
+      });
+  }
+  private receivePlain(plain: string) {
+    if (!this.onlineRound) {
+      this.session?.receive(plain);
+      return;
+    }
+    this.onlineIncoming = this.onlineIncoming
+      .then(async () => {
+        if (!this.active) return;
+        const value = JSON.parse(plain) as Record<string, unknown>;
+        if (typeof value.type === 'string' && value.type.startsWith('online-')) {
+          if (
+            value.sid !== this.session?.sid ||
+            value.gameId !== this.gameId ||
+            !this.session?.paired
+          )
+            throw new Error('wrong-round');
+          await this.onlineRound!.receive(value, this.setup.host ? 1 : 0);
+        } else this.session?.receive(plain);
+      })
+      .catch(() => {
+        this.reason = 'connectionError';
+        this.changed();
+      });
+  }
+  setScreenVisible(visible: boolean) {
+    this.screenVisible = visible;
+    this.onlineRound?.resultVisibilityChanged();
+    if (!visible) {
+      this.rematchIntent = null;
+      this.session?.unready();
+    }
+    if (!visible) this.onlineRound?.invalidate();
+    this.updateAwayTimer();
+    this.changed();
+  }
+
+  private awaitingHostReturn() {
+    const session = this.session;
+    return (
+      this.active &&
+      this.setup.host &&
+      !!this.onlineRound &&
+      !this.screenVisible &&
+      !this.background &&
+      !!session?.paired &&
+      !session.suspended &&
+      (!session.match || session.matchComplete)
+    );
+  }
+  private updateAwayTimer() {
+    if (!this.awaitingHostReturn()) {
+      clearTimeout(this.awayTimer);
+      this.awayTimer = undefined;
+      return;
+    }
+    if (this.awayTimer !== undefined) return;
+    // This bounds a guest's wait for the host, not time spent recruiting alone
+    // in another game. Background recruitment uses the server's parked lease.
+    this.awayTimer = setTimeout(() => {
+      if (!this.awaitingHostReturn()) return;
+      // Retain the handle after expiry so unrelated session updates cannot
+      // restart the same response window or repeatedly close the listing.
+      void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
+    }, 120000);
+  }
 
   get setup(): Setup | DiscoverySetup {
     return this.currentSetup;
@@ -259,7 +370,8 @@ export class NearbyController {
     if (!this.active) return false;
     this.session = new Session({
       host: this.setup.host,
-      chatEnabled: this.setup.chatEnabled,
+      chatEnabled: this.setup.transport !== 'remote' && this.setup.chatEnabled,
+      allowChat: this.setup.transport !== 'remote',
       adapter: this.adapter,
       name: this.setup.name,
       roomName: this.setup.roomName,
@@ -268,6 +380,9 @@ export class NearbyController {
       random,
       send: (wire) => this.delivery.send(wire),
       changed: () => this.observe(),
+      ...(this.onlineRound
+        ? { canStart: (round: number) => this.onlineRound!.permitted(round) }
+        : {}),
     });
     return true;
   }
@@ -334,10 +449,15 @@ export class NearbyController {
   private limit(ms: number) {
     clearTimeout(this.deadline);
     this.deadline = setTimeout(() => {
-      if (!this.session?.paired && !this.session?.approvalPending && !this.session?.suspended)
+      if (this.onlineRound && this.connected && this.state === 'connecting')
+        this.interrupted('timeout');
+      else if (!this.session?.paired && !this.session?.approvalPending && !this.session?.suspended)
         void this.stop('timeout');
       else this.interrupted('timeout');
     }, ms);
+  }
+  private authenticatedOnlineTransport() {
+    return !!this.onlineRound && (this.plugin as RemoteConnection).authenticated();
   }
   private async prepareChannel(resuming: boolean) {
     const generation = ++this.generation;
@@ -358,9 +478,20 @@ export class NearbyController {
       async () => {
         if (!this.active || generation !== this.generation) return;
         if (resuming) {
-          if (!this.reconnectKey) throw new Error('Missing continuation key');
-          const proof = await channel.resumeProof(this.reconnectKey);
-          await channel.send(JSON.stringify({ resume: 1, sid: this.session?.sid, proof }));
+          if (this.authenticatedOnlineTransport()) {
+            // Online transport re-verifies the original room's pinned host key
+            // and guest signing identity before delivering connected or data.
+            // Its proof also covers a lost first Channel/hello, before a shared
+            // continuation key or session ID exists. Keep the logical outbox.
+            const proof = this.reconnectKey
+              ? await channel.resumeProof(this.reconnectKey)
+              : undefined;
+            await channel.send(JSON.stringify({ resume: 1, sid: this.session?.sid, proof }));
+          } else {
+            if (!this.reconnectKey) throw new Error('Missing continuation key');
+            const proof = await channel.resumeProof(this.reconnectKey);
+            await channel.send(JSON.stringify({ resume: 1, sid: this.session?.sid, proof }));
+          }
         } else {
           this.code = channel.code;
           this.reconnectKey = channel.reconnectKey;
@@ -376,12 +507,20 @@ export class NearbyController {
           if (!value || typeof value !== 'object' || Array.isArray(value))
             throw new Error('Invalid continuation');
           const v = value as Record<string, unknown>;
+          const online = this.authenticatedOnlineTransport();
+          const initialDelivery = online && !this.session?.paired && v.delivery === 1;
+          const sameSession =
+            v.sid === this.session?.sid ||
+            (online && !this.session?.paired && (v.sid === '' || this.session?.sid === ''));
           if (
             !resuming ||
-            v.resume !== 1 ||
-            v.sid !== this.session?.sid ||
-            !this.reconnectKey ||
-            !(await channel.verifyResume(this.reconnectKey, v.proof))
+            (!initialDelivery &&
+              (v.resume !== 1 ||
+                typeof v.sid !== 'string' ||
+                !sameSession ||
+                (!online &&
+                  (!this.reconnectKey ||
+                    !(await channel.verifyResume(this.reconnectKey, v.proof))))))
           )
             throw new Error('Wrong continuation peer');
           if (generation !== this.generation || !this.active) return;
@@ -390,9 +529,27 @@ export class NearbyController {
           this.attachDelivery(channel, generation);
           this.state = 'connecting';
           this.session?.resume();
+          this.session?.start();
+          if (initialDelivery) this.delivery.receive(raw);
           if (!this.session?.paired) this.limit(60000);
           this.observe();
-        } else this.delivery.receive(raw);
+        } else {
+          // Only one RTC onopen may have reached its controller before suspension.
+          // The same authenticated online peer can therefore resume while this
+          // original, still-unpaired Session is only starting its first hello.
+          if (this.authenticatedOnlineTransport() && !this.session?.paired) {
+            const value = JSON.parse(raw) as Record<string, unknown>;
+            if (value.resume === 1) {
+              if (
+                typeof value.sid !== 'string' ||
+                (value.sid && this.session?.sid && value.sid !== this.session.sid)
+              )
+                throw new Error('Wrong initial session');
+              return;
+            }
+          }
+          this.delivery.receive(raw);
+        }
       },
     );
     if (!this.active || generation !== this.generation) channel.close();
@@ -413,7 +570,8 @@ export class NearbyController {
   }
   private interrupted(reason: EndReason, restartTransport = true) {
     if (!this.active) return;
-    if (!this.session?.sid || !this.reconnectKey) {
+    const pendingOnline = this.onlineRound && this.session && !this.session.paired;
+    if ((!this.session?.sid || !this.reconnectKey) && !pendingOnline) {
       void this.stop(reason);
       return;
     }
@@ -427,7 +585,7 @@ export class NearbyController {
     // serialize the next generation behind that promise (nor decrement its count).
     this.incoming = Promise.resolve();
     this.incomingCount = 0;
-    this.session.suspend();
+    this.session?.suspend();
     if (restartTransport && this.setup.transport === 'remote')
       void (this.plugin as RemoteConnection).retryConnections(undefined, false, true);
     this.scheduleRetry();
@@ -483,7 +641,13 @@ export class NearbyController {
     if (!this.active) return;
     if (event.type === 'lifecycle') {
       this.background = !event.active;
+      this.onlineRound?.resultVisibilityChanged();
+      if (this.background) this.rematchIntent = null;
       if (this.background) {
+        this.session?.unready();
+        if (this.onlineRound) {
+          this.onlineRound.invalidate();
+        }
         this.clearTimers();
         clearTimeout(this.retryTimer);
         this.retryTimer = undefined;
@@ -499,6 +663,7 @@ export class NearbyController {
               ? 60000
               : 15000,
         );
+      this.updateAwayTimer();
       return;
     }
     if (event.type === 'peerLost') {
@@ -577,6 +742,10 @@ export class NearbyController {
     } else if (event.type === 'data') {
       await this.channel?.receive(event.data);
     } else if (event.type === 'error' || event.type === 'disconnected') {
+      if (event.type === 'disconnected' && event.reason === 'public-retrying' && this.onlineRound) {
+        if (!this.session?.suspended) this.interrupted('connectionError', false);
+        return;
+      }
       if (
         event.type === 'disconnected' &&
         event.reason === 'public-failed' &&
@@ -588,7 +757,7 @@ export class NearbyController {
         this.session = null;
         this.delivery.detach();
         this.delivery = new Delivery(
-          (plain) => this.session?.receive(plain),
+          (plain) => this.receivePlain(plain),
           () => this.observe(),
         );
         this.generation++;
@@ -630,9 +799,26 @@ export class NearbyController {
       this.timers.delete(key);
     }
   }
+  requestRematch() {
+    const session = this.session;
+    if (
+      !this.active ||
+      !this.screenVisible ||
+      this.background ||
+      !session?.matchComplete ||
+      session.pending ||
+      session.suspended ||
+      session.gameProposed
+    )
+      return;
+    this.rematchIntent = { session, round: (session.match?.round ?? 0) + 1 };
+    session.proposeGame();
+  }
   async ready() {
     const session = this.session;
-    if (!session || !this.active) return;
+    if (!session || !this.active || (this.onlineRound && (!this.screenVisible || this.background)))
+      return;
+    if (this.onlineRound && !(await this.onlineRound.ready())) return;
     if (this.setup.transport === 'remote' && this.setup.host) {
       try {
         await (this.plugin as RemoteConnection).closePublic?.();
@@ -642,7 +828,12 @@ export class NearbyController {
         return;
       }
     }
-    if (this.active && this.session === session) session.ready();
+    if (
+      this.active &&
+      this.session === session &&
+      (!this.onlineRound || (this.screenVisible && !this.background))
+    )
+      session.ready();
   }
   private observe() {
     const session = this.session;
@@ -706,6 +897,61 @@ export class NearbyController {
         this.watch('approval', session.approvalPending);
       }
     }
+    const intent = this.rematchIntent;
+    if (
+      intent &&
+      this.active &&
+      this.screenVisible &&
+      !this.background &&
+      session === intent.session &&
+      session.gameProposed &&
+      session.proposedRound === intent.round &&
+      !session.pending &&
+      !session.suspended &&
+      (!this.onlineRound || this.onlineRound.status?.round === intent.round)
+    ) {
+      this.rematchIntent = null;
+      void this.ready();
+    }
+    if (this.onlineRound && this.active) {
+      this.onlineRound.prepare();
+      if (
+        this.setup.host &&
+        session.gameProposed &&
+        session.localReady &&
+        session.peerReady &&
+        !this.committingOnline &&
+        !this.onlineRound.permitted(session.proposedRound)
+      ) {
+        this.committingOnline = true;
+        void this.onlineRound
+          .commit()
+          .then((ok) => {
+            if (!ok) session.unready();
+            if (
+              ok &&
+              this.active &&
+              this.screenVisible &&
+              !this.background &&
+              this.session === session
+            )
+              session.continueStart();
+          })
+          .finally(() => {
+            this.committingOnline = false;
+            this.changed();
+          });
+      }
+      if (session.matchComplete && session.match && session.result) {
+        const winner = session.result.winner;
+        void this.onlineRound.result(
+          session.match.round,
+          winner === 'draw' ? [1, 1] : winner === 0 ? [1, 2] : [2, 1],
+          true,
+        );
+      }
+    }
+    this.updateAwayTimer();
     this.capture();
     this.changed();
   }
@@ -789,6 +1035,9 @@ export class NearbyController {
     const flush =
       flushRejection || (!!this.session?.sid && !this.session.closed && !this.session.suspended);
     this.active = false;
+    clearTimeout(this.awayTimer);
+    this.awayTimer = undefined;
+    this.onlineRound?.stop();
     this.flushing = flush;
     this.reason = reason;
     this.state = 'ended';

@@ -111,9 +111,12 @@ fi
 # 常時接続や裏での送信を認めるものではない(docs/architecture/club.md §12、
 # docs/PRODUCT_PRINCIPLES.md「機械で示すこと」)。
 #   - WebSocket: remote/signaling.ts だけ。EventSource / sendBeacon は全ソースで禁止。
-#     push・常時接続・ページを閉じる瞬間の送信は、この製品が約束していない通信である。
+#     常時接続・ページを閉じる瞬間の送信は許容しない。任意の参加希望Pushは
+#     native APNs/FCMの専用経路だけで、WebSocket等の例外をClubへ広げない。
 #   - setInterval(: club/ の中で禁止。順位表の更新は画面を開いたとき・押したときだけで、
 #     時計で回さない(ポーリングは「接続していない端末は 0 件」の次に破れやすい約束)。
+#     2026-12-02承認の対戦候補だけは、前景30秒・最大10分のsetTimeoutによる有限更新を許可。
+#     停止・backoff・世代破棄はOnlineScreens.test.tsxで検証する。
 persistent_net='\bWebSocket\b|EventSource|sendBeacon'
 club_dir='apps/simple-games/src/club/'
 club_timer='\bsetInterval\('
@@ -479,13 +482,39 @@ else
 fi
 
 # 2. 広告フォーマット ----------------------------------------------------------
-# Anchored Adaptive Banner 以外は「未使用」ではなく「不在」であることが約束(ADS_POLICY)。
+# バナーと本人が選ぶ Club House リワード以外は不在(ADS_POLICY)。
 # 散文の "no interstitial" を拾わないよう、識別子の形だけを見る。
-hits="$(grep -rnE '\bInterstitial|\bRewarded[A-Z]|RewardVideo|RewardAd|\bAppOpen|\bNativeAd\b' "${src_dirs[@]}" || true)"
+other_ad_format='\bInterstitial|\bRewardedInterstitial|\bAppOpen|\bNativeAd\b'
+reward_format='\bRewarded[A-Z]|RewardVideo|RewardAd'
+reward_allowed='^apps/simple-games/src/services/ads/rewarded(\.test)?\.ts:'
+hits="$(grep -rnE "$other_ad_format" "${src_dirs[@]}" || true)"
+reward_hits="$(grep -rnE "$reward_format" "${src_dirs[@]}" | grep -vE "$reward_allowed" || true)"
+hits="${hits}${reward_hits:+$'\n'$reward_hits}"
 if [ -n "$hits" ]; then
-  report "バナー以外の広告フォーマットが参照されています(docs/ADS_POLICY.md)" "$hits"
+  report "未許可の広告フォーマット、または専用サービス外のリワード操作があります(docs/ADS_POLICY.md)" "$hits"
 else
-  ok "広告はバナーのみ"
+  ok "広告はバナーと専用サービス内の任意リワードのみ"
+fi
+dead=""
+for probe in \
+  'apps/simple-games/src/services/ads/rewarded.ts:1: AdMob.prepareRewardVideoAd()' \
+  'apps/simple-games/src/services/ads/rewarded.test.ts:1: RewardAdPluginEvents'; do
+  printf '%s' "$probe" | grep -qE "$reward_format" || dead="${dead}リワードを検出できません: $probe"$'\n'
+  printf '%s' "$probe" | grep -qE "$reward_allowed" || dead="${dead}専用ファイルを許可できません: $probe"$'\n'
+done
+for probe in \
+  'apps/simple-games/src/app/App.tsx:1: RewardAdPluginEvents' \
+  'apps/simple-games/src/services/ads/rewardedExtra.ts:1: RewardAdPluginEvents' \
+  'apps/simple-games/src/ui/x.ts:1: // apps/simple-games/src/services/ads/rewarded.ts: RewardAdPluginEvents'; do
+  printf '%s' "$probe" | grep -qE "$reward_allowed" && dead="${dead}例外が広がっています: $probe"$'\n'
+done
+for token in InterstitialAd RewardedInterstitialAd AppOpenAd NativeAd; do
+  printf '%s' "$token" | grep -qE "$other_ad_format" || dead="${dead}禁止形式を見逃します: $token"$'\n'
+done
+if [ -n "$dead" ]; then
+  report "§2 広告フォーマットの検査境界が壊れています" "$dead"
+else
+  ok "§2 広告形式の自己検査(リワード許可2本・拒否3本・禁止形式4本)"
 fi
 
 # 3. トラッキング系の依存 ------------------------------------------------------
@@ -501,7 +530,7 @@ fi
 # package.json だけを見ていると、Gradle / Swift Package Manager に足した SDK は
 # 素通りする(issue #204 が名指しした穴)。ネイティブの依存宣言も同じ語彙で見る。
 #
-# 例外は 1 つだけ、場所と形まで固定して宣言する(2026-09-27、issue #204):
+# 例外は場所と形まで固定して宣言する(2026-09-27、issue #204):
 # Android の Meta インストール計測 —— `apps/simple-games/android/app/build.gradle`
 # の `if (sgMetaEnabled) {` の直後の行に置いた
 #   releaseImplementation "com.facebook.android:facebook-core:$sgMetaSdkVersion"
@@ -511,9 +540,12 @@ fi
 # 他の analytics・MMP・クラッシュレポートはどこにも書けない。
 # 方針: docs/PRODUCT_PRINCIPLES.md「Android の獲得計測」、手順と送信内容:
 # docs/META_ANDROID_ACQUISITION.md。
+# 2026-12-02: 任意の参加希望通知用firebase-messagingの固定依存1行だけを追加。
+# auto-init=false / Analyticsなし / native通知ディレクトリの外での利用禁止は§3cで検査。
 native_tracking='facebook|fbsdk|audience-?network|firebase|crashlytics|appsflyer|adjust\.sdk|com\.adjust|branch\.io|io\.branch|kochava|singular\.net|tenjin|amplitude|mixpanel|segment\.(io|analytics)|posthog|sentry|bugsnag|datadog|newrelic|flurry|onesignal'
 meta_gradle='apps/simple-games/android/app/build.gradle'
 meta_dep_line='^[[:space:]]*releaseImplementation "com\.facebook\.android:facebook-core:\$sgMetaSdkVersion"[[:space:]]*$'
+match_push_dep_line="^[[:space:]]*implementation 'com\\.google\\.firebase:firebase-messaging:26\\.0\\.2'[[:space:]]*$"
 native_dep_files=()
 while IFS= read -r f; do native_dep_files+=("$f"); done < <(
   git ls-files 'apps/*/android/*.gradle' 'apps/*/android/**/*.gradle' \
@@ -527,6 +559,9 @@ for f in "${native_dep_files[@]}"; do
     [ -n "$line" ] || continue
     n="${line%%:*}"
     text="${line#*:}"
+    if [ "$f" = "$meta_gradle" ] && printf '%s' "$text" | grep -qE "$match_push_dep_line"; then
+      continue
+    fi
     if [ "$f" = "$meta_gradle" ] && printf '%s' "$text" | grep -qE "$meta_dep_line"; then
       prev="$(sed -n "$((n - 1))p" "$f")"
       if printf '%s' "$prev" | grep -qE '^[[:space:]]*if \(sgMetaEnabled\) \{[[:space:]]*$'; then
@@ -546,9 +581,9 @@ if grep -qE 'facebook-core' "$meta_gradle" && [ "$meta_version_lines" != "1" ]; 
   hits="${hits}${meta_gradle}: sgMetaSdkVersion が固定の X.Y.Z で 1 回だけ定義されていません"$'\n'
 fi
 if [ -n "$hits" ]; then
-  report "ネイティブにトラッキング系の依存があります(許されるのは release 限定・フラグ付きの facebook-core だけです — docs/META_ANDROID_ACQUISITION.md)" "$hits"
+  report "ネイティブに未許可の依存があります(例外は限定facebook-coreと固定firebase-messagingのみ)" "$hits"
 else
-  ok "ネイティブのトラッキング系依存なし(例外は Android release の facebook-core 1 行のみ)"
+  ok "ネイティブの未許可依存なし(限定facebook-coreと任意通知のfirebase-messagingのみ)"
 fi
 
 # 自己検査: 例外の形が崩れた行と、他の SDK の行を、どちらも拾えること。
@@ -558,6 +593,8 @@ probe_native_bad=(
   'releaseImplementation "com.facebook.android:facebook-login:$sgMetaSdkVersion"'
   'implementation "com.facebook.android:audience-network-sdk:6.+"'
   "implementation 'com.google.firebase:firebase-analytics:22.0.0'"
+  "implementation 'com.google.firebase:firebase-messaging:+'"
+  "implementation 'com.google.firebase:firebase-messaging:26.0.2'; implementation 'com.google.firebase:firebase-analytics:22.0.0'"
   'implementation "com.appsflyer:af-android-sdk:6.14.0"'
   '.package(url: "https://github.com/facebook/facebook-ios-sdk", from: "18.0.0")'
 )
@@ -565,17 +602,64 @@ dead=""
 for probe in "${probe_native_bad[@]}"; do
   if ! printf '%s' "$probe" | grep -qiE "$native_tracking"; then
     dead="${dead}検出できません: ${probe}"$'\n'
-  elif printf '%s' "$probe" | grep -qE "$meta_dep_line"; then
+  elif printf '%s' "$probe" | grep -qE "$meta_dep_line|$match_push_dep_line"; then
     dead="${dead}例外の形に誤って一致しています: ${probe}"$'\n'
   fi
 done
 if ! printf '%s' '        releaseImplementation "com.facebook.android:facebook-core:$sgMetaSdkVersion"' | grep -qE "$meta_dep_line"; then
   dead="${dead}例外の正しい形に一致しません"$'\n'
 fi
+if ! printf '%s' "    implementation 'com.google.firebase:firebase-messaging:26.0.2'" | grep -qE "$match_push_dep_line"; then
+  dead="${dead}参加希望通知の固定依存が例外の形に一致しません"$'\n'
+fi
 if [ -n "$dead" ]; then
   report "§3b の検査パターンが壊れています(ガードが no-op です)" "$dead"
 else
   ok "ネイティブ依存パターンの自己検査(${#probe_native_bad[@]} 本の違反形を検出し、例外の形だけを通す)"
+fi
+
+# 3c. FCMの例外は任意の参加希望通知だけ。Analytics、自動登録、他機能への流用を許さない。
+if hits="$(python3 - <<'PY'
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+
+app = Path('apps/simple-games')
+source = app / 'android/app/src/main'
+allowed = source / 'java/com/pixapps/simplegames/notifications'
+errors = []
+imports = re.compile(r'^\s*import\s+com\.google\.firebase\.(?:FirebaseApp|messaging\.(?:FirebaseMessaging|FirebaseMessagingService|RemoteMessage));\s*$')
+for file in [*source.rglob('*.java'), *source.rglob('*.kt'), *(app / 'ios').rglob('*.swift')]:
+    text = file.read_text()
+    if re.search(r'(?:setAutoInitEnabled|setAnalyticsCollectionEnabled|setDataCollectionDefaultEnabled)\s*\(|FirebaseAnalytics|com\.google\.firebase\.analytics', text):
+        errors.append(f'{file}: Firebase自動登録またはAnalyticsは禁止')
+    for line in text.splitlines():
+        if not re.search(r'\b(?:com\.google\.firebase|Firebase[A-Za-z]*)\b', line):
+            continue
+        if allowed not in file.parents:
+            errors.append(f'{file}: FirebaseはAndroid通知ディレクトリだけ')
+        elif re.match(r'\s*import\s', line) and not imports.fullmatch(line):
+            errors.append(f'{file}: Messaging以外のFirebase importは禁止')
+        elif any(name not in ('FirebaseApp', 'FirebaseMessaging', 'FirebaseMessagingService') for name in re.findall(r'\bFirebase[A-Za-z]*\b', line)):
+            errors.append(f'{file}: Messaging以外のFirebase APIは禁止')
+manifest = ET.parse(source / 'AndroidManifest.xml').getroot()
+android = '{http://schemas.android.com/apk/res/android}'
+application = manifest.find('application')
+for key in ('firebase_messaging_auto_init_enabled', 'firebase_analytics_collection_enabled'):
+    rows = [x for x in application.findall('meta-data') if x.get(android + 'name') == key]
+    if len(rows) != 1 or rows[0].get(android + 'value') != 'false':
+        errors.append(f'{key}: falseのmetadataが1件必要')
+for service in application.findall('service'):
+    if any(x.get(android + 'name') == 'com.google.firebase.MESSAGING_EVENT' for x in service.findall('intent-filter/action')):
+        if service.get(android + 'name') != '.notifications.MatchMessagingService' or service.get(android + 'exported') != 'false':
+            errors.append('FCMは非公開のMatchMessagingServiceだけ')
+print('\n'.join(errors))
+raise SystemExit(bool(errors))
+PY
+)"; then
+  ok "FCMはAndroid参加通知だけ、自動登録・Analyticsなし"
+else
+  report "参加通知のFirebase境界に違反しています" "$hits"
 fi
 
 # 4. Android の権限 ------------------------------------------------------------

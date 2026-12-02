@@ -1,3 +1,4 @@
+import type { OnlineLaunchContext, OnlineListing } from '../online';
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { nearbyPlugin, randomId, type NativeEvent, type NearbyPlugin } from '../native';
@@ -18,7 +19,7 @@ import {
 } from './signalCrypto';
 import { PublicLobbyClient } from './publicLobby';
 import { publicChallengeProof, type GuestIdentity } from './publicCrypto';
-import { signaling, type Signaling, type SignalExchange } from './signaling';
+import { createOnlineSignaling, signaling, type Signaling, type SignalExchange } from './signaling';
 
 interface Pair {
   public: boolean;
@@ -36,6 +37,7 @@ interface Pair {
   attempts: number;
   retryUntil: number;
   retryTimer?: ReturnType<typeof setTimeout>;
+  initialTimer?: ReturnType<typeof setTimeout>;
   failed: boolean;
 }
 interface Link {
@@ -51,6 +53,7 @@ type StartOptions = Parameters<NearbyPlugin['start']>[0];
 const bytes = (value: string) => new TextEncoder().encode(value).length;
 const RETRY_WINDOW = 120000;
 const MAX_ATTEMPTS = 3;
+const MAX_INITIAL_ATTEMPTS = 12;
 
 /** Signaling carries one encrypted SDP per role. Gameplay only uses DataChannel. */
 export class RemotePlugin implements RemoteConnection {
@@ -68,24 +71,31 @@ export class RemotePlugin implements RemoteConnection {
   private creating = new Map<number, AbortController>();
   private visibility = () => {
     const active = this.nativeActive && document.visibilityState !== 'hidden';
-    if (this.foreground === active) return;
+    if (this.foreground === active) {
+      // Native suspension can skip the inactive callback while the directory parks the lobby.
+      if (active) void this.publicClient.resume().catch(() => undefined);
+      return;
+    }
     this.foreground = active;
     this.emit({ type: 'lifecycle', active: this.foreground });
     if (!this.foreground) {
       for (const abort of this.creating.values()) abort.abort();
-      void this.publicClient.close().catch(() => undefined);
-    }
+      void this.publicClient.background().catch(() => undefined);
+    } else void this.publicClient.resume().catch(() => undefined);
     for (const pair of this.pairs.values()) {
       if (pair.link?.connected) continue;
       if (!this.foreground) this.closeAttempt(pair);
       else {
-        pair.attempts = 0;
-        pair.retryUntil = Date.now() + RETRY_WINDOW;
+        if (pair.connectedOnce && !this.pendingPublic(pair)) pair.attempts = 0;
+        pair.retryUntil = this.now() + RETRY_WINDOW;
         this.begin(pair);
       }
     }
     this.changed();
   };
+  private now() {
+    return this.online?.now?.() ?? Date.now();
+  }
   constructor(
     private readonly history: Pick<
       NearbyPlugin,
@@ -97,8 +107,10 @@ export class RemotePlugin implements RemoteConnection {
         iceCandidatePoolSize: 0,
       }),
     private readonly signal: Signaling = signaling,
+    readonly online?: OnlineLaunchContext,
   ) {
     this.publicClient = new PublicLobbyClient(signal.public, {
+      now: () => this.now(),
       context: () => {
         const options = this.options;
         const game = options && gameForLabel(options.label);
@@ -110,12 +122,13 @@ export class RemotePlugin implements RemoteConnection {
               label: options.label,
               listing: options.listing,
               active: this.foreground && (options.role !== 'advertise' || this.recruiting),
+              online: !!this.online,
             }
           : null;
       },
       changed: () => this.changed(),
       host: (invite, token, key) => {
-        if (!this.options || !this.recruiting || !this.foreground) throw new Error('cancelled');
+        if (!this.options || !this.recruiting) throw new Error('cancelled');
         for (const old of this.pairs.values())
           if (old.invite.seat === invite.seat) {
             if (old.connectedOnce) throw new Error('occupied');
@@ -150,20 +163,35 @@ export class RemotePlugin implements RemoteConnection {
       },
     });
   }
+  onlineRoomId(peerId?: string) {
+    return peerId
+      ? this.pairs.get(peerId)?.invite.id
+      : [...this.pairs.values()].find((pair) => pair.joined)?.invite.id;
+  }
+  selectListing(listing: OnlineListing) {
+    this.publicClient.candidates = [listing];
+  }
   get publicStatus() {
     return this.publicClient.status;
   }
+  get publicPendingCount() {
+    return this.publicClient.pendingCount;
+  }
   get publicListings() {
-    return this.publicClient.candidates;
+    return this.publicClient.candidates.filter((listing) => !listing.chatEnabled);
   }
   get publicSearchAvailableAt() {
     return this.publicClient.searchAvailableAt;
   }
   publishPublic(options: PublicOptions) {
-    return this.publicClient.publish(options);
+    return this.publicClient.publish({
+      ...options,
+      chatEnabled: false,
+      notifications: options.notifications ?? this.online?.hostSetup?.notifications,
+    });
   }
   searchPublic(options?: { chatEnabled?: boolean; language?: string }) {
-    return this.publicClient.search(options);
+    return this.publicClient.search({ ...options, chatEnabled: false });
   }
   joinPublic(id: string) {
     return this.publicClient.join(id);
@@ -174,16 +202,27 @@ export class RemotePlugin implements RemoteConnection {
   closePublic() {
     return this.publicClient.close();
   }
+  backgroundPublic() {
+    return this.publicClient.background();
+  }
   markPublicJoined(peerId?: string) {
     this.publicClient.joined(peerId);
     for (const pair of this.pairs.values())
-      if (!peerId || pair.invite.id === peerId) pair.joined = true;
+      if ((!peerId || pair.invite.id === peerId) && !pair.joined) {
+        pair.joined = true;
+        clearTimeout(pair.initialTimer);
+        pair.initialTimer = undefined;
+        pair.attempts = 0;
+        pair.retryUntil = 0;
+      }
   }
   publicPeer(peerId: string) {
     return this.pairs.get(peerId)?.public ?? this.publicClient.isPublic(peerId);
   }
   get connectionStatus(): 'idle' | 'connecting' | 'connected' | 'failed' {
-    if ([...this.pairs.values()].some((pair) => pair.exchange || pair.retryTimer))
+    if (
+      [...this.pairs.values()].some((pair) => pair.exchange || pair.retryTimer || pair.initialTimer)
+    )
       return 'connecting';
     if ([...this.pairs.values()].some((pair) => pair.failed)) return 'failed';
     if ([...this.pairs.values()].some((pair) => pair.link?.connected)) return 'connected';
@@ -269,6 +308,7 @@ export class RemotePlugin implements RemoteConnection {
     return pair;
   }
   async createInvite(seat = 1): Promise<string> {
+    if (this.online) throw new Error('club-membership-required');
     const options = this.options;
     if (
       !options ||
@@ -306,8 +346,8 @@ export class RemotePlugin implements RemoteConnection {
         secret: randomId() + randomId(),
         hostKey: identity.publicKey,
         guestToken: room.guestToken,
-        expires: Math.min(room.inviteExpires, Date.now() + INVITATION_MS),
-        resumeExpires: Math.min(room.expires, Date.now() + RESUME_MS),
+        expires: Math.min(room.inviteExpires, this.now() + INVITATION_MS),
+        resumeExpires: Math.min(room.expires, this.now() + RESUME_MS),
         label: options.label,
         listing: options.listing,
         seat,
@@ -323,8 +363,9 @@ export class RemotePlugin implements RemoteConnection {
     }
   }
   async receiveLink(raw: string): Promise<{ peerId?: string }> {
+    if (this.online) throw new Error('club-membership-required');
     if (!this.options || this.options.role !== 'browse') throw new Error('not-available');
-    const invite = decodeLink(raw.trim());
+    const invite = decodeLink(raw.trim(), this.now());
     if (this.pairs.size || this.invitation) throw new Error('already-joined');
     const game = parseListing(invite.listing, invite.label);
     if (!game || gameForLabel(this.options.label) !== game.gameId) throw new Error('invalid-link');
@@ -339,7 +380,7 @@ export class RemotePlugin implements RemoteConnection {
       this.options.role !== 'browse' ||
       !invite ||
       invite.id !== peerId ||
-      invite.expires <= Date.now() ||
+      invite.expires <= this.now() ||
       this.pairs.size
     )
       throw new Error('invalid-link');
@@ -359,11 +400,23 @@ export class RemotePlugin implements RemoteConnection {
       !this.pairs.has(pair.invite.id)
     )
       return;
-    const now = Date.now();
-    const expiration = pair.connectedOnce ? pair.invite.resumeExpires : pair.invite.expires;
+    const now = this.now();
+    const pendingPublic = this.pendingPublic(pair);
+    const expiration =
+      pair.connectedOnce && !pendingPublic ? pair.invite.resumeExpires : pair.invite.expires;
+    if (pendingPublic) {
+      if (expiration <= now) {
+        this.failInitialPublic(pair);
+        return;
+      }
+      pair.initialTimer ??= setTimeout(() => this.failInitialPublic(pair), expiration - now);
+      if (pair.attempts >= MAX_INITIAL_ATTEMPTS) return;
+    }
     if (
       expiration <= now ||
-      (pair.connectedOnce && (pair.attempts >= MAX_ATTEMPTS || pair.retryUntil <= now))
+      (pair.connectedOnce &&
+        !pendingPublic &&
+        (pair.attempts >= MAX_ATTEMPTS || pair.retryUntil <= now))
     ) {
       pair.failed = true;
       this.changed();
@@ -373,7 +426,7 @@ export class RemotePlugin implements RemoteConnection {
     pair.retryTimer = undefined;
     const generation = ++pair.generation;
     pair.failed = false;
-    if (pair.connectedOnce) pair.attempts++;
+    if (pair.connectedOnce || pair.public) pair.attempts++;
     const host = this.options.role === 'advertise';
     let incoming = Promise.resolve();
     const run = (action: () => Promise<void>) => {
@@ -392,7 +445,9 @@ export class RemotePlugin implements RemoteConnection {
         host ? 'host' : 'guest',
         Math.min(
           expiration - now,
-          pair.connectedOnce ? Math.min(40000, pair.retryUntil - now) : INVITATION_MS,
+          pair.connectedOnce && !pendingPublic
+            ? Math.min(40000, pair.retryUntil - now)
+            : INVITATION_MS,
         ),
         {
           ready: (attempt) =>
@@ -513,8 +568,12 @@ export class RemotePlugin implements RemoteConnection {
       pair.connectedOnce = true;
       pair.failed = false;
       pair.output = '';
-      pair.retryUntil = 0;
-      pair.attempts = 0;
+      if (!this.pendingPublic(pair)) {
+        clearTimeout(pair.initialTimer);
+        pair.initialTimer = undefined;
+        pair.retryUntil = 0;
+        pair.attempts = 0;
+      }
       pair.exchange?.done();
       pair.exchange = undefined;
       this.emit({ type: 'connected', peerId: pair.invite.id });
@@ -577,10 +636,24 @@ export class RemotePlugin implements RemoteConnection {
   }
   private failed(pair: Pair) {
     if (!this.pairs.has(pair.invite.id)) return;
-    if (pair.public && !this.publicClient.isJoined(pair.invite.id) && !pair.joined) {
-      this.publicClient.disconnected(pair.invite.id);
-      this.forget(pair);
-      this.emit({ type: 'disconnected', peerId: pair.invite.id, reason: 'public-failed' });
+    if (this.pendingPublic(pair)) {
+      if (pair.invite.expires > this.now()) {
+        // A parked host closes signaling while the guest still owns this reservation.
+        // Keep its identity and wait for the same host, bounded by the invitation deadline.
+        this.closeAttempt(pair);
+        pair.failed = false;
+        if (pair.connectedOnce)
+          this.emit({ type: 'disconnected', peerId: pair.invite.id, reason: 'public-retrying' });
+        if (this.options && this.foreground && pair.attempts < MAX_INITIAL_ATTEMPTS) {
+          const delay = Math.min(3000 * 2 ** Math.max(0, pair.attempts - 1), 15000);
+          if (this.now() + delay < pair.invite.expires)
+            pair.retryTimer = setTimeout(() => {
+              pair.retryTimer = undefined;
+              this.begin(pair);
+            }, delay);
+        }
+        this.changed();
+      } else this.failInitialPublic(pair);
       return;
     }
     this.closeAttempt(pair);
@@ -588,10 +661,10 @@ export class RemotePlugin implements RemoteConnection {
     this.publicClient.disconnected(pair.invite.id);
     this.emit({ type: 'disconnected', peerId: pair.invite.id, reason: 'connection' });
     if (pair.connectedOnce && this.options && this.foreground && this.pairs.has(pair.invite.id)) {
-      pair.retryUntil ||= Date.now() + RETRY_WINDOW;
+      pair.retryUntil ||= this.now() + RETRY_WINDOW;
       if (
         pair.attempts < MAX_ATTEMPTS &&
-        Date.now() < Math.min(pair.retryUntil, pair.invite.resumeExpires)
+        this.now() < Math.min(pair.retryUntil, pair.invite.resumeExpires)
       ) {
         pair.retryTimer = setTimeout(() => {
           pair.retryTimer = undefined;
@@ -601,14 +674,24 @@ export class RemotePlugin implements RemoteConnection {
     }
     this.changed();
   }
+  private pendingPublic(pair: Pair) {
+    return pair.public && !pair.joined && !this.publicClient.isJoined(pair.invite.id);
+  }
+  private failInitialPublic(pair: Pair) {
+    if (!this.pairs.has(pair.invite.id) || !this.pendingPublic(pair)) return;
+    this.publicClient.disconnected(pair.invite.id);
+    this.forget(pair);
+    this.emit({ type: 'disconnected', peerId: pair.invite.id, reason: 'public-failed' });
+    this.changed();
+  }
   async retryConnections(peerId?: string, manual = true, restartConnected = false) {
     for (const pair of this.pairs.values()) {
       if (peerId && pair.invite.id !== peerId) continue;
       if (!restartConnected && pair.link?.connected) continue;
       if (manual) {
-        pair.attempts = 0;
-        pair.retryUntil = Date.now() + RETRY_WINDOW;
-      } else pair.retryUntil ||= Date.now() + RETRY_WINDOW;
+        if (pair.connectedOnce && !this.pendingPublic(pair)) pair.attempts = 0;
+        pair.retryUntil = this.now() + RETRY_WINDOW;
+      } else pair.retryUntil ||= this.now() + RETRY_WINDOW;
       if (pair.link?.connected) this.failed(pair);
       else if (!pair.exchange) this.begin(pair);
     }
@@ -636,6 +719,8 @@ export class RemotePlugin implements RemoteConnection {
   }
   private forget(pair: Pair) {
     this.pairs.delete(pair.invite.id);
+    clearTimeout(pair.initialTimer);
+    pair.initialTimer = undefined;
     this.publicClient.forgotten(pair.invite.id);
     this.closeAttempt(pair);
     if (pair.hostToken)
@@ -678,7 +763,34 @@ export class RemotePlugin implements RemoteConnection {
     return this.history.clearHistory();
   }
 }
-export function createRemotePlugin(): RemoteConnection {
+export async function createRemotePlugin(online?: OnlineLaunchContext): Promise<RemoteConnection> {
+  if (!online) throw new Error('club-membership-required');
   if (typeof RTCPeerConnection !== 'function' || !crypto.subtle) throw new Error('unsupported');
-  return new RemotePlugin();
+  // A retained ended screen can outlive the five-minute Club access token.
+  // Renew only when the player explicitly starts/retries, keeping the same membership.
+  if (online.expires <= (online.now?.() ?? Date.now()) + 30000 && online.refresh) {
+    const renewed = await online.refresh();
+    if (
+      renewed.clubId !== online.clubId ||
+      renewed.memberId !== online.memberId ||
+      !Number.isFinite(renewed.expires) ||
+      renewed.expires <= (renewed.now?.() ?? online.now?.() ?? Date.now()) ||
+      !renewed.accessToken
+    )
+      throw new Error('club-membership-required');
+    online = {
+      ...online,
+      accessToken: renewed.accessToken,
+      expires: renewed.expires,
+      now: renewed.now ?? online.now,
+      refresh: renewed.refresh ?? online.refresh,
+    };
+  }
+  if (
+    !Number.isFinite(online.expires) ||
+    online.expires <= (online.now?.() ?? Date.now()) ||
+    !online.accessToken
+  )
+    throw new Error('club-membership-required');
+  return new RemotePlugin(undefined, undefined, createOnlineSignaling(online), online);
 }

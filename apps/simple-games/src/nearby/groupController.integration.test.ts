@@ -240,6 +240,48 @@ afterEach(async () => {
 });
 
 describe('four devices using real WebCrypto group channels', () => {
+  it('does not resume a pending one-action Start after the host leaves and returns', async () => {
+    const { host } = await gathering(0);
+    let resume!: () => void;
+    const originalReady = host.ready.bind(host);
+    vi.spyOn(host, 'ready').mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resume = () => {
+            void originalReady().then(resolve);
+          };
+        }),
+    );
+    const starting = host.readyAndStart();
+    host.setScreenVisible(false);
+    host.setScreenVisible(true);
+    resume();
+    await starting;
+    expect(host.hostSession!.round).toBe(0);
+  });
+
+  it('starts from one host action after each guest readies, and refuses hidden or background starts', async () => {
+    const { host, hostNative, guests, pump, approveAll } = await gathering(2);
+    await approveAll();
+    expect(host.canReadyAndStart).toBe(false);
+    await host.readyAndStart();
+    expect(host.hostSession!.round).toBe(0);
+    await Promise.all(guests.map((g) => g.controller.ready()));
+    await pump(() => host.canReadyAndStart);
+    expect(host.hostSession!.seats[0]!.ready).toBe(false);
+    host.setScreenVisible(false);
+    await host.readyAndStart();
+    expect(host.hostSession!.round).toBe(0);
+    host.setScreenVisible(true);
+    hostNative.emit({ type: 'lifecycle', active: false });
+    await host.readyAndStart();
+    expect(host.hostSession!.round).toBe(0);
+    hostNative.emit({ type: 'lifecycle', active: true });
+    await host.readyAndStart();
+    await pump(() => guests.every((g) => g.controller.snapshot?.round === 1));
+    expect(host.hostSession!.round).toBe(1);
+  });
+
   it('does not let two pending applicants with the same identity occupy different chat seats', async () => {
     const r = await gathering(0, [1, 6], [], undefined, true);
     const first = await r.addGuest('first', { identity: 'b'.repeat(32) });
