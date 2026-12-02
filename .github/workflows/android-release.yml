@@ -137,6 +137,23 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Configure optional match notifications
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.SIMPLE_GAMES_GOOGLE_SERVICES_JSON }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            umask 077
+            printf '%s' "$GOOGLE_SERVICES_JSON" > apps/simple-games/android/app/google-services.json
+          elif [ "$REF_TYPE" = tag ]; then
+            echo '::error::Simple Games notification configuration is missing.'
+            exit 1
+          fi
+          if [ "$REF_TYPE" = tag ]; then
+            echo 'MATCH_PUSH_REQUIRED=true' >> "$GITHUB_ENV"
+          fi
+
       # Ad mode is three-way (docs/ADS_POLICY.md):
       #   production — the app ID and at least one unit ID from secrets.
       #                A production unit must never be paired with the test

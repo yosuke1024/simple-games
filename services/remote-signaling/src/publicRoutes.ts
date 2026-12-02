@@ -37,6 +37,7 @@ export async function publicRoute(
     game: unknown = body.game,
     lobby = '',
     reservation = '',
+    controlProtocol: string = PUBLIC.controlProtocol,
     ticket: Ticket | null = null;
   if (path === '/v1/lobbies' && request.method === 'POST') {
     action = 'create';
@@ -46,7 +47,7 @@ export async function publicRoute(
     kind = 'search';
   } else {
     const match =
-      /^\/v1\/lobbies\/([a-z0-9-]+)\/([a-f0-9]{32})(?:\/(close|reservations)(?:\/([a-f0-9]{32})(?:\/(room|fulfill))?)?)?$/.exec(
+      /^\/v1\/lobbies\/([a-z0-9-]+)\/([a-f0-9]{32})(?:\/(close|park|reservations)(?:\/([a-f0-9]{32})(?:\/(room|fulfill))?)?)?$/.exec(
         path,
       );
     if (!match) return failure('route', 404);
@@ -60,8 +61,12 @@ export async function publicRoute(
     if (socket) {
       action = 'connect';
       kind = 'control';
-    } else if (match[3] === 'close' && request.method === 'POST') {
-      action = 'close';
+    } else if (
+      (match[3] === 'close' || (scoped && match[3] === 'park')) &&
+      !reservation &&
+      request.method === 'POST'
+    ) {
+      action = match[3];
       kind = 'control';
     } else if (match[3] === 'reservations' && !reservation && request.method === 'POST') {
       action = 'reserve';
@@ -84,10 +89,12 @@ export async function publicRoute(
           .map((x) => x.trim());
         if (
           protocols.length === 2 &&
-          protocols[0] === PUBLIC.controlProtocol &&
+          (protocols[0] === PUBLIC.controlProtocol || protocols[0] === PUBLIC.controlProtocolV2) &&
           protocols[1]?.startsWith('sg-token.')
-        )
+        ) {
           token = protocols[1].slice(9);
+          controlProtocol = protocols[0]!;
+        }
       } else
         token = scoped
           ? (request.headers.get('x-lobby-token') ?? '')
@@ -163,7 +170,9 @@ export async function publicRoute(
               'x-allowed-games': JSON.stringify(context.membership.allowedGameIds),
             }
           : {}),
-        ...(action === 'connect' ? { Upgrade: 'websocket' } : {}),
+        ...(action === 'connect'
+          ? { Upgrade: 'websocket', 'x-control-protocol': controlProtocol }
+          : {}),
       },
       ...(action === 'connect' ? {} : { body: JSON.stringify(body) }),
     }),

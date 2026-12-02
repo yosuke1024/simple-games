@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { GroupChatMessage } from './groupChat';
 import { useNearbyText } from './i18n';
 import { isChatText } from './session';
@@ -12,6 +12,7 @@ export function GroupChatPanel({
   pendingStatus = 'sending',
   onSend,
   onReport,
+  systemMessages,
 }: {
   messages: readonly GroupChatMessage[];
   ownSeat?: number;
@@ -20,6 +21,7 @@ export function GroupChatPanel({
   pendingStatus?: 'sending' | 'failed';
   onSend?: (text: string) => boolean;
   onReport: (content: string) => void;
+  systemMessages?: ReactNode;
 }) {
   const n = useNearbyText();
   const [text, setText] = useState('');
@@ -48,6 +50,7 @@ export function GroupChatPanel({
               </button>
             </article>
           ))}
+        {systemMessages}
       </div>
       {pending && (
         <p role="status">

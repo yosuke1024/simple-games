@@ -8,6 +8,7 @@ import type {
   OnlineListing,
   OnlineRoundApi,
   OnlineRoundStatus,
+  OnlineNotificationToken,
 } from '@/ui/clubOnlineBridge';
 import type { NearbyGameId } from '@/app/nearbyGate';
 import {
@@ -174,6 +175,16 @@ export function validRound(value: unknown): value is OnlineRoundStatus {
     !textValue(value.receipt)
   )
     return false;
+  if (value.ratingChange !== undefined) {
+    if (
+      value.status !== 'finished' ||
+      value.rated !== true ||
+      !object(value.ratingChange) ||
+      !Number.isSafeInteger(value.ratingChange.before) ||
+      !Number.isSafeInteger(value.ratingChange.after)
+    )
+      return false;
+  }
   return value.receipt === undefined || textValue(value.receipt);
 }
 
@@ -230,9 +241,13 @@ export class OnlineClient {
     token: string | null,
     body?: unknown,
     method = body === undefined ? 'GET' : 'POST',
+    signal?: AbortSignal,
   ): Promise<unknown> {
     this.current();
     const controller = new AbortController();
+    const cancel = () => controller.abort();
+    if (signal?.aborted) cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
     const timer = setTimeout(() => controller.abort(), 12000);
     try {
       const response = await this.fetchImpl(`${REMOTE_SIGNAL_ORIGIN}/v2/online${path}`, {
@@ -261,6 +276,7 @@ export class OnlineClient {
       throw new OnlineApiError('unreachable');
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
     }
   }
   async account(): Promise<OnlineAccount> {
@@ -379,6 +395,65 @@ export class OnlineClient {
       throw new OnlineApiError('invalid-response');
     return raw as unknown as Leaderboard;
   }
+  async pushAvailable(connection: ClubConnection): Promise<boolean> {
+    const platform = Capacitor.getPlatform();
+    if (platform !== 'ios' && platform !== 'android') return false;
+    const key = this.sessionKey(connection);
+    const version = this.sessionVersion(key);
+    const session = await this.session(connection);
+    const raw = await this.request('/push/config', session.accessToken);
+    this.checkSessionVersion(key, version);
+    if (
+      !object(raw) ||
+      typeof raw.enabled !== 'boolean' ||
+      typeof raw.ios !== 'boolean' ||
+      typeof raw.android !== 'boolean' ||
+      raw.enabled !== (raw.ios || raw.android)
+    )
+      throw new OnlineApiError('invalid-response');
+    return raw.enabled && raw[platform] === true;
+  }
+  async registerPush(
+    connection: ClubConnection,
+    token: OnlineNotificationToken,
+    locale: string,
+  ): Promise<string> {
+    const platform = Capacitor.getPlatform();
+    if (
+      (platform !== 'ios' && platform !== 'android') ||
+      token.provider !== (platform === 'ios' ? 'apns' : 'fcm')
+    )
+      throw new OnlineApiError('unsupported');
+    if (
+      typeof token.value !== 'string' ||
+      (platform === 'ios'
+        ? !/^[a-fA-F0-9]{64,200}$/.test(token.value) ||
+          !['sandbox', 'production'].includes(token.environment ?? '')
+        : !/^[A-Za-z0-9_:-]{20,4096}$/.test(token.value)) ||
+      !/^[A-Za-z0-9-]{2,32}$/.test(locale)
+    )
+      throw new OnlineApiError('invalid-response');
+    const key = this.sessionKey(connection);
+    const version = this.sessionVersion(key);
+    const session = await this.session(connection);
+    const raw = await this.request('/push/device', session.accessToken, {
+      platform,
+      token: token.value,
+      locale,
+      ...(platform === 'ios' ? { environment: token.environment } : {}),
+    });
+    this.checkSessionVersion(key, version);
+    if (
+      !object(raw) ||
+      typeof raw.deviceId !== 'string' ||
+      !/^[a-f0-9]{32}$/.test(raw.deviceId) ||
+      !count(raw.expires) ||
+      raw.expires <= this.serverNow() ||
+      raw.expires > this.serverNow() + 7 * 86400000 + 60000
+    )
+      throw new OnlineApiError('invalid-response');
+    return raw.deviceId;
+  }
   async prepareReward(): Promise<PreparedReward> {
     const platform = Capacitor.getPlatform();
     if (platform !== 'ios' && platform !== 'android') throw new OnlineApiError('unsupported');
@@ -474,10 +549,17 @@ export class OnlineClient {
       throw new OnlineApiError('insufficient-balance');
     if (session.membership.allowedGameIds && !session.membership.allowedGameIds.includes(gameId))
       throw new OnlineApiError('game-disabled');
-    const call = async (path: string, body?: unknown, matchId?: string) => {
+    const call = async (path: string, body?: unknown, matchId?: string, signal?: AbortSignal) => {
       this.checkSessionVersion(key, version);
       const fresh = await this.session(connection);
-      const raw = await this.request(path, fresh.accessToken, body);
+      if (signal?.aborted) throw new OnlineApiError('online-cancelled');
+      const raw = await this.request(
+        path,
+        fresh.accessToken,
+        body,
+        body === undefined ? 'GET' : 'POST',
+        signal,
+      );
       this.checkSessionVersion(key, version);
       if (
         !validRound(raw) ||
@@ -499,7 +581,7 @@ export class OnlineClient {
       ready: (id) => call(`${matchPath(id)}/ready`, {}, id),
       commit: (id) => call(`${matchPath(id)}/commit`, {}, id),
       cancel: (id) => call(`${matchPath(id)}/cancel`, {}, id),
-      get: (id) => call(matchPath(id), undefined, id),
+      get: (id, signal) => call(matchPath(id), undefined, id, signal),
       result: (id, value) => call(`${matchPath(id)}/result`, value, id),
     };
     if (identity.lastClubEndpoint !== connection.endpoint) {

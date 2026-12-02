@@ -1,8 +1,10 @@
 import type { NearbyGameId } from '../gameTypes';
 import type { PublicOptions, PublicStatus } from '../remoteGate';
 import { randomId } from '../native';
+import { matchNotifications } from '../notifications';
 import { INVITATION_MS, RESUME_MS, type Invitation } from './invitation';
 import { createHostIdentity } from './signalCrypto';
+import { PublicRequestError } from './signaling';
 import {
   createExchangeIdentity,
   createGuestIdentity,
@@ -49,6 +51,12 @@ interface Hosting {
   humans: number;
   reservations: Map<string, Hosted>;
   timer?: ReturnType<typeof setInterval>;
+  notifications?: PublicOptions['notifications'];
+  parked?: boolean;
+  parkUntil?: number;
+  parkJob?: Promise<void>;
+  expiryTimer?: ReturnType<typeof setTimeout>;
+  deferred: Map<string, PublicReservation>;
 }
 interface Joining {
   game: NearbyGameId;
@@ -56,6 +64,52 @@ interface Joining {
   reservation: GuestReservation;
   room?: string;
   joined: boolean;
+}
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(new Error('cancelled'));
+    };
+    const timer = setTimeout(
+      () => {
+        signal.removeEventListener('abort', cancel);
+        resolve();
+      },
+      Math.min(ms, 60000),
+    );
+    if (signal.aborted) cancel();
+    else signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+async function retry<T>(action: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    if (signal.aborted) throw new Error('cancelled');
+    try {
+      return await action();
+    } catch (error) {
+      if (signal.aborted || !(error instanceof PublicRequestError) || attempt >= 2) throw error;
+      await wait(Math.max(1000 * 2 ** attempt, error.retryAfterMs), signal);
+    }
+  }
+}
+let notificationTarget: {
+  source: 'online';
+  lobbyId: string;
+  game: NearbyGameId;
+  expires: number;
+} | null = null;
+let notificationQueue = Promise.resolve();
+let notificationClock = () => Date.now();
+function queueNotification(operation: () => Promise<void>) {
+  const job = notificationQueue.then(operation);
+  notificationQueue = job.catch(() => undefined);
+  return job;
+}
+export function currentOnlineNotificationTarget() {
+  return notificationTarget && notificationTarget.expires > notificationClock()
+    ? { ...notificationTarget }
+    : null;
 }
 /** Only waiting-room metadata/one encrypted invitation crosses the directory boundary. */
 export class PublicLobbyClient {
@@ -68,6 +122,9 @@ export class PublicLobbyClient {
   private joining: Joining | null = null;
   private abort: AbortController | null = null;
   private generation = 0;
+  get pendingCount() {
+    return [...(this.hosting?.reservations.values() ?? [])].filter((held) => !held.joined).length;
+  }
   constructor(
     private readonly api: PublicSignaling | undefined,
     private readonly hooks: Hooks,
@@ -97,6 +154,8 @@ export class PublicLobbyClient {
   }
   async publish(options: PublicOptions) {
     let context = this.context(true);
+    if (this.hosting?.parked && this.hosting.notifications) return this.resume();
+    if (options.notifications && !this.api?.park) throw new Error('notifications-unavailable');
     if (this.hosting || this.abort || !context.listing) throw new Error('already-publishing');
     await this.close();
     context = this.context(true);
@@ -123,6 +182,9 @@ export class PublicLobbyClient {
           hostKey: identity.publicKey,
           seats,
           humans: options.humans,
+          ...(options.notifications
+            ? { notificationDeviceId: options.notifications.deviceId }
+            : {}),
         },
         abort.signal,
       );
@@ -137,26 +199,44 @@ export class PublicLobbyClient {
         seats,
         humans: options.humans,
         reservations: new Map(),
+        deferred: new Map(),
+        notifications: options.notifications,
       };
       this.hosting = hosting;
-      hosting.control = this.api!.open(
-        context.game,
-        lobby,
-        (reservation) => {
-          void this.reserved(hosting, reservation);
-        },
-        () => {
-          if (this.hosting === hosting) {
-            void this.close().catch(() => undefined);
-            this.change('failed');
-          }
-        },
-      );
+      if (hosting.notifications) {
+        const { title, body } = hosting.notifications;
+        notificationTarget = {
+          source: 'online',
+          lobbyId: lobby.id,
+          game: context.game,
+          expires: lobby.expires,
+        };
+        notificationClock = () => this.now();
+        await queueNotification(() =>
+          matchNotifications.configureOnline({
+            lobbyId: lobby.id,
+            game: context.game,
+            expires: lobby.expires,
+            serverNow: this.now(),
+            title,
+            body,
+          }),
+        );
+        if (this.hosting !== hosting || abort.signal.aborted || !this.hooks.context()?.active)
+          throw new Error('cancelled');
+      }
+      this.openControl(hosting);
+      this.presence(hosting);
+      await hosting.control!.ready;
+      if (this.hosting !== hosting || abort.signal.aborted || !this.hooks.context()?.active)
+        throw new Error('cancelled');
       hosting.timer = setInterval(() => this.presence(hosting), 30000);
       this.change('waiting');
-      this.presence(hosting);
     } catch (error) {
-      if (generation === this.generation) this.change('failed');
+      if (generation === this.generation) {
+        await this.close().catch(() => undefined);
+        this.change('failed');
+      }
       throw error;
     } finally {
       if (this.abort === abort) this.abort = null;
@@ -165,8 +245,112 @@ export class PublicLobbyClient {
   private keep(hosting: Hosting) {
     return [...hosting.reservations.values()].filter((r) => r.joined && r.room).map((r) => r.room!);
   }
+  private openControl(hosting: Hosting) {
+    const control = this.api!.open(
+      hosting.game,
+      hosting.lobby,
+      (reservation) => {
+        if (this.hosting !== hosting) return;
+        if (hosting.parked || !this.hooks.context()?.active)
+          hosting.deferred.set(reservation.id, reservation);
+        else void this.reserved(hosting, reservation);
+      },
+      () => {
+        if (this.hosting !== hosting || hosting.control !== control || hosting.parked) return;
+        if (hosting.notifications) {
+          hosting.parked = true;
+          this.parkDeadline(hosting, Math.min(hosting.lobby.expires, this.now() + 300000));
+          clearInterval(hosting.timer);
+        } else void this.close().catch(() => undefined);
+        this.change('failed');
+      },
+    );
+    hosting.control = control;
+  }
+  private parkDeadline(hosting: Hosting, expires: number) {
+    hosting.parkUntil = expires;
+    clearTimeout(hosting.expiryTimer);
+    hosting.expiryTimer = setTimeout(
+      () => {
+        if (this.hosting === hosting && hosting.parked) void this.close().catch(() => undefined);
+      },
+      Math.max(1, expires - this.now()),
+    );
+    if (notificationTarget?.lobbyId === hosting.lobby.id) notificationTarget.expires = expires;
+  }
+  async background() {
+    const hosting = this.hosting;
+    if (!hosting?.notifications || this.abort || !this.api?.park) return this.close();
+    if (hosting.parkJob) return hosting.parkJob;
+    if (hosting.parked && hosting.parkUntil) return;
+    hosting.parked = true;
+    clearInterval(hosting.timer);
+    this.change('parked');
+    hosting.parkJob = this.api
+      .park(hosting.game, hosting.lobby, {
+        seats: hosting.seats,
+        humans: hosting.humans,
+        keepRooms: this.keep(hosting),
+      })
+      .then((expires) => {
+        if (this.hosting === hosting && hosting.parked) this.parkDeadline(hosting, expires);
+      })
+      .catch(async (error) => {
+        if (this.hosting === hosting) {
+          await this.close().catch(() => undefined);
+          this.change('failed');
+        }
+        throw error;
+      })
+      .finally(() => {
+        hosting.control?.close();
+        hosting.parkJob = undefined;
+      });
+    return hosting.parkJob;
+  }
+  async resume() {
+    const hosting = this.hosting;
+    if (!hosting?.parked || !this.hooks.context()?.active) return;
+    await hosting.parkJob;
+    if (this.hosting !== hosting || !hosting.parked || !this.hooks.context()?.active) return;
+    if (!hosting.parkUntil || hosting.parkUntil <= this.now()) {
+      await this.close();
+      this.change('failed');
+      return;
+    }
+    hosting.parked = false;
+    clearTimeout(hosting.expiryTimer);
+    this.change('publishing');
+    this.openControl(hosting);
+    const control = hosting.control!;
+    try {
+      this.presence(hosting);
+      await control.ready;
+      if (
+        this.hosting !== hosting ||
+        hosting.parked ||
+        !this.hooks.context()?.active ||
+        hosting.control !== control
+      )
+        return;
+      hosting.parkUntil = undefined;
+      if (notificationTarget?.lobbyId === hosting.lobby.id)
+        notificationTarget.expires = hosting.lobby.expires;
+      hosting.timer = setInterval(() => this.presence(hosting), 30000);
+      this.change('waiting');
+      for (const r of hosting.deferred.values())
+        if (r.expires > this.now()) void this.reserved(hosting, r);
+      hosting.deferred.clear();
+    } catch (error) {
+      if (this.hosting === hosting && !hosting.parked) {
+        await this.close().catch(() => undefined);
+        this.change('failed');
+      }
+      throw error;
+    }
+  }
   private presence(hosting: Hosting) {
-    if (this.hosting !== hosting || !this.hooks.context()?.active) return;
+    if (this.hosting !== hosting || hosting.parked || !this.hooks.context()?.active) return;
     try {
       hosting.control?.presence({
         seats: hosting.seats,
@@ -214,6 +398,7 @@ export class PublicLobbyClient {
       return;
     const held: Hosted = { reservation, joined: false, abort: new AbortController() };
     hosting.reservations.set(reservation.id, held);
+    this.hooks.changed();
     const current = () =>
       this.hosting === hosting &&
       hosting.reservations.get(reservation.id) === held &&
@@ -225,10 +410,8 @@ export class PublicLobbyClient {
       Math.max(1, Math.min(60000, reservation.expires - this.now())),
     );
     try {
-      const room = await this.api!.room(
-        hosting.game,
-        hosting.lobby,
-        reservation.id,
+      const room = await retry(
+        () => this.api!.room(hosting.game, hosting.lobby, reservation.id, held.abort.signal),
         held.abort.signal,
       );
       held.room = room.id;
@@ -258,12 +441,16 @@ export class PublicLobbyClient {
       });
       if (!current()) throw new Error('cancelled');
       this.hooks.host(invite, room.hostToken, hosting.identity.privateKey);
-      await this.api!.fulfill(
-        hosting.game,
-        hosting.lobby,
-        reservation.id,
-        envelope,
-        exchange.publicKey,
+      await retry(
+        () =>
+          this.api!.fulfill(
+            hosting.game,
+            hosting.lobby,
+            reservation.id,
+            envelope,
+            exchange.publicKey,
+            held.abort.signal,
+          ),
         held.abort.signal,
       );
       if (!current()) throw new Error('cancelled');
@@ -280,6 +467,7 @@ export class PublicLobbyClient {
       }
     } finally {
       clearTimeout(timer);
+      this.hooks.changed();
     }
   }
   async search(options?: { chatEnabled?: boolean }) {
@@ -309,9 +497,9 @@ export class PublicLobbyClient {
   }
   async join(id: string): Promise<{ peerId: string }> {
     const context = this.context(false);
-    const candidate = this.candidates.find(
-      (value) => value.id === id && value.expires > this.now(),
-    );
+    // A search snapshot can expire while its host keeps recruiting. The atomic reserve
+    // revalidates this exact lobby's membership, presence and seats; never switch hosts.
+    const candidate = this.candidates.find((value) => value.id === id);
     if (!candidate || this.abort || this.joining) throw new Error('public-unavailable');
     const abort = new AbortController();
     this.abort = abort;
@@ -322,11 +510,15 @@ export class PublicLobbyClient {
     try {
       const identity = await createGuestIdentity();
       if (abort.signal.aborted) throw new Error('cancelled');
-      const reservation = await this.api!.reserve(
-        context.game,
-        id,
-        identity.signing.publicKey,
-        identity.exchange.publicKey,
+      const reservation = await retry(
+        () =>
+          this.api!.reserve(
+            context.game,
+            id,
+            identity.signing.publicKey,
+            identity.exchange.publicKey,
+            abort.signal,
+          ),
         abort.signal,
       );
       joining = { game: context.game, lobby: id, reservation, joined: false };
@@ -336,7 +528,10 @@ export class PublicLobbyClient {
         generation === this.generation &&
         reservation.expires > this.now()
       ) {
-        const response = await this.api!.read(context.game, id, reservation, abort.signal);
+        const response = await retry(
+          () => this.api!.read(context.game, id, reservation, abort.signal),
+          abort.signal,
+        );
         if (response.state === 'ready') {
           if (response.hostKey !== candidate.hostKey) throw new Error('host-key-changed');
           const invite = await openPublicInvitation(
@@ -363,17 +558,7 @@ export class PublicLobbyClient {
           this.hooks.guest(invite, identity);
           return { peerId: invite.id };
         }
-        await new Promise<void>((resolve, reject) => {
-          const cancel = () => {
-            clearTimeout(wait);
-            reject(new Error('cancelled'));
-          };
-          const wait = setTimeout(() => {
-            abort.signal.removeEventListener('abort', cancel);
-            resolve();
-          }, 2000);
-          abort.signal.addEventListener('abort', cancel, { once: true });
-        });
+        await wait(2000, abort.signal);
       }
       throw new Error('reservation-expired');
     } catch (error) {
@@ -416,7 +601,10 @@ export class PublicLobbyClient {
         held.joined = true;
         changed = true;
       }
-    if (changed) this.presence(hosting);
+    if (changed) {
+      this.presence(hosting);
+      this.hooks.changed();
+    }
   }
   async close() {
     ++this.generation;
@@ -435,6 +623,13 @@ export class PublicLobbyClient {
     }
     this.closing = hosting;
     clearInterval(hosting.timer);
+    clearTimeout(hosting.expiryTimer);
+    if (notificationTarget?.lobbyId === hosting.lobby.id) {
+      notificationTarget = null;
+      void queueNotification(() =>
+        matchNotifications.clearOnline({ lobbyId: hosting.lobby.id }),
+      ).catch(() => undefined);
+    }
     // Invalidate local admission before any async request, including callbacks already queued.
     for (const held of hosting.reservations.values())
       if (!held.joined) {
@@ -485,6 +680,7 @@ export class PublicLobbyClient {
         joining.reservation.reservationToken,
       ).catch(() => undefined);
     }
+    this.hooks.changed();
   }
   disconnected(peer: string) {
     const joining = this.joining;

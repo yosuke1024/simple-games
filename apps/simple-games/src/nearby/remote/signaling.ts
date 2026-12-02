@@ -235,6 +235,8 @@ export interface PublicPresence {
   keepRooms: string[];
 }
 export interface PublicControl {
+  /** Resolves only after the directory has acknowledged that recruiting is open. */
+  ready: Promise<void>;
   presence(value: PublicPresence): void;
   close(): void;
 }
@@ -251,13 +253,19 @@ export type ReservationResult =
 export interface PublicSignaling {
   create(
     game: NearbyGameId,
-    value: Omit<PublicPresence, 'keepRooms'> & { capacity: number; chat: boolean; hostKey: string },
+    value: Omit<PublicPresence, 'keepRooms'> & {
+      capacity: number;
+      chat: boolean;
+      hostKey: string;
+      notificationDeviceId?: string;
+    },
     signal: AbortSignal,
   ): Promise<PublicLobby>;
   search(
     game: NearbyGameId | null,
     chat: boolean | null,
     signal: AbortSignal,
+    retainIds?: readonly string[],
   ): Promise<PublicCandidate[]>;
   open(
     game: NearbyGameId,
@@ -294,6 +302,13 @@ export interface PublicSignaling {
   ): Promise<ReservationResult>;
   release(game: NearbyGameId, lobby: string, reservation: string, token: string): Promise<void>;
   close(game: NearbyGameId, lobby: PublicLobby, keepRooms: string[]): Promise<void>;
+  park?(game: NearbyGameId, lobby: PublicLobby, presence: PublicPresence): Promise<number>;
+}
+/** Only transient transport/service failures may be retried within the existing deadline. */
+export class PublicRequestError extends Error {
+  constructor(readonly retryAfterMs = 0) {
+    super('public-temporarily-unavailable');
+  }
 }
 const lobbyPath = (game: string, id: string, reservation?: string) => {
   if (!/^[a-z][a-z-]{1,40}$/.test(game) || !hex(id, 32) || (reservation && !hex(reservation, 32)))
@@ -330,13 +345,30 @@ async function publicRequest(
       redirect: 'error',
       cache: 'no-store',
     });
-    if (!response.ok) throw new Error('public-unavailable');
+    if (!response.ok) {
+      if ([408, 429, 500, 502, 503, 504].includes(response.status)) {
+        const header = response.headers.get('Retry-After');
+        const seconds = header === null ? NaN : Number(header);
+        const retryAt = header === null ? NaN : Date.parse(header);
+        const delay = Number.isFinite(seconds)
+          ? seconds * 1000
+          : Number.isFinite(retryAt)
+            ? retryAt - Date.now()
+            : 0;
+        throw new PublicRequestError(Math.max(0, delay));
+      }
+      throw new Error('public-unavailable');
+    }
     const raw = await response.text();
     if (raw.length > 18000) throw new Error('invalid-public-response');
     const value: unknown = raw ? JSON.parse(raw) : {};
     if (!value || typeof value !== 'object' || Array.isArray(value))
       throw new Error('invalid-public-response');
     return value as Record<string, unknown>;
+  } catch (error) {
+    if (!signal?.aborted && (abort.signal.aborted || error instanceof TypeError))
+      throw new PublicRequestError();
+    throw error;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
@@ -392,11 +424,11 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
         throw new Error('invalid-lobby');
       return result as unknown as PublicLobby;
     },
-    async search(game, chat, signal) {
+    async search(game, chat, signal, retainIds) {
       const result = await request(
         prefix + '/search',
         'POST',
-        { v: 1, game, protocol: PROTOCOL_VERSION, chat },
+        { v: 1, game, protocol: PROTOCOL_VERSION, chat, ...(retainIds ? { retainIds } : {}) },
         undefined,
         signal,
       );
@@ -433,15 +465,29 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
     },
     open(game, lobby, reserved, failed) {
       const socket = new WebSocket(SIGNAL_ORIGIN.replace('https:', 'wss:') + path(game, lobby.id), [
-        'sg-lobby.v1',
+        'sg-lobby.v2',
         `sg-token.${lobby.hostToken}`,
       ]);
       let ended = false;
+      let acknowledged = false;
+      let resolveReady!: () => void;
+      let rejectReady!: (error: Error) => void;
+      const ready = new Promise<void>((resolve, reject) => {
+        resolveReady = resolve;
+        rejectReady = reject;
+      });
+      // Closing before a caller awaits ready is still a handled cancellation.
+      void ready.catch(() => undefined);
+      const received = new Set<string>();
+      let ackTimer: ReturnType<typeof setTimeout> | undefined;
       let pending: PublicPresence | null = null;
       const close = () => {
         if (ended) return;
         ended = true;
         clearTimeout(timer);
+        clearTimeout(openTimer);
+        clearTimeout(ackTimer);
+        rejectReady(new Error('public-closed'));
         socket.onmessage = socket.onerror = socket.onclose = socket.onopen = null;
         socket.close(1000);
       };
@@ -452,12 +498,14 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
         }
       };
       const timer = setTimeout(fail, Math.max(1, lobby.expires - clock()));
+      const openTimer = setTimeout(fail, 15000);
       const presence = (value: PublicPresence) => {
         if (ended) throw new Error('public-closed');
         pending = value;
         if (socket.readyState === WebSocket.OPEN) {
           socket.send(JSON.stringify({ type: 'presence', ...value }));
           pending = null;
+          ackTimer ??= setTimeout(fail, 15000);
         }
       };
       socket.onopen = () => {
@@ -467,7 +515,31 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
         try {
           if (typeof event.data !== 'string' || event.data.length > 1024)
             throw new Error('invalid-reservation');
-          const value = JSON.parse(event.data) as { type: string; reservation: PublicReservation };
+          const value = JSON.parse(event.data) as {
+            type: string;
+            expires?: number;
+            presenceExpires?: number;
+            reservation: PublicReservation;
+          };
+          if (value.type === 'ready' || value.type === 'presence') {
+            if (
+              value.expires !== lobby.expires ||
+              !validExpiry(value.presenceExpires, 90000) ||
+              value.presenceExpires! > lobby.expires ||
+              (value.type === 'presence' && !acknowledged)
+            )
+              throw new Error('invalid-presence');
+            if (value.type === 'ready') {
+              if (acknowledged) throw new Error('duplicate-ready');
+              acknowledged = true;
+              clearTimeout(openTimer);
+              resolveReady();
+            } else {
+              clearTimeout(ackTimer);
+              ackTimer = undefined;
+            }
+            return;
+          }
           const r = value.reservation;
           if (
             value.type !== 'reserved' ||
@@ -479,13 +551,17 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
             !validExpiry(r.expires, 90000)
           )
             throw new Error('invalid-reservation');
+          if (!acknowledged) throw new Error('public-not-ready');
+          socket.send(JSON.stringify({ type: 'ack', reservationId: r.id }));
+          if (received.has(r.id)) return;
+          received.add(r.id);
           reserved(r);
         } catch {
           fail();
         }
       };
       socket.onerror = socket.onclose = fail;
-      return { presence, close };
+      return { ready, presence, close };
     },
     async reserve(game, id, guestKey, exchangeKey, signal) {
       const value = await request(
@@ -577,6 +653,22 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
       )
         throw new Error('public-close-failed');
     },
+    async park(game, lobby, presence) {
+      if (!credentials) throw new Error('online-required');
+      const value = await request(
+        path(game, lobby.id) + '/park',
+        'POST',
+        presence,
+        lobby.hostToken,
+      );
+      if (
+        value.parked !== true ||
+        !validExpiry(value.expires, 300000) ||
+        Number(value.expires) > lobby.expires
+      )
+        throw new Error('invalid-park');
+      return Number(value.expires);
+    },
   };
 }
 const publicSignaling = makePublicSignaling();
@@ -593,6 +685,13 @@ export function createOnlineSignaling(credentials: OnlineCredentials): Signaling
 export async function searchOnlineListings(
   credentials: OnlineCredentials,
   game: NearbyGameId | null,
+  retainIds?: readonly string[],
+  signal?: AbortSignal,
 ) {
-  return makePublicSignaling(credentials).search(game, null, new AbortController().signal);
+  return makePublicSignaling(credentials).search(
+    game,
+    null,
+    signal ?? new AbortController().signal,
+    retainIds,
+  );
 }

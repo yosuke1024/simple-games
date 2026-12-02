@@ -1,6 +1,12 @@
 import { PROTOCOL_VERSION } from '../session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { signaling, SIGNAL_ORIGIN, createOnlineSignaling, searchOnlineListings } from './signaling';
+import {
+  signaling,
+  SIGNAL_ORIGIN,
+  createOnlineSignaling,
+  searchOnlineListings,
+  PublicRequestError,
+} from './signaling';
 import { INVITATION_MS, RESUME_MS } from './invitation';
 class Socket {
   static OPEN = 1;
@@ -9,6 +15,7 @@ class Socket {
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
   onclose: (() => void) | null = null;
+  onopen: (() => void) | null = null;
   send = vi.fn();
   close = vi.fn();
   constructor(
@@ -34,6 +41,99 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('bounded signaling API boundary', () => {
+  it('waits for directory ready, acknowledges duplicate notifications once, and detects lost presence acknowledgements', async () => {
+    const lobby = { id, hostToken: token, expires: Date.now() + 600000 };
+    const reserved = vi.fn(),
+      failed = vi.fn(),
+      opened = vi.fn();
+    const control = signaling.public!.open('ludo', lobby, reserved, failed);
+    void control.ready.then(opened);
+    const socket = Socket.sockets[0]!;
+    expect(socket.protocols[0]).toBe('sg-lobby.v2');
+    socket.onopen?.();
+    await Promise.resolve();
+    expect(opened).not.toHaveBeenCalled();
+    socket.receive({ type: 'ready', expires: lobby.expires, presenceExpires: Date.now() + 90000 });
+    await control.ready;
+    expect(opened).toHaveBeenCalledOnce();
+    const notification = {
+      type: 'reserved',
+      reservation: {
+        id: 'c'.repeat(32),
+        seat: 1,
+        guestKey: 'BA' + 'A'.repeat(85),
+        exchangeKey: 'BA' + 'A'.repeat(85),
+        expires: Date.now() + 90000,
+      },
+    };
+    socket.receive(notification);
+    socket.receive(notification);
+    expect(reserved).toHaveBeenCalledOnce();
+    expect(socket.send).toHaveBeenCalledTimes(2);
+    control.presence({ seats: [1], humans: 1, keepRooms: [] });
+    socket.receive({
+      type: 'presence',
+      expires: lobby.expires,
+      presenceExpires: Date.now() + 90000,
+    });
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(failed).not.toHaveBeenCalled();
+    control.presence({ seats: [1], humans: 1, keepRooms: [] });
+    await vi.advanceTimersByTimeAsync(15001);
+    expect(failed).toHaveBeenCalledOnce();
+    expect(socket.close).toHaveBeenCalledOnce();
+  });
+  it('bounds a control socket that opens without directory ready to fifteen seconds', async () => {
+    const failed = vi.fn();
+    const control = signaling.public!.open(
+      'ludo',
+      { id, hostToken: token, expires: Date.now() + 600000 },
+      vi.fn(),
+      failed,
+    );
+    const rejected = expect(control.ready).rejects.toThrow('public-closed');
+    Socket.sockets[0]!.onopen?.();
+    await vi.advanceTimersByTimeAsync(15000);
+    await rejected;
+    expect(failed).toHaveBeenCalledOnce();
+  });
+  it('keeps HTTP retry metadata only for transient errors and honors explicit cancellation', async () => {
+    const api = signaling.public!;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 429, headers: { 'Retry-After': '20' } })),
+    );
+    await expect(api.search(null, null, new AbortController().signal)).rejects.toMatchObject({
+      retryAfterMs: 20000,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 403 })),
+    );
+    await expect(api.search(null, null, new AbortController().signal)).rejects.not.toBeInstanceOf(
+      PublicRequestError,
+    );
+    const abort = new AbortController();
+    abort.abort();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new DOMException('Aborted', 'AbortError');
+      }),
+    );
+    await expect(api.search(null, null, abort.signal)).rejects.not.toBeInstanceOf(
+      PublicRequestError,
+    );
+  });
+  it('passes retained IDs only when requested and forwards cancellation', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ candidates: [] }))),
+    );
+    const signal = new AbortController();
+    await signaling.public!.search(null, null, signal.signal, [id]);
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0]![1]!.body as string).retainIds).toEqual([id]);
+  });
   it('uses one fixed origin, keeps credentials out of URL and rejects duplicate signals', () => {
     const callbacks = { ready: vi.fn(), signal: vi.fn(), failed: vi.fn() };
     const exchange = signaling.open(id, token, 'host', 40000, callbacks);
@@ -114,6 +214,42 @@ describe('bounded signaling API boundary', () => {
 });
 
 describe('public directory boundary', () => {
+  it('parks only a club lobby with its authenticated full seat snapshot and bounded deadline', async () => {
+    const now = Date.now(),
+      credentials = {
+        clubId: 'club',
+        memberId: 'member',
+        accessToken: 'member-access',
+        expires: now + 600000,
+      };
+    const fetcher = vi.fn(
+      async () => new Response(JSON.stringify({ parked: true, expires: now + 300000 })),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const api = createOnlineSignaling(credentials).public!;
+    const lobby = { id, hostToken: token, expires: now + 600000 };
+    const presence = { seats: [2, 3], humans: 2, keepRooms: ['c'.repeat(32)] };
+    await expect(api.park!('ludo', lobby, presence)).resolves.toBe(now + 300000);
+    expect(fetcher).toHaveBeenCalledWith(
+      SIGNAL_ORIGIN + `/v2/lobbies/ludo/${id}/park`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify(presence),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer member-access',
+          'X-Lobby-Token': token,
+        },
+      }),
+    );
+    fetcher.mockResolvedValue(
+      new Response(JSON.stringify({ parked: true, expires: now + 700000 })),
+    );
+    await expect(api.park!('ludo', lobby, presence)).rejects.toThrow('invalid-park');
+    await expect(signaling.public!.park!('ludo', lobby, presence)).rejects.toThrow(
+      'online-required',
+    );
+  });
   it('scopes club operations with a member bearer and separate short-lived lobby credential', async () => {
     const credentials = {
       clubId: 'club',

@@ -39,6 +39,7 @@ const fixture = vi.hoisted(() => ({
   remove: vi.fn(),
   clear: vi.fn(),
   addListener: vi.fn(),
+  notifications: { requestPermission: vi.fn(), getStatus: vi.fn(), configureNearby: vi.fn() },
   radio: {},
   adsRemoved: false,
   publishPublic: vi.fn(async () => {}),
@@ -51,7 +52,8 @@ vi.mock('@capacitor/core', () => ({
     isNativePlatform: () => fixture.platform !== 'web',
     getPlatform: () => fixture.platform,
   },
-  registerPlugin: () => fixture.radio,
+  registerPlugin: (name: string) =>
+    name === 'MatchNotifications' ? fixture.notifications : fixture.radio,
 }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: fixture.addListener } }));
 vi.mock('../services/ads/banner', () => ({
@@ -1168,4 +1170,28 @@ describe('submitted Club fixed-seat host settings', () => {
       expect(fixture.publishPublic).toHaveBeenCalledOnce();
     },
   );
+});
+
+describe('group host optional arrival notifications', () => {
+  it('arms one group gathering after opt-in and clears it on destruction', async () => {
+    fixture.platform = 'android';
+    fixture.notifications.requestPermission.mockResolvedValue({ permission: 'granted' });
+    fixture.notifications.getStatus.mockResolvedValue({ permission: 'granted' });
+    fixture.notifications.configureNearby.mockResolvedValue(undefined);
+    const view = await mount();
+    expect(fixture.notifications.requestPermission).not.toHaveBeenCalled();
+    await act(async () =>
+      fireEvent.click(screen.getByRole('checkbox', { name: text('matchNotifyRequests') })),
+    );
+    fireEvent.change(screen.getByLabelText(text('name')), { target: { value: 'Host' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: text('accept') }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: text('create') })));
+    expect(last().start).toHaveBeenCalledOnce();
+    expect(fixture.notifications.configureNearby).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true, game: 'ludo' }),
+    );
+    view.unmount();
+    await act(async () => {});
+    expect(fixture.notifications.configureNearby).toHaveBeenLastCalledWith({ enabled: false });
+  });
 });

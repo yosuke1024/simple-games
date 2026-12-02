@@ -11,14 +11,17 @@ export interface PublicOptions {
   humans: number;
   chatEnabled: boolean;
   language?: string;
+  notifications?: { deviceId: string; title: string; body: string; locale: string };
 }
-export type PublicStatus = 'idle' | 'publishing' | 'waiting' | 'searching' | 'joining' | 'failed';
+export type PublicStatus =
+  'idle' | 'publishing' | 'waiting' | 'parked' | 'searching' | 'joining' | 'failed';
 
 export interface RemoteConnection extends NearbyPlugin {
   readonly online?: OnlineLaunchContext;
   selectListing(listing: OnlineListing): void;
   onlineRoomId(peerId?: string): string | undefined;
   readonly publicStatus: PublicStatus;
+  readonly publicPendingCount: number;
   readonly publicListings: readonly PublicListing[];
   readonly publicSearchAvailableAt: number;
   publishPublic(options: PublicOptions): Promise<void>;
@@ -26,6 +29,7 @@ export interface RemoteConnection extends NearbyPlugin {
   joinPublic(id: string): Promise<{ peerId: string }>;
   updatePublicSeats(seats: readonly number[], humans: number): void;
   closePublic(): Promise<void>;
+  backgroundPublic?(): Promise<void>;
   markPublicJoined(peerId?: string): void;
   publicPeer(peerId: string): boolean;
   readonly connectionStatus: 'idle' | 'connecting' | 'connected' | 'failed';
@@ -62,10 +66,22 @@ export const RemotePanel = lazy(async () => ({ default: (await load()).RemotePan
 export async function createRemotePlugin(online?: OnlineLaunchContext): Promise<RemoteConnection> {
   return (await load()).createRemotePlugin(online);
 }
+export async function currentOnlineNotificationTarget() {
+  return (await load()).currentOnlineNotificationTarget();
+}
+/** Keep target validation and the caller's action in one turn after the lazy load. */
+export async function withCurrentOnlineNotificationTarget(
+  callback: (target: Awaited<ReturnType<typeof currentOnlineNotificationTarget>>) => void,
+) {
+  const remote = await load();
+  callback(remote.currentOnlineNotificationTarget());
+}
 
 export async function searchOnlineListings(
   credentials: OnlineCredentials,
   game: NearbyGameId | null,
+  retainIds?: readonly string[],
+  signal?: AbortSignal,
 ): Promise<OnlineListing[]> {
-  return (await load()).searchOnlineListings(credentials, game);
+  return (await load()).searchOnlineListings(credentials, game, retainIds, signal);
 }

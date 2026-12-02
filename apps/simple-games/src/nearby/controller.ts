@@ -131,7 +131,12 @@ export class NearbyController {
         changed: () => this.observe(),
         visible: () => this.screenVisible && !this.background,
         pause: () => {
-          void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
+          const remote = this.plugin as RemoteConnection;
+          void (
+            this.background && remote.backgroundPublic
+              ? remote.backgroundPublic()
+              : remote.closePublic()
+          ).catch(() => undefined);
         },
         unready: () => this.session?.unready(),
       });
@@ -162,6 +167,7 @@ export class NearbyController {
   }
   setScreenVisible(visible: boolean) {
     this.screenVisible = visible;
+    this.onlineRound?.resultVisibilityChanged();
     if (!visible) {
       this.rematchIntent = null;
       this.session?.unready();
@@ -170,7 +176,12 @@ export class NearbyController {
     if (!visible && this.onlineRound) {
       this.onlineRound.invalidate();
       this.awayTimer = setTimeout(() => {
-        void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
+        const remote = this.plugin as RemoteConnection;
+        void (
+          this.background && remote.backgroundPublic
+            ? remote.backgroundPublic()
+            : remote.closePublic()
+        ).catch(() => undefined);
       }, 120000);
     }
     this.changed();
@@ -566,6 +577,7 @@ export class NearbyController {
     if (!this.active) return;
     if (event.type === 'lifecycle') {
       this.background = !event.active;
+      this.onlineRound?.resultVisibilityChanged();
       if (this.background) this.rematchIntent = null;
       if (this.background) {
         this.session?.unready();

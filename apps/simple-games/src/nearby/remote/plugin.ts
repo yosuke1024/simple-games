@@ -74,8 +74,8 @@ export class RemotePlugin implements RemoteConnection {
     this.emit({ type: 'lifecycle', active: this.foreground });
     if (!this.foreground) {
       for (const abort of this.creating.values()) abort.abort();
-      void this.publicClient.close().catch(() => undefined);
-    }
+      void this.publicClient.background().catch(() => undefined);
+    } else void this.publicClient.resume().catch(() => undefined);
     for (const pair of this.pairs.values()) {
       if (pair.link?.connected) continue;
       if (!this.foreground) this.closeAttempt(pair);
@@ -167,6 +167,9 @@ export class RemotePlugin implements RemoteConnection {
   get publicStatus() {
     return this.publicClient.status;
   }
+  get publicPendingCount() {
+    return this.publicClient.pendingCount;
+  }
   get publicListings() {
     return this.publicClient.candidates;
   }
@@ -174,7 +177,10 @@ export class RemotePlugin implements RemoteConnection {
     return this.publicClient.searchAvailableAt;
   }
   publishPublic(options: PublicOptions) {
-    return this.publicClient.publish(options);
+    return this.publicClient.publish({
+      ...options,
+      notifications: options.notifications ?? this.online?.hostSetup?.notifications,
+    });
   }
   searchPublic(options?: { chatEnabled?: boolean; language?: string }) {
     return this.publicClient.search(options);
@@ -187,6 +193,9 @@ export class RemotePlugin implements RemoteConnection {
   }
   closePublic() {
     return this.publicClient.close();
+  }
+  backgroundPublic() {
+    return this.publicClient.background();
   }
   markPublicJoined(peerId?: string) {
     this.publicClient.joined(peerId);

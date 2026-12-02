@@ -3,6 +3,7 @@ import { failure, json, type Env } from './env';
 import { exactKeys, LIMITS, object, ORIGINS, PROTOCOL, type Credential } from './policy';
 import { invitePage } from './invite';
 import { publicRoute } from './publicRoutes';
+import { onlinePushRoute } from './onlinePush';
 import {
   onlineRoute,
   rewardCallbackRoute,
@@ -14,6 +15,7 @@ export { Admission } from './admission';
 export { SignalingRoom } from './room';
 export { PublicDirectory } from './directory';
 export { OnlineLedger } from './onlineLedger';
+export { PushRegistry } from './pushRegistry';
 
 async function limitedBody(request: Request): Promise<unknown> {
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json' || !request.body)
@@ -82,6 +84,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
   const ipKey = await admissionKey(ip, env.SIGNING_SECRET, Math.floor(now / 3_600_000));
   if (!(await env.EDGE_RATE.limit({ key: ipKey })).success) return failure('rate', 429);
+  const pushResponse = await onlinePushRoute(request, env);
+  if (pushResponse) return pushResponse;
   const onlineResponse = await onlineRoute(request, env, ipKey);
   if (onlineResponse) return onlineResponse;
   const publicResponse = await publicRoute(request, env, ipKey);

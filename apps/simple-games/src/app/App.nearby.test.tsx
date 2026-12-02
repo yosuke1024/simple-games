@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   stopBarrier: null as Promise<void> | null,
   shouldPromptReview: vi.fn(() => false),
   onlineStatus: null as null | ((value: OnlineStatusSnapshot) => void),
+  notificationReturn: null as null | (() => void),
 }));
 vi.mock('./clubGate', async (original) => ({
   ...(await original<typeof import('./clubGate')>()),
@@ -54,6 +55,12 @@ vi.mock('./nearbyGate', async (original) => ({
     return RetainedPeer;
   },
   clearNearbyLocalData: state.cleared,
+  listenForMatchReturn: async (callback: () => void) => {
+    state.notificationReturn = callback;
+    return () => {
+      if (state.notificationReturn === callback) state.notificationReturn = null;
+    };
+  },
 }));
 vi.mock('./lazyRoots', () => ({
   getLazyRoot: () => GameHome,
@@ -255,6 +262,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.platform = 'android';
   state.stopBarrier = null;
+  state.notificationReturn = null;
   window.history.replaceState(null, '', '/');
   resetRecentGamesForTesting();
 });
@@ -265,6 +273,24 @@ afterEach(() => {
 });
 
 describe('multiplayer entrances retain one session', () => {
+  it('returns from a validated notification only while the peer session is still active', async () => {
+    renderShell();
+    openPeer();
+    expect(state.notificationReturn).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await flush();
+    const oldReturn = state.notificationReturn!;
+    fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
+    expect(screen.getByTestId('peer')).not.toBeVisible();
+    act(() => oldReturn());
+    expect(screen.getByTestId('peer')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'End connection' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
+    act(() => oldReturn());
+    expect(screen.queryByTestId('peer')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Game home' })).toBeVisible();
+  });
   it('returns to the game actually selected in the Club instead of the original game filter', async () => {
     renderShell();
     chooseYacht();

@@ -199,6 +199,20 @@ export const id: NearbyMessages = {
   onlineResultRetry: 'Kirim ulang hasil',
   onlineUnratedGame: 'Game ini tidak memengaruhi rating klub.',
   onlineUnratedCpu: 'Permainan dengan CPU tidak dihitung dalam rating.',
+  onlineRatingChange: '{club} · Rating Anda: {before} → {after} ({change})',
+  onlineRatingPending: 'Memeriksa rating…',
+  onlineRatingUnchanged: 'Pertandingan ini tidak mengubah rating Anda.',
+  onlineRatingCheck: 'Periksa rating',
+  onlineRatingSystem: 'Hasil pertandingan',
+  onlineRatingUnavailable: 'Perubahan rating tidak dapat diambil.',
+  matchNotifyRequests: 'Beri tahu saat ada permintaan bergabung',
+  matchNotifyBody: 'Seseorang ingin bergabung dalam permainan Anda.',
+  matchNotifyUnavailable:
+    'Notifikasi tidak tersedia. Biarkan aplikasi terbuka saat merekrut pemain.',
+  matchNotifyPermission:
+    'Izinkan notifikasi di Pengaturan untuk menerima pemberitahuan permintaan bergabung.',
+  matchNotifyWaiting: 'Menunggu tuan rumah kembali…',
+  matchNotifyParked: 'Perekrutan berlanjut hingga 5 menit saat Anda meninggalkan aplikasi.',
   onlineRated: 'Permainan ini dihitung untuk rating klub Anda.',
   remoteInternet: 'Main lewat internet (beta)',
   remoteDisclosure:

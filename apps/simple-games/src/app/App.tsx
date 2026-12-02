@@ -77,6 +77,7 @@ import {
   getNearbyRoot,
   nearbyAvailable,
   nearbyDiscoveryAvailable,
+  listenForMatchReturn,
   resetNearbyRoot,
   type NearbyGameId,
 } from './nearbyGate';
@@ -258,6 +259,26 @@ export function App() {
     viewRef.current = next;
     setView(next);
   }, []);
+
+  useEffect(() => {
+    if (!nearbyActive) return;
+    let disposed = false;
+    let remove: (() => void) | undefined;
+    void listenForMatchReturn(() => {
+      if (disposed || !nearbyActiveRef.current || nearbyReset.current) return;
+      releaseSound();
+      show({ kind: 'nearby' });
+    })
+      .then((stop) => {
+        if (disposed) stop();
+        else remove = stop;
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      remove?.();
+    };
+  }, [nearbyActive, show]);
 
   const goCollection = useCallback(() => show({ kind: 'collection' }), [show]);
   const noteNearbyActive = useCallback((active: boolean) => {

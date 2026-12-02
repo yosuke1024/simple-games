@@ -55,6 +55,8 @@ interface RoundRecord {
   proposal: OnlineRoundProposal;
   members: Array<{ seat: number; memberId: string; accountId: string }>;
   reports: Record<string, OnlineRoundResult>;
+  /** Private per-member settlement receipt. Never serialize this map to clients. */
+  ratingChanges?: Record<string, { before: number; after: number }>;
 }
 class Rejection extends Error {
   constructor(
@@ -169,6 +171,15 @@ export class OnlineLedger extends DurableObject<Env> {
       JSON.stringify(round),
       round.state.expires,
     );
+  }
+  private roundResponse(round: RoundRecord, memberId: string): OnlineRoundStatus {
+    const own = round.ratingChanges?.[memberId];
+    return {
+      ...round.state,
+      ...(round.state.status === 'finished' && round.state.rated && own
+        ? { ratingChange: own }
+        : {}),
+    };
   }
   private deactivate(club: string, member: string) {
     this.ctx.storage.sql.exec(
@@ -304,7 +315,7 @@ export class OnlineLedger extends DurableObject<Env> {
           JSON.stringify(previous.proposal) !== JSON.stringify(proposal)
         )
           return reject('round-conflict', 409);
-        return previous.state;
+        return this.roundResponse(previous, actor.memberId);
       }
       this.ctx.storage.sql.exec('DELETE FROM online_rounds WHERE id=?', previous.state.matchId);
     }
@@ -455,6 +466,13 @@ export class OnlineLedger extends DurableObject<Env> {
             Number(confirmation.expires) <= now
           )
             return failure('confirmation', 403);
+          // Remove notification destinations before erasing the key needed to retry cleanup.
+          if (this.env.PUSH) {
+            const cleaned = await this.env.PUSH.get(
+              this.env.PUSH.idFromName(`account:${accountId}`),
+            ).fetch('https://internal/erase');
+            if (!cleaned.ok) return failure('cleanup', 503);
+          }
           this.ctx.storage.transactionSync(() => {
             this.ctx.storage.sql.exec(
               `DELETE FROM online_rounds WHERE ${roundsWhere}`,
@@ -737,20 +755,21 @@ export class OnlineLedger extends DurableObject<Env> {
             members: round.members.map((x) => x.memberId),
             game: round.state.game,
           });
-        if (action === 'round') return json(round.state);
+        if (action === 'round') return json(this.roundResponse(round, actor.memberId));
         if (action === 'ready') {
           if (round.state.status !== 'pending') return failure('round-state', 409);
           if (this.account(actor.accountId, now).balance < 1) return failure('balance', 409);
           if (!round.state.ready.includes(actor.memberId)) round.state.ready.push(actor.memberId);
           this.saveRound(round);
-          return json(round.state);
+          return json(this.roundResponse(round, actor.memberId));
         }
         if (action === 'cancel') {
-          if (round.state.status === 'cancelled') return json(round.state);
+          if (round.state.status === 'cancelled')
+            return json(this.roundResponse(round, actor.memberId));
           if (round.state.status !== 'pending') return failure('round-state', 409);
           round.state.status = 'cancelled';
           this.saveRound(round);
-          return json(round.state);
+          return json(this.roundResponse(round, actor.memberId));
         }
         if (action === 'commit') {
           if (round.host !== actor.accountId) return failure('role', 403);
@@ -758,7 +777,7 @@ export class OnlineLedger extends DurableObject<Env> {
             ['committed', 'finished', 'disputed'].includes(round.state.status) &&
             round.state.receipt
           )
-            return json(round.state);
+            return json(this.roundResponse(round, actor.memberId));
           if (round.state.status !== 'pending') return failure('round-state', 409);
           if (round.members.some((m) => !round.state.ready.includes(m.memberId)))
             return failure('not-ready', 409);
@@ -788,7 +807,7 @@ export class OnlineLedger extends DurableObject<Env> {
             round.state.receipt = receipt;
             round.state.expires = now + ONLINE.roundMs;
             this.saveRound(round);
-            return json(round.state);
+            return json(this.roundResponse(round, actor.memberId));
           });
         }
         if (action === 'result') {
@@ -806,7 +825,8 @@ export class OnlineLedger extends DurableObject<Env> {
             ratedEligible: result.ratedEligible,
           };
           const old = round.reports[actor.memberId];
-          if (old && JSON.stringify(old) === JSON.stringify(canonical)) return json(round.state);
+          if (old && JSON.stringify(old) === JSON.stringify(canonical))
+            return json(this.roundResponse(round, actor.memberId));
           if (round.state.status !== 'committed') return failure('round-state', 409);
           if (
             old ||
@@ -817,7 +837,7 @@ export class OnlineLedger extends DurableObject<Env> {
             round.state.status = 'disputed';
             round.state.rated = false;
             this.saveRound(round);
-            return json(round.state);
+            return json(this.roundResponse(round, actor.memberId));
           }
           round.reports[actor.memberId] = canonical;
           if (Object.keys(round.reports).length === round.members.length) {
@@ -838,19 +858,25 @@ export class OnlineLedger extends DurableObject<Env> {
                     rank: canonical.placements.find((p) => p.memberId === item.memberId)!.rank,
                   };
                 });
-                for (const [memberId, rating] of eloChanges(players))
+                round.ratingChanges = {};
+                for (const [memberId, rating] of eloChanges(players)) {
                   this.ctx.storage.sql.exec(
                     'UPDATE online_memberships SET rating=?,games=games+1 WHERE club=? AND member=?',
                     rating,
                     round.clubId,
                     memberId,
                   );
+                  round.ratingChanges[memberId] = {
+                    before: Math.round(players.find((player) => player.id === memberId)!.rating),
+                    after: Math.round(rating),
+                  };
+                }
               }
               round.state.status = 'finished';
               this.saveRound(round);
             });
           } else this.saveRound(round);
-          return json(round.state);
+          return json(this.roundResponse(round, actor.memberId));
         }
         return failure('route', 404);
       } catch (error) {

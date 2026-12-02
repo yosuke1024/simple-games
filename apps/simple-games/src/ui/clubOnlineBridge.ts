@@ -23,6 +23,8 @@ export interface OnlineRoundStatus {
   expires: number;
   receipt?: string;
   rated: boolean;
+  /** The server's immutable result for this caller, never a peer's claimed rating. */
+  ratingChange?: { before: number; after: number };
 }
 export interface OnlineRoundProposal {
   sessionId: string;
@@ -41,7 +43,7 @@ export interface OnlineRoundApi {
   ready(matchId: string): Promise<OnlineRoundStatus>;
   commit(matchId: string): Promise<OnlineRoundStatus>;
   cancel(matchId: string): Promise<OnlineRoundStatus>;
-  get(matchId: string): Promise<OnlineRoundStatus>;
+  get(matchId: string, signal?: AbortSignal): Promise<OnlineRoundStatus>;
   result(matchId: string, value: OnlineRoundResult): Promise<OnlineRoundStatus>;
 }
 export interface OnlineCredentials {
@@ -61,7 +63,20 @@ export interface OnlineListing extends PublicListing {
 /** Present only after the host submits the Club's recruitment settings. */
 export interface OnlineHostSetup {
   chatEnabled: boolean;
+  notifications?: OnlineNotificationSetup;
   boardSize?: 3 | 4 | 5;
+}
+
+export interface OnlineNotificationSetup {
+  deviceId: string;
+  title: string;
+  body: string;
+  locale: string;
+}
+export interface OnlineNotificationToken {
+  provider: 'apns' | 'fcm';
+  value: string;
+  environment?: 'sandbox' | 'production';
 }
 export interface OnlineLaunchContext extends OnlineCredentials {
   id: string;

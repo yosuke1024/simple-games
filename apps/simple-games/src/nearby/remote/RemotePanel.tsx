@@ -103,7 +103,7 @@ export function RemotePanel({
   const status = plugin.connectionStatus;
   const publicWaiting = publicState === 'waiting';
   const publicBusy =
-    launching || busy || ['publishing', 'searching', 'joining'].includes(publicState);
+    launching || busy || ['publishing', 'parked', 'searching', 'joining'].includes(publicState);
   const connected = plugin.authenticated();
   const failed = error || status === 'failed' || publicState === 'failed';
   if (
@@ -142,7 +142,9 @@ export function RemotePanel({
                   {seats.length > 1 && <p className="nearby-note">{n('remotePublicCpu')}</p>}
                   {publicWaiting ? (
                     <>
-                      <p role="status">{n('remotePublicWaiting')}</p>
+                      <p role="status">
+                        {n(plugin.publicPendingCount > 0 ? 'connecting' : 'remotePublicWaiting')}
+                      </p>
                       <button
                         type="button"
                         className="btn btn-secondary"

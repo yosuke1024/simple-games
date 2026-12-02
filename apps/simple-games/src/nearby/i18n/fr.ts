@@ -202,6 +202,21 @@ export const fr: NearbyMessages = {
   onlineResultRetry: 'Renvoyer le résultat',
   onlineUnratedGame: 'Ce jeu ne modifie pas la cote du club.',
   onlineUnratedCpu: 'Les parties avec une IA ne comptent pas pour la cote.',
+  onlineRatingChange: '{club} · Votre classement Elo : {before} → {after} ({change})',
+  onlineRatingPending: 'Vérification du classement Elo…',
+  onlineRatingUnchanged: 'Cette partie ne modifie pas votre classement Elo.',
+  onlineRatingCheck: 'Vérifier le classement Elo',
+  onlineRatingSystem: 'Résultat de la partie',
+  onlineRatingUnavailable: 'Impossible de récupérer la variation du classement Elo.',
+  matchNotifyRequests: 'Me prévenir des demandes de participation',
+  matchNotifyBody: 'Quelqu’un souhaite rejoindre votre partie.',
+  matchNotifyUnavailable:
+    'Les notifications sont indisponibles. Gardez l’application ouverte pendant la recherche de joueurs.',
+  matchNotifyPermission:
+    'Autorisez les notifications dans les réglages pour recevoir les demandes de participation.',
+  matchNotifyWaiting: 'En attente du retour de l’hôte…',
+  matchNotifyParked:
+    'La recherche de joueurs se poursuit pendant 5 minutes maximum lorsque vous quittez l’application.',
   onlineRated: 'Cette partie compte pour votre cote du club.',
   remoteInternet: 'Jeu en ligne (bêta)',
   remoteDisclosure:

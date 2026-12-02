@@ -6,6 +6,13 @@ export interface Env {
   EDGE_RATE: RateLimit;
   DIRECTORY: DurableObjectNamespace;
   ONLINE?: DurableObjectNamespace;
+  PUSH?: DurableObjectNamespace;
+  PUSH_ENABLED?: string;
+  APNS_KEY_ID?: string;
+  APNS_TEAM_ID?: string;
+  APNS_PRIVATE_KEY?: string;
+  APNS_TOPIC?: string;
+  FCM_SERVICE_ACCOUNT_JSON?: string;
   ONLINE_ENABLED?: string;
   ONLINE_ENVIRONMENT?: string;
   ONLINE_CLUB_ORIGINS?: string;

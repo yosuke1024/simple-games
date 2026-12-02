@@ -63,6 +63,96 @@ beforeEach(() => {
 });
 
 describe('Club online client', () => {
+  it('checks server notification availability and sends only explicit registration fields', async () => {
+    await consent();
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockResolvedValueOnce(reply(session()))
+      .mockResolvedValueOnce(reply({ enabled: true, ios: true, android: false }))
+      .mockResolvedValueOnce(
+        reply({ deviceId: 'a'.repeat(32), expires: account.serverTime + 7 * 86400000 }),
+      );
+    const client = new OnlineClient(fetchImpl);
+    expect(await client.pushAvailable(connection)).toBe(true);
+    expect(
+      await client.registerPush(
+        connection,
+        { provider: 'apns', value: 'b'.repeat(64), environment: 'production' },
+        'ja',
+      ),
+    ).toBe('a'.repeat(32));
+    expect(JSON.parse(fetchImpl.mock.calls.at(-1)![1].body)).toEqual({
+      platform: 'ios',
+      token: 'b'.repeat(64),
+      environment: 'production',
+      locale: 'ja',
+    });
+  });
+  it.each([
+    { enabled: true, ios: false, android: false },
+    { enabled: false, ios: true, android: false },
+    { enabled: true, ios: 'yes', android: false },
+  ])('rejects malformed notification config %j', async (config) => {
+    await consent();
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockResolvedValueOnce(reply(session()))
+      .mockResolvedValueOnce(reply(config));
+    await expect(new OnlineClient(fetchImpl).pushAvailable(connection)).rejects.toThrow(
+      'invalid-response',
+    );
+  });
+  it.each([{ deviceId: 'wrong' }, { expires: 1 }, { expires: account.serverTime + 8 * 86400000 }])(
+    'rejects an invalid notification registration receipt %j',
+    async (invalid) => {
+      await consent();
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+        .mockResolvedValueOnce(reply(session()))
+        .mockResolvedValueOnce(
+          reply({
+            deviceId: 'a'.repeat(32),
+            expires: account.serverTime + 7 * 86400000,
+            ...invalid,
+          }),
+        );
+      await expect(
+        new OnlineClient(fetchImpl).registerPush(
+          connection,
+          { provider: 'apns', value: 'b'.repeat(64), environment: 'production' },
+          'en',
+        ),
+      ).rejects.toThrow('invalid-response');
+    },
+  );
+  it('does not return an old notification registration after the membership was revoked', async () => {
+    await consent();
+    let finish!: (value: Response) => void;
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockResolvedValueOnce(reply(session()))
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const client = new OnlineClient(fetchImpl);
+    const registering = client.registerPush(
+      connection,
+      { provider: 'apns', value: 'b'.repeat(64), environment: 'production' },
+      'en',
+    );
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(3));
+    await client.revoke(connection);
+    finish(reply({ deviceId: 'a'.repeat(32), expires: account.serverTime + 7 * 86400000 }));
+    await expect(registering).rejects.toThrow('membership');
+  });
   it('keeps the browser fetch receiver for account creation and balance refresh', async () => {
     const browserFetch = vi.fn(function (this: unknown, url: string | URL | Request) {
       // Window.fetch rejects an arbitrary class instance as its receiver. Node's
@@ -400,6 +490,16 @@ describe('Club online client', () => {
     expect(validRound(round)).toBe(false);
     expect(validRound({ ...round, receipt: 'signed-receipt' })).toBe(true);
     expect(validRound({ ...round, receipt: 'signed', cpuSeats: [1] })).toBe(false);
+    const rated = {
+      ...round,
+      receipt: 'signed',
+      status: 'finished',
+      ratingChange: { before: 1000, after: 1016 },
+    };
+    expect(validRound(rated)).toBe(true);
+    expect(validRound({ ...rated, status: 'committed' })).toBe(false);
+    expect(validRound({ ...rated, rated: false })).toBe(false);
+    expect(validRound({ ...rated, ratingChange: { before: 1000, after: NaN } })).toBe(false);
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))

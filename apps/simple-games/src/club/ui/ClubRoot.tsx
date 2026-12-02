@@ -69,7 +69,8 @@ import {
   type OnlineRoomRead,
 } from '../online/OnlineScreens';
 
-// View state only: no credentials, persistence, timers, or background searches.
+// View state only: no credentials or persistence. The mounted Play screen owns
+// bounded foreground refresh; cached results carry their monotonic freshness.
 // Reset invalidates all reads; membership changes select a different cache key.
 const onlineReads = new Map<string, OnlineRoomRead>();
 let readGeneration = onlineGeneration();

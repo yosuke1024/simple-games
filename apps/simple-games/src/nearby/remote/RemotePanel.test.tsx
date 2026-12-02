@@ -15,6 +15,7 @@ function connection() {
     status: RemoteConnection['connectionStatus'];
     links: Array<{ peerId: string; seat: number; link: string }>;
     publicStatus: PublicStatus;
+    pendingCount?: number;
     listings: PublicListing[];
     availableAt: number;
   } = { status: 'idle', links: [], publicStatus: 'idle', listings: [], availableAt: 0 };
@@ -23,6 +24,9 @@ function connection() {
     onlineRoomId: () => undefined,
     get publicStatus() {
       return state.publicStatus;
+    },
+    get publicPendingCount() {
+      return state.pendingCount ?? 0;
     },
     get publicListings() {
       return state.listings;
@@ -67,6 +71,19 @@ function connection() {
 }
 
 describe('remote beta invitation flow', () => {
+  it('distinguishes a connecting guest from an empty recruiting lobby without inflating the human count', () => {
+    const { plugin, state, notify } = connection();
+    state.publicStatus = 'waiting';
+    render(<RemotePanel plugin={plugin} host onJoin={vi.fn()} />);
+    expect(screen.getByText(en.remotePublicWaiting)).toBeTruthy();
+    state.pendingCount = 1;
+    notify();
+    expect(screen.getByText(en.connecting)).toBeTruthy();
+    expect(screen.queryByText(en.remotePublicWaiting)).toBeNull();
+    state.pendingCount = 0;
+    notify();
+    expect(screen.getByText(en.remotePublicWaiting)).toBeTruthy();
+  });
   it('joins the Club-selected room only after controller startup, and retries that same room explicitly', async () => {
     const { plugin } = connection();
     const selected = {

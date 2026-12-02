@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SUPPORT_EMAIL } from '@simple-games/brand';
@@ -7,7 +7,7 @@ import { availableGames } from '@/app/gameChannel';
 import { isNearbyGameId, NEARBY_CAPACITY } from '@/app/nearbyGameIds';
 import type { NearbyGameId } from '@/app/nearbyGate';
 import type { OnlineHostSetup, OnlineLaunchContext, OnlineListing } from '@/ui/clubOnlineBridge';
-import { searchOnlineListings } from '@/app/nearbyGate';
+import { OnlineNotificationChoice, searchOnlineListings } from '@/app/nearbyGate';
 import type { ClubConnection } from '@/storage/schemas';
 import { gameTitle } from '../contract/challenge';
 import { ScreenFrame } from '../ui/common';
@@ -20,12 +20,17 @@ import {
 import { onlineErrorKey, type OnlineModel } from './useOnline';
 
 export type OnlineTab = 'records' | 'play' | 'ranking';
-/** An in-memory view snapshot. Back/tab changes never silently rotate the candidates. */
+const ROOM_REFRESH_MS = 30_000;
+const ROOM_AUTO_WINDOW_MS = 10 * 60_000;
+/** In-memory results and monotonic freshness, never credentials or persistent state. */
 export interface OnlineRoomRead {
   filter: NearbyGameId | '';
   listings: OnlineListing[] | null;
   searched: boolean;
   error?: ReturnType<typeof onlineErrorKey> | null;
+  checkedAt?: number;
+  nextCheckAt?: number;
+  failures?: number;
 }
 
 export function OnlineTabs({
@@ -261,16 +266,27 @@ export function OnlineClubScreen({
   const saved = useRef<OnlineRoomRead>(
     read ?? { filter: game ?? '', listings: null, searched: false },
   );
-  const [listings, setListings] = useState<OnlineListing[] | null>(saved.current.listings);
+  const [listings, setListings] = useState<OnlineListing[] | null>(
+    () => saved.current.listings?.filter((row) => row.expires > model.client.serverNow()) ?? null,
+  );
   const [filter, setFilter] = useState<NearbyGameId | ''>(saved.current.filter);
   const [hostSetup, setHostSetup] = useState<(OnlineHostSetup & { gameId: NearbyGameId }) | null>(
     null,
   );
+  const [notificationBusy, setNotificationBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [reload, setReload] = useState(0);
+  const [foreground, setForeground] = useState(document.visibilityState === 'visible');
+  const [resume, setResume] = useState(0);
   const [error, setError] = useState<ReturnType<typeof onlineErrorKey> | null>(null);
   const alive = useRef(true);
   const nativeForeground = useRef(true);
+  const lastForeground = useRef(foreground);
+  const searchAbort = useRef<AbortController | null>(null);
+  const manualSearch = useRef(false);
+  const autoUntil = useRef(performance.now() + ROOM_AUTO_WINDOW_MS);
+  const configuringHost = hostSetup !== null;
   const request = useRef({ id: 0, busy: false, launching: false });
   const choices = useMemo(
     () =>
@@ -284,31 +300,37 @@ export function OnlineClubScreen({
   useEffect(() => {
     const pending = request.current;
     alive.current = true;
-    const cancelHiddenLaunch = () => {
-      if (
-        (!nativeForeground.current || document.visibilityState !== 'visible') &&
-        pending.launching
-      ) {
+    const visibility = () => {
+      const visible = nativeForeground.current && document.visibilityState === 'visible';
+      if (!visible) {
+        searchAbort.current?.abort();
+        setSearching(false);
         pending.id++;
         pending.busy = false;
+        if (pending.launching) setError('clubOnlineError');
         pending.launching = false;
         setBusy(false);
-        setError('clubOnlineError');
+      } else if (!lastForeground.current) {
+        autoUntil.current = performance.now() + ROOM_AUTO_WINDOW_MS;
+        setResume((value) => value + 1);
       }
+      lastForeground.current = visible;
+      setForeground(visible);
     };
     let listening = true;
     const listener = Capacitor.isNativePlatform()
       ? CapacitorApp.addListener('appStateChange', ({ isActive }) => {
           if (!listening) return;
           nativeForeground.current = isActive;
-          cancelHiddenLaunch();
+          visibility();
         })
       : null;
-    document.addEventListener('visibilitychange', cancelHiddenLaunch);
+    document.addEventListener('visibilitychange', visibility);
     return () => {
       listening = false;
       void listener?.then((handle) => handle.remove()).catch(() => undefined);
-      document.removeEventListener('visibilitychange', cancelHiddenLaunch);
+      document.removeEventListener('visibilitychange', visibility);
+      searchAbort.current?.abort();
       alive.current = false;
       pending.id++;
       pending.busy = false;
@@ -319,75 +341,182 @@ export function OnlineClubScreen({
     const pending = request.current;
     const requestId = ++pending.id;
     pending.launching = false;
-    pending.busy = model.consent;
-    setSession(null);
-    setBoard(null);
-    setError(null);
-    if (!model.consent) {
+    if (!model.consent || !foreground || configuringHost) {
+      pending.busy = false;
       setBusy(false);
+      setSearching(false);
+      if (!model.consent) setSession(null);
       return;
     }
-    setBusy(true);
-    const current = () => active && pending.id === requestId;
+    const abort = new AbortController();
+    searchAbort.current = abort;
+    // Periodic revalidation must not block joining or opening host settings.
+    const blocking = tab !== 'play' || !saved.current.searched || manualSearch.current;
+    pending.busy = blocking;
+    setBusy(blocking);
+    setSearching(true);
+    setError(tab === 'play' ? (saved.current.error ?? null) : null);
+    const current = () =>
+      active &&
+      pending.id === requestId &&
+      !abort.signal.aborted &&
+      nativeForeground.current &&
+      document.visibilityState === 'visible';
+    const failed = (error: unknown) => {
+      if (!current()) return;
+      const key = onlineErrorKey(error);
+      if (tab === 'play') {
+        const failures = Math.min(2, (saved.current.failures ?? 0) + 1);
+        saved.current.failures = failures;
+        saved.current.checkedAt = performance.now();
+        saved.current.nextCheckAt = performance.now() + ROOM_REFRESH_MS * 2 ** failures;
+        saved.current.searched = true;
+        saved.current.error = key;
+      }
+      setError(key);
+    };
     void model.client
       .session(connection)
       .then(async (value) => {
         if (!current()) return;
         setSession(value);
+        if (model.rewardBusy) return;
         if (tab === 'ranking') {
           const result = await model.client.rankings(connection);
-          if (current()) setBoard(result);
-        } else if (
-          !saved.current.searched &&
-          !model.rewardBusy &&
-          document.visibilityState === 'visible'
-        ) {
-          // Entering Play or explicitly changing the filter is the search gesture.
-          // Keep the bounded result on return; only Refresh replaces it.
-          saved.current.filter = filter;
-          saved.current.error = null;
-          try {
-            const credentials = await model.client.credentials(connection);
-            if (!current() || document.visibilityState !== 'visible') return;
-            const results = await searchOnlineListings(credentials, filter || null);
-            if (!current()) return;
-            const games = availableGames().filter(
-              (g) =>
-                isNearbyGameId(g.id) &&
-                (!value.membership.allowedGameIds ||
-                  value.membership.allowedGameIds.includes(g.id)),
-            );
-            const next = results.filter((row) => games.some((g) => g.id === row.game)).slice(0, 3);
-            saved.current.searched = true;
-            saved.current.listings = next;
-            setListings(next);
-          } catch (error) {
-            if (!current()) return;
-            const key = onlineErrorKey(error);
-            saved.current.searched = true;
-            saved.current.error = key;
-            setError(key);
+          if (current()) {
+            setBoard(result);
+            setError(null);
           }
-        } else {
-          setError(saved.current.error ?? null);
+          return;
         }
+        // Returning keeps both the filter and viable candidate order. Empty and
+        // failed results also expire: they cannot freeze the lobby indefinitely.
+        const shouldSearch =
+          manualSearch.current ||
+          !saved.current.searched ||
+          performance.now() >= (saved.current.nextCheckAt ?? 0);
+        if (!shouldSearch) return;
+        const retainIds = manualSearch.current
+          ? undefined
+          : saved.current.listings?.map((row) => row.id).slice(0, 3);
+        manualSearch.current = false;
+        const credentials = await model.client.credentials(connection);
+        if (!current()) return;
+        const results = await searchOnlineListings(
+          credentials,
+          filter || null,
+          retainIds,
+          abort.signal,
+        );
+        if (!current()) return;
+        const games = availableGames().filter(
+          (g) =>
+            isNearbyGameId(g.id) &&
+            (!value.membership.allowedGameIds || value.membership.allowedGameIds.includes(g.id)),
+        );
+        const next = results
+          .filter(
+            (row, index) =>
+              row.expires > model.client.serverNow() &&
+              (!filter || row.game === filter) &&
+              games.some((g) => g.id === row.game) &&
+              results.findIndex((candidate) => candidate.id === row.id) === index,
+          )
+          .slice(0, 3);
+        saved.current.filter = filter;
+        saved.current.searched = true;
+        saved.current.checkedAt = performance.now();
+        saved.current.nextCheckAt = performance.now() + ROOM_REFRESH_MS;
+        saved.current.failures = 0;
+        saved.current.error = null;
+        saved.current.listings = next;
+        setListings(next);
+        setError(null);
       })
-      .catch((error: unknown) => {
-        if (current()) setError(onlineErrorKey(error));
-      })
+      .catch(failed)
       .finally(() => {
-        if (current()) {
+        if (searchAbort.current === abort) searchAbort.current = null;
+        if (active && pending.id === requestId) {
           pending.busy = false;
           setBusy(false);
+          setSearching(false);
         }
       });
     return () => {
       active = false;
+      abort.abort();
     };
-  }, [connection, model.client, model.consent, model.rewardBusy, tab, reload, filter]);
+  }, [
+    connection,
+    model.client,
+    model.consent,
+    model.rewardBusy,
+    tab,
+    reload,
+    filter,
+    foreground,
+    resume,
+    configuringHost,
+  ]);
+  useEffect(() => {
+    if (
+      !foreground ||
+      tab !== 'play' ||
+      !model.consent ||
+      model.rewardBusy ||
+      configuringHost ||
+      busy ||
+      searching
+    )
+      return;
+    const now = performance.now();
+    const next = Math.max(now, saved.current.nextCheckAt ?? now);
+    if (next >= autoUntil.current) return;
+    const timer = setTimeout(() => setReload((value) => value + 1), Math.max(1, next - now));
+    return () => clearTimeout(timer);
+  }, [
+    foreground,
+    tab,
+    model.consent,
+    model.rewardBusy,
+    configuringHost,
+    busy,
+    searching,
+    reload,
+    filter,
+    resume,
+  ]);
+  useEffect(() => {
+    if (!foreground || !listings?.length) return;
+    const remaining = Math.min(...listings.map((row) => row.expires)) - model.client.serverNow();
+    const timer = setTimeout(
+      () => {
+        // Keep cached IDs for revalidation, but never keep an expired Join button.
+        setListings(
+          (rows) => rows?.filter((row) => row.expires > model.client.serverNow()) ?? null,
+        );
+      },
+      Math.max(0, remaining + 1),
+    );
+    return () => clearTimeout(timer);
+  }, [foreground, listings, model.client]);
+  const cancelSearch = () => {
+    searchAbort.current?.abort();
+    searchAbort.current = null;
+    request.current.id++;
+    setSearching(false);
+  };
   const refreshRooms = () => {
-    if (request.current.busy || model.rewardBusy || document.visibilityState !== 'visible') return;
-    saved.current.searched = false;
+    if (
+      request.current.busy ||
+      model.rewardBusy ||
+      !nativeForeground.current ||
+      document.visibilityState !== 'visible'
+    )
+      return;
+    cancelSearch();
+    manualSearch.current = true;
+    autoUntil.current = performance.now() + ROOM_AUTO_WINDOW_MS;
     saved.current.error = null;
     setReload((value) => value + 1);
   };
@@ -395,6 +524,7 @@ export function OnlineClubScreen({
     const pending = request.current;
     if (
       pending.busy ||
+      notificationBusy ||
       !session ||
       !model.consent ||
       model.rewardBusy ||
@@ -403,6 +533,13 @@ export function OnlineClubScreen({
       !choices.some((g) => g.id === id)
     )
       return;
+    if (listing && listing.expires <= model.client.serverNow()) {
+      saved.current.nextCheckAt = 0;
+      setListings((rows) => rows?.filter((row) => row.id !== listing.id) ?? null);
+      setReload((value) => value + 1);
+      return;
+    }
+    cancelSearch();
     pending.busy = true;
     pending.launching = true;
     const requestId = ++pending.id;
@@ -415,8 +552,13 @@ export function OnlineClubScreen({
         pending.id === requestId &&
         nativeForeground.current &&
         document.visibilityState === 'visible'
-      )
+      ) {
+        // A selected room may fill, close or fail while Nearby owns the screen.
+        // Returning revalidates the same IDs instead of restoring a stale card.
+        saved.current.searched = false;
+        saved.current.nextCheckAt = 0;
         onLaunch(settings ? { ...launch, hostSetup: settings } : launch);
+      }
     } catch (error) {
       if (alive.current && pending.id === requestId) setError(onlineErrorKey(error));
     } finally {
@@ -438,6 +580,8 @@ export function OnlineClubScreen({
           setBusy(false);
           setError(null);
           setHostSetup(null);
+          setNotificationBusy(false);
+          autoUntil.current = performance.now() + ROOM_AUTO_WINDOW_MS;
         }}
         t={t}
       >
@@ -447,6 +591,7 @@ export function OnlineClubScreen({
             event.preventDefault();
             void launch(hostSetup.gameId, undefined, {
               chatEnabled: hostSetup.chatEnabled,
+              ...(hostSetup.notifications ? { notifications: hostSetup.notifications } : {}),
               ...(hostSetup.gameId === 'dots-and-boxes' ? { boardSize: hostSetup.boardSize } : {}),
             });
           }}
@@ -505,9 +650,27 @@ export function OnlineClubScreen({
           <p id="club-online-chat-hint" className="club-quiet">
             {t('clubOnlineChatHint')}
           </p>
+          <Suspense fallback={null}>
+            <OnlineNotificationChoice
+              value={hostSetup.notifications}
+              disabled={busy || model.rewardBusy}
+              prepare={() => model.client.pushAvailable(connection)}
+              register={(token, locale) => model.client.registerPush(connection, token, locale)}
+              onChange={(notifications) =>
+                setHostSetup((current) => (current ? { ...current, notifications } : null))
+              }
+              onBusy={setNotificationBusy}
+            />
+          </Suspense>
           <button
             className="btn btn-primary"
-            disabled={busy || !session || model.rewardBusy || model.account?.balance === 0}
+            disabled={
+              busy ||
+              notificationBusy ||
+              !session ||
+              model.rewardBusy ||
+              model.account?.balance === 0
+            }
           >
             {t(busy ? 'clubLoading' : 'clubOnlineStart')}
           </button>
@@ -570,11 +733,16 @@ export function OnlineClubScreen({
                   value={filter}
                   disabled={busy || model.rewardBusy}
                   onChange={(event) => {
+                    cancelSearch();
                     const selected = isNearbyGameId(event.target.value) ? event.target.value : '';
                     saved.current.filter = selected;
                     saved.current.listings = null;
                     saved.current.searched = false;
                     saved.current.error = null;
+                    saved.current.failures = 0;
+                    saved.current.nextCheckAt = 0;
+                    manualSearch.current = true;
+                    autoUntil.current = performance.now() + ROOM_AUTO_WINDOW_MS;
                     setFilter(selected);
                     setListings(null);
                   }}
@@ -591,7 +759,13 @@ export function OnlineClubScreen({
                 <button
                   key={listing.id}
                   className="settings-row club-online-room"
-                  disabled={busy || model.rewardBusy || model.account?.balance === 0}
+                  disabled={
+                    busy ||
+                    !session ||
+                    model.rewardBusy ||
+                    model.account?.balance === 0 ||
+                    listing.expires <= model.client.serverNow()
+                  }
                   onClick={() => void launch(listing.game, listing)}
                 >
                   <span>
@@ -629,8 +803,10 @@ export function OnlineClubScreen({
                 }
                 onClick={() => {
                   const id = choices.find((choice) => choice.id === filter)?.id ?? choices[0]?.id;
-                  if (isNearbyGameId(id))
+                  if (isNearbyGameId(id)) {
+                    cancelSearch();
                     setHostSetup({ gameId: id, chatEnabled: false, boardSize: 3 });
+                  }
                 }}
               >
                 {t('clubOnlineRecruit')}

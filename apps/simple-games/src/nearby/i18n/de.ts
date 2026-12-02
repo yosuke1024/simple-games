@@ -202,6 +202,20 @@ export const de: NearbyMessages = {
   onlineResultRetry: 'Ergebnis erneut senden',
   onlineUnratedGame: 'Dieses Spiel beeinflusst die Club-Wertung nicht.',
   onlineUnratedCpu: 'Spiele mit CPU-Spielern zählen nicht für die Wertung.',
+  onlineRatingChange: '{club} · Deine Wertung: {before} → {after} ({change})',
+  onlineRatingPending: 'Wertung wird geprüft…',
+  onlineRatingUnchanged: 'Diese Partie ändert deine Wertung nicht.',
+  onlineRatingCheck: 'Wertung prüfen',
+  onlineRatingSystem: 'Spielergebnis',
+  onlineRatingUnavailable: 'Die Wertungsänderung konnte nicht abgerufen werden.',
+  matchNotifyRequests: 'Über Beitrittsanfragen benachrichtigen',
+  matchNotifyBody: 'Jemand möchte deinem Spiel beitreten.',
+  matchNotifyUnavailable:
+    'Benachrichtigungen sind nicht verfügbar. Lass die App während der Spielersuche geöffnet.',
+  matchNotifyPermission:
+    'Erlaube Benachrichtigungen in den Einstellungen, um Beitrittsanfragen zu erhalten.',
+  matchNotifyWaiting: 'Warten auf die Rückkehr des Gastgebers…',
+  matchNotifyParked: 'Die Spielersuche läuft bis zu 5 Minuten weiter, während du die App verlässt.',
   onlineRated: 'Dieses Spiel zählt für deine Club-Wertung.',
   remoteInternet: 'Internetspiel (Beta)',
   remoteDisclosure:

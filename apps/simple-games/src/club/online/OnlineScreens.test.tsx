@@ -16,9 +16,18 @@ const fixtures = vi.hoisted(() => ({
   addListener: vi.fn(),
   platform: 'ios',
   native: true,
+  permission: vi.fn(),
 }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: fixtures.addListener } }));
-vi.mock('@/app/nearbyGate', () => ({ searchOnlineListings: fixtures.search }));
+vi.mock('@/app/nearbyGate', async () => ({
+  searchOnlineListings: fixtures.search,
+  OnlineNotificationChoice: (await import('@/nearby/OnlineNotificationChoice'))
+    .OnlineNotificationChoice,
+}));
+vi.mock('@/nearby/notifications', () => ({
+  matchNotificationsAvailable: () => fixtures.native,
+  matchNotifications: { requestPermission: fixtures.permission },
+}));
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => fixtures.native, getPlatform: () => fixtures.platform },
   registerPlugin: () => ({}),
@@ -76,8 +85,11 @@ const listing = {
 function model(): OnlineModel {
   return {
     client: {
+      serverNow: () => Date.now(),
       session: vi.fn(async () => onlineSession),
       credentials: vi.fn(async () => credentials),
+      pushAvailable: vi.fn(async () => true),
+      registerPush: vi.fn(async () => 'a'.repeat(32)),
       rankings: vi.fn(async () => ({
         v: 1,
         clubId: 'scoped-family',
@@ -117,6 +129,11 @@ beforeEach(() => {
   fixtures.search.mockReset().mockResolvedValue([]);
   fixtures.platform = 'ios';
   fixtures.native = true;
+  fixtures.permission.mockReset().mockResolvedValue({
+    permission: 'granted',
+    pushAvailable: true,
+    token: { provider: 'apns', value: 'b'.repeat(64), environment: 'production' },
+  });
 });
 afterEach(() => {
   cleanup();
@@ -368,7 +385,12 @@ describe('Club shared credits and member matching', () => {
       expect(screen.getByRole('button', { name: 'Find an opponent' })).toBeEnabled(),
     );
     await screen.findByRole('button', { name: /Join · Reversi/ });
-    expect(fixtures.search).toHaveBeenCalledWith(credentials, 'reversi');
+    expect(fixtures.search).toHaveBeenCalledWith(
+      credentials,
+      'reversi',
+      undefined,
+      expect.any(AbortSignal),
+    );
     fireEvent.click(screen.getByRole('button', { name: /Join · Reversi/ }));
     await waitFor(() =>
       expect(state.client.launch).toHaveBeenCalledWith(connection, 'reversi', listing),
@@ -445,12 +467,17 @@ describe('Club shared credits and member matching', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'gomoku' } });
     await screen.findByText('No available rooms in this Club right now.');
     expect(fixtures.search).toHaveBeenCalledTimes(2);
-    expect(fixtures.search).toHaveBeenLastCalledWith(credentials, 'gomoku');
+    expect(fixtures.search).toHaveBeenLastCalledWith(
+      credentials,
+      'gomoku',
+      undefined,
+      expect.any(AbortSignal),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Find an opponent' }));
     await waitFor(() => expect(fixtures.search).toHaveBeenCalledTimes(3));
     expect(screen.getByRole('combobox')).toHaveValue('gomoku');
   });
-  it('keeps a failed search and selected game on return until an explicit retry', async () => {
+  it('keeps a failed search and selected game on a quick return, with an explicit retry', async () => {
     const state = model();
     const read: OnlineRoomRead = { filter: 'reversi', listings: null, searched: false };
     const props = {
@@ -593,6 +620,75 @@ describe('Club recruitment settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Recruit players' }));
     expect(screen.getByRole('button', { name: 'Start hosting' })).toBeEnabled();
   }
+  it('retains the notification choice and host settings across the OS permission dialog', async () => {
+    const { state, onLaunch } = open(model(), 'reversi');
+    await settings();
+    let allow!: () => void;
+    fixtures.permission.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          allow = () =>
+            resolve({
+              permission: 'granted',
+              pushAvailable: true,
+              token: { provider: 'apns', value: 'b'.repeat(64), environment: 'production' },
+            });
+        }),
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Use chat' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Notify me of join requests' }));
+    await waitFor(() => expect(fixtures.permission).toHaveBeenCalledOnce());
+    const start = screen.getByRole('button', { name: 'Start hosting' });
+    expect(start).toBeDisabled();
+    fireEvent.submit(start.closest('form')!);
+    expect(state.client.launch).not.toHaveBeenCalled();
+    const callback = fixtures.addListener.mock.calls.find(
+      ([event]) => event === 'appStateChange',
+    )![1];
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    act(() => {
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      callback({ isActive: false });
+    });
+    await act(async () => allow());
+    act(() => {
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      callback({ isActive: true });
+    });
+    expect(screen.getByRole('checkbox', { name: 'Notify me of join requests' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Use chat' })).toBeChecked();
+    expect(screen.getByRole('combobox', { name: 'Game' })).toHaveValue('reversi');
+    fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
+    await waitFor(() => expect(onLaunch).toHaveBeenCalledOnce());
+    expect(onLaunch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hostSetup: expect.objectContaining({
+          chatEnabled: true,
+          notifications: expect.objectContaining({ deviceId: 'a'.repeat(32) }),
+        }),
+      }),
+    );
+  });
+  it('does not apply a completed registration to a newly reopened host form', async () => {
+    const { state } = open();
+    let complete!: (id: string) => void;
+    vi.mocked(state.client.registerPush).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+    await settings();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Notify me of join requests' }));
+    await waitFor(() => expect(state.client.registerPush).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await settings();
+    await act(async () => complete('a'.repeat(32)));
+    expect(screen.getByRole('checkbox', { name: 'Notify me of join requests' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Start hosting' })).toBeEnabled();
+  });
   it('opens from All supported games and keeps search independent while changing 2/4-seat games', async () => {
     const { state } = open();
     await settings();
@@ -715,5 +811,293 @@ describe('Club recruitment settings', () => {
     expect(screen.getByRole('combobox', { name: 'Game' })).toHaveValue('ludo');
     expect(screen.getAllByRole('option')).toHaveLength(1);
     expect(screen.getByText('4 player slots')).toBeVisible();
+  });
+});
+
+describe('Club listing freshness', () => {
+  const flush = () => act(async () => {});
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  function props(state = model(), read?: OnlineRoomRead) {
+    return {
+      connection,
+      model: state,
+      tab: 'play' as const,
+      read,
+      onTab: vi.fn(),
+      onBack: vi.fn(),
+      onPublic: vi.fn(),
+      onSwitch: vi.fn(),
+      onLaunch: vi.fn(),
+    };
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+  });
+  it('expires empty results and revalidates retained rooms every 30 seconds without growing past three', async () => {
+    const read: OnlineRoomRead = { filter: '', listings: null, searched: false };
+    const first = { ...listing, expires: Date.now() + 300000 };
+    const second = { ...first, id: 'two' };
+    const third = { ...first, id: 'three' };
+    const replacement = { ...first, id: 'four' };
+    fixtures.search
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([first, second, third])
+      .mockResolvedValueOnce([first, third, replacement, { ...first, id: 'overflow' }]);
+    render(<OnlineClubScreen {...props(model(), read)} />);
+    await flush();
+    expect(fixtures.search).toHaveBeenCalledTimes(1);
+    await advance(29999);
+    expect(fixtures.search).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(fixtures.search).toHaveBeenCalledTimes(2);
+    expect(fixtures.search).toHaveBeenLastCalledWith(
+      credentials,
+      null,
+      [],
+      expect.any(AbortSignal),
+    );
+    await advance(30000);
+    expect(fixtures.search).toHaveBeenLastCalledWith(
+      credentials,
+      null,
+      ['one', 'two', 'three'],
+      expect.any(AbortSignal),
+    );
+    expect(read.listings?.map((row) => row.id)).toEqual(['one', 'three', 'four']);
+    expect(screen.getAllByRole('button', { name: /Join · Reversi/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Find an opponent' }));
+    await flush();
+    expect(fixtures.search).toHaveBeenLastCalledWith(
+      credentials,
+      null,
+      undefined,
+      expect.any(AbortSignal),
+    );
+  });
+  it('reuses a fresh empty result on a quick return and refreshes it after the TTL', async () => {
+    const read: OnlineRoomRead = { filter: 'reversi', listings: null, searched: false };
+    const screenProps = props(model(), read);
+    const first = render(<OnlineClubScreen {...screenProps} />);
+    await flush();
+    first.unmount();
+    await advance(10000);
+    const second = render(<OnlineClubScreen {...screenProps} />);
+    await flush();
+    expect(fixtures.search).toHaveBeenCalledTimes(1);
+    second.unmount();
+    await advance(20000);
+    render(<OnlineClubScreen {...screenProps} />);
+    await flush();
+    expect(fixtures.search).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('combobox')).toHaveValue('reversi');
+  });
+  it.each(['document', 'native'] as const)(
+    'aborts search in %s background and ignores late results before a single refresh on return',
+    async (source) => {
+      let finish!: (rows: (typeof listing)[]) => void;
+      fixtures.search.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      let visible = true;
+      vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() =>
+        visible ? 'visible' : 'hidden',
+      );
+      const read: OnlineRoomRead = { filter: '', listings: null, searched: false };
+      const view = render(<OnlineClubScreen {...props(model(), read)} />);
+      await flush();
+      const signal = fixtures.search.mock.calls[0]![3] as AbortSignal;
+      const native = fixtures.addListener.mock.calls[0]![1] as (state: {
+        isActive: boolean;
+      }) => void;
+      await act(async () => {
+        if (source === 'native') native({ isActive: false });
+        else {
+          visible = false;
+          document.dispatchEvent(new Event('visibilitychange'));
+        }
+      });
+      expect(signal.aborted).toBe(true);
+      await advance(60000);
+      await act(async () => finish([listing]));
+      expect(read.listings).toBeNull();
+      expect(fixtures.search).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        if (source === 'native') native({ isActive: true });
+        else {
+          visible = true;
+          document.dispatchEvent(new Event('visibilitychange'));
+        }
+      });
+      expect(fixtures.search).toHaveBeenCalledTimes(2);
+      view.unmount();
+      await advance(60000);
+      expect(fixtures.search).toHaveBeenCalledTimes(2);
+    },
+  );
+  it('refreshes a stale cache on foreground return, retaining live IDs and the selected filter', async () => {
+    const first = { ...listing, expires: Date.now() + 300000 };
+    fixtures.search.mockResolvedValue([first]);
+    const read: OnlineRoomRead = { filter: 'reversi', listings: null, searched: false };
+    render(<OnlineClubScreen {...props(model(), read)} />);
+    await flush();
+    const native = fixtures.addListener.mock.calls[0]![1] as (state: { isActive: boolean }) => void;
+    await act(async () => native({ isActive: false }));
+    await advance(30000);
+    expect(fixtures.search).toHaveBeenCalledTimes(1);
+    await act(async () => native({ isActive: true }));
+    expect(fixtures.search).toHaveBeenCalledTimes(2);
+    expect(fixtures.search).toHaveBeenLastCalledWith(
+      credentials,
+      'reversi',
+      ['one'],
+      expect.any(AbortSignal),
+    );
+  });
+  it('backs off failures to 60 then 120 seconds and returns to 30 seconds after success', async () => {
+    fixtures.search
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([]);
+    const read: OnlineRoomRead = { filter: 'reversi', listings: null, searched: false };
+    render(<OnlineClubScreen {...props(model(), read)} />);
+    await flush();
+    expect(read.failures).toBe(1);
+    await advance(59999);
+    expect(fixtures.search).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(read.failures).toBe(2);
+    await advance(119999);
+    expect(fixtures.search).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(fixtures.search).toHaveBeenCalledTimes(3);
+    expect(read.failures).toBe(0);
+    expect(read.error).toBeNull();
+    await advance(30000);
+    expect(fixtures.search).toHaveBeenCalledTimes(4);
+  });
+  it('removes expired candidates even during failure backoff and never launches them', async () => {
+    const state = model();
+    fixtures.search
+      .mockResolvedValueOnce([{ ...listing, expires: Date.now() + 35000 }])
+      .mockRejectedValue(new Error('offline'));
+    render(<OnlineClubScreen {...props(state)} />);
+    await flush();
+    await advance(30000);
+    expect(screen.getByRole('button', { name: /Join · Reversi/ })).toBeEnabled();
+    await advance(5001);
+    expect(screen.queryByRole('button', { name: /Join · Reversi/ })).not.toBeInTheDocument();
+    expect(state.client.launch).not.toHaveBeenCalled();
+    expect(fixtures.search).toHaveBeenCalledTimes(2);
+  });
+  it('stops discovery in host settings and while an ad is active, then refreshes on return', async () => {
+    const state = model();
+    const screenProps = props(state);
+    const view = render(<OnlineClubScreen {...screenProps} />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Recruit players' }));
+    await advance(60000);
+    expect(fixtures.search).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await flush();
+    expect(fixtures.search).toHaveBeenCalledTimes(2);
+    view.rerender(<OnlineClubScreen {...screenProps} model={{ ...state, rewardBusy: true }} />);
+    await advance(60000);
+    expect(fixtures.search).toHaveBeenCalledTimes(2);
+    view.rerender(<OnlineClubScreen {...screenProps} />);
+    await flush();
+    expect(fixtures.search).toHaveBeenCalledTimes(3);
+    view.rerender(<OnlineClubScreen {...screenProps} tab="ranking" />);
+    await advance(60000);
+    expect(fixtures.search).toHaveBeenCalledTimes(3);
+  });
+  it('caps an unattended view at ten minutes and resumes after an explicit refresh', async () => {
+    render(<OnlineClubScreen {...props()} />);
+    await flush();
+    for (let n = 0; n < 20; n++) await advance(30000);
+    expect(fixtures.search).toHaveBeenCalledTimes(20);
+    await advance(600000);
+    expect(fixtures.search).toHaveBeenCalledTimes(20);
+    fireEvent.click(screen.getByRole('button', { name: 'Find an opponent' }));
+    await flush();
+    expect(fixtures.search).toHaveBeenCalledTimes(21);
+    await advance(30000);
+    expect(fixtures.search).toHaveBeenCalledTimes(22);
+  });
+  it.each(['join', 'host'] as const)(
+    'keeps %s available during slow automatic refresh and cancels its late result',
+    async (action) => {
+      const state = model();
+      const read: OnlineRoomRead = { filter: 'reversi', listings: null, searched: false };
+      const screenProps = props(state, read);
+      const first = { ...listing, expires: Date.now() + 300000 };
+      let finish!: (rows: (typeof listing)[]) => void;
+      fixtures.search.mockResolvedValueOnce([first]).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      render(<OnlineClubScreen {...screenProps} />);
+      await flush();
+      await advance(30000);
+      expect(fixtures.search).toHaveBeenCalledTimes(2);
+      const signal = fixtures.search.mock.calls[1]![3] as AbortSignal;
+      expect(screen.getByRole('button', { name: /Join · Reversi/ })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Recruit players' })).toBeEnabled();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: action === 'join' ? /Join · Reversi/ : 'Recruit players',
+        }),
+      );
+      await flush();
+      expect(signal.aborted).toBe(true);
+      await act(async () => finish([{ ...first, id: 'late-room' }]));
+      expect(read.listings?.map((row) => row.id)).toEqual(['one']);
+      if (action === 'join') {
+        expect(state.client.launch).toHaveBeenCalledExactlyOnceWith(connection, 'reversi', first);
+        expect(screenProps.onLaunch).toHaveBeenCalledTimes(1);
+      } else {
+        expect(screen.getByRole('button', { name: 'Start hosting' })).toBeEnabled();
+        expect(screen.getByRole('heading', { name: 'Recruit players' })).toBeVisible();
+        expect(screenProps.onLaunch).not.toHaveBeenCalled();
+      }
+    },
+  );
+  it('does not carry a search error into the rankings tab', async () => {
+    const read: OnlineRoomRead = {
+      filter: 'reversi',
+      listings: [],
+      searched: true,
+      error: 'clubOnlineError',
+    };
+    const screenProps = props(model(), read);
+    render(<OnlineClubScreen {...screenProps} tab="ranking" />);
+    await flush();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(fixtures.search).not.toHaveBeenCalled();
+    expect(screenProps.model.client.rankings).toHaveBeenCalledOnce();
+    expect(read.error).toBe('clubOnlineError');
+  });
+  it('revalidates immediately after returning from a selected room, even inside the TTL', async () => {
+    const state = model();
+    fixtures.search.mockResolvedValue([{ ...listing, expires: Date.now() + 300000 }]);
+    const read: OnlineRoomRead = { filter: 'reversi', listings: null, searched: false };
+    const screenProps = props(state, read);
+    const first = render(<OnlineClubScreen {...screenProps} onLaunch={() => first.unmount()} />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: /Join · Reversi/ }));
+    await flush();
+    expect(read.searched).toBe(false);
+    fixtures.search.mockResolvedValue([]);
+    render(<OnlineClubScreen {...screenProps} />);
+    await flush();
+    expect(fixtures.search).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: /Join · Reversi/ })).not.toBeInTheDocument();
   });
 });

@@ -58,6 +58,8 @@ export interface OnlineRoundStatus {
   expires: number;
   receipt?: string;
   rated: boolean;
+  /** Settled, rounded values for the authenticated caller only; absent before settlement. */
+  ratingChange?: { before: number; after: number };
 }
 export interface OnlineRoundResult {
   outcomeDigest: string;

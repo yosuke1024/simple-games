@@ -1,7 +1,9 @@
 import { PROTOCOL_VERSION } from '../session';
 import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PublicLobbyClient } from './publicLobby';
+import { PublicLobbyClient, currentOnlineNotificationTarget } from './publicLobby';
+import { matchNotifications } from '../notifications';
+import { PublicRequestError } from './signaling';
 import type { PublicSignaling, PublicReservation } from './signaling';
 import {
   createGuestIdentity,
@@ -13,6 +15,12 @@ import {
 import { createHostIdentity } from './signalCrypto';
 import { decodeBytes, type Invitation } from './invitation';
 import { metadataGameCode, serializeListing } from '../discovery';
+vi.mock('../notifications', () => ({
+  matchNotifications: {
+    configureOnline: vi.fn(async () => undefined),
+    clearOnline: vi.fn(async () => undefined),
+  },
+}));
 const id = (n: number) => n.toString(16).padStart(32, '0');
 const label = `P-${metadataGameCode('ludo')}ABCD`;
 const listing = serializeListing(label, 'Private table title', 'ludo')!;
@@ -25,9 +33,9 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-function fixture() {
+function fixture(now?: () => number) {
   let notify!: (r: PublicReservation) => void;
-  const control = { presence: vi.fn(), close: vi.fn() };
+  const control = { ready: Promise.resolve(), presence: vi.fn(), close: vi.fn() };
   const api: PublicSignaling = {
     create: vi.fn(async () => ({
       id: id(1),
@@ -57,9 +65,11 @@ function fixture() {
     read: vi.fn(async () => ({ state: 'pending' as const, seat: 1, expires: Date.now() + 90000 })),
     release: vi.fn(async () => undefined),
     close: vi.fn(async () => undefined),
+    park: vi.fn(async () => Date.now() + 300000),
   };
   let active = true;
   const hooks = {
+    ...(now ? { now } : {}),
     context: () => ({ game: 'ludo' as const, host: true, capacity: 4, label, listing, active }),
     changed: vi.fn(),
     host: vi.fn(),
@@ -76,6 +86,9 @@ function fixture() {
     reserved: (r: PublicReservation) => notify(r),
     background: () => {
       active = false;
+    },
+    foreground: () => {
+      active = true;
     },
   };
 }
@@ -159,6 +172,273 @@ describe('public invitation authentication', () => {
   });
 });
 describe('public waiting room lifecycle', () => {
+  const notifications = {
+    deviceId: id(99),
+    title: 'Simple Games',
+    body: 'Someone wants to join your game.',
+    locale: 'en',
+  };
+  it('arms only an opted-in lobby, parks in background and resumes the same identity and room', async () => {
+    const f = fixture();
+    await f.client.publish({ seats: [1, 2, 3], humans: 1, chatEnabled: false, notifications });
+    expect(f.api.create).toHaveBeenCalledWith(
+      'ludo',
+      expect.objectContaining({ notificationDeviceId: id(99) }),
+      expect.any(AbortSignal),
+    );
+    expect(matchNotifications.configureOnline).toHaveBeenCalledWith(
+      expect.objectContaining({ lobbyId: id(1), game: 'ludo', title: notifications.title }),
+    );
+    expect(currentOnlineNotificationTarget()?.lobbyId).toBe(id(1));
+    f.background();
+    await f.client.background();
+    expect(f.client.status).toBe('parked');
+    expect(f.api.park).toHaveBeenCalledWith('ludo', expect.objectContaining({ id: id(1) }), {
+      seats: [1, 2, 3],
+      humans: 1,
+      keepRooms: [],
+    });
+    expect(f.api.close).not.toHaveBeenCalled();
+    const r = await reservation();
+    f.reserved(r); // A frame acknowledged just as the app left is retained locally.
+    expect(f.api.room).not.toHaveBeenCalled();
+    f.foreground();
+    await f.client.resume();
+    expect(f.client.status).toBe('waiting');
+    expect(f.api.create).toHaveBeenCalledTimes(1);
+    expect(f.api.open).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(f.api.fulfill).toHaveBeenCalledTimes(1));
+    await f.client.close();
+    expect(currentOnlineNotificationTarget()).toBeNull();
+    await vi.waitFor(() => expect(matchNotifications.clearOnline).toHaveBeenCalled());
+  });
+  it('keeps explicit cancellation authoritative over a delayed park response', async () => {
+    const f = fixture();
+    let resolve!: (expires: number) => void;
+    vi.mocked(f.api.park!).mockImplementation(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    await f.client.publish({ seats: [1], humans: 1, chatEnabled: false, notifications });
+    f.background();
+    const parking = f.client.background();
+    await f.client.close();
+    resolve(Date.now() + 300000);
+    await parking;
+    f.foreground();
+    await f.client.resume();
+    expect(f.api.open).toHaveBeenCalledTimes(1);
+    expect(currentOnlineNotificationTarget()).toBeNull();
+    expect(f.client.status).toBe('idle');
+  });
+  it('checks notification expiry against the online server clock', async () => {
+    let serverNow = Date.now() - 86400000;
+    const f = fixture(() => serverNow);
+    vi.mocked(f.api.create).mockResolvedValue({
+      id: id(1),
+      hostToken: 'h'.repeat(80),
+      expires: serverNow + 600000,
+    });
+    await f.client.publish({ seats: [1], humans: 1, chatEnabled: false, notifications });
+    expect(currentOnlineNotificationTarget()?.lobbyId).toBe(id(1));
+    expect(matchNotifications.configureOnline).toHaveBeenLastCalledWith(
+      expect.objectContaining({ serverNow }),
+    );
+    serverNow += 600001;
+    expect(currentOnlineNotificationTarget()).toBeNull();
+  });
+  it('opens only one control when two resume requests wait for the same park response', async () => {
+    const f = fixture();
+    let resolve!: (expires: number) => void;
+    vi.mocked(f.api.park!).mockImplementation(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    await f.client.publish({ seats: [1], humans: 1, chatEnabled: false, notifications });
+    f.background();
+    const parking = f.client.background();
+    f.foreground();
+    const a = f.client.resume(),
+      b = f.client.resume();
+    resolve(Date.now() + 300000);
+    await Promise.all([parking, a, b]);
+    expect(f.api.open).toHaveBeenCalledTimes(2);
+    expect(f.client.status).toBe('waiting');
+    await f.client.close();
+    await vi.waitFor(() =>
+      expect(matchNotifications.clearOnline).toHaveBeenLastCalledWith({ lobbyId: id(1) }),
+    );
+  });
+  it('does not resume after the parked deadline and retains ordinary background close behavior', async () => {
+    const f = fixture();
+    await f.client.publish({ seats: [1], humans: 1, chatEnabled: false, notifications });
+    vi.useFakeTimers();
+    f.background();
+    await f.client.background();
+    await vi.advanceTimersByTimeAsync(300001);
+    f.foreground();
+    await f.client.resume();
+    expect(f.api.open).toHaveBeenCalledTimes(1);
+    expect(f.api.close).toHaveBeenCalledTimes(1);
+    expect(currentOnlineNotificationTarget()).toBeNull();
+    vi.useRealTimers();
+    const ordinary = fixture();
+    await ordinary.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+    ordinary.background();
+    await ordinary.client.background();
+    expect(ordinary.api.park).not.toHaveBeenCalled();
+    expect(ordinary.api.close).toHaveBeenCalledTimes(1);
+  });
+  it('recovers a transient host setup failure without handling a reservation twice', async () => {
+    const f = fixture();
+    await f.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+    const notification = await reservation();
+    vi.mocked(f.api.room).mockRejectedValueOnce(new PublicRequestError());
+    vi.useFakeTimers();
+    f.reserved(notification);
+    f.reserved(notification);
+    expect(f.client.pendingCount).toBe(1);
+    await vi.advanceTimersByTimeAsync(1001);
+    await vi.waitFor(() => expect(f.api.fulfill).toHaveBeenCalledOnce());
+    expect(f.api.room).toHaveBeenCalledTimes(2);
+    expect(f.hooks.host).toHaveBeenCalledOnce();
+    expect(f.api.release).not.toHaveBeenCalled();
+    f.client.joined(id(3));
+    expect(f.client.pendingCount).toBe(0);
+  });
+  it('stays publishing until the directory acknowledges opening', async () => {
+    const f = fixture();
+    let ready!: () => void;
+    f.control.ready = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const publishing = f.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+    await vi.waitFor(() => expect(f.api.open).toHaveBeenCalledOnce());
+    expect(f.client.status).toBe('publishing');
+    ready();
+    await publishing;
+    expect(f.client.status).toBe('waiting');
+  });
+  it('cleans up when the directory cannot acknowledge opening', async () => {
+    const f = fixture();
+    let fail!: () => void;
+    f.control.ready = new Promise<void>((_resolve, reject) => {
+      fail = () => reject(new Error('offline'));
+    });
+    const publishing = f.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+    const rejected = expect(publishing).rejects.toThrow('offline');
+    await vi.waitFor(() => expect(f.api.open).toHaveBeenCalledOnce());
+    fail();
+    await rejected;
+    expect(f.client.status).toBe('failed');
+    expect(f.api.close).toHaveBeenCalledOnce();
+    expect(f.control.close).toHaveBeenCalledOnce();
+  });
+  it('revalidates an expired search snapshot by reserving the exact selected lobby', async () => {
+    const f = fixture();
+    f.hooks.context = () => ({
+      game: 'ludo',
+      host: false,
+      capacity: 4,
+      label,
+      listing,
+      active: true,
+    });
+    f.client.candidates = [
+      {
+        id: id(1),
+        game: 'ludo',
+        protocol: PROTOCOL_VERSION,
+        capacity: 4,
+        humans: 1,
+        chatEnabled: false,
+        hostKey: (await createHostIdentity()).publicKey,
+        expires: Date.now() - 1000,
+      },
+    ];
+    vi.mocked(f.api.reserve).mockRejectedValue(new Error('closed'));
+    await expect(f.client.join(id(1))).rejects.toThrow('closed');
+    expect(f.api.reserve).toHaveBeenCalledOnce();
+    expect(vi.mocked(f.api.reserve).mock.calls[0]?.slice(0, 2)).toEqual(['ludo', id(1)]);
+    expect(f.api.search).not.toHaveBeenCalled();
+  });
+  it('retries transient reservation responses with identical keys, and aborts retry waits on close', async () => {
+    const f = fixture();
+    f.hooks.context = () => ({
+      game: 'ludo',
+      host: false,
+      capacity: 4,
+      label,
+      listing,
+      active: true,
+    });
+    f.client.candidates = [
+      {
+        id: id(1),
+        game: 'ludo',
+        protocol: PROTOCOL_VERSION,
+        capacity: 4,
+        humans: 1,
+        chatEnabled: false,
+        hostKey: (await createHostIdentity()).publicKey,
+        expires: Date.now() + 90000,
+      },
+    ];
+    vi.mocked(f.api.reserve).mockRejectedValueOnce(new PublicRequestError(2000));
+    vi.mocked(f.api.read).mockRejectedValue(new PublicRequestError(30000));
+    vi.useFakeTimers();
+    const joining = f.client.join(id(1));
+    const rejected = expect(joining).rejects.toThrow('cancelled');
+    await vi.waitFor(() => expect(f.api.reserve).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f.api.reserve).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f.api.reserve).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(f.api.reserve).mock.calls[0]).toEqual(vi.mocked(f.api.reserve).mock.calls[1]);
+    expect(f.api.read).toHaveBeenCalledOnce();
+    await f.client.close();
+    await rejected;
+    const reads = vi.mocked(f.api.read).mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(f.api.read).toHaveBeenCalledTimes(reads);
+  });
+  it('bounds transient poll retries and releases its seat', async () => {
+    const f = fixture();
+    f.hooks.context = () => ({
+      game: 'ludo',
+      host: false,
+      capacity: 4,
+      label,
+      listing,
+      active: true,
+    });
+    f.client.candidates = [
+      {
+        id: id(1),
+        game: 'ludo',
+        protocol: PROTOCOL_VERSION,
+        capacity: 4,
+        humans: 1,
+        chatEnabled: false,
+        hostKey: (await createHostIdentity()).publicKey,
+        expires: Date.now() + 90000,
+      },
+    ];
+    vi.mocked(f.api.read).mockRejectedValue(new PublicRequestError());
+    vi.useFakeTimers();
+    const joining = f.client.join(id(1));
+    const rejected = expect(joining).rejects.toThrow('public-temporarily-unavailable');
+    await vi.waitFor(() => expect(f.api.read).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(3001);
+    await rejected;
+    expect(f.api.read).toHaveBeenCalledTimes(3);
+    expect(f.api.release).toHaveBeenCalledOnce();
+    expect(f.client.status).toBe('failed');
+  });
   it('sends presence only while recruiting and closes with only controller-joined room IDs', async () => {
     const f = fixture();
     await f.client.publish({ seats: [1, 2, 3], humans: 1, chatEnabled: true });

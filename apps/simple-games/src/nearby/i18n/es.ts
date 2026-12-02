@@ -200,6 +200,21 @@ export const es: NearbyMessages = {
   onlineResultRetry: 'Reenviar resultado',
   onlineUnratedGame: 'Este juego no afecta a la valoración del club.',
   onlineUnratedCpu: 'Las partidas con CPU no cuentan para la valoración.',
+  onlineRatingChange: '{club} · Tu puntuación: {before} → {after} ({change})',
+  onlineRatingPending: 'Consultando puntuación…',
+  onlineRatingUnchanged: 'Esta partida no cambia tu puntuación.',
+  onlineRatingCheck: 'Consultar puntuación',
+  onlineRatingSystem: 'Resultado de la partida',
+  onlineRatingUnavailable: 'No se pudo obtener el cambio de puntuación.',
+  matchNotifyRequests: 'Avisarme de solicitudes para unirse',
+  matchNotifyBody: 'Alguien quiere unirse a tu partida.',
+  matchNotifyUnavailable:
+    'Las notificaciones no están disponibles. Mantén la aplicación abierta mientras buscas jugadores.',
+  matchNotifyPermission:
+    'Permite las notificaciones en Ajustes para recibir solicitudes para unirse.',
+  matchNotifyWaiting: 'Esperando a que regrese el anfitrión…',
+  matchNotifyParked:
+    'La búsqueda de jugadores continúa hasta 5 minutos mientras estás fuera de la aplicación.',
   onlineRated: 'Esta partida cuenta para tu valoración del club.',
   remoteInternet: 'Juego por internet (beta)',
   remoteDisclosure:

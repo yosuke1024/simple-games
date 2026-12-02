@@ -11,6 +11,13 @@ returns `{id,hostToken,expires}`. Keys are base64url SEC1 uncompressed P-256 pub
 The host has one control WebSocket at `/v1/lobbies/{game}/{id}` with protocols
 `['sg-lobby.v1','sg-token.'+hostToken]`. No token is placed in a query string.
 
+The additive control protocol `sg-lobby.v2` uses the same route/ticket. Deploy the service
+before distributing clients that select v2. Old v1 clients receive no new events.
+V2 sends `{type:'ready',expires,presenceExpires}` after opening recruiting and
+`{type:'presence',expires,presenceExpires}` after accepting presence. Clients wait for ready
+before showing the lobby as open; opening and presence acknowledgements have a 15-second
+client deadline. A socket opening alone is not publication confirmation.
+
 The host sends `{type:'presence',seats:[...],humans:1,keepRooms:[...]}` every 30 seconds while the waiting screen
 is in the foreground, and on seat changes. Presence expires after 90 seconds; absolute
 lobby lifetime is 10 minutes. Losing the control socket immediately closes recruiting.
@@ -19,14 +26,22 @@ rooms named in `keepRooms`, whose two signaling done messages have arrived, beco
 A named joined room whose done messages are still arriving stays pending without revocation.
 Close remains unsuccessful until that room can be preserved, so play cannot start early.
 Final close's explicit `keepRooms` is authoritative.
-Messages are bounded to 512 bytes, 8 per 10 seconds, 120 over the lobby's lifetime.
+Messages are bounded to 512 bytes, 8 per 10 seconds (16 for v2 to include reservation ACKs),
+120 over the lobby's lifetime.
 
-`POST /v1/lobbies/search` JSON `{v:1,game,protocol:7,chat:null|boolean}` returns
+`POST /v1/lobbies/search` JSON `{v:1,game,protocol:7,chat:null|boolean,retainIds?:string[]}` returns
 `{candidates:[{id,game,protocol,capacity,occupied,available,chat,hostKey,expires}]}`.
 At most three candidates are returned. Greater occupied-seat counts come first,
 ties are randomized. `occupied = humans`, the controller-joined human count including the host
 (1..capacity-seats.length). CPUs and reservations are not counted as humans. Reservations
-additionally reduce available seats. Search is only user-triggered, not a periodic refresh.
+additionally reduce available seats. `retainIds` accepts at most three unique 32-hex IDs.
+The server rechecks all ordinary filters and club membership scope, keeps eligible IDs in
+the supplied order, then fills spare slots with ordinary candidates. Online searches exclude
+the searching account's own hosted rooms. Retention never widens game/club/seat filters.
+Club clients may refresh visible foreground lists every 30 seconds for at most ten minutes,
+backing off to 60/120 seconds on failure; leaving the list, joining, host setup, reward work
+or backgrounding stops refresh. Empty results expire too. Manual refresh/condition changes
+do not retain candidates. No updates run during gameplay.
 There is no public name, IP, credential, invitation secret or full-list endpoint.
 
 `POST /v1/lobbies/{game}/{id}/reservations` JSON `{guestKey,exchangeKey}` atomically
@@ -34,6 +49,17 @@ reserves one seat for 90 seconds and returns `{id,reservationToken,seat,expires}
 The host receives `{type:'reserved',reservation:{id,seat,guestKey,exchangeKey,expires}}`
 on its control socket. `guestKey` is the guest's ECDSA verification key; `exchangeKey`
 is a separate ECDH key. The same guest key cannot reserve multiple seats in one lobby.
+Retries with the same guest key, exchange key and online actor return the existing pending
+reservation ID, token and deadline; changing the exchange key or actor is refused.
+A client's old candidate expiry is not authority to reject a living host: reserving that
+exact ID rechecks current availability, while the client keeps the selected host-key pin.
+
+V2 clients acknowledge notifications with `{type:'ack',reservationId}` and deduplicate work
+by reservation ID. The directory sends an unacknowledged pending reservation at most three
+times, at least five seconds apart, piggybacked on guest polls/presence/reserve retry or
+`{type:'sync'}`. It does not create a permanent resend timer. ACK, fulfillment or expiry stops
+resends. A transient notification send failure does not discard the guest's reservation
+response. Socket loss still closes recruiting; sync cannot reopen a closed lobby.
 
 Host `POST /v1/lobbies/{game}/{id}/reservations/{reservationId}/room` with its Bearer
 hostToken creates one bound signaling room and returns the same fields as private
@@ -47,11 +73,17 @@ encrypted invitation. The host derives ECDH/HKDF-SHA256 (salt UTF-8 reservationI
 info `sg-public-invite-v1`) then AES-GCM. AAD is UTF-8
 `sg-public-v1|lobbyId|reservationId|seat|guestKey|guestExchangeKey|hostKey`.
 The envelope is base64url(iv12 + ciphertext/tag); plaintext is the encoded v2 invitation link.
-The service never sees the invitation secret or host/guest private keys.
+The service never sees the invitation secret or host/guest private keys. Repeating the same
+envelope and exchange key succeeds without replacing them; a different repeat is refused.
 
 Guest `GET /v1/lobbies/{game}/{id}/reservations/{reservationId}` with Bearer reservationToken
 returns `{state:'pending',seat,expires}` or `{state:'ready',envelope,exchangeKey,hostKey,seat,expires}`.
 The guest polls every two seconds for at most 60 seconds, only in the foreground.
+Transient network/timeouts and HTTP 408/429/500/502/503/504 may be retried twice per operation
+with 1/2-second backoff and Retry-After respected, within the existing overall deadline.
+Reserve retries reuse both guest keys; room/fulfill retry the same reservation and content.
+Authorization, closed/full rooms, invalid data and host-key mismatches are not transient.
+Cancellation/backgrounding aborts in-flight work and retry waits.
 The guest decrypts and validates the invitation's host pin, game, seat and room lifetime.
 `DELETE` at this path with the reservationToken (or hostToken) releases it, revokes any
 associated signaling room and removes the encrypted envelope. Failures/expiry also free it.

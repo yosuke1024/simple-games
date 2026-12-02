@@ -22,6 +22,8 @@
 		703B956EA522951947FAF69D /* NearbyPlayHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B43EE2CF18B018BD0DCE996D /* NearbyPlayHistoryStore.swift */; };
 		FE9DE530C3198023E65A9AAD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = BEE39EA3568F1B4677DDA1AD /* InfoPlist.strings */; };
 		DB627EBF154C49CDA2A1F741 /* NearbyPlayRuntimeState.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB627EBF154C49CDA2A1F742 /* NearbyPlayRuntimeState.swift */; };
+		1A8C01202612020000000200 /* MatchNotificationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A8C01202612020000000100 /* MatchNotificationPolicy.swift */; };
+		1A8C01202612020000000201 /* MatchNotificationsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A8C01202612020000000101 /* MatchNotificationsPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -55,6 +57,8 @@
 		0DE7FB27DBFEDAE9DE27A03F /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		25DA426248F19DDDCE694D18 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "tr.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		DB627EBF154C49CDA2A1F742 /* NearbyPlayRuntimeState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyPlayRuntimeState.swift; sourceTree = "<group>"; };
+		1A8C01202612020000000100 /* MatchNotificationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchNotificationPolicy.swift; sourceTree = "<group>"; };
+		1A8C01202612020000000101 /* MatchNotificationsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchNotificationsPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +99,8 @@
 				7A1C0E00B4F2D3A500A1E114 /* QuickActionsPlugin.swift */,
 				B43EE2CF18B018BD0DCE996D /* NearbyPlayHistoryStore.swift */,
 				809ED4DD1BB7B1AD1A18C07D /* NearbyPlayPlugin.swift */,
+				1A8C01202612020000000100 /* MatchNotificationPolicy.swift */,
+				1A8C01202612020000000101 /* MatchNotificationsPlugin.swift */,
 				DB627EBF154C49CDA2A1F742 /* NearbyPlayRuntimeState.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -209,6 +215,8 @@
 				7A1C0E01B4F2D3A500A1E114 /* QuickActionsPlugin.swift in Sources */,
 				703B956EA522951947FAF69D /* NearbyPlayHistoryStore.swift in Sources */,
 				FAA48BFB1D76E286DAD4A543 /* NearbyPlayPlugin.swift in Sources */,
+				1A8C01202612020000000200 /* MatchNotificationPolicy.swift in Sources */,
+				1A8C01202612020000000201 /* MatchNotificationsPlugin.swift in Sources */,
 				DB627EBF154C49CDA2A1F741 /* NearbyPlayRuntimeState.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -374,14 +382,16 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 8XR3LLAS54;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
-				CURRENT_PROJECT_VERSION = 10895;
+				APS_ENVIRONMENT = development;
+				MATCH_PUSH_ENVIRONMENT = sandbox;
+				CURRENT_PROJECT_VERSION = 10896;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.8.11;
+				MARKETING_VERSION = 1.8.12;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.pixapps.simplegames;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -399,14 +409,16 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 8XR3LLAS54;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
-				CURRENT_PROJECT_VERSION = 10895;
+				APS_ENVIRONMENT = production;
+				MATCH_PUSH_ENVIRONMENT = production;
+				CURRENT_PROJECT_VERSION = 10896;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.8.11;
+				MARKETING_VERSION = 1.8.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.pixapps.simplegames;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";

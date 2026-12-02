@@ -9,6 +9,11 @@ export const PUBLIC = {
   maxLobbies: 50,
   maxReservations: 12,
   controlProtocol: 'sg-lobby.v1',
+  controlProtocolV2: 'sg-lobby.v2',
+  notificationInterval: 5000,
+  notificationAttempts: 3,
+  controlBurstV2: 16,
+  parkMs: 300000,
   envelope: 8192,
 } as const;
 export const GAME_CAPACITY: Record<string, number> = Object.fromEntries(

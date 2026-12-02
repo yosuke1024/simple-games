@@ -11,6 +11,7 @@ import {
 } from './publicPolicy';
 import { actorValid, type OnlineActor } from './onlineIdentity';
 import { onlineLedger } from './onlineLedger';
+import { pushDeviceAvailable, pushRegistry } from './pushRegistry';
 
 interface Lobby {
   id: string;
@@ -35,6 +36,8 @@ interface Lobby {
   window: number;
   burst: number;
   online?: OnlineActor;
+  notificationDeviceId?: string;
+  parkedUntil?: number;
 }
 interface Reservation {
   id: string;
@@ -50,10 +53,17 @@ interface Reservation {
   envelope?: string;
   hostExchangeKey?: string;
   online?: OnlineActor;
+  delivery?: { attempts: number; sentAt: number; acknowledged: boolean };
 }
 interface Control {
   lobby: string;
   serial: string;
+  version?: 2;
+}
+interface Presence {
+  seats: number[];
+  humans: number;
+  keepRooms: string[];
 }
 export class PublicDirectory extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -130,6 +140,153 @@ export class PublicDirectory extends DurableObject<Env> {
           ws.readyState === WebSocket.OPEN &&
           (ws.deserializeAttachment() as Control).serial === lobby.serial,
       );
+  }
+  // Notification state is additive JSON metadata; existing v1 lobbies remain readable.
+  protected sendControl(ws: WebSocket, value: unknown): void {
+    ws.send(JSON.stringify(value));
+  }
+  private notifyReservation(lobby: Lobby, r: Reservation, initial = false): void {
+    const ws = this.control(lobby);
+    if (
+      !ws ||
+      r.confirmed ||
+      r.envelope ||
+      r.expires <= Date.now() ||
+      !lobby.seats.includes(r.seat)
+    )
+      return;
+    const version = (ws.deserializeAttachment() as Control).version;
+    if (!initial && version !== 2) return;
+    const delivery = r.delivery ?? { attempts: 0, sentAt: 0, acknowledged: false };
+    if (
+      delivery.acknowledged ||
+      delivery.attempts >= PUBLIC.notificationAttempts ||
+      (delivery.attempts > 0 && Date.now() - delivery.sentAt < PUBLIC.notificationInterval)
+    )
+      return;
+    r.delivery = { ...delivery, attempts: delivery.attempts + 1, sentAt: Date.now() };
+    this.saveReservation(r);
+    try {
+      this.sendControl(ws, {
+        type: 'reserved',
+        reservation: {
+          id: r.id,
+          seat: r.seat,
+          guestKey: r.guestKey,
+          exchangeKey: r.exchangeKey,
+          expires: r.expires,
+        },
+      });
+    } catch {
+      // The reservation response must still reach the guest. Its bound key can retry,
+      // while the close callback/expiry remains responsible for removing dead lobbies.
+    }
+  }
+  private syncReservations(lobby: Lobby): void {
+    for (const r of this.reservations(lobby.id)) this.notifyReservation(lobby, r);
+  }
+  private acknowledgePresence(ws: WebSocket, lobby: Lobby, type: 'ready' | 'presence'): void {
+    if ((ws.deserializeAttachment() as Control).version === 2)
+      this.sendControl(ws, { type, expires: lobby.expires, presenceExpires: lobby.presence });
+  }
+  private async reservedResponse(lobby: Lobby, r: Reservation): Promise<Response> {
+    const reservationToken = await signValue(
+      {
+        v: 1,
+        kind: 'reservation',
+        game: lobby.game,
+        id: r.id,
+        lobby: lobby.id,
+        created: r.created,
+        expires: r.expires,
+        ...(r.online ? { online: r.online } : {}),
+      } satisfies Ticket,
+      this.env.SIGNING_SECRET,
+    );
+    return json({ id: r.id, reservationToken, seat: r.seat, expires: r.expires }, 201);
+  }
+  private notifyParked(lobby: Lobby, r: Reservation): void {
+    if (
+      !lobby.online ||
+      !lobby.notificationDeviceId ||
+      !lobby.parkedUntil ||
+      lobby.parkedUntil <= Date.now() ||
+      r.confirmed
+    )
+      return;
+    const expires = Math.min(lobby.parkedUntil, r.expires, r.created + 60000);
+    if (expires <= Date.now()) return;
+    this.ctx.waitUntil(
+      pushRegistry(this.env, lobby.online.accountId, 'notify', {
+        deviceId: lobby.notificationDeviceId,
+        lobbyId: lobby.id,
+        game: lobby.game,
+        reservationId: r.id,
+        expires,
+      })
+        .then(() => undefined)
+        .catch(() => undefined),
+    );
+  }
+  private async park(lobby: Lobby, deviceVerified = false): Promise<boolean> {
+    if (
+      !lobby.open ||
+      lobby.closed ||
+      !lobby.online ||
+      !lobby.notificationDeviceId ||
+      lobby.expires <= Date.now()
+    )
+      return false;
+    if (
+      !lobby.parkedUntil &&
+      !deviceVerified &&
+      !(await pushDeviceAvailable(this.env, lobby.online.accountId, lobby.notificationDeviceId))
+    )
+      return false;
+    lobby.parkedUntil ??= Math.min(lobby.expires, Date.now() + PUBLIC.parkMs);
+    if (lobby.parkedUntil <= Date.now()) return false;
+    lobby.presence = lobby.parkedUntil;
+    this.save(lobby);
+    await this.schedule();
+    this.control(lobby)?.close(1000, 'parked');
+    for (const r of this.reservations(lobby.id)) this.notifyParked(lobby, r);
+    return true;
+  }
+  private validPresence(
+    value: Record<string, unknown>,
+    lobby: Lobby,
+  ): value is Record<string, unknown> & Presence {
+    return (
+      seatsValid(value.seats, lobby.capacity) &&
+      Number.isInteger(value.humans) &&
+      Number(value.humans) >= 1 &&
+      Number(value.humans) <= lobby.capacity - value.seats.length &&
+      this.keepValid(value.keepRooms)
+    );
+  }
+  private async applyPresence(lobby: Lobby, value: Presence): Promise<void> {
+    for (const r of this.reservations(lobby.id)) {
+      if (!value.seats.includes(r.seat)) {
+        const keep = !!r.room && value.keepRooms.includes(r.room.id);
+        r.claimed = keep;
+        const result = await this.finalize(r, keep);
+        if (result === null) {
+          this.saveReservation(r);
+          continue;
+        }
+        if (result) {
+          r.confirmed = true;
+          delete r.envelope;
+          delete r.hostExchangeKey;
+          this.saveReservation(r);
+        } else this.ctx.storage.sql.exec('DELETE FROM reservations WHERE id=?', r.id);
+      }
+    }
+    lobby.seats = value.seats;
+    lobby.humans = value.humans;
+    lobby.confirmed = this.reservations(lobby.id)
+      .filter((r) => r.confirmed && r.room)
+      .map((r) => r.room!.id);
   }
   private async schedule(): Promise<void> {
     const rows = this.ctx.storage.sql
@@ -283,6 +440,7 @@ export class PublicDirectory extends DurableObject<Env> {
             'humans',
             'chat',
             'hostKey',
+            ...('notificationDeviceId' in body ? ['notificationDeviceId'] : []),
           ]) ||
           body.v !== 1 ||
           body.game !== game ||
@@ -296,6 +454,14 @@ export class PublicDirectory extends DurableObject<Env> {
           typeof body.chat !== 'boolean'
         )
           return failure('body', 400);
+        if (
+          'notificationDeviceId' in body &&
+          (!online ||
+            typeof body.notificationDeviceId !== 'string' ||
+            !/^[a-f0-9]{32}$/.test(body.notificationDeviceId) ||
+            !(await pushDeviceAvailable(this.env, online.accountId, body.notificationDeviceId)))
+        )
+          return failure('notification', 403);
         if (
           this.ctx.storage.sql
             .exec<{ count: number }>(
@@ -327,6 +493,9 @@ export class PublicDirectory extends DurableObject<Env> {
           window: now,
           burst: 0,
           ...(online ? { online } : {}),
+          ...(typeof body.notificationDeviceId === 'string'
+            ? { notificationDeviceId: body.notificationDeviceId }
+            : {}),
         };
         this.save(lobby);
         await this.schedule();
@@ -346,17 +515,29 @@ export class PublicDirectory extends DurableObject<Env> {
         return json({ id: lobby.id, hostToken, expires: lobby.expires }, 201);
       }
       if (action === 'search') {
+        const retainIds = 'retainIds' in body ? body.retainIds : [];
         if (
-          !exactKeys(body, ['v', 'game', 'protocol', 'chat']) ||
+          !exactKeys(body, [
+            'v',
+            'game',
+            'protocol',
+            'chat',
+            ...('retainIds' in body ? ['retainIds'] : []),
+          ]) ||
           body.v !== 1 ||
           (body.game !== game && !(online && body.game === null && game === '')) ||
           body.protocol !== PUBLIC_GAME_PROTOCOL ||
-          (body.chat !== null && typeof body.chat !== 'boolean')
+          (body.chat !== null && typeof body.chat !== 'boolean') ||
+          !Array.isArray(retainIds) ||
+          retainIds.length > 3 ||
+          new Set(retainIds).size !== retainIds.length ||
+          retainIds.some((id) => typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id))
         )
           return failure('body', 400);
         const rows = this.ctx.storage.sql
           .exec<{ body: string; available: number }>(
-            "SELECT body,available FROM lobbies WHERE protocol=? AND open=1 AND presence>? AND expires>? AND available>0 AND (? IS NULL OR chat=?) AND (? = '' OR json_extract(body,'$.game')=?) AND (? IS NULL OR json_extract(body,'$.game') IN (SELECT value FROM json_each(?))) ORDER BY occupied DESC,random() LIMIT 3",
+            "SELECT l.body,l.available FROM lobbies l LEFT JOIN json_each(?) retained ON retained.value=l.id WHERE l.protocol=? AND l.open=1 AND l.presence>? AND l.expires>? AND l.available>0 AND (? IS NULL OR l.chat=?) AND (? = '' OR json_extract(l.body,'$.game')=?) AND (? IS NULL OR json_extract(l.body,'$.game') IN (SELECT value FROM json_each(?))) AND (? IS NULL OR json_extract(l.body,'$.online.accountId') != ?) ORDER BY CASE WHEN retained.key IS NULL THEN 1 ELSE 0 END,retained.key,l.occupied DESC,random() LIMIT 3",
+            JSON.stringify(retainIds),
             PUBLIC_GAME_PROTOCOL,
             now,
             now,
@@ -366,6 +547,8 @@ export class PublicDirectory extends DurableObject<Env> {
             game,
             allowedGames === null ? null : JSON.stringify(allowedGames),
             allowedGames === null ? null : JSON.stringify(allowedGames),
+            online?.accountId ?? null,
+            online?.accountId ?? null,
           )
           .toArray();
         return json({
@@ -400,27 +583,78 @@ export class PublicDirectory extends DurableObject<Env> {
       }
       if (lobby.closed || now >= lobby.expires || now >= lobby.presence)
         return failure('expired', 410);
+      if (action === 'park') {
+        const snapshot = exactKeys(body, ['seats', 'humans', 'keepRooms']);
+        if ((!snapshot && !exactKeys(body, [])) || (snapshot && !this.validPresence(body, lobby)))
+          return failure('body', 400);
+        if (
+          !lobby.notificationDeviceId ||
+          !lobby.online ||
+          (!lobby.parkedUntil &&
+            !(await pushDeviceAvailable(
+              this.env,
+              lobby.online.accountId,
+              lobby.notificationDeviceId,
+            )))
+        )
+          return failure('notification', 403);
+        if (snapshot) await this.applyPresence(lobby, body as unknown as Presence);
+        if (!(await this.park(lobby, true))) return failure('notification', 403);
+        return json({ parked: true, expires: lobby.parkedUntil });
+      }
       if (action === 'connect') {
         if (this.control(lobby)) return failure('occupied', 409);
         const pair = new WebSocketPair();
         const serial = randomId();
         lobby.serial = serial;
         lobby.open = true;
+        delete lobby.parkedUntil;
         lobby.presence = Math.min(lobby.expires, now + PUBLIC.ttl);
+        const version = request.headers.get('x-control-protocol') === PUBLIC.controlProtocolV2;
         this.ctx.acceptWebSocket(pair[1], [id]);
-        pair[1].serializeAttachment({ lobby: id, serial } satisfies Control);
+        pair[1].serializeAttachment({
+          lobby: id,
+          serial,
+          ...(version ? { version: 2 as const } : {}),
+        } satisfies Control);
         this.save(lobby);
         await this.schedule();
+        this.acknowledgePresence(pair[1], lobby, 'ready');
+        this.syncReservations(lobby);
         return new Response(null, {
           status: 101,
           webSocket: pair[0],
-          headers: { 'Sec-WebSocket-Protocol': PUBLIC.controlProtocol },
+          headers: {
+            'Sec-WebSocket-Protocol': version ? PUBLIC.controlProtocolV2 : PUBLIC.controlProtocol,
+          },
         });
       }
       if (action === 'reserve') {
         if (!exactKeys(body, ['guestKey', 'exchangeKey'])) return failure('body', 400);
-        if (!lobby.open || !this.control(lobby)) return failure('closed', 410);
+        if (
+          !lobby.open ||
+          (!this.control(lobby) && !(lobby.parkedUntil && lobby.parkedUntil > now))
+        )
+          return failure('closed', 410);
         const active = this.reservations(id);
+        const repeated = active.find((r) => r.guestKey === body.guestKey);
+        if (
+          repeated &&
+          !repeated.confirmed &&
+          repeated.expires > now &&
+          repeated.exchangeKey === body.exchangeKey &&
+          ((!online && !repeated.online) ||
+            (online &&
+              repeated.online &&
+              online.accountId === repeated.online.accountId &&
+              online.clubId === repeated.online.clubId &&
+              online.memberId === repeated.online.memberId &&
+              online.epoch === repeated.online.epoch))
+        ) {
+          this.notifyReservation(lobby, repeated);
+          this.notifyParked(lobby, repeated);
+          return this.reservedResponse(lobby, repeated);
+        }
         if (
           online &&
           (lobby.online?.accountId === online.accountId ||
@@ -446,32 +680,9 @@ export class PublicDirectory extends DurableObject<Env> {
         lobby.reservations++;
         this.save(lobby);
         await this.schedule();
-        const reservationToken = await signValue(
-          {
-            v: 1,
-            kind: 'reservation',
-            game,
-            id: r.id,
-            lobby: id,
-            created: now,
-            expires: r.expires,
-            ...(online ? { online } : {}),
-          } satisfies Ticket,
-          this.env.SIGNING_SECRET,
-        );
-        this.control(lobby)!.send(
-          JSON.stringify({
-            type: 'reserved',
-            reservation: {
-              id: r.id,
-              seat,
-              guestKey: r.guestKey,
-              exchangeKey: r.exchangeKey,
-              expires: r.expires,
-            },
-          }),
-        );
-        return json({ id: r.id, reservationToken, seat, expires: r.expires }, 201);
+        this.notifyReservation(lobby, r, true);
+        this.notifyParked(lobby, r);
+        return this.reservedResponse(lobby, r);
       }
       const r = this.reservation(rid);
       if (!r || r.lobby !== id) return failure('reservation', 410);
@@ -482,7 +693,9 @@ export class PublicDirectory extends DurableObject<Env> {
         return new Response(null, { status: 204 });
       }
       if (r.confirmed) return failure('used', 410);
-      if (action === 'poll')
+      if (action === 'poll') {
+        this.notifyReservation(lobby, r);
+        this.notifyParked(lobby, r);
         return json(
           r.envelope
             ? {
@@ -495,6 +708,7 @@ export class PublicDirectory extends DurableObject<Env> {
               }
             : { state: 'pending', seat: r.seat, expires: r.expires },
         );
+      }
       if (action === 'room') {
         if (!exactKeys(body, [])) return failure('body', 400);
         if (!r.room) {
@@ -567,13 +781,16 @@ export class PublicDirectory extends DurableObject<Env> {
         if (
           !exactKeys(body, ['envelope', 'exchangeKey']) ||
           !r.room ||
-          r.envelope ||
           typeof body.envelope !== 'string' ||
           body.envelope.length < 38 ||
           body.envelope.length > PUBLIC.envelope ||
           !/^[A-Za-z0-9_-]+$/.test(body.envelope)
         )
           return failure('body', 400);
+        if (r.envelope)
+          return r.envelope === body.envelope && r.hostExchangeKey === body.exchangeKey
+            ? json({ ready: true })
+            : failure('body', 400);
         r.envelope = body.envelope;
         r.hostExchangeKey = String(body.exchangeKey);
         this.saveReservation(r);
@@ -588,7 +805,7 @@ export class PublicDirectory extends DurableObject<Env> {
       await this.expire();
       const a = ws.deserializeAttachment() as Control,
         lobby = this.lobby(a.lobby);
-      if (!lobby || lobby.closed || lobby.serial !== a.serial) {
+      if (!lobby || lobby.closed || lobby.parkedUntil || lobby.serial !== a.serial) {
         ws.close(1008, 'closed');
         return;
       }
@@ -607,44 +824,46 @@ export class PublicDirectory extends DurableObject<Env> {
       lobby.messages++;
       if (
         !object(value) ||
-        !exactKeys(value, ['type', 'seats', 'humans', 'keepRooms']) ||
-        value.type !== 'presence' ||
-        !seatsValid(value.seats, lobby.capacity) ||
-        !Number.isInteger(value.humans) ||
-        Number(value.humans) < 1 ||
-        Number(value.humans) > lobby.capacity - value.seats.length ||
-        !this.keepValid(value.keepRooms) ||
-        lobby.burst > 8 ||
+        lobby.burst > (a.version === 2 ? PUBLIC.controlBurstV2 : 8) ||
         lobby.messages > 120
       ) {
         await this.close(lobby, this.claimedRooms(lobby));
         return;
       }
-      for (const r of this.reservations(lobby.id)) {
-        if (!value.seats.includes(r.seat)) {
-          const keep = !!r.room && value.keepRooms.includes(r.room.id);
-          r.claimed = keep;
-          const result = await this.finalize(r, keep);
-          if (result === null) {
-            this.saveReservation(r);
-            continue;
-          }
-          if (result) {
-            r.confirmed = true;
-            delete r.envelope;
-            delete r.hostExchangeKey;
-            this.saveReservation(r);
-          } else this.ctx.storage.sql.exec('DELETE FROM reservations WHERE id=?', r.id);
+      if (
+        a.version === 2 &&
+        value.type === 'ack' &&
+        exactKeys(value, ['type', 'reservationId']) &&
+        typeof value.reservationId === 'string' &&
+        /^[a-f0-9]{32}$/.test(value.reservationId)
+      ) {
+        const r = this.reservation(value.reservationId);
+        if (r && r.lobby === lobby.id && r.delivery) {
+          r.delivery.acknowledged = true;
+          this.saveReservation(r);
         }
+        this.save(lobby);
+        return;
       }
-      lobby.seats = value.seats;
-      lobby.humans = Number(value.humans);
-      lobby.confirmed = this.reservations(lobby.id)
-        .filter((r) => r.confirmed && r.room)
-        .map((r) => r.room!.id);
+      if (a.version === 2 && value.type === 'sync' && exactKeys(value, ['type'])) {
+        this.syncReservations(lobby);
+        this.save(lobby);
+        return;
+      }
+      if (
+        !exactKeys(value, ['type', 'seats', 'humans', 'keepRooms']) ||
+        value.type !== 'presence' ||
+        !this.validPresence(value, lobby)
+      ) {
+        await this.close(lobby, this.claimedRooms(lobby));
+        return;
+      }
+      await this.applyPresence(lobby, value);
       lobby.presence = Math.min(lobby.expires, now + PUBLIC.ttl);
       this.save(lobby);
       await this.schedule();
+      this.acknowledgePresence(ws, lobby, 'presence');
+      this.syncReservations(lobby);
     });
   }
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
@@ -654,8 +873,10 @@ export class PublicDirectory extends DurableObject<Env> {
     await this.ctx.blockConcurrencyWhile(async () => {
       const a = ws.deserializeAttachment() as Control,
         lobby = this.lobby(a.lobby);
-      if (lobby && !lobby.closed && lobby.serial === a.serial)
+      if (lobby && !lobby.closed && lobby.serial === a.serial) {
+        if (a.version === 2 && (await this.park(lobby))) return;
         await this.close(lobby, this.claimedRooms(lobby));
+      }
     });
   }
   async webSocketError(ws: WebSocket): Promise<void> {

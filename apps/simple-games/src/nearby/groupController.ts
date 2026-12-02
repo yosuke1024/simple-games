@@ -208,7 +208,12 @@ export class GroupController {
         changed: () => this.observe(),
         visible: () => this.screenVisible && this.foreground,
         pause: () => {
-          void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
+          const remote = this.plugin as RemoteConnection;
+          void (
+            !this.foreground && remote.backgroundPublic
+              ? remote.backgroundPublic()
+              : remote.closePublic()
+          ).catch(() => undefined);
         },
         unready: () => {
           if (this.hostSession) this.hostSession.unready();
@@ -218,6 +223,7 @@ export class GroupController {
   }
   setScreenVisible(visible: boolean) {
     this.screenVisible = visible;
+    this.onlineRound?.resultVisibilityChanged();
     if (!visible) this.startIntentGeneration++;
     clearTimeout(this.awayTimer);
     if (!visible && this.onlineRound) {
@@ -225,7 +231,12 @@ export class GroupController {
       else this.command({ type: 'unready' });
       this.onlineRound.invalidate();
       this.awayTimer = setTimeout(() => {
-        void (this.plugin as RemoteConnection).closePublic().catch(() => undefined);
+        const remote = this.plugin as RemoteConnection;
+        void (
+          !this.foreground && remote.backgroundPublic
+            ? remote.backgroundPublic()
+            : remote.closePublic()
+        ).catch(() => undefined);
       }, 120000);
     }
     this.changed();
@@ -1085,6 +1096,7 @@ export class GroupController {
   }
   setForeground(active: boolean) {
     this.foreground = active;
+    this.onlineRound?.resultVisibilityChanged();
     if (!active) this.startIntentGeneration++;
     if (!active && this.onlineRound) {
       if (this.hostSession) this.hostSession.unready();

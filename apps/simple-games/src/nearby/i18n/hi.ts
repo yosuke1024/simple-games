@@ -200,6 +200,20 @@ export const hi: NearbyMessages = {
   onlineResultRetry: 'परिणाम फिर भेजें',
   onlineUnratedGame: 'यह गेम क्लब रेटिंग को प्रभावित नहीं करता।',
   onlineUnratedCpu: 'CPU वाले मैच रेटिंग में नहीं गिने जाते।',
+  onlineRatingChange: '{club} · आपकी रेटिंग: {before} → {after} ({change})',
+  onlineRatingPending: 'रेटिंग जाँची जा रही है…',
+  onlineRatingUnchanged: 'इस मैच से आपकी रेटिंग नहीं बदलती।',
+  onlineRatingCheck: 'रेटिंग जाँचें',
+  onlineRatingSystem: 'मैच का परिणाम',
+  onlineRatingUnavailable: 'रेटिंग में बदलाव प्राप्त नहीं हो सका।',
+  matchNotifyRequests: 'शामिल होने के अनुरोधों की सूचना दें',
+  matchNotifyBody: 'कोई आपके खेल में शामिल होना चाहता है।',
+  matchNotifyUnavailable: 'सूचनाएँ उपलब्ध नहीं हैं। खिलाड़ियों को आमंत्रित करते समय ऐप खुला रखें।',
+  matchNotifyPermission:
+    'शामिल होने के अनुरोधों की सूचना पाने के लिए सेटिंग में सूचनाओं की अनुमति दें।',
+  matchNotifyWaiting: 'होस्ट के लौटने का इंतज़ार है…',
+  matchNotifyParked:
+    'आपके ऐप से बाहर रहने पर खिलाड़ियों को आमंत्रित करना अधिकतम 5 मिनट तक जारी रहता है।',
   onlineRated: 'यह मैच आपकी क्लब रेटिंग में गिना जाएगा।',
   remoteInternet: 'इंटरनेट पर खेलें (बीटा)',
   remoteDisclosure:

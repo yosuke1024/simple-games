@@ -754,11 +754,27 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
       ratedEligible: true,
       placements: users.map((u, i) => ({ memberId: u.membership.memberId, rank: i ? 2 : 1 })),
     };
-    for (const u of users)
-      await parsed(await request(roundPath(state) + '/result', 'POST', result, u.accessToken));
-    await parsed(
+    for (const [index, u] of users.entries()) {
+      const reported = await parsed(
+        await request(roundPath(state) + '/result', 'POST', result, u.accessToken),
+      );
+      assert.equal('ratingChanges' in reported, false);
+      if (index < users.length - 1) assert.equal(reported.ratingChange, undefined);
+      else assert.deepEqual(reported.ratingChange, { before: 1000, after: 995 });
+    }
+    const repeated = await parsed(
       await request(roundPath(state) + '/result', 'POST', result, users[0]!.accessToken),
     );
+    assert.deepEqual(repeated.ratingChange, { before: 1000, after: 1016 });
+    assert.equal('ratingChanges' in repeated, false);
+    const winnerReceipt = await parsed(
+      await request(roundPath(state), 'GET', undefined, users[0]!.accessToken),
+    );
+    const otherReceipt = await parsed(
+      await request(roundPath(state), 'GET', undefined, users[1]!.accessToken),
+    );
+    assert.deepEqual(winnerReceipt.ratingChange, { before: 1000, after: 1016 });
+    assert.deepEqual(otherReceipt.ratingChange, { before: 1000, after: 995 });
     const rankings = await parsed(
       await request('/v2/online/rankings', 'GET', undefined, users[0]!.accessToken),
     );
@@ -797,6 +813,26 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
         .me.games,
       1,
     );
+    const disputed = await parsed(
+      await request(roundPath(next.state), 'GET', undefined, users[0]!.accessToken),
+    );
+    assert.equal(disputed.ratingChange, undefined);
+    const later = await proposal(users);
+    await readyAndCommit(users, later.state);
+    for (const u of users)
+      await parsed(
+        await request(roundPath(later.state) + '/result', 'POST', result, u.accessToken),
+      );
+    const laterReceipt = await parsed(
+      await request(roundPath(later.state), 'GET', undefined, users[0]!.accessToken),
+    );
+    assert.equal(laterReceipt.ratingChange.before, 1016);
+    assert.notEqual(laterReceipt.ratingChange.after, 1016);
+    assert.deepEqual(
+      (await parsed(await request(roundPath(state), 'GET', undefined, users[0]!.accessToken)))
+        .ratingChange,
+      winnerReceipt.ratingChange,
+    );
   });
   it('charges CPU-mixed rounds without rating and rejects retired membership and forged room rosters', async () => {
     const users = [await user(), await user()];
@@ -810,6 +846,11 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
     };
     for (const u of users)
       await parsed(await request(roundPath(state) + '/result', 'POST', result, u.accessToken));
+    assert.equal(
+      (await parsed(await request(roundPath(state), 'GET', undefined, users[0]!.accessToken)))
+        .ratingChange,
+      undefined,
+    );
     assert.equal(
       (await parsed(await request('/v2/online/rankings', 'GET', undefined, users[0]!.accessToken)))
         .me.games,
@@ -894,6 +935,19 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
     await create('reversi', 2);
     await create('hearts', 4);
     const query = { v: 1, game: null, protocol: 7, chat: null };
+    assert.equal(
+      (
+        await parsed(
+          await request(
+            '/v2/lobbies/search',
+            'POST',
+            { ...query, retainIds: [yacht.id] },
+            host.accessToken,
+          ),
+        )
+      ).candidates.length,
+      0,
+    );
     const found = await parsed(
       await request('/v2/lobbies/search', 'POST', query, guest.accessToken),
     );
@@ -904,8 +958,16 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
       ),
     );
     assert.equal(
-      (await parsed(await request('/v2/lobbies/search', 'POST', query, outsider.accessToken)))
-        .candidates.length,
+      (
+        await parsed(
+          await request(
+            '/v2/lobbies/search',
+            'POST',
+            { ...query, retainIds: [yacht.id] },
+            outsider.accessToken,
+          ),
+        )
+      ).candidates.length,
       0,
     );
     assert.equal(
@@ -939,6 +1001,28 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
         guest.accessToken,
       ),
       201,
+    );
+    const repeated = await parsed(
+      await request(
+        yacht.path + '/reservations',
+        'POST',
+        { guestKey: key, exchangeKey: key },
+        guest.accessToken,
+      ),
+      201,
+    );
+    assert.deepEqual(repeated, reservation);
+    const otherMember = await user();
+    assert.equal(
+      (
+        await request(
+          yacht.path + '/reservations',
+          'POST',
+          { guestKey: key, exchangeKey: key },
+          otherMember.accessToken,
+        )
+      ).status,
+      409,
     );
     const room = await parsed(
       await request(

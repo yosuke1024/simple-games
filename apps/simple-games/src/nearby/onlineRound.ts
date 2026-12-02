@@ -14,6 +14,25 @@ interface Hooks {
   pause?(): void;
   visible?(): boolean;
 }
+export interface OnlineRatingUpdate {
+  matchId: string;
+  round: number;
+  state: 'pending' | 'settled' | 'unrated' | 'unavailable';
+  change?: { before: number; after: number };
+  checking: boolean;
+  canCheck: boolean;
+}
+interface Settlement {
+  source: OnlineRoundStatus;
+  state: OnlineRatingUpdate['state'];
+  change?: OnlineRatingUpdate['change'];
+  submitted: boolean;
+  attempts: number;
+  deadline: number;
+  timer?: ReturnType<typeof setTimeout>;
+  abort?: AbortController;
+}
+const RESULT_CHECK_DELAYS = [1000, 2000, 4000, 8000, 8000];
 /** A start/result boundary only; moves, board state, and chat never enter the ledger. */
 export class OnlineRound {
   status: OnlineRoundStatus | null = null;
@@ -28,6 +47,7 @@ export class OnlineRound {
   private expiryTimer?: ReturnType<typeof setTimeout>;
   private reported = new Set<string>();
   private unsentResults = new Map<string, OnlineRoundResult>();
+  private settlements = new Map<string, Settlement>();
   private stopped = false;
   private cancelling: Promise<unknown> | null = null;
   private ineligible = false;
@@ -39,6 +59,125 @@ export class OnlineRound {
     readonly host: boolean,
     private hooks: Hooks,
   ) {}
+
+  get ratingUpdates(): OnlineRatingUpdate[] {
+    return [...this.settlements.values()].map((held) => ({
+      matchId: held.source.matchId,
+      round: held.source.round,
+      state: held.state,
+      change: held.change,
+      checking: !!held.timer || !!held.abort,
+      canCheck: held.submitted && (held.state === 'pending' || held.state === 'unavailable'),
+    }));
+  }
+  private visible() {
+    return !this.stopped && (this.hooks.visible?.() ?? this.hooks.current()?.visible) === true;
+  }
+  private cancelCheck(held: Settlement) {
+    clearTimeout(held.timer);
+    held.timer = undefined;
+    held.abort?.abort();
+    held.abort = undefined;
+  }
+  /** A result receipt is retained independently from the next round's start proposal. */
+  private settle(matchId: string, next: OnlineRoundStatus) {
+    const held = this.settlements.get(matchId);
+    if (!held || this.stopped) return;
+    if (
+      next.matchId !== matchId ||
+      next.sessionId !== held.source.sessionId ||
+      next.round !== held.source.round ||
+      next.game !== held.source.game ||
+      !next.roster.some((row) => row.memberId === this.context.memberId)
+    )
+      throw new Error('wrong-result');
+    if (held.state === 'settled') return;
+    held.submitted = true;
+    if (held.state === 'unrated') {
+      if (this.status?.matchId === matchId) this.status = next;
+      return;
+    }
+    if (next.status === 'finished' && next.rated && next.ratingChange) {
+      if (
+        !Number.isSafeInteger(next.ratingChange.before) ||
+        !Number.isSafeInteger(next.ratingChange.after)
+      )
+        throw new Error('invalid-rating');
+      held.state = 'settled';
+      held.change = { ...next.ratingChange };
+    } else if (next.status === 'disputed' || (next.status === 'finished' && !next.rated)) {
+      held.state = 'unrated';
+    } else if (next.status === 'finished' || next.status === 'cancelled') {
+      // Older settled rounds have no before/after receipt. Never invent a zero change.
+      held.state = 'unavailable';
+    }
+    if (this.status?.matchId === matchId) this.status = next;
+    if (held.state !== 'pending') this.cancelCheck(held);
+  }
+  private scheduleCheck(held: Settlement) {
+    if (
+      !this.visible() ||
+      !held.submitted ||
+      held.state !== 'pending' ||
+      held.timer ||
+      held.abort ||
+      held.attempts >= RESULT_CHECK_DELAYS.length ||
+      performance.now() >= held.deadline
+    )
+      return;
+    const delay = RESULT_CHECK_DELAYS[held.attempts]!;
+    if (performance.now() + delay >= held.deadline) return;
+    held.timer = setTimeout(() => {
+      held.timer = undefined;
+      void this.checkRating(held);
+    }, delay);
+  }
+  private async checkRating(held: Settlement) {
+    if (!this.visible() || held.abort || performance.now() >= held.deadline) return;
+    const abort = new AbortController();
+    held.abort = abort;
+    held.attempts++;
+    const timer = setTimeout(() => abort.abort(), Math.max(1, held.deadline - performance.now()));
+    this.hooks.changed();
+    try {
+      const next = await this.context.api.get(held.source.matchId, abort.signal);
+      if (
+        !abort.signal.aborted &&
+        this.visible() &&
+        this.settlements.get(held.source.matchId) === held
+      )
+        this.settle(held.source.matchId, next);
+    } catch {
+      // Keep a pending result pending: network failure is not a zero rating change.
+    } finally {
+      clearTimeout(timer);
+      if (held.abort === abort) held.abort = undefined;
+      this.scheduleCheck(held);
+      if (!this.stopped) this.hooks.changed();
+    }
+  }
+  /** No timer or request survives leaving this room or the application's foreground. */
+  resultVisibilityChanged() {
+    for (const held of this.settlements.values()) {
+      if (!this.visible()) this.cancelCheck(held);
+      else this.scheduleCheck(held);
+    }
+  }
+  async retryRating(matchId: string) {
+    const held = this.settlements.get(matchId);
+    if (
+      !held ||
+      !held.submitted ||
+      !this.visible() ||
+      held.timer ||
+      held.abort ||
+      (held.state !== 'pending' && held.state !== 'unavailable')
+    )
+      return;
+    held.attempts = 0;
+    held.deadline = performance.now() + 30000;
+    await this.checkRating(held);
+  }
 
   private accept(status: OnlineRoundStatus) {
     this.status = status;
@@ -277,6 +416,20 @@ export class OnlineRound {
     }));
     this.reported.add(status.matchId);
     const ratedEligible = eligible && !this.ineligible && status.cpuSeats.length === 0;
+    const held: Settlement = {
+      source: status,
+      state: status.rated && ratedEligible ? 'pending' : 'unrated',
+      submitted: false,
+      attempts: 0,
+      deadline: performance.now() + 30000,
+    };
+    this.settlements.set(status.matchId, held);
+    if (this.settlements.size > 20) {
+      const oldest = this.settlements.keys().next().value!;
+      this.cancelCheck(this.settlements.get(oldest)!);
+      this.settlements.delete(oldest);
+    }
+    this.hooks.changed();
     const bytes = new TextEncoder().encode(
       JSON.stringify({ matchId: status.matchId, placements, ratedEligible }),
     );
@@ -287,7 +440,8 @@ export class OnlineRound {
     const payload = { outcomeDigest, placements, ratedEligible };
     try {
       const next = await this.context.api.result(status.matchId, payload);
-      if (this.status?.matchId === next.matchId) this.status = next;
+      this.settle(status.matchId, next);
+      this.scheduleCheck(held);
     } catch {
       this.unsentResults.set(status.matchId, payload);
       this.resultError = true;
@@ -309,7 +463,13 @@ export class OnlineRound {
         if (this.stopped || !(this.hooks.visible?.() ?? this.hooks.current()?.visible)) break;
         try {
           const next = await this.context.api.result(matchId, payload);
-          if (this.status?.matchId === next.matchId) this.status = next;
+          this.settle(matchId, next);
+          const held = this.settlements.get(matchId);
+          if (held) {
+            held.attempts = 0;
+            held.deadline = performance.now() + 30000;
+            this.scheduleCheck(held);
+          }
           this.unsentResults.delete(matchId);
         } catch {
           break;
@@ -323,6 +483,7 @@ export class OnlineRound {
   }
   stop() {
     this.stopped = true;
+    for (const held of this.settlements.values()) this.cancelCheck(held);
     this.confirmCommit?.();
     clearTimeout(this.expiryTimer);
     this.invalidate();

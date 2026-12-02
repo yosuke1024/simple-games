@@ -21,6 +21,8 @@ import {
   type Gathering,
 } from './history';
 import { useNearbyText } from './i18n';
+import { OnlineRatingNotice } from './OnlineRatingNotice';
+import { useNearbyNotifications } from './useNearbyNotifications';
 import { isChatText, isPlayerName } from './session';
 import { GAME_NAME_KEYS, GAME_TITLES, loadNearbyGame, type NearbyGame } from './games';
 import type { NearbyGameId } from './gameTypes';
@@ -176,6 +178,7 @@ function NearbyGameRoot({
   const n = useNearbyText();
   const { locale, t } = useSettings();
   const gameTitle = t(GAME_NAME_KEYS[gameId]);
+  const alerts = useNearbyNotifications(gameId, gameTitle);
   const [boardSize, setBoardSize] = useState<3 | 4 | 5>(onlineLaunch?.hostSetup?.boardSize ?? 3);
   const [screen, setScreen] = useState<Screen>(initialController ? 'active' : 'setup');
   const [setup, setSetup] = useState<Setup>(() =>
@@ -361,6 +364,11 @@ function NearbyGameRoot({
   }, []);
 
   const session = controller?.session;
+  const clearArrivalNotifications = alerts.clear;
+  const localNotificationEnded = controller?.state === 'ended' || !!session?.match;
+  useEffect(() => {
+    if (localNotificationEnded) void clearArrivalNotifications();
+  }, [localNotificationEnded, clearArrivalNotifications]);
   const gameStatus = !session?.match
     ? ''
     : session.suspended
@@ -468,7 +476,8 @@ function NearbyGameRoot({
       !isPlayerName(setup.name.trim()) ||
       (setup.host && !isPlayerName(setup.roomName.trim())) ||
       !accepted ||
-      busy
+      busy ||
+      alerts.busy
     )
       return;
     starting.current = true;
@@ -478,6 +487,7 @@ function NearbyGameRoot({
     let remotePlugin: RemoteConnection | undefined;
     try {
       if (setup.transport === 'remote') remotePlugin = await createRemotePlugin(onlineLaunch);
+      else if (setup.host && alerts.enabled) await alerts.arm();
     } catch {
       starting.current = false;
       setBusy(false);
@@ -493,6 +503,7 @@ function NearbyGameRoot({
     ) {
       starting.current = false;
       setBusy(false);
+      await alerts.clear();
       return;
     }
     setRemote(remotePlugin ?? null);
@@ -533,6 +544,7 @@ function NearbyGameRoot({
           humans: 1,
         });
     } catch {
+      if (setup.transport !== 'remote') await alerts.clear();
       if (live.current) setRemoteUnavailable(true);
     } finally {
       starting.current = false;
@@ -791,6 +803,7 @@ function NearbyGameRoot({
                   </p>
                 </>
               )}
+              {setup.host && setup.transport !== 'remote' ? alerts.control : null}
               {!onlineLaunch && (
                 <fieldset className="nearby-choices">
                   <legend>{n('chooseConnection')}</legend>
@@ -833,6 +846,7 @@ function NearbyGameRoot({
                 className="btn btn-primary"
                 disabled={
                   !isPlayerName(setup.name.trim()) ||
+                  alerts.busy ||
                   (setup.host && !isPlayerName(setup.roomName.trim())) ||
                   !accepted ||
                   busy
@@ -990,6 +1004,12 @@ function NearbyGameRoot({
                     <p className="nearby-game-status" role="status">
                       {gameStatus}
                     </p>
+                    {session.matchComplete && (
+                      <OnlineRatingNotice
+                        online={controller.onlineRound}
+                        round={session.match.round}
+                      />
+                    )}
                     <game.Board
                       key={`${gameId}:${session.match.round}`}
                       visible={visible && foreground && question === null && report === null}
@@ -1062,6 +1082,7 @@ function NearbyGameRoot({
                             )}
                           </article>
                         ))}
+                      <OnlineRatingNotice online={controller.onlineRound} chat />
                       <div ref={chatEnd} />
                     </div>
                     <form

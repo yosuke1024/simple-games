@@ -97,11 +97,14 @@ singleflight. A key-fetch failure returns retryable 503; an invalid signature re
 
 `/v2/lobbies` mirrors `/v1/lobbies` request/response bodies. Every HTTP call carries the club
 accessToken in Authorization. Calls requiring an existing lobby/reservation ticket carry that
-ticket in `X-Lobby-Token`. WebSockets keep the two existing subprotocols; the signed ticket now
+ticket in `X-Lobby-Token`. WebSockets use `sg-lobby.v1` or the additive acknowledged
+`sg-lobby.v2`, plus the existing ticket subprotocol (see `PUBLIC_API.md`); the signed ticket now
 also binds the club and member. No anonymous v2 calls are allowed. Creation/search/reservation
 all derive the club from the verified session, not a client-supplied club ID.
 
 Search accepts `game:null` to find up to three supported-game rooms within that one club.
+Optional `retainIds` revalidates at most three current candidates before filling vacancies.
+Online searches exclude the caller's own hosted rooms; no client-supplied club ID can widen scope.
 Directories are club-scoped; individual rooms and game-specific searches stay game-scoped.
 Room creation records the authenticated host/guest/member/seat mapping for match admission.
 Legacy anonymous creation is disabled when `ONLINE_ENABLED=1`; previously issued credentials
@@ -132,6 +135,16 @@ signaling room IDs; it does not trust client member/account IDs.
 - `POST /v2/online/rounds/:matchId/result` body `OnlineRoundResult`, returns status. Every
   human must submit the same digest, ranking, and eligibility for the result to settle.
   Contradictions produce a disputed round with no rating change. Identical retries are safe.
+
+A settled rated round includes only the authenticated caller's `ratingChange: {before, after}`.
+These display-rounded integers are saved with the round in the same transaction as rating
+settlement. Repeated result/status requests return that original change even after later
+matches; they never recalculate it from the current rating. Other members' changes are not
+returned. Pending, disputed, non-rated and older rounds without a stored change omit the field.
+An absent change must not be displayed as zero. The app shows the confirmed change in the
+result and as a local system notice in chat; peer messages cannot create that notice.
+An earlier reporter can confirm settlement with at most five status reads within 30 seconds
+while the match screen is foregrounded. Leaving cancels them; a later check is explicit.
 
 All-human rounds with 2–4 participants use one rating per member per club, shared across games.
 Initial rating 1000; pairwise Elo K=32 divided by opponent count. A game's official placements

@@ -41,6 +41,12 @@ vi.mock('@capacitor/app', () => ({
     },
   },
 }));
+vi.mock('../notifications', () => ({
+  matchNotifications: {
+    configureOnline: vi.fn(async () => undefined),
+    clearOnline: vi.fn(async () => undefined),
+  },
+}));
 const sdp = (setup = 'actpass', fingerprint = Array(32).fill('AB').join(':')) =>
   [
     'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
@@ -202,6 +208,7 @@ function publicServer() {
     open: vi.fn((_game, _lobby, reserved) => {
       notify = reserved;
       return {
+        ready: Promise.resolve(),
         presence: vi.fn((value) => {
           seats = [...value.seats];
           candidate.humans = value.humans;
@@ -324,6 +331,39 @@ afterEach(async () => {
   allPeers.length = 0;
 });
 describe('remote signaling transport lifecycle', () => {
+  it('uses the approved host notification setup for native background park and same-lobby resume', async () => {
+    nativeState.enabled = true;
+    const bus = publicServer(),
+      context = clubLedger('yacht', 1).contexts[0]!;
+    context.hostSetup = {
+      chatEnabled: false,
+      notifications: {
+        deviceId: 'a'.repeat(32),
+        title: 'Simple Games',
+        body: 'Join request',
+        locale: 'en',
+      },
+    };
+    bus.api.park = vi.fn(async () => Date.now() + 300000);
+    const host = harness(bus.signal, context);
+    await startHost(host.plugin);
+    await host.plugin.publishPublic({ seats: [1], humans: 1, chatEnabled: false });
+    expect(bus.api.create).toHaveBeenCalledWith(
+      'yacht',
+      expect.objectContaining({ notificationDeviceId: 'a'.repeat(32) }),
+      expect.any(AbortSignal),
+    );
+    nativeState.listener?.({ isActive: false });
+    await vi.waitFor(() => expect(host.plugin.publicStatus).toBe('parked'));
+    expect(bus.api.park).toHaveBeenCalledOnce();
+    expect(bus.api.close).not.toHaveBeenCalled();
+    nativeState.listener?.({ isActive: true });
+    await vi.waitFor(() => expect(host.plugin.publicStatus).toBe('waiting'));
+    expect(bus.api.create).toHaveBeenCalledOnce();
+    expect(bus.api.open).toHaveBeenCalledTimes(2);
+    await host.plugin.stop();
+    expect(bus.api.close).toHaveBeenCalledOnce();
+  });
   it('honors native app background events even when document visibility stays visible', async () => {
     nativeState.enabled = true;
     const bus = server(),

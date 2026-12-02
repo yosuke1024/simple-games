@@ -25,6 +25,8 @@ import type { Transport } from './native';
 import { ReportDialog } from './ReportDialog';
 import { listingKey, type ReportTarget } from './report';
 import { GroupChatPanel } from './GroupChatPanel';
+import { OnlineRatingNotice } from './OnlineRatingNotice';
+import { useNearbyNotifications } from './useNearbyNotifications';
 
 const pageIsForeground = () => document.visibilityState !== 'hidden';
 
@@ -52,6 +54,7 @@ export default function GroupRoot({
   const Board = loadedGame?.Board;
   const { locale, t } = useSettings();
   const title = t(GAME_NAME_KEYS[game.id]);
+  const alerts = useNearbyNotifications(game.id, title);
   const [setup, setSetup] = useState<GroupSetup>(() => ({
     host: !initial && !remoteLink && !onlineLaunch?.initialListing,
     name: onlineLaunch?.displayName ?? initial?.name ?? '',
@@ -97,6 +100,11 @@ export default function GroupRoot({
   const snapshot = controller?.snapshot;
   const host = controller?.hostSession;
   const state = snapshot?.state;
+  const clearArrivalNotifications = alerts.clear;
+  const localNotificationEnded = controller?.status === 'ended' || state != null;
+  useEffect(() => {
+    if (localNotificationEnded) void clearArrivalNotifications();
+  }, [localNotificationEnded, clearArrivalNotifications]);
   const adWaiting =
     setup.transport === 'remote' && !history && (state == null || game.finished(state));
   const waitingHeight = useWaitingViewport(visible && adWaiting);
@@ -126,7 +134,14 @@ export default function GroupRoot({
       if (automaticOnlineLaunch) setRemoteUnavailable(true);
       return;
     }
-    if (starting.current || !live.current || !shown.current || !pageIsForeground() || !accepted)
+    if (
+      starting.current ||
+      alerts.busy ||
+      !live.current ||
+      !shown.current ||
+      !pageIsForeground() ||
+      !accepted
+    )
       return;
     const attempt = ++startAttempt.current;
     starting.current = true;
@@ -156,6 +171,17 @@ export default function GroupRoot({
         !pageIsForeground()
       )
         return;
+      if (setup.host && setup.transport !== 'remote' && alerts.enabled) await alerts.arm();
+      if (
+        !live.current ||
+        attempt !== startAttempt.current ||
+        !shown.current ||
+        !nativeForeground.current ||
+        !pageIsForeground()
+      ) {
+        await alerts.clear();
+        return;
+      }
       setRemote(remotePlugin ?? null);
       const next = new GroupController(
         { ...setup, name: setup.name.trim(), roomName: setup.roomName.trim() },
@@ -194,6 +220,7 @@ export default function GroupRoot({
           });
       }
     } catch {
+      if (setup.transport !== 'remote') await alerts.clear();
       if (live.current) {
         if (setup.transport === 'remote') setRemoteUnavailable(true);
         else setError(true);
@@ -593,6 +620,7 @@ export default function GroupRoot({
                 ))}
               </fieldset>
             )}
+            {setup.host && setup.transport !== 'remote' ? alerts.control : null}
             {onlineLaunch && <p className="nearby-note">{onlineLaunch.clubName}</p>}
             {remoteUnavailable && <p role="alert">{n('remoteUnavailable')}</p>}
             {!trustedOnline && setup.transport === 'remote' && (
@@ -620,6 +648,7 @@ export default function GroupRoot({
               disabled={
                 busy ||
                 !accepted ||
+                alerts.busy ||
                 !isPlayerName(setup.name.trim()) ||
                 !isAllowedNearbyText(setup.name) ||
                 (setup.host &&
@@ -936,8 +965,12 @@ export default function GroupRoot({
                       : n('groupWinner', { name: resultNames[result.winner]! })}
                   </p>
                 )}
+                {result && (
+                  <OnlineRatingNotice online={controller.onlineRound} round={snapshot.round} />
+                )}
                 {snapshot.chatEnabled && (
                   <GroupChatPanel
+                    systemMessages={<OnlineRatingNotice online={controller.onlineRound} chat />}
                     messages={controller.messages}
                     ownSeat={snapshot.you}
                     canSend={controller.canChat && visible && !busy && !question && !report}

@@ -1367,7 +1367,9 @@ nickname を**持ち主が**通報への対処として変える `PATCH /members
 (アイコン・色)、Member プロフィール(2026-10-22 の Member 画面(§9)は、その人が入っている表の一覧だけで、
 ここでいうプロフィールではない)。入れるときは §5 の版を上げる(`X-Club-Api: 2`)。
 DM / クラブ全体の常設リアルタイムチャット / フォロー / アルゴリズムフィード / 無限フィード /
-Push は後続でも作らない(PRODUCT_PRINCIPLES「Club House」)。**公開の Club House は
+再訪を促すPush は後続でも作らない(PRODUCT_PRINCIPLES「Club House」)。2026-12-02承認の
+本人の募集への参加希望通知だけは [club-online-play.md](club-online-play.md) §2の例外とする。
+**公開の Club House は
 2026-09-30 に「作らない」から外れた** — ただし作るのは PixApps が運用する 1 デプロイ
 だけで、利用者の Private を公開に切り替える機能は作らない。
 
@@ -1376,6 +1378,10 @@ Push は後続でも作らない(PRODUCT_PRINCIPLES「Club House」)。**公開�
 この節は既存の記録とChallengeの通信。オンライン対戦の会員確認・共通残高・SSV・
 開始確定・合意結果、前景内の期限つき募集は [club-online-play.md](club-online-play.md) の
 契機を加える。通常起動・近隣通信だけの利用でオンライン本人資格を作らない。
+2026-12-02の同期改善により、対戦一覧を前景で表示している間に限る30秒間隔・最大10分の
+有限更新も同正本§2に従う。以下の記録・Challenge・順位表の手動更新規則は維持する。
+同日追加承認の任意参加希望通知はAPNs/FCM Messagingで送る。登録は7日・最大4端末、
+背景募集は最大5分・募集全体10分以内。通常起動や記録の同期・順位変化には使わない。
 
 - **通信が起きる契機**(すべて本人の操作の直後):
   Club / Challenge / Ranking / Member の画面を開く・明示の再読み込み(GET。Club の画面は club /

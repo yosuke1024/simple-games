@@ -200,6 +200,20 @@ export const ptBR: NearbyMessages = {
   onlineResultRetry: 'Reenviar resultado',
   onlineUnratedGame: 'Este jogo não altera a classificação do clube.',
   onlineUnratedCpu: 'Partidas com CPU não contam para a classificação.',
+  onlineRatingChange: '{club} · Seu rating: {before} → {after} ({change})',
+  onlineRatingPending: 'Verificando rating…',
+  onlineRatingUnchanged: 'Esta partida não altera seu rating.',
+  onlineRatingCheck: 'Verificar rating',
+  onlineRatingSystem: 'Resultado da partida',
+  onlineRatingUnavailable: 'Não foi possível obter a alteração do rating.',
+  matchNotifyRequests: 'Avisar sobre pedidos para entrar',
+  matchNotifyBody: 'Alguém quer entrar na sua partida.',
+  matchNotifyUnavailable:
+    'As notificações não estão disponíveis. Mantenha o aplicativo aberto enquanto procura jogadores.',
+  matchNotifyPermission: 'Permita notificações nas Configurações para receber pedidos para entrar.',
+  matchNotifyWaiting: 'Aguardando o anfitrião voltar…',
+  matchNotifyParked:
+    'A busca por jogadores continua por até 5 minutos enquanto você está fora do aplicativo.',
   onlineRated: 'Esta partida conta para sua classificação no clube.',
   remoteInternet: 'Jogo pela internet (beta)',
   remoteDisclosure:

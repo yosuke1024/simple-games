@@ -34,6 +34,7 @@ class MainViewController: CAPBridgeViewController {
         // (issue #114). Registration happens here because the bridge exists
         // by this point and the web view has not loaded yet, so the plugin
         // is in place before any JavaScript can call it.
+        bridge?.registerPluginInstance(MatchNotificationsPlugin())
         bridge?.registerPluginInstance(QuickActionsPlugin())
         bridge?.registerPluginInstance(GameOrientationPlugin())
         // Registration is inert: Bluetooth/Wi-Fi discovery and permissions start

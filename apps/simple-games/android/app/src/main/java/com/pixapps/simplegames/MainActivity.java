@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
         // decided by the build (app/build.gradle, src/metaOn vs src/metaOff),
         // not here. The packaged plugins load from capacitor.plugins.json on
         // their own.
+        registerPlugin(com.pixapps.simplegames.notifications.MatchNotificationsPlugin.class);
         registerPlugin(HomeShortcutPlugin.class);
         registerPlugin(GameOrientationPlugin.class);
         registerPlugin(MetaInstallPlugin.class);

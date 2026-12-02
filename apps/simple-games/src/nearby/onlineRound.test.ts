@@ -41,10 +41,12 @@ function device(host = true) {
     }),
     get: vi.fn(async () => structuredClone(current)),
     cancel: vi.fn(async () => ({ ...current, status: 'cancelled' as const })),
-    result: vi.fn(async (_matchId: string, _value: OnlineRoundResult) => ({
-      ...current,
-      status: 'finished' as const,
-    })),
+    result: vi.fn(
+      async (_matchId: string, _value: OnlineRoundResult): Promise<OnlineRoundStatus> => ({
+        ...current,
+        status: 'finished' as const,
+      }),
+    ),
   };
   const context: OnlineLaunchContext = {
     id: 'launch',
@@ -82,6 +84,123 @@ function device(host = true) {
 }
 beforeEach(() => vi.stubGlobal('crypto', webcrypto));
 describe('Club online start and result boundary', () => {
+  it('confirms an earlier result through the server and retains its delta exactly once across rematches', async () => {
+    const d = device();
+    await d.round.ready();
+    await d.round.commit();
+    const committed = structuredClone(d.round.status!);
+    d.api.result.mockResolvedValue({ ...committed, status: 'committed' });
+    vi.useFakeTimers();
+    try {
+      await d.round.result(1, [1, 2], true);
+      expect(d.round.ratingUpdates[0]?.state).toBe('pending');
+      d.round.status = { ...committed, matchId: 'e'.repeat(32), round: 2, status: 'pending' };
+      d.api.get.mockResolvedValue({
+        ...committed,
+        status: 'finished',
+        ratingChange: { before: 1000, after: 1016 },
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(d.round.ratingUpdates).toEqual([
+        expect.objectContaining({
+          matchId: committed.matchId,
+          state: 'settled',
+          change: { before: 1000, after: 1016 },
+        }),
+      ]);
+      expect(d.round.status.matchId).toBe('e'.repeat(32));
+      await d.round.retryRating(committed.matchId);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(d.api.get).toHaveBeenCalledOnce();
+      expect(d.round.ratingUpdates).toHaveLength(1);
+    } finally {
+      d.round.stop();
+      vi.useRealTimers();
+    }
+  });
+  it('bounds pending result confirmation and permits an explicit later check without inventing a delta', async () => {
+    const d = device();
+    await d.round.ready();
+    await d.round.commit();
+    const committed = structuredClone(d.round.status!);
+    d.api.result.mockResolvedValue({ ...committed, status: 'committed' });
+    d.api.get.mockResolvedValue(committed);
+    vi.useFakeTimers();
+    try {
+      await d.round.result(1, [1, 2], true);
+      await vi.advanceTimersByTimeAsync(120000);
+      expect(d.api.get).toHaveBeenCalledTimes(5);
+      expect(d.round.ratingUpdates[0]).toMatchObject({
+        state: 'pending',
+        checking: false,
+        canCheck: true,
+      });
+      expect(d.round.ratingUpdates[0]?.change).toBeUndefined();
+      d.api.get.mockResolvedValue({
+        ...committed,
+        status: 'finished',
+        ratingChange: { before: 1000, after: 984 },
+      });
+      await d.round.retryRating(committed.matchId);
+      expect(d.round.ratingUpdates[0]).toMatchObject({
+        state: 'settled',
+        change: { before: 1000, after: 984 },
+      });
+    } finally {
+      d.round.stop();
+      vi.useRealTimers();
+    }
+  });
+  it('aborts a result check on background and ignores its late response', async () => {
+    const d = device();
+    await d.round.ready();
+    await d.round.commit();
+    const committed = structuredClone(d.round.status!);
+    d.api.result.mockResolvedValue({ ...committed, status: 'committed' });
+    let finish!: (value: OnlineRoundStatus) => void;
+    d.api.get.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.useFakeTimers();
+    try {
+      await d.round.result(1, [1, 2], true);
+      await vi.advanceTimersByTimeAsync(1000);
+      const signal = (d.api.get.mock.calls as unknown as [string, AbortSignal][])[0]![1];
+      d.value.visible = false;
+      d.round.resultVisibilityChanged();
+      expect(signal.aborted).toBe(true);
+      finish({ ...committed, status: 'finished', ratingChange: { before: 1000, after: 1016 } });
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(d.api.get).toHaveBeenCalledOnce();
+      expect(d.round.ratingUpdates[0]?.state).toBe('pending');
+    } finally {
+      d.round.stop();
+      vi.useRealTimers();
+    }
+  });
+  it('does not accept a peer-supplied rating change or fabricate one for an old receipt', async () => {
+    const d = device();
+    await d.round.ready();
+    await d.round.commit();
+    await expect(
+      d.round.receive(
+        {
+          type: 'online-rating-change',
+          matchId: d.round.status!.matchId,
+          ratingChange: { before: 1000, after: 9000 },
+        },
+        1,
+      ),
+    ).rejects.toThrow('invalid-round');
+    expect(d.round.ratingUpdates).toHaveLength(0);
+    await d.round.result(1, [1, 2], true);
+    expect(d.round.ratingUpdates[0]?.state).toBe('unavailable');
+    expect(d.round.ratingUpdates[0]?.change).toBeUndefined();
+    d.round.stop();
+  });
   it('requires a verified commit, consumes once and reports only a summary once', async () => {
     const d = device();
     expect(await d.round.ready()).toBe(true);
@@ -199,6 +318,9 @@ describe('Club online start and result boundary', () => {
         { memberId: 'guest', rank: 2 },
       ],
     });
+    expect(d.round.ratingUpdates[0]).toMatchObject({ state: 'unrated', checking: false });
+    expect(d.round.ratingUpdates[0]?.change).toBeUndefined();
+    expect(d.api.get).not.toHaveBeenCalled();
   });
   it('keeps a CPU substitution non-rated after the human returns', async () => {
     const d = device();
@@ -207,6 +329,9 @@ describe('Club online start and result boundary', () => {
     d.round.unrated();
     await d.round.result(1, [1, 2], true);
     expect(d.api.result.mock.calls[0]?.[1]).toMatchObject({ ratedEligible: false });
+    expect(d.round.ratingUpdates[0]).toMatchObject({ state: 'unrated', checking: false });
+    expect(d.round.ratingUpdates[0]?.change).toBeUndefined();
+    expect(d.api.get).not.toHaveBeenCalled();
   });
   it('stopping during a proposal cancels it and never sends it to a peer', async () => {
     const d = device();
