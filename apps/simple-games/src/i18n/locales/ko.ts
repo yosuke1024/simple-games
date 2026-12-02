@@ -132,12 +132,11 @@ export const ko: Messages = {
   viewLicenses: '라이선스 보기',
 
   // Ads & support
-  removeAdsTitle: '배너 광고 제거',
-  adSupportBody:
-    '한 번 구매하면 배너 광고가 영구적으로 제거되며 Simple Games를 후원할 수 있습니다.',
-  removeAdsAction: '배너 광고 제거',
-  adRemovalClubBenefit:
-    '구매 혜택: Club House에서 매일 남은 대전 횟수가 5회 미만이면 5회로 채워집니다. 대전 횟수 추가용 보상형 광고는 제거되지 않습니다.',
+  removeAdsTitle: '구매 혜택',
+  adSupportBody: '배너 광고를 영구적으로 제거합니다.',
+  removeAdsAction: 'SimpleGames 응원하기',
+  adRemovalClubBenefit: 'Club House의 일일 대전 가능 횟수가 3회에서 5회로 늘어납니다.',
+  adRemovalRewardedExclusion: '대전 횟수를 추가하는 보상형 광고는 제거 대상이 아닙니다.',
   restorePurchase: '구매 복원',
   purchaseThanks: '배너 광고가 제거되었습니다. Simple Games를 후원해 주셔서 감사합니다.',
 

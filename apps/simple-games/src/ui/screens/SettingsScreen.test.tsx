@@ -76,19 +76,18 @@ afterEach(() => {
 });
 
 describe('ads and support section', () => {
-  it('explains the banner and the one-time purchase on the app build', () => {
+  it('lists the purchase benefits on the app build', () => {
     capacitorMock.platform = 'android';
     renderSettings();
-    expect(screen.getByText(/A one-time purchase permanently removes banner ads/)).toBeVisible();
+    expect(screen.getByText(/Permanently removes banner ads/)).toBeVisible();
     expect(screen.getByText(/Reward ads for extra matches are not removed/)).toBeVisible();
+    expect(screen.getByText(/Daily matches in Club House increase from 3 to 5/)).toBeVisible();
   });
 
   it('is absent on the web build, which has no banner and sells nothing', () => {
     renderSettings();
-    expect(
-      screen.queryByText(/A one-time purchase permanently removes banner ads/),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Remove banner ads$/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Permanently removes banner ads/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Support SimpleGames$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Restore Purchase' })).not.toBeInTheDocument();
   });
 
@@ -113,9 +112,7 @@ describe('ads and support section', () => {
     expect(
       screen.queryByText(/Banner ads are removed\. Thank you for supporting Simple Games\./),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/A one-time purchase permanently removes banner ads/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Permanently removes banner ads/)).toBeInTheDocument();
   });
 
   /**
@@ -138,7 +135,8 @@ describe('ads and support section', () => {
       screen.getByText(/Banner ads are removed\. Thank you for supporting Simple Games\./),
     ).toBeInTheDocument();
     expect(screen.getByText(/Reward ads for extra matches are not removed/)).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Remove banner ads/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Daily matches in Club House increase from 3 to 5/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Support SimpleGames/ })).not.toBeInTheDocument();
   });
 });
 
@@ -183,9 +181,7 @@ describe('policy links', () => {
     capacitorMock.platform = 'android';
     const user = userEvent.setup();
     renderSettings();
-    expect(
-      screen.getByText(/A one-time purchase permanently removes banner ads/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Permanently removes banner ads/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Reset Local Data' }));
     expect(screen.getByText(/removes your game, statistics, and settings/)).toBeInTheDocument();
   });

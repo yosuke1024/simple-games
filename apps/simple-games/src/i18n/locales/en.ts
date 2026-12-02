@@ -162,11 +162,11 @@ export const en = {
   viewLicenses: 'View Licenses',
 
   // Ads & support (quiet, never a popup)
-  removeAdsTitle: 'Remove banner ads',
-  adSupportBody: 'A one-time purchase permanently removes banner ads and supports Simple Games.',
-  removeAdsAction: 'Remove banner ads',
-  adRemovalClubBenefit:
-    'Purchase benefit: Club House refills a balance below 5 to 5 each day. Reward ads for extra matches are not removed.',
+  removeAdsTitle: 'Purchase benefits',
+  adSupportBody: 'Permanently removes banner ads.',
+  removeAdsAction: 'Support SimpleGames',
+  adRemovalClubBenefit: 'Daily matches in Club House increase from 3 to 5.',
+  adRemovalRewardedExclusion: 'Reward ads for extra matches are not removed.',
   restorePurchase: 'Restore Purchase',
   purchaseThanks: 'Banner ads are removed. Thank you for supporting Simple Games.',
 

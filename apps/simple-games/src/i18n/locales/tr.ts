@@ -134,12 +134,11 @@ export const tr: Messages = {
   viewLicenses: 'Lisansları Görüntüle',
 
   // Ads & support
-  removeAdsTitle: 'Banner reklamları kaldır',
-  adSupportBody:
-    'Tek seferlik satın alma, banner reklamları kalıcı olarak kaldırır ve Simple Games’i destekler.',
-  removeAdsAction: 'Banner reklamları kaldır',
-  adRemovalClubBenefit:
-    'Satın alma avantajı: Club House’ta her gün kalan maç sayısı 5’in altındaysa 5’e tamamlanır. Ek maç sağlayan ödüllü reklamlar kaldırılmaz.',
+  removeAdsTitle: 'Satın alma avantajları',
+  adSupportBody: 'Banner reklamları kalıcı olarak kaldırır.',
+  removeAdsAction: 'SimpleGames’i destekle',
+  adRemovalClubBenefit: 'Club House içindeki günlük maç sayısı 3’ten 5’e çıkar.',
+  adRemovalRewardedExclusion: 'Ek maçlar için izlenen ödüllü reklamlar kaldırılmaz.',
   restorePurchase: 'Satın Almayı Geri Yükle',
   purchaseThanks: "Banner reklamlar kaldırıldı. Simple Games'e destek olduğun için teşekkürler.",
 

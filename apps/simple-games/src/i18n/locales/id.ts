@@ -134,12 +134,11 @@ export const id: Messages = {
   viewLicenses: 'Lihat Lisensi',
 
   // Ads & support
-  removeAdsTitle: 'Hapus iklan banner',
-  adSupportBody:
-    'Pembelian satu kali menghapus iklan banner secara permanen dan mendukung Simple Games.',
-  removeAdsAction: 'Hapus iklan banner',
-  adRemovalClubBenefit:
-    'Manfaat pembelian: di Club House, setiap hari sisa pertandingan di bawah 5 diisi hingga 5. Iklan berhadiah untuk menambah pertandingan tidak dihapus.',
+  removeAdsTitle: 'Manfaat pembelian',
+  adSupportBody: 'Menghapus iklan banner secara permanen.',
+  removeAdsAction: 'Dukung SimpleGames',
+  adRemovalClubBenefit: 'Jumlah pertandingan harian di Club House bertambah dari 3 menjadi 5.',
+  adRemovalRewardedExclusion: 'Iklan berhadiah untuk menambah pertandingan tidak dihapus.',
   restorePurchase: 'Pulihkan Pembelian',
   purchaseThanks: 'Banner iklan sudah dihapus. Terima kasih telah mendukung Simple Games.',
 

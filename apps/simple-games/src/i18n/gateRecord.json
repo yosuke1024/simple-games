@@ -285,30 +285,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ac33775419ecfe8ed69cde90dfd8ca4e03b1bd9d38e2bb8cc34818b1bef1da27",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:59cf41cc4af96f7f241ba49c014b7e5b080506c6ea38ccca555e8a40ea80f3e5",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:fccec425faa2cbe798bb57c71eddce96aebecff8fcefaaa2ac68caf303a00adc",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ac33775419ecfe8ed69cde90dfd8ca4e03b1bd9d38e2bb8cc34818b1bef1da27",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:4b6d1cd5671379985b1e6b584ad2eaf460b96b207ad7cdd9153ce731a3c82cf1",
@@ -652,30 +628,6 @@
         "target": "sha256:41532da2d86214aa0279cb16b1cf65d45f6f55161a5fea8d064fa93ac88bd007",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
-      },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ac85cdc16e1794f26bc10bb477914decae3f0a11dca4584cc88c56ee1f3b5006",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:8df06a6c9cae5f2dfd6d671cbc2c0574f328012ba639da78451991973b1bc15c",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:9452100e8185eb606b53a7d1512887bd3703a35955a066db984ccc566724c3c7",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ac85cdc16e1794f26bc10bb477914decae3f0a11dca4584cc88c56ee1f3b5006",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
@@ -1021,30 +973,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:e3c1f486588a4ed304a91b50f897c78ab9133f1af34894236c88bb3a4f94bb20",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:d84ca2dd32fc61d78d8910850bfce971d7c3546bb2c9851a549e8595d564cdf1",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:29cc5331aed77ce473e00d768491320262d6e27cc9d24d5da6b9cd00570dad22",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:e3c1f486588a4ed304a91b50f897c78ab9133f1af34894236c88bb3a4f94bb20",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:fc94f3c189c3c834cdc5455a70b6a1ca160163f6c11ee3ebe7df0b849ae39219",
@@ -1388,30 +1316,6 @@
         "target": "sha256:7c10c735cae7e83d083514b808ae1af63d4b7b6fea22681924d22bd8dd8c84cd",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
-      },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:411251d33f6729d458655210a030dcdd6264060e5d69d60a1bb194e5a99ad6df",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:bf965d4c30610256876f7e21c02613551deb597dd0301170bfae983b3b488a7f",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:872d9cf1252427be288a3a4aac6acb11c20f27e5748a18309e4ce821b1824fe8",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:411251d33f6729d458655210a030dcdd6264060e5d69d60a1bb194e5a99ad6df",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
@@ -1757,30 +1661,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:f5a6f0c3392b4f88be25bb32e2dccd6696c97a498a0c3c75364a50ccd1c62767",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:82675e857eff6b4eb716b08ef2b74460404ddb6b88c6eaec1ee3ceec766ecdff",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:ea7dcea64bc098c66a2dc4802d2b57f2271213c2d4ce916cb05ad12a9f45c1a9",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:f5a6f0c3392b4f88be25bb32e2dccd6696c97a498a0c3c75364a50ccd1c62767",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:3a5a9a0ef850a92bade1ac5e4cb8d03efc58b66e67057395c285c361396444cc",
@@ -2124,30 +2004,6 @@
         "target": "sha256:448b87fa4fd6527de675d8ea8fe6a7dd8af04a76d615d460297d8508147efda7",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
-      },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:486f4d2cbbd9998d6084a1516ad191d1bb23aaed47090798ed3c3cc68ab2fe49",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:92ea1ad03ae298469062cfe27a68de8716519e47b7b44e281219d98a39245c29",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:0278671491af335cc7a0250c71f71e6c1f201ff45322023844cea3e8fb9edbab",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:486f4d2cbbd9998d6084a1516ad191d1bb23aaed47090798ed3c3cc68ab2fe49",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
@@ -2493,30 +2349,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:19563e6be8368f0b180c2d439a9e4ba63ae23c61adae744eabbad7eef62988b0",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:e5185633e839839a59b9df4adb339c99eb2a8cf874c978750d4ece128b7c86bf",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:09aac2502d9e9ebed63fd48e8d3b6d36b8e02c597b56c3eb8dda839e92e36686",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:19563e6be8368f0b180c2d439a9e4ba63ae23c61adae744eabbad7eef62988b0",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:3ae32c294e9fb672699186c380286f5ab22f664f31a507632eda0d8c76969821",
@@ -2860,30 +2692,6 @@
         "target": "sha256:4ce984a30fd5b9679317cc4e6b5adf2bc64764a9b44638a55542c05fa3c7c4c8",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
-      },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:1600cea867f459b9d2f7b7d645ead46be3b19f6ef1c1ff8a45fb4614b19c8605",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:3b15d5444ed1499ae409017caf11cdbfe6de4b4cf25ffade14bed7db9189c90a",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:b67dab06d98aebbc985b9c9ca4970e768324160d32ff29ec520968c1680b5a39",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:1600cea867f459b9d2f7b7d645ead46be3b19f6ef1c1ff8a45fb4614b19c8605",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
@@ -3229,30 +3037,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:31d40b35ac07b53148958a859867a98312381b951e75a397ada9c5e5bbcbcea7",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:7bb36b4bb1ca51cb79175c1aed4f1350e40864ab1c246f5fc207d5ed1cfb0ee8",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:1785b79b93114121d6762c8bc9a07f8009d1ffc014d2629706a2799b7080f67e",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:31d40b35ac07b53148958a859867a98312381b951e75a397ada9c5e5bbcbcea7",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:d7762b712fbe7e42b7ba74a12fdc27ffaf903a1813fc6d9e8af77ead64fc05ae",
@@ -3596,30 +3380,6 @@
         "target": "sha256:7b73900e2af066585c190f76fadcf82bb96338b1d5ccb46f5d379be9b67b1e37",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
-      },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:fcc2e23ccf3f8b9b5808c5b252bf2cc3625e03d736f0d838fd9c170845f12249",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:64741a19fd3213ec19c8e609dca17906641d3145eecd5a705bc584886e99df0d",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:a89bcc086085c36b28aa42ea09a47dd0050409e8c5067420401ad633cb586aa3",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:bf0e22432d3817728fb62cc01027f8bf07bda15b9f3be6780c9eee5781f2044a",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
@@ -3965,30 +3725,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:96c06aa8614fe81c9186faf658d40529fa6068d2a1ef034b83016dec5b69a006",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:53b060dd24ab0902366af0c98be90fb528df3f6db2baacf25acd22bd1ea1cb7a",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:4a372ba2bb3e313b491229a68bee70b44acefd21ab0e5ef8ab857f5a87e0c341",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:96c06aa8614fe81c9186faf658d40529fa6068d2a1ef034b83016dec5b69a006",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:da3ed1401a9ff0010cff6be59e4630d5f5be1ae01f34aa858c87764acd902dec",
@@ -4332,30 +4068,6 @@
         "target": "sha256:1a811c92e25deb72e296149788e756bb84072c5b7773e51a3195e19f269fe6e7",
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
-      },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ca1c806c826c5ee3d0d22f22988d1ccb19d8ac42fb57909332bf4075e8b49546",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:fb417a6682a3f1e94adfadd83db19589a16618d59161612da540c6f4fb07e5bc",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:a661b5fcfb305e03ef7115470de0a5d89a74963f6f2fd9c4fe96edad5adc5826",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ca1c806c826c5ee3d0d22f22988d1ccb19d8ac42fb57909332bf4075e8b49546",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
       },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",

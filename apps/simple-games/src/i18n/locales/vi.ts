@@ -135,11 +135,11 @@ export const vi: Messages = {
   viewLicenses: 'Xem giấy phép',
 
   // Ads & support
-  removeAdsTitle: 'Gỡ quảng cáo banner',
-  adSupportBody: 'Mua một lần để gỡ vĩnh viễn quảng cáo banner và ủng hộ Simple Games.',
-  removeAdsAction: 'Gỡ quảng cáo banner',
-  adRemovalClubBenefit:
-    'Quyền lợi khi mua: mỗi ngày trong Club House, nếu còn dưới 5 trận thì sẽ được bổ sung lên 5 trận. Quảng cáo có thưởng để thêm lượt đấu không bị gỡ.',
+  removeAdsTitle: 'Quyền lợi khi mua',
+  adSupportBody: 'Xóa vĩnh viễn quảng cáo banner.',
+  removeAdsAction: 'Ủng hộ SimpleGames',
+  adRemovalClubBenefit: 'Số trận có thể chơi mỗi ngày trong Club House tăng từ 3 lên 5.',
+  adRemovalRewardedExclusion: 'Quảng cáo có thưởng để thêm lượt đấu không được xóa.',
   restorePurchase: 'Khôi phục giao dịch',
   purchaseThanks: 'Banner quảng cáo đã được gỡ. Cảm ơn bạn đã ủng hộ Simple Games.',
 
