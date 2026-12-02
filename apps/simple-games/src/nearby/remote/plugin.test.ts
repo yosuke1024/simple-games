@@ -1050,7 +1050,7 @@ describe('remote controllers over authenticated signaling', () => {
     expect(bus.signal.createRoom).toHaveBeenCalledTimes(1);
     expect(bus.sockets.every((socket) => socket.closed)).toBe(true);
   });
-  it('keeps four seats and optional chat through one guest reconnect without disrupting other links', async () => {
+  it('keeps four seats and disables chat through one guest reconnect without disrupting other links', async () => {
     const bus = server();
     const nodes = Array.from({ length: 4 }, () => harness(bus.signal));
     const rooms = nodes.map(
@@ -1081,12 +1081,9 @@ describe('remote controllers over authenticated signaling', () => {
     await vi.waitFor(() =>
       expect(rooms[0]!.snapshot?.seats.every((seat) => seat.connected)).toBe(true),
     );
-    rooms[1]!.sendChat('hello');
-    await vi.waitFor(() =>
-      expect(rooms.every((room) => room.messages.some((message) => message.text === 'hello'))).toBe(
-        true,
-      ),
-    );
+    expect(rooms.every((room) => !room.chatEnabled)).toBe(true);
+    expect(rooms[1]!.sendChat('hello')).toBe(false);
+    expect(rooms.every((room) => room.messages.length === 0)).toBe(true);
     const oldRoom = rooms[1]!.snapshot!.room;
     nodes[0]!.peers[0]!.iceConnectionState = 'failed';
     nodes[0]!.peers[0]!.oniceconnectionstatechange?.();
@@ -1102,12 +1099,8 @@ describe('remote controllers over authenticated signaling', () => {
     expect(nodes[2]!.peers).toHaveLength(1);
     expect(nodes[3]!.peers).toHaveLength(1);
     expect(bus.signal.createRoom).toHaveBeenCalledTimes(3);
-    rooms[1]!.sendChat('returned');
-    await vi.waitFor(() =>
-      expect(
-        rooms.every((room) => room.messages.some((message) => message.text === 'returned')),
-      ).toBe(true),
-    );
+    expect(rooms[1]!.sendChat('returned')).toBe(false);
+    expect(rooms.every((room) => !room.chatEnabled && room.messages.length === 0)).toBe(true);
   });
   it('joins public two-player play, closes before Ready and preserves guest-key recovery without search traffic', async () => {
     const bus = publicServer(),
@@ -1262,12 +1255,8 @@ describe('remote controllers over authenticated signaling', () => {
     await vi.waitFor(() => expect(guest.status).toBe('room'));
     expect(guest.snapshot!.you).toBe(1);
     expect(bus.api.reserve).toHaveBeenCalledOnce();
-    guest.sendChat('returned from public room');
-    await vi.waitFor(() =>
-      expect(host.messages.some((message) => message.text === 'returned from public room')).toBe(
-        true,
-      ),
-    );
+    expect(guest.sendChat('returned from public room')).toBe(false);
+    expect(host.messages).toEqual([]);
   });
   it.each([90000, 150000])(
     'returns an unseated guest to search when its %i ms reservation expires',
@@ -1321,7 +1310,7 @@ describe('remote controllers over authenticated signaling', () => {
       expect(retry.peerId).not.toBe(result.peerId);
     },
   );
-  it('fills all four public seats and sends group chat directly without more directory requests', async () => {
+  it('fills all four public seats with chat disabled and without more directory requests', async () => {
     const bus = publicServer();
     const nodes = Array.from({ length: 4 }, () => harness(bus.signal));
     const rooms = nodes.map(
@@ -1356,14 +1345,8 @@ describe('remote controllers over authenticated signaling', () => {
     await vi.waitFor(() =>
       expect(rooms[0]!.snapshot!.seats.every((seat) => seat.connected)).toBe(true),
     );
-    rooms[3]!.sendChat('four public players');
-    await vi.waitFor(() =>
-      expect(
-        rooms.every((room) =>
-          room.messages.some((message) => message.text === 'four public players'),
-        ),
-      ).toBe(true),
-    );
+    expect(rooms[3]!.sendChat('four public players')).toBe(false);
+    expect(rooms.every((room) => !room.chatEnabled && room.messages.length === 0)).toBe(true);
     expect(bus.api.search).toHaveBeenCalledTimes(3);
     expect(bus.api.reserve).toHaveBeenCalledTimes(3);
     expect(bus.api.fulfill).toHaveBeenCalledTimes(3);

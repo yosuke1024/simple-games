@@ -373,15 +373,15 @@ describe('Nearby Play user flows', () => {
     expect(screen.queryByRole('button', { name: en.remotePublicSearch })).toBeNull();
     expect(fixtures.publishPublic).not.toHaveBeenCalled();
   });
-  it('publishes a Club host from one action while preserving its chat setting', async () => {
+  it('publishes a Club host from one action without a chat setting', async () => {
     await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} onlineLaunch={clubLaunch} />);
-    fireEvent.click(screen.getByRole('checkbox', { name: en.useChat }));
+    expect(screen.queryByRole('checkbox', { name: en.useChat })).not.toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: en.remotePublicStart }));
     });
     expect(fixtures.publishPublic).toHaveBeenCalledExactlyOnceWith({
       language: 'en',
-      chatEnabled: true,
+      chatEnabled: false,
       seats: [1],
       humans: 1,
     });
@@ -1324,7 +1324,7 @@ describe('submitted Club host settings', () => {
     expect(fixtures.createRemote).toHaveBeenCalledTimes(2);
     expect(fixtures.publishPublic).toHaveBeenCalledTimes(2);
     expect(fixtures.controllers).toHaveLength(2);
-    expect(fixtures.controllers[1]!.setup.chatEnabled).toBe(true);
+    expect(fixtures.controllers[1]!.setup.chatEnabled).toBe(false);
   });
   it('keeps the ordinary Nearby ended-screen back route to setup', async () => {
     const exit = vi.fn();
@@ -1337,7 +1337,7 @@ describe('submitted Club host settings', () => {
     expect(fixtures.controllers).toHaveLength(1);
     expect(fixtures.createRemote).not.toHaveBeenCalled();
   });
-  it('uses the chosen board and chat, starting and publishing only once under StrictMode', async () => {
+  it('uses the chosen board without chat, starting and publishing only once under StrictMode', async () => {
     await act(async () => {
       render(
         <StrictMode>
@@ -1352,7 +1352,7 @@ describe('submitted Club host settings', () => {
     await waitFor(() => expect(fixtures.publishPublic).toHaveBeenCalledOnce());
     expect(fixtures.controllers).toHaveLength(1);
     expect(fixtures.controllers[0]!.start).toHaveBeenCalledOnce();
-    expect(fixtures.controllers[0]!.setup).toMatchObject({ host: true, chatEnabled: true });
+    expect(fixtures.controllers[0]!.setup).toMatchObject({ host: true, chatEnabled: false });
     expect(fixtures.adapters[0]!.create(() => 0)).toMatchObject({ board: { n: 5 } });
     expect(screen.queryByRole('button', { name: en.remotePublicStart })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: en.useChat })).toBeNull();
@@ -1371,7 +1371,7 @@ describe('submitted Club host settings', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: en.remoteRetry }));
     });
-    expect(fixtures.controllers[0]!.setup.chatEnabled).toBe(true);
+    expect(fixtures.controllers[0]!.setup.chatEnabled).toBe(false);
     expect(fixtures.publishPublic).toHaveBeenCalledOnce();
   });
   it.each([
@@ -1428,7 +1428,7 @@ describe('submitted Club host settings', () => {
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: en.remoteRetry }));
       });
-      expect(fixtures.controllers[0]!.setup.chatEnabled).toBe(true);
+      expect(fixtures.controllers[0]!.setup.chatEnabled).toBe(false);
       expect(fixtures.publishPublic).toHaveBeenCalledOnce();
     },
   );

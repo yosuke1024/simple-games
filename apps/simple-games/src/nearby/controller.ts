@@ -370,7 +370,8 @@ export class NearbyController {
     if (!this.active) return false;
     this.session = new Session({
       host: this.setup.host,
-      chatEnabled: this.setup.chatEnabled,
+      chatEnabled: this.setup.transport !== 'remote' && this.setup.chatEnabled,
+      allowChat: this.setup.transport !== 'remote',
       adapter: this.adapter,
       name: this.setup.name,
       roomName: this.setup.roomName,

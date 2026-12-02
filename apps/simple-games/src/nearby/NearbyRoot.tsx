@@ -194,9 +194,7 @@ function NearbyGameRoot({
           // A public, editable title, not a connection secret or identity.
           roomName: `${[...gameTitle].slice(0, 19).join('')} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
           transport: onlineLaunch || remoteLink ? 'remote' : 'ble',
-          chatEnabled: onlineLaunch?.initialListing
-            ? false
-            : (onlineLaunch?.hostSetup?.chatEnabled ?? false),
+          chatEnabled: false,
         },
   );
   const nameEdited = useRef(!!initialController || !!onlineLaunch);
@@ -388,7 +386,7 @@ function NearbyGameRoot({
           : n('playerTurn', { name: session.names[session.adapter.turn(session.match.state)]! });
   const active = controller !== null && controller.state !== 'ended';
   const inRoom = screen === 'active' && active && !!session?.paired;
-  const chatEnabled = session?.chatEnabled === true;
+  const chatEnabled = setup.transport !== 'remote' && session?.chatEnabled === true;
   const chatOpen = chatEnabled && panel === 'chat';
   const showingBoard = inRoom && !!session?.match && !chatOpen;
   const adWaiting =
@@ -800,7 +798,7 @@ function NearbyGameRoot({
                   {!isAllowedNearbyText(setup.name) && <p role="alert">{n('contentBlocked')}</p>}
                 </>
               )}
-              {setup.host && (
+              {setup.host && setup.transport !== 'remote' && (
                 <>
                   <label className="nearby-check">
                     <input
@@ -945,9 +943,12 @@ function NearbyGameRoot({
                 {n('storageError')}
               </p>
             )}
-            {controller.state !== 'ended' && session?.peerName && !showingBoard && (
-              <p className="nearby-note">{n(chatEnabled ? 'chatOn' : 'chatOff')}</p>
-            )}
+            {setup.transport !== 'remote' &&
+              controller.state !== 'ended' &&
+              session?.peerName &&
+              !showingBoard && (
+                <p className="nearby-note">{n(chatEnabled ? 'chatOn' : 'chatOff')}</p>
+              )}
             {controller.state === 'ended' ? (
               <>
                 <h2>{n('ended')}</h2>

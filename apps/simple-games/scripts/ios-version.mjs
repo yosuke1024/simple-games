@@ -41,7 +41,9 @@ const INTERNAL_RELEASE = join(HERE, '..', 'internal-release.json');
 /** Android の versionCode と同じ式(android-release.yml「Resolve version from tag」)。 */
 export function buildNumberFor(version) {
   const [major, minor, patch] = version.split('.').map(Number);
-  return major * 10000 + minor * 100 + patch;
+  const base = major * 10000 + minor * 100 + patch;
+  // 10900/10901 were shipped internally before public 1.9.0. Keep all future builds increasing.
+  return base >= 10900 ? base + 2 : base;
 }
 
 /** 先頭ゼロを認めないのは Android と同じ理由: 1.01.0 と 1.1.0 が同じ番号になる。 */
@@ -72,7 +74,8 @@ export function internalReleaseErrors(manifest) {
   const invalid = validateVersion(manifest.version);
   if (invalid) errors.push(invalid);
   const base = invalid ? 0 : buildNumberFor(manifest.version);
-  const nextMinor = Math.floor(base / 100) * 100 + 100;
+  const [major, minor] = invalid ? [0, 0] : manifest.version.split('.').map(Number);
+  const nextMinor = buildNumberFor(minor === 99 ? `${major + 1}.0.0` : `${major}.${minor + 1}.0`);
   let ceiling = nextMinor;
   if (Object.hasOwn(manifest, 'nextPublicVersionFloor')) {
     const invalidFloor = validateVersion(manifest.nextPublicVersionFloor);
@@ -94,15 +97,15 @@ export function internalReleaseErrors(manifest) {
   return errors;
 }
 
-/** manifestを外して公開版へ移る時も、内部配布で予約した下限を失わない。 */
+/** 公開版へ移る時は、表示版とは別に実際の内部配布番号を必ず超える。 */
 export function publicReleaseErrors(version, manifest) {
-  if (!manifest || !Object.hasOwn(manifest, 'nextPublicVersionFloor')) return [];
+  if (!manifest) return [];
   const errors = internalReleaseErrors(manifest);
   const invalid = validateVersion(version);
   if (invalid) errors.push(invalid);
   if (errors.length) return errors;
-  return buildNumberFor(version) < buildNumberFor(manifest.nextPublicVersionFloor)
-    ? [`公開版は内部配布の採番を超える ${manifest.nextPublicVersionFloor} 以降にしてください。`]
+  return buildNumberFor(version) <= manifest.build
+    ? [`公開版のビルド番号は配布済みの ${manifest.build} を超える必要があります。`]
     : [];
 }
 

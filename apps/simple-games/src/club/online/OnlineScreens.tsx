@@ -594,7 +594,7 @@ export function OnlineClubScreen({
           onSubmit={(event) => {
             event.preventDefault();
             void launch(hostSetup.gameId, undefined, {
-              chatEnabled: hostSetup.chatEnabled,
+              chatEnabled: false,
               ...(hostSetup.notifications ? { notifications: hostSetup.notifications } : {}),
               ...(hostSetup.gameId === 'dots-and-boxes' ? { boardSize: hostSetup.boardSize } : {}),
             });
@@ -639,21 +639,6 @@ export function OnlineClubScreen({
               </select>
             </label>
           ) : null}
-          <label className="club-choice">
-            <input
-              type="checkbox"
-              checked={hostSetup.chatEnabled}
-              disabled={busy || model.rewardBusy}
-              aria-describedby="club-online-chat-hint"
-              onChange={(event) =>
-                setHostSetup({ ...hostSetup, chatEnabled: event.target.checked })
-              }
-            />
-            {t('clubOnlineUseChat')}
-          </label>
-          <p id="club-online-chat-hint" className="club-quiet">
-            {t('clubOnlineChatHint')}
-          </p>
           <Suspense fallback={null}>
             <OnlineNotificationChoice
               value={hostSetup.notifications}

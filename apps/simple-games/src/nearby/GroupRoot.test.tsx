@@ -1106,11 +1106,11 @@ describe('submitted Club fixed-seat host settings', () => {
     await mount(undefined, true, undefined, launch);
     expect(fixture.controllers).toHaveLength(1);
     expect(last().start).toHaveBeenCalledOnce();
-    expect(last().setup).toMatchObject({ host: true, chatEnabled: true });
+    expect(last().setup).toMatchObject({ host: true, chatEnabled: false });
     expect(fixture.publishPublic).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         language: 'en',
-        chatEnabled: true,
+        chatEnabled: false,
         humans: 1,
       }),
     );
@@ -1118,7 +1118,7 @@ describe('submitted Club fixed-seat host settings', () => {
     expect(screen.queryByRole('button', { name: text('remotePublicStart') })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: text('useChat') })).toBeNull();
   });
-  it('keeps submitted chat when plugin creation fails and the host retries', async () => {
+  it('disables stale chat settings when plugin creation fails and the host retries', async () => {
     fixture.createRemote.mockRejectedValueOnce(new Error('offline'));
     await mount(undefined, false, undefined, launch);
     expect(screen.getByRole('alert')).toHaveTextContent(text('remoteError'));
@@ -1128,7 +1128,7 @@ describe('submitted Club fixed-seat host settings', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: text('remoteRetry') }));
     });
-    expect(last().setup.chatEnabled).toBe(true);
+    expect(last().setup.chatEnabled).toBe(false);
     expect(fixture.publishPublic).toHaveBeenCalledOnce();
   });
   it.each([
@@ -1180,7 +1180,7 @@ describe('submitted Club fixed-seat host settings', () => {
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: text('remoteRetry') }));
       });
-      expect(last().setup.chatEnabled).toBe(true);
+      expect(last().setup.chatEnabled).toBe(false);
       expect(fixture.publishPublic).toHaveBeenCalledOnce();
     },
   );

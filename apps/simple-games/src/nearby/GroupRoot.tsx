@@ -62,9 +62,7 @@ export default function GroupRoot({
       initial?.roomName ??
       `${[...title].slice(0, 19).join('')} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
     transport: initial?.transport ?? (onlineLaunch || remoteLink ? 'remote' : 'ble'),
-    chatEnabled: onlineLaunch?.initialListing
-      ? false
-      : (onlineLaunch?.hostSetup?.chatEnabled ?? false),
+    chatEnabled: false,
   }));
   const [controller, setController] = useState<GroupController | null>(null);
   const current = useRef<GroupController | null>(null);
@@ -595,20 +593,24 @@ export default function GroupRoot({
                     <p className="nearby-note">{n('roomNameHint')}</p>
                   </>
                 )}
-                <label className="nearby-check">
-                  <input
-                    type="checkbox"
-                    checked={setup.chatEnabled === true}
-                    aria-describedby="group-chat-setting-hint"
-                    onChange={(event) =>
-                      setSetup((s) => ({ ...s, chatEnabled: event.target.checked }))
-                    }
-                  />
-                  {n('useChat')}
-                </label>
-                <p id="group-chat-setting-hint" className="nearby-note">
-                  {n('chatSettingHint')}
-                </p>
+                {setup.transport !== 'remote' && (
+                  <>
+                    <label className="nearby-check">
+                      <input
+                        type="checkbox"
+                        checked={setup.chatEnabled === true}
+                        aria-describedby="group-chat-setting-hint"
+                        onChange={(event) =>
+                          setSetup((s) => ({ ...s, chatEnabled: event.target.checked }))
+                        }
+                      />
+                      {n('useChat')}
+                    </label>
+                    <p id="group-chat-setting-hint" className="nearby-note">
+                      {n('chatSettingHint')}
+                    </p>
+                  </>
+                )}
               </>
             )}
             {!onlineLaunch && (
@@ -852,7 +854,9 @@ export default function GroupRoot({
               ))}
             {snapshot && (
               <>
-                <p className="nearby-note">{n(snapshot.chatEnabled ? 'chatOn' : 'chatOff')}</p>
+                {setup.transport !== 'remote' && (
+                  <p className="nearby-note">{n(snapshot.chatEnabled ? 'chatOn' : 'chatOff')}</p>
+                )}
                 <details
                   className="group-seat-controls"
                   key={state ? `round-${snapshot.round}` : 'lobby'}
@@ -975,7 +979,7 @@ export default function GroupRoot({
                 {result && (
                   <OnlineRatingNotice online={controller.onlineRound} round={snapshot.round} />
                 )}
-                {snapshot.chatEnabled && (
+                {setup.transport !== 'remote' && snapshot.chatEnabled && (
                   <GroupChatPanel
                     systemMessages={<OnlineRatingNotice online={controller.onlineRound} chat />}
                     messages={controller.messages}

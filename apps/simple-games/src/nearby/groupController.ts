@@ -126,7 +126,7 @@ export class GroupController {
     return this.setup.host ? this.hostChat.messages : this.guestChat.messages;
   }
   get chatEnabled() {
-    return this.snapshot?.chatEnabled === true;
+    return this.setup.transport !== 'remote' && this.snapshot?.chatEnabled === true;
   }
   get chatPending() {
     return this.guestChat.pending !== null;
@@ -295,7 +295,7 @@ export class GroupController {
           title: this.setup.roomName,
           room: randomId(),
           game: this.game,
-          chatEnabled: this.setup.chatEnabled === true,
+          chatEnabled: this.setup.transport !== 'remote' && this.setup.chatEnabled === true,
           send: (peer, value) => this.send(peer, value),
           changed: () => this.observe(),
         });
@@ -525,7 +525,7 @@ export class GroupController {
             name: this.setup.name,
             identity: this.identity,
             title: this.setup.roomName,
-            chatEnabled: this.setup.chatEnabled === true,
+            chatEnabled: this.setup.transport !== 'remote' && this.setup.chatEnabled === true,
           });
         }
         this.arm(peer, 60000);

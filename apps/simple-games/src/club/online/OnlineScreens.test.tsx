@@ -77,7 +77,7 @@ const listing = {
   protocol: 1,
   capacity: 2,
   humans: 1,
-  chatEnabled: true,
+  chatEnabled: false,
   hostKey: 'opaque-key',
   expires: Date.now() + 300000,
 };
@@ -655,7 +655,7 @@ describe('Club recruitment settings', () => {
             });
         }),
     );
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use chat' }));
+    expect(screen.queryByRole('checkbox', { name: 'Use chat' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Notify me of join requests' }));
     await waitFor(() => expect(fixtures.permission).toHaveBeenCalledOnce());
     const start = screen.getByRole('button', { name: 'Start hosting' });
@@ -678,14 +678,14 @@ describe('Club recruitment settings', () => {
       callback({ isActive: true });
     });
     expect(screen.getByRole('checkbox', { name: 'Notify me of join requests' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Use chat' })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Use chat' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Game' })).toHaveValue('reversi');
     fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
     await waitFor(() => expect(onLaunch).toHaveBeenCalledOnce());
     expect(onLaunch).toHaveBeenCalledWith(
       expect.objectContaining({
         hostSetup: expect.objectContaining({
-          chatEnabled: true,
+          chatEnabled: false,
           notifications: expect.objectContaining({ deviceId: 'a'.repeat(32) }),
         }),
       }),
@@ -737,7 +737,7 @@ describe('Club recruitment settings', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Choose a board' }), {
       target: { value: '5' },
     });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use chat' }));
+    expect(screen.queryByRole('checkbox', { name: 'Use chat' })).not.toBeInTheDocument();
     const form = screen.getByRole('button', { name: 'Start hosting' }).closest('form')!;
     fireEvent.submit(form);
     fireEvent.submit(form);
@@ -750,7 +750,7 @@ describe('Club recruitment settings', () => {
     expect(onLaunch).toHaveBeenCalledWith(
       expect.objectContaining({
         gameId: 'dots-and-boxes',
-        hostSetup: { chatEnabled: true, boardSize: 5 },
+        hostSetup: { chatEnabled: false, boardSize: 5 },
       }),
     );
   });
@@ -764,17 +764,17 @@ describe('Club recruitment settings', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Choose a board' }), {
       target: { value: '4' },
     });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use chat' }));
+    expect(screen.queryByRole('checkbox', { name: 'Use chat' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
     await screen.findByRole('alert');
     expect(screen.getByRole('combobox', { name: 'Choose a board' })).toHaveValue('4');
-    expect(screen.getByRole('checkbox', { name: 'Use chat' })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Use chat' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: 'Game' }), { target: { value: 'ludo' } });
     expect(screen.queryByRole('combobox', { name: 'Choose a board' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
     await waitFor(() => expect(onLaunch).toHaveBeenCalledOnce());
     expect(onLaunch).toHaveBeenCalledWith(
-      expect.objectContaining({ gameId: 'ludo', hostSetup: { chatEnabled: true } }),
+      expect.objectContaining({ gameId: 'ludo', hostSetup: { chatEnabled: false } }),
     );
   });
   it.each(['background', 'native-background', 'back', 'unmount'] as const)(
@@ -792,7 +792,7 @@ describe('Club recruitment settings', () => {
               resolve = done;
             }),
         );
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Use chat' }));
+      expect(screen.queryByRole('checkbox', { name: 'Use chat' })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
       if (cancel === 'background') {
         const visibility = vi.spyOn(document, 'visibilityState', 'get');
@@ -813,7 +813,7 @@ describe('Club recruitment settings', () => {
       await act(async () => resolve(result));
       expect(onLaunch).not.toHaveBeenCalled();
       if (cancel === 'background' || cancel === 'native-background') {
-        expect(screen.getByRole('checkbox', { name: 'Use chat' })).toBeChecked();
+        expect(screen.queryByRole('checkbox', { name: 'Use chat' })).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Start hosting' })).toBeEnabled();
         fireEvent.click(screen.getByRole('button', { name: 'Start hosting' }));
         await waitFor(() => expect(onLaunch).toHaveBeenCalledOnce());

@@ -178,7 +178,7 @@ export class RemotePlugin implements RemoteConnection {
     return this.publicClient.pendingCount;
   }
   get publicListings() {
-    return this.publicClient.candidates;
+    return this.publicClient.candidates.filter((listing) => !listing.chatEnabled);
   }
   get publicSearchAvailableAt() {
     return this.publicClient.searchAvailableAt;
@@ -186,11 +186,12 @@ export class RemotePlugin implements RemoteConnection {
   publishPublic(options: PublicOptions) {
     return this.publicClient.publish({
       ...options,
+      chatEnabled: false,
       notifications: options.notifications ?? this.online?.hostSetup?.notifications,
     });
   }
   searchPublic(options?: { chatEnabled?: boolean; language?: string }) {
-    return this.publicClient.search(options);
+    return this.publicClient.search({ ...options, chatEnabled: false });
   }
   joinPublic(id: string) {
     return this.publicClient.join(id);

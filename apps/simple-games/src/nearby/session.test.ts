@@ -25,6 +25,7 @@ function yachtView(session: Session) {
 
 function pair(
   options: {
+    allowChat?: boolean;
     hostChatEnabled?: boolean;
     guestChatEnabled?: boolean;
     guestRoomName?: string;
@@ -43,6 +44,7 @@ function pair(
   const host = new Session({
     name: 'ホスト',
     host: true,
+    allowChat: options.allowChat,
     canStart: options.canStart,
     roomName: 'Yacht 1234',
     chatEnabled: options.hostChatEnabled,
@@ -58,6 +60,7 @@ function pair(
   const guest = new Session({
     name: 'Guest',
     host: false,
+    allowChat: options.allowChat,
     canStart: options.canStart,
     roomName: options.guestRoomName,
     chatEnabled: options.guestChatEnabled,
@@ -1046,5 +1049,24 @@ describe('online start authorization and leaving the screen', () => {
     p.host.ready();
     p.flush();
     expect(p.host.match?.round).toBe(1);
+  });
+});
+
+describe('transport chat policy', () => {
+  it('keeps an online pair playable while disabling chat on both peers', () => {
+    const { host, guest, begin } = pair({
+      hostChatEnabled: true,
+      guestChatEnabled: true,
+      allowChat: false,
+    });
+    begin();
+    expect(host.match).toEqual(guest.match);
+    expect(host.match).not.toBeNull();
+    expect(host.chatEnabled).toBe(false);
+    expect(guest.chatEnabled).toBe(false);
+    expect(host.sendChat('hello')).toBe(false);
+    expect(guest.sendChat('hello')).toBe(false);
+    expect(host.messages).toEqual([]);
+    expect(guest.messages).toEqual([]);
   });
 });

@@ -44,6 +44,8 @@ export type Wire = Record<string, unknown> & { v: typeof PROTOCOL_VERSION; type:
 export interface Options {
   host: boolean;
   chatEnabled?: boolean;
+  /** Local transport policy; a remote peer cannot override it. */
+  allowChat?: boolean;
   name: string;
   roomName?: string;
   nonce: string;
@@ -116,7 +118,8 @@ export class Session {
     };
     // Only the host chooses the immutable room policy. A guest learns it from
     // the first host hello; its local setup can never enable room chat.
-    this.roomChatEnabled = options.host && options.chatEnabled === true;
+    this.roomChatEnabled =
+      options.allowChat !== false && options.host && options.chatEnabled === true;
     this.roomTitle = options.host ? options.roomName! : '';
     this.expectedRoomName = options.host ? undefined : options.roomName || undefined;
   }
@@ -136,7 +139,7 @@ export class Session {
     return this.pendingChatSeq !== 0;
   }
   get chatEnabled(): boolean {
-    return this.roomChatEnabled;
+    return this.options.allowChat !== false && this.roomChatEnabled;
   }
   get roomName(): string {
     return this.roomTitle;

@@ -216,9 +216,6 @@ export function RemotePanel({
                             capacity: listing.capacity,
                           })}
                         </span>
-                        <span className="nearby-note">
-                          {n(listing.chatEnabled ? 'chatOn' : 'chatOff')}
-                        </span>
                       </div>
                       <button
                         type="button"
