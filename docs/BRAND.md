@@ -33,7 +33,20 @@ A Simple Game by PixApps
 > 私たちの説明を信じる必要はありません。ソースコードを公開しています。
 
 コンセプト語: シンプル / 完全オフライン / 低消費電力 / 広告は控えめ / 急かさない /
-サブスクなし / 機能課金なし / ログインなし / ソースコード公開
+自動更新なし / 機能課金なし / ログインなし / ソースコード公開
+
+**短い表現の扱い**(2026-12-03 判断)。正とする短句は「自動更新なし / No automatic renewals」で、
+旧表現「サブスクなし / No subscriptions」を置き換える。Club House のオーナー向け 12 か月パス
+(自動更新なし。承認済み・未実装・未販売。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「広告と課金」)は
+iOS の商品種別が「非更新サブスクリプション」で、「サブスクなし」を単独では言えなくなるためである。
+公開中の面(ストア掲載文・LP・スクリーンショットの短句・GitHub リポジトリの説明)は、パスの販売開始
+(次の版 1.10.0 の予定)と**同時に**置き換える。それまで旧表現は事実で、公開中の面に残っていてよい。
+販売開始後は「サブスクなし」を単独で使わない。GitHub の説明の更新(`gh repo edit`)と公開中の面の
+置き換えは、販売開始と同時にオーナーが行う(この文書の更新では実行しない)。
+README と `docs/` の正典は、この文書の更新と同時に新しい短句へ改める(新しい短句は今日も事実)。
+販売開始と同時に置き換えるのは、上の公開中の面。
+`apps/simple-games/store/listing.md`・landing・規約・プライバシーはこの文書では変えない。
+以下の候補文・規則はこの新しい短句で書く。
 
 **OSS は誠実さの証明である。** ソースコード公開は開発者向けの訴求ではなく、
 「広告はバナーだけ」「ゲームのデータを送らない」「オフラインで全機能」という**アプリの**
@@ -105,11 +118,11 @@ Honest by design が「何を約束するか」なら、Built by subtraction は
 ブランドメッセージ(候補):
 
 > Free games, honestly made. Play everything for free with one small banner.
-> Remove it forever for $3.99. No subscriptions, no paywalls—and the source
+> Remove it forever for $3.99. No automatic renewals, no paywalls—and the source
 > code is public.
 
 > 無料ゲームを、誠実に。すべてのゲームを、小さなバナー広告だけで無料提供。
-> 広告は一度だけの購入で永久に削除できます。サブスクリプションも機能制限も
+> 広告は一度だけの購入で永久に削除できます。自動で更新される課金も機能制限も
 > ありません。ソースコードも公開しています。
 
 シリーズメッセージ:
@@ -118,16 +131,16 @@ Honest by design が「何を約束するか」なら、Built by subtraction は
 
 ストア短文(候補):
 
-- "Classic games in one quiet, offline app. No subscriptions or paywalls."
+- "Classic games in one quiet, offline app. No automatic renewals or paywalls."
 - "Simple offline games with one small banner. Remove it forever with a single purchase."
-- 引き算の行: "Less between you and the game. Offline classics, no account, no subscription."
+- 引き算の行: "Less between you and the game. Offline, no account, no automatic renewals."
 - OSS 行: "Built in public. The source code is available on GitHub."
 
 スクリーンショット短句(この 5 句を基本とする):
 
 - "Many games. One app."
 - "Fully offline."
-- "No subscriptions."
+- "No automatic renewals."
 - "Banner ads only."
 - "Open source."
 
@@ -145,7 +158,7 @@ Honest by design が「何を約束するか」なら、Built by subtraction は
 1. 1 つのアプリで複数のクラシックゲーム
 2. 完全オフライン
 3. ログイン不要
-4. サブスクリプションなし
+4. 自動更新なし
 5. 全ゲーム機能が無料
 6. 広告は小さなバナー 1 つだけ
 7. $3.99 の一度だけの購入で広告を永久に削除
@@ -162,7 +175,7 @@ OSS を先頭に出さない。
   "Completely free of ads", "No popup ads", "No forced ads"。
 - **使用禁止**(広告削除の買い切りが存在するため誤認を招く): "No purchases",
   "No in-app purchases", 「課金なし」の無条件表現。
-  代わりに "No paywalls" / "No subscriptions" /「機能課金なし」
+  代わりに "No paywalls" / "No automatic renewals" /「機能課金なし」
   「ゲーム機能の課金ロックなし」を使う。
 - **使用禁止**(同上): 何が無料かを言わず**無条件に「無料」だけを主張する**表現 —
   "Fully free", "Completely free",「完全無料」「完全無課金」。
@@ -301,7 +314,7 @@ OSS を先頭に出さない。
   付く副題(App Store の "PixMeal: AI Food Tracker" の "AI Food Tracker"、
   "PixTale - AI Camera RPG Game" の "AI Camera RPG Game" の類)は一覧に持ち込まない。
 - **別のアプリであることを必ず言う。** 見出しの下に「同じ開発者の別のアプリで、料金や機能は
-  アプリごとに異なる」の 1 文を置く。Simple Games のコンセプト語(サブスクなし・
+  アプリごとに異なる」の 1 文を置く。Simple Games のコンセプト語(自動更新なし・
   ログインなし・広告は控えめ・完全オフライン)は、ほかのアプリについては言わない ——
   各アプリのページによれば、PixMeal には Premium プランと XP・レベル・バッジ、PixWork には
   サブスクリプションの Plus と Google ログインがあり(2026-10-29 確認)、どちらも App Store の
@@ -356,8 +369,11 @@ Topics は、README を開く前に検索結果・リポジトリカード・リ
 ### Description
 
 ```text
-A quiet, honest, offline collection of classic games by PixApps. No login and no subscriptions. Banner ads only, never a full-screen or video ad. Built in the open.
+A quiet, honest, offline collection of classic games by PixApps. No login and no automatic renewals. Banner ads only, never a full-screen or video ad. Built in the open.
 ```
+
+この文字列は、12 か月パスの販売開始と同時に GitHub へ反映する(「コンセプト」の「短い表現の扱い」)。
+それまで GitHub 上の値は、旧文の "No login and no subscriptions." のまま(2026-12-03 時点)。
 
 - **ゲーム数は書かない。** GitHub の About 欄に人手で打ち込んだ数字は、収録が変わった
   瞬間に古くなる(この文書の「表現ルール」、および
@@ -368,8 +384,8 @@ A quiet, honest, offline collection of classic games by PixApps. No login and no
   「メッセージ候補」のストア短文 "Classic games in one quiet, offline app." と
   [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) の製品定義(「静かに、無料で、オフラインで
   遊べる」)。"honest" は上の「コンセプト」節の Honest by design そのもの。
-  "No login and no subscriptions" は [PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)
-  「必須原則」のアカウント登録なし・サブスクなし(版をまたいで例外なく成立する側)で、
+  "No login and no automatic renewals" は [PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)
+  「必須原則」のアカウント登録なし・自動更新なし(版をまたいで例外なく成立する側)で、
   並びは「訴求の順序」の 3・4 番目に合わせている。
 - **"offline" はアプリの約束の言い換えである。** 根拠はアプリ名
   `Simple Games: Offline Games` と [OFFLINE_POLICY.md](OFFLINE_POLICY.md)(適用範囲は
@@ -392,7 +408,7 @@ A quiet, honest, offline collection of classic games by PixApps. No login and no
   まさにその違反だった。未実装・未検証の主張も書かない。OSS への言及は最後に置く
   (「訴求の順序」8 番目)。"Built in the open." で締めているのはそのためで、
   これはブランドプロミスそのものの言い換えでもある。
-- GitHub の Description は 350 字まで。現在の文字列は約 160 字。
+- GitHub の Description は 350 字まで。この文字列は 169 字。
 
 ### Homepage
 
@@ -449,11 +465,11 @@ Number Recall / Memory Match の分類だが、それを素直に表す語(`brai
 
 リポジトリホーム(Code タブ)右側の About 欄の歯車から Description / Website /
 Topics を直接編集する(Settings ページにこの 3 項目はない)。GitHub CLI でも
-同じ変更ができる:
+同じ変更ができる(下の Description は、12 か月パスの販売開始と同時に適用する文字列):
 
 ```sh
 gh repo edit yosuke1024/simple-games \
-  --description "A quiet, honest, offline collection of classic games by PixApps. No login and no subscriptions. Banner ads only, never a full-screen or video ad. Built in the open." \
+  --description "A quiet, honest, offline collection of classic games by PixApps. No login and no automatic renewals. Banner ads only, never a full-screen or video ad. Built in the open." \
   --homepage "https://pixapps.ai/simple-games/" \
   --add-topic offline-games,classic-games,puzzle-games,card-games,board-games,arcade-games,typescript,react,vite,capacitor,android,ios
 ```

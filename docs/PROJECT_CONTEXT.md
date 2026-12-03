@@ -1,5 +1,18 @@
 # Simple Games — Project Context / Source of Truth
 
+2026-12-03 オーナー判断: Club House のオーナー向け **12 か月パス**(自動更新なし)を、次の版
+(1.10.0 の予定)で販売する。対戦ができるようになってクラブを持つ魅力が上がった、という判断による。
+中身は既存の Basic(50 名 × 3 クラブ + 既存のオーナー特典)で、何も足さない。販売はストアのアプリ内課金だけ
+(Web と外部決済は使わない)、入口はオーナー画面だけ、支払うのはオーナーだけ。短い約束は「サブスクなし」から
+「自動更新なし」へ改める。2026-12-01 の「新しいオーナー課金は開始しない」と、2026-10-23 の「オーナーが自分で
+有料の契約期間・枠を増やせる API を作らない」を、この判断で置き換える(後者は「支払いの確認なしに期間・枠が
+増える API を作らない」へ)。パスの導入後は、期限が切れても無料 Trial でできた範囲(最も古いクラブ 1 つ・
+5 名まで)は動き続け、それを超える分は新しい参加・記録・対戦などを止める。期限の 30 日前から、オーナーにだけ
+Club House の中で知らせる(OS の通知は使わない)。パスを買ったオーナーは、鍵をなくしてもストアの購入証明で契約キーを再発行できる
+(Trial だけの契約は対象外)。**未実装・未販売**で、いまの Basic は運用者の付与だけ。実装・ストア商品の作成・審査・公開は、実施した時点で区別して記録する。
+正本は [managed-clubs.md](architecture/managed-clubs.md) §9 と [PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)、
+設計の経緯は [計画書](plans/2026-12-03-managed-club-pass.md)。
+
 2026-12-03 オーナー指定: 購入特典を3項目（バナー永久非表示・Club House日次3回→5回・
 追加リワード広告は対象外）に揃え、購入ボタンを「SimpleGamesを応援」＋価格の2行にする。
 表示のみの修正として **1.9.1 (10903)** へ更新し、1.9.0に代えてリリースを進める。
@@ -447,7 +460,8 @@ Nearby Play(2026-10-25、issue #268)の近隣通信はCoreの任意モードの�
 この追加境界は `docs/architecture/club-online-play.md` を正とする。
 
 - ゲーム機能を課金または広告視聴で解放しない。
-- サブスクリプションを導入しない。
+- 自動で更新される課金を導入しない。期間を買う商品は、Club House のオーナー向け 12 か月パス
+  (自動更新なし。2026-12-03 承認・未販売)だけ。
 - アカウント登録を要求しない。
 - ゲームデータを端末外へ保存しない。クラウドセーブを作らない。
   (ユーザー自身が設定画面から書き出す 1 つのバックアップファイルはこれに当たらない。
@@ -528,6 +542,8 @@ Plus / MAX の契約はまだ受け付けない。
 オーナー画面に人数と有効状態を表示し、確認済みの資格を端末内に保存する。起動時の確認通信や
 購入済み扱いは追加しない。今回の実装は無料 Trial と運用者による Basic の付与・移行までで、
 決済・自動更新・本番公開は含まない。
+2026-12-03 に、Basic を 12 か月ぶん買える 12 か月パスを承認した(未実装)。
+規則は `architecture/managed-clubs.md` §9。
 サービスは Public Club House と同じ `https://club.pixapps.ai` に置き、クライアントは
 `ui/clubFeatures.ts` の `MANAGED_CLUBS_ENABLED` で有効にする。
 
@@ -543,7 +559,8 @@ Canonical: `PRODUCT_PRINCIPLES.md`「Managed Club House」、
 - 全ゲーム・全ゲーム機能を無料提供。
 - Anchored Adaptive Banner 1枠のみ。オフラインでは広告取得しない。
 - Rewarded / Interstitial / App Open / Native は採用しない。
-- ストア商品はバナー非表示の買い切りのみ。既存購入者もClub Houseの日次最低回数を5回にする。
+- ストア商品は 2 つまで: バナー非表示の買い切りと、Club House のオーナー向け 12 か月パス
+  (自動更新なし。2026-12-03 承認、販売開始までは前者の 1 つだけ)。既存購入者もClub Houseの日次最低回数を5回にする。
   回数追加のリワード広告は対象外。別のManagedオーナーのバナー免除を購入と同一視せず、
   通常のゲーム機能に差は作らない。
 
@@ -555,6 +572,7 @@ Canonical: `docs/ADS_POLICY.md`, `docs/PRODUCT_PRINCIPLES.md`
 - ゲーム盤面・操作を妨害しない範囲で広告を掲載する。
 - 広告視聴による機能解放を行わない。
 - Core のゲームに課金機能は提供しない。Managed のオーナー向けホスティング契約は上記の別の層。
+- Web では何も販売しない。12 か月パスの購入は iOS / Android アプリのオーナー画面だけ。
 - Managed オーナーの広告非表示は Web のゲームにも適用する。通常メンバーや LP 全体の特典ではない。
 
 Canonical: `docs/WEB_VERSION.md`
@@ -612,6 +630,7 @@ Canonical: `docs/ARCHITECTURE.md`, 各 game rules, tests
 | Backup / restore format and versioning                                                     | `docs/architecture/backup.md`                       |
 | Nearby Multiplayer — 近隣通信の境界と遠隔対戦の技術の契約、隔離 PoC、検証と製品化の門      | `docs/architecture/nearby-multiplayer.md`           |
 | Club Houseオンライン対戦 — 入口・クラブ会員・共通残高・任意広告・クラブ別対人レート        | `docs/architecture/club-online-play.md`             |
+| Managed Club House — オーナーの契約・プラン・期限・12 か月パス(§9)                         | `docs/architecture/managed-clubs.md`                |
 | Club House (Public / Private) — Core との境界、費用の上限、順位の線、CI での証明           | `docs/PRODUCT_PRINCIPLES.md`「Club House」          |
 | Club House — クライアント側の契約(入口・保存・API・挑戦と結果・順位・招待・Host・発見導線) | `docs/architecture/club.md`                         |
 | Game-specific behavior                                                                     | `docs/<GAME>_RULES.md`                              |
