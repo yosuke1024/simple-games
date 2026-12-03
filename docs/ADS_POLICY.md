@@ -199,6 +199,13 @@ CI の原則ガードが `apps/*/src` を走査して検証する。
   ゲーム利用、結果の共有、ゲームの機能を人数や加入の条件にしない。
 - この既存特典はバナー等の自動広告だけに適用し、本人が選ぶ Club House の回数追加には
   適用しない。メンバーの回数・広告ルールも変わらない。
+- 「ホスティングが有効」とは、Basic の契約が期限内であること。期限は、12 か月パスの購入
+  (2026-12-03 承認・未実装。[architecture/managed-clubs.md](architecture/managed-clubs.md) §9)か、
+  運用者の付与で延びる。パスは広告削除とは別の商品で、`sg.iap`・`isAdRemovalPurchased()`・
+  Club House の日次最低回数 5 回の証明に混ぜない。パスを買っただけでは広告は消えない
+  (合計 50 名の条件は変わらない)。
+- パスの導入後は、`sg.club.managedOwner` に保存した契約の期限を、Basic の契約の期限のお知らせ(同 §9)にも
+  使う。そのために新しい通信・定期確認・起動時の照会を足さない。
 
 ## 文言と導線(静かに、正直に)
 
@@ -388,6 +395,9 @@ Meta の App Events SDK(`facebook-core`)が**明示的に有効化したリリ�
 広告が存在するため、"Ad-free" / "No ads" 等の表現を使用しない。
 広告削除の買い切りが存在するため、"No purchases" / "No in-app purchases" /
 「課金なし」の無条件表現も使用しない(BRAND.md 参照)。
+12 か月パスの販売開始後は、"No subscriptions" /「サブスクなし」を単独で使わない(iOS の
+商品種別が「非更新サブスクリプション」で、無条件には言えない)。"No automatic renewals" /
+「自動更新なし」を使う(BRAND.md)。
 
 ## Web 版(pixapps.ai)
 
