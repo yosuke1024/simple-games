@@ -38,7 +38,7 @@ import { useSettings } from '../state/SettingsContext';
  */
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isManagedOwnerAdRemovalActive } from '../monetization/adRemoval';
 import { markReviewPromptShown, shouldPromptReview } from '../services/review';
 import { releaseSound } from '../services/sound';
@@ -99,6 +99,8 @@ type View =
   | { kind: 'collection' }
   | { kind: 'nearby' }
   | { kind: 'settings' }
+  /** Pass lab: a throwaway measurement screen opened from Settings (branch claude/club-pass-lab). */
+  | { kind: 'passlab' }
   | {
       kind: 'game';
       gameId: GameId;
@@ -118,6 +120,10 @@ type View =
       /** Bumped by each open of an invite link, so the same link opened again is a new door. */
       opened?: number;
     };
+
+// The Pass lab is its own lazy chunk: it carries the purchase plugin calls and
+// nothing of it belongs in the entry bundle.
+const PassLab = lazy(() => import('../passlab/PassLab'));
 
 // Measurement must never disturb a player, so a chunk that never arrives is
 // swallowed — but not silently: an unheard failure is how the browser build
@@ -431,6 +437,7 @@ export function App() {
     show({ kind: 'collection' });
   }, [show]);
   const openSettings = useCallback(() => show({ kind: 'settings' }), [show]);
+  const openPassLab = useCallback(() => show({ kind: 'passlab' }), [show]);
 
   /**
    * Everything that happens when a game leaves the screen, wherever the
@@ -830,13 +837,20 @@ export function App() {
   // minimize the app underneath whatever that one just closed. That is why
   // the review question below is handed to the collection as a way to close
   // it instead of being given a listener of its own (issue #173).
+  // The Pass lab shares this one listener (back returns to Settings): its
+  // loading and error screens are rendered with `active={false}` so they add
+  // none of their own.
   useEffect(() => {
-    if (!Capacitor.isNativePlatform() || view.kind !== 'settings') return;
-    const handle = CapacitorApp.addListener('backButton', goCollection);
+    if (!Capacitor.isNativePlatform()) return;
+    if (view.kind !== 'settings' && view.kind !== 'passlab') return;
+    const handle = CapacitorApp.addListener(
+      'backButton',
+      view.kind === 'passlab' ? openSettings : goCollection,
+    );
     return () => {
       void handle.then((h) => h.remove()).catch(() => undefined);
     };
-  }, [goCollection, view.kind]);
+  }, [goCollection, openSettings, view.kind]);
 
   const NearbyRoot = nearbyGame || nearbyBrowsing ? getNearbyRoot() : null;
   const nearbyVisible = view.kind === 'nearby';
@@ -962,7 +976,17 @@ export function App() {
           onOpenClub={openClubFromSettings}
           onResetNearby={resetNearbyData}
           onBeforeRestore={stopBeforeRestore}
+          onOpenPassLab={openPassLab}
         />
+      );
+    }
+    if (view.kind === 'passlab') {
+      return (
+        <GameErrorBoundary active={false} onExit={openSettings} onRetry={openSettings}>
+          <Suspense fallback={<GameLoadingFallback onExit={openSettings} active={false} />}>
+            <PassLab onBack={openSettings} />
+          </Suspense>
+        </GameErrorBoundary>
       );
     }
     // The Club view. Its hardware back is the Club screen's own (it registers

@@ -159,6 +159,8 @@ export interface SettingsScreenProps {
   onOpenClub: () => void;
   onResetNearby?: () => Promise<void>;
   onBeforeRestore?: () => Promise<void>;
+  /** Pass lab (branch claude/club-pass-lab only, never merged): the throwaway measurement screen. */
+  onOpenPassLab?: () => void;
 }
 
 export function SettingsScreen({
@@ -166,6 +168,7 @@ export function SettingsScreen({
   onOpenClub,
   onResetNearby,
   onBeforeRestore,
+  onOpenPassLab,
 }: SettingsScreenProps) {
   const { settings, updateSettings, replaceSettings, locale, t } = useSettings();
   const purchased = useAdRemovalPurchased();
@@ -583,6 +586,14 @@ export function SettingsScreen({
               <IconChevronRight />
             </span>
           </button>
+          {onOpenPassLab ? (
+            <button type="button" className="settings-row" onClick={onOpenPassLab}>
+              <span className="settings-row-label">Pass lab(計測用)</span>
+              <span className="settings-row-chevron" aria-hidden="true">
+                <IconChevronRight />
+              </span>
+            </button>
+          ) : null}
         </section>
 
         <button
