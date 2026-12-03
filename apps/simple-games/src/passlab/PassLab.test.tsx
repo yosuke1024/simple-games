@@ -71,7 +71,7 @@ function lastEntry() {
 
 function renderLab(platform: string) {
   capacitorMock.platform = platform;
-  return render(<PassLab onBack={() => undefined} />);
+  return render(<PassLab onBack={() => undefined} startGraceMs={0} />);
 }
 
 beforeEach(() => {
@@ -494,6 +494,33 @@ describe('log controls', () => {
     fireEvent.click(screen.getByRole('button', { name: '本当に消去する' }));
     expect(screen.getByRole('button', { name: '消去' })).toBeInTheDocument();
     expect(getEntries()).toHaveLength(0);
+  });
+});
+
+describe('start grace', () => {
+  it('keeps every action button off until the grace has passed', () => {
+    vi.useFakeTimers();
+    try {
+      capacitorMock.platform = 'android';
+      render(<PassLab onBack={() => undefined} />);
+      expect(actionButtons().length).toBeGreaterThan(0);
+      expect(actionButtons().every((b) => b.disabled)).toBe(true);
+      expect(screen.getByRole('status').textContent).toContain('準備中');
+      act(() => {
+        vi.advanceTimersByTime(2999);
+      });
+      expect(actionButtons().every((b) => b.disabled)).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(
+        document.querySelector<HTMLButtonElement>('button[data-action="purchase"]')!.disabled,
+      ).toBe(false);
+      expect(screen.getByRole('status').textContent).toContain('待機中');
+      expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

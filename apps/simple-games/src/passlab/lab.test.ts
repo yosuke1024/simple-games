@@ -224,6 +224,17 @@ describe('log store', () => {
     expect(append({ action: 'b', ok: true }).seq).toBe(a.seq + 1);
   });
 
+  it('keeps seq counting when the log is cleared and the app is relaunched', () => {
+    append({ action: 'a', ok: true });
+    const b = append({ action: 'b', ok: true });
+    clearLog();
+    expect(JSON.parse(localStorage.getItem(LOG_STORAGE_KEY)!)).toEqual([]);
+    expect(localStorage.getItem(SEQ_STORAGE_KEY)).toBe(String(b.seq + 1));
+    forgetLogMemoryForTesting();
+    expect(getEntries()).toEqual([]);
+    expect(append({ action: 'after-relaunch', ok: true }).seq).toBe(b.seq + 1);
+  });
+
   it('retries once without the oldest quarter when setItem throws', () => {
     for (let i = 0; i < 8; i++) append({ action: `a${i}`, ok: true });
     const original = Storage.prototype.setItem;
@@ -233,8 +244,9 @@ describe('log store', () => {
       key: string,
       value: string,
     ) {
-      calls++;
-      if (calls === 1) throw new Error('QuotaExceededError');
+      // The seq key is written after every save; count the log's own writes.
+      if (key === LOG_STORAGE_KEY) calls++;
+      if (key === LOG_STORAGE_KEY && calls === 1) throw new Error('QuotaExceededError');
       original.call(this, key, value);
     });
     append({ action: 'a8', ok: true });

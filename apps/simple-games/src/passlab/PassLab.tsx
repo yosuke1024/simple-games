@@ -111,7 +111,22 @@ function purchasesResult(purchases: readonly Transaction[]): Record<string, unkn
   };
 }
 
-export default function PassLab({ onBack }: { onBack: () => void }) {
+/**
+ * Settings asks the store for the `remove_ads` price as it mounts, and the
+ * plugin rebuilds its one Android billing client on every call: a lab call that
+ * overlapped that request could cut it off, or be cut off by it, and the log
+ * would show a failure the store never produced. The lab is opened from
+ * Settings, so its buttons stay off for a moment first.
+ */
+const START_GRACE_MS = 3000;
+
+export default function PassLab({
+  onBack,
+  startGraceMs = START_GRACE_MS,
+}: {
+  onBack: () => void;
+  startGraceMs?: number;
+}) {
   const [platform] = useState(() => Capacitor.getPlatform());
   const showAndroid = platform !== 'ios';
   const showIos = platform !== 'android';
@@ -162,6 +177,15 @@ export default function PassLab({ onBack }: { onBack: () => void }) {
     window.clearTimeout(id);
     timers.current.delete(id);
   }, []);
+
+  const [ready, setReady] = useState(startGraceMs <= 0);
+  useEffect(() => {
+    if (startGraceMs <= 0) return;
+    const id = startTimer(() => {
+      if (mounted.current) setReady(true);
+    }, startGraceMs);
+    return () => stopTimer(id);
+  }, [startGraceMs, startTimer, stopTimer]);
 
   // A call left running by an earlier visit holds the flight until it settles
   // (its `:late` entry releases it) or its own deadline passes.
@@ -384,7 +408,7 @@ export default function PassLab({ onBack }: { onBack: () => void }) {
   }, [platform]);
 
   const selectedBinding = bindingValue(binding);
-  const disabled = busy !== null;
+  const disabled = busy !== null || !ready;
   const passRows = useMemo(() => (lastList ?? []).filter(isPassPurchase), [lastList]);
   const otherCount = lastList ? lastList.length - passRows.length : 0;
   const targets = useMemo(() => passTargets(lastList ?? []), [lastList]);
@@ -594,7 +618,7 @@ export default function PassLab({ onBack }: { onBack: () => void }) {
           では設定画面に戻ると、進行中の呼び出し(特に復元の直後)が終わらなくなることがあります。
         </p>
         <p className="passlab-status" role="status">
-          {busy !== null ? `実行中: ${busy}` : '待機中'}
+          {busy !== null ? `実行中: ${busy}` : ready ? '待機中' : '準備中(数秒お待ちください)'}
         </p>
         <p className="passlab-note passlab-latest" data-testid="passlab-latest">
           {latestLine(entries[entries.length - 1])}

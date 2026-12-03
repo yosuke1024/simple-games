@@ -334,6 +334,9 @@ function save(list: readonly LogEntry[]): void {
     try {
       store.setItem(LOG_STORAGE_KEY, text);
       persist = { ok: true, stored: kept.length };
+      // Also on success: after a clear the stored log is empty and holds no
+      // maximum, so a restart would hand out `seq` 1 again.
+      saveSeq(store);
       return;
     } catch {
       // Full, or unavailable.
