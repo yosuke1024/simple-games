@@ -1722,9 +1722,11 @@ Network Inspector が使えなかったとき、通信の宛先を特定でき�
 実際に通信して初めて分かる**ので、下の最初の項目がその確認を兼ねる。
 
 自動送信でサーバへの書き込みは「ボタンを押した数」から「参加している Club の数 × 遊び終えた局の数」に
-変わった。**Public の費用の上限(1 日 10 万リクエスト、1 メンバー 1 分 60 リクエスト。
-[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「費用の上限」、[club.md](architecture/club.md) §15-3)が
+変わった。**サーバの上限(1 メンバー 1 分 60 リクエスト。
+[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「Club House のサーバー」、[club.md](architecture/club.md) §15-3)が
 この量で足りることを、v1.4.0 を出す前に Public のデプロイで再確認する**(未実施)。
+(2026-12-04: ここに挙げていた 1 日あたりのリクエスト数の天井は、費用の条件を外したのに合わせて外した。
+PRODUCT_PRINCIPLES 同節。)
 
 **結果の送信は自動である**(2026-10-02。結果画面にボタンは無く、状態 1 行だけが出る。
 [club.md](architecture/club.md) §2-2)ので、この節は「ボタンを押す」ではなく
