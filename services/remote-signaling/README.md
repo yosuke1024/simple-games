@@ -2,9 +2,18 @@
 
 Dedicated Cloudflare Worker + SQLite Durable Objects for connection setup/recovery.
 The intended beta origin is `https://simple-games-remote-beta.snapmeal.workers.dev`.
-It has no routes, resources, migrations or secrets shared with `simple-games-club`,
-the PixApps site or any Snapmeal Worker. The `.snapmeal.workers.dev` suffix is the
-existing Cloudflare account's namespace, not a dependency on that app.
+It shares no routes, resources or migrations with `simple-games-club`, the PixApps
+site or any Snapmeal Worker. Two dedicated keys cross the boundary with the Club
+service, each for one purpose: `CLUB_VERIFICATION_SECRET` (this service asks the club
+about online membership) and `PASS_VERIFICATION_SECRET` (the club asks this service
+whether a store purchase of the Club pass is genuine). The second opens a lookup-only
+window, `POST /v1/store/pass-verifications`: it answers the purchase's identity and
+current store state, holds no contract, expiry or ledger of passes, and stores nothing
+about them except a per-day, per-kind read counter. The club is expected to call it over
+a service binding with its dedicated key; the route is also reachable at the public
+address, so the key check always applies. That call has not yet been made from a real
+club deployment. The `.snapmeal.workers.dev` suffix is the existing Cloudflare account's
+namespace, not a dependency on that app.
 
 The [API contract](API.md) is agreed with the native client. This service exchanges
 at most one encrypted offer and answer per pair attempt. It never accepts gameplay,
@@ -12,6 +21,7 @@ chat, history or ongoing-relay message types. It cannot decrypt or inspect the
 encrypted bundle; its one-message/role limit, role ordering and short deadline are
 the enforcement boundary. Optional verified purchase benefits use Apple's official server
 library; their separate credentials and release gates are in [PURCHASE_SETUP.md](PURCHASE_SETUP.md).
+The Club pass lookup contract for the Club service is in [PASS_API.md](PASS_API.md).
 
 [Public waiting rooms](PUBLIC_API.md) add foreground-only recruiting, indexed search
 for at most three candidates, and atomic 90-second seat reservations. Invitations are
@@ -55,8 +65,14 @@ needed for this workers.dev beta. The namespace ID for edge rate limits is dedic
 
 1. Run the checks above. `npm run build` is dry-run only.
 2. Read `wrangler whoami` and check the account ID against `wrangler.toml`.
-3. Deploy this package with `WRANGLER_SEND_METRICS=false npm run deploy:beta`.
-   Without `SIGNING_SECRET`, mutation/connection API requests fail closed with 503.
+3. Read `/health` of the running Worker first and note `onlineEnabled` and
+   `passVerificationEnabled`. `wrangler.toml` commits `ONLINE_ENABLED = "0"`, and a
+   deployment replaces the running `[vars]` with the file's; read "Deployment and
+   verification" in [PURCHASE_SETUP.md](PURCHASE_SETUP.md) before deploying an environment
+   whose `/health` shows `onlineEnabled: true`. Then deploy this package with
+   `WRANGLER_SEND_METRICS=false npm run deploy:beta` and read `/health` again; both values
+   must be what they were. Without `SIGNING_SECRET`, mutation/connection API requests fail
+   closed with 503.
 4. **First deployment only:** provision a new random signing secret directly through stdin; never print it,
    put it in a command argument, commit it, or reuse an app/invitation/Club secret:
 
@@ -67,6 +83,9 @@ needed for this workers.dev beta. The namespace ID for edge rate limits is dedic
 
    For an update of this existing Worker, **skip this step and retain `SIGNING_SECRET`**.
    Rotating it would invalidate private invitations and in-progress recovery credentials.
+
+   The Club pass lookup route is provisioned separately, with its own key and flag as
+   Worker Secrets; see [PURCHASE_SETUP.md](PURCHASE_SETUP.md). Both survive deployments.
 
 5. Verify `/health` and `/invite`, then run authenticated host/guest signaling smoke
    checks at the fixed HTTPS/WSS origin. Check rejected guest deletion, duplicate
@@ -92,12 +111,20 @@ does not roll back games or the Club/site. Credential secret rotation invalidate
 pending setup/recovery credentials immediately; direct games already established
 continue. Do not rotate casually during a beta test session.
 
+Rotating `PASS_VERIFICATION_SECRET` makes every Club pass lookup answer 401 `credential`
+until the Club service's copy holds the same new value. Change both in one planned step,
+and expect pass activations and checks to fail for the time between the two updates.
+
 ## Shutdown, expiry and resource bounds
 
 The operational kill switch is `SERVICE_ENABLED = "0"` followed by a deployment of
-this package. This denies new requests. Existing setup sockets still expire within
-their current deadline; direct matches are independent. There is no live game relay
-to turn off. To stop an individual room, the host sends the authenticated DELETE.
+this package. This denies new signaling, online and public-room requests. Existing setup
+sockets still expire within their current deadline; direct matches are independent.
+There is no live game relay to turn off. To stop an individual room, the host sends the
+authenticated DELETE. `SERVICE_ENABLED` does not stop the Club pass lookup route: stop it
+with `wrangler secret put PASS_VERIFICATION_ENABLED` and the value `0`, or by deleting
+`PASS_VERIFICATION_ENABLED` or `PASS_VERIFICATION_SECRET` (`wrangler secret delete <key>`).
+It then answers 503 `disabled`.
 Never remove another service's Worker or namespace to disable this beta.
 
 The API lists fixed limits. Admission is globally serialized and capped at 200 new

@@ -4,6 +4,8 @@ import { exactKeys, LIMITS, object, ORIGINS, PROTOCOL, type Credential } from '.
 import { invitePage } from './invite';
 import { publicRoute } from './publicRoutes';
 import { onlinePushRoute } from './onlinePush';
+import { PASS_PATH } from './passVerification';
+import { passVerificationConfigured, passVerificationRoute } from './passRoutes';
 import {
   onlineRoute,
   rewardCallbackRoute,
@@ -55,6 +57,8 @@ function tokenFor(request: Request, socket: boolean): string | null {
 }
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  const pass = await passVerificationRoute(request, env);
+  if (pass) return pass;
   const reward = await rewardCallbackRoute(request, env);
   if (reward) return reward;
   if (request.method === 'GET' && url.pathname === '/invite' && !url.search) return invitePage();
@@ -64,6 +68,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       version: 3,
       enabled: env.SERVICE_ENABLED === '1',
       onlineEnabled: onlineEnabled(env),
+      passVerificationEnabled: passVerificationConfigured(env),
     });
   }
   const origin = request.headers.get('origin');
@@ -179,7 +184,12 @@ export default {
           : failure('unavailable', 503);
     }
     const origin = request.headers.get('origin');
-    if (origin && ORIGINS.has(origin) && response.status !== 101) {
+    if (
+      origin &&
+      ORIGINS.has(origin) &&
+      response.status !== 101 &&
+      new URL(request.url).pathname !== PASS_PATH
+    ) {
       // DO subrequest response headers are immutable. WebSockets do not use CORS
       // and must retain the original response with its attached socket.
       const headers = new Headers(response.headers);
