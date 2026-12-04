@@ -1,5 +1,15 @@
 # Simple Games — Project Context / Source of Truth
 
+2026-12-04 オーナー判断: (1) 12 か月パスの販売を終えるときは、販売を先に止め、売った最後のパスの期限まで、
+パスで使える機能を動かす。やむを得ずそれより前に止めるときは、残りの期間の分を返す。(2) Club House と、
+会員同士のオンライン対戦の接続には、PixApps が運営するサーバーが要る。正典にはそれだけを書き、費用の内訳
+(料金の額・プランの名前・枠の数字)を書かない。これを受けて、2026-09-30 に Public Club House へ付けた
+費用の条件(限りなくゼロに近いこと。崩れたら機能を削るかデプロイを畳むこと)を正典から外した。
+ゲームが PixApps のサーバーを必要としないことと、Core の体験を費用回収のために変えないことは変わらない。
+パスは**未実装・未販売**のまま。
+正本は [PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「維持費の原則」「Club House のサーバー」と
+[managed-clubs.md](architecture/managed-clubs.md) §9「販売を終えるとき」。
+
 2026-12-03 オーナー判断: Club House のオーナー向け **12 か月パス**(自動更新なし)を、次の版
 (1.10.0 の予定)で販売する。対戦ができるようになってクラブを持つ魅力が上がった、という判断による。
 中身は既存の Basic(50 名 × 3 クラブ + 既存のオーナー特典)で、何も足さない。販売はストアのアプリ内課金だけ
@@ -453,7 +463,7 @@ Club House(#161 / #164)は本人が明示的に参加したときだけ現れる
 Club House を一度も触らない利用者にとって、以下は 1 つも変わらない。
 Club House の側の境界(通常のゲームは PixApps のサーバーを必要としない・記録の送信は
 結果画面の事実・記録の順位はゲーム × モードごとの自己ベスト(同じ盤面で競うのはデイリーだけ)・Core の画面に現れる入口は 3 つまで・
-公開デプロイの費用の上限・CI での証明)は `docs/PRODUCT_PRINCIPLES.md`「Club House」が定める。
+Club House のサーバーの規則・CI での証明)は `docs/PRODUCT_PRINCIPLES.md`「Club House」が定める。
 Nearby Play(2026-10-25、issue #268)の近隣通信はCoreの任意モードのまま。
 オンラインはClub Houseに集約し、会員・共通残高・クラブ別対人レートを扱う。
 端末どうしは直接つながり、対戦・チャットをサーバー中継しない。
@@ -484,7 +494,8 @@ Nearby Play(2026-10-25、issue #268)の近隣通信はCoreの任意モードの�
 - ゲームプレイを中断する広告を app に導入しない。
 - ソロ／CPU戦と近隣対戦が API サーバー、クラウド DB、認証基盤を必要とする構成にしない。
   本人が選んだ遠隔対戦だけは募集・参加・復旧に専用サービスを使い、ゲーム演算・保存は端末が持つ。
-  公式 Public の費用上限と、Managed のオーナー契約で賄う費用を分ける。
+  Club House と対戦の接続には PixApps が運営するサーバーが要り、その費用のために Core の体験を
+  変えない(同「Club House のサーバー」)。
   Managed が止まっても Core はすべてのゲームを動かせる(同「Managed Club House」)。
 - AI API / 有料問題生成 API に依存しない。
 - ローエンド端末、低通信、低消費電力を設計制約として扱う。
@@ -631,7 +642,7 @@ Canonical: `docs/ARCHITECTURE.md`, 各 game rules, tests
 | Nearby Multiplayer — 近隣通信の境界と遠隔対戦の技術の契約、隔離 PoC、検証と製品化の門      | `docs/architecture/nearby-multiplayer.md`           |
 | Club Houseオンライン対戦 — 入口・クラブ会員・共通残高・任意広告・クラブ別対人レート        | `docs/architecture/club-online-play.md`             |
 | Managed Club House — オーナーの契約・プラン・期限・12 か月パス(§9)                         | `docs/architecture/managed-clubs.md`                |
-| Club House (Public / Private) — Core との境界、費用の上限、順位の線、CI での証明           | `docs/PRODUCT_PRINCIPLES.md`「Club House」          |
+| Club House (Public / Private) — Core との境界、サーバーの規則、順位の線、CI での証明       | `docs/PRODUCT_PRINCIPLES.md`「Club House」          |
 | Club House — クライアント側の契約(入口・保存・API・挑戦と結果・順位・招待・Host・発見導線) | `docs/architecture/club.md`                         |
 | Game-specific behavior                                                                     | `docs/<GAME>_RULES.md`                              |
 | Current game inventory                                                                     | `apps/simple-games/src/app/registry.ts`             |
