@@ -1,4 +1,5 @@
-# Dedicated beta service. No routes, bindings, migrations, or secrets from Club/site.
+# Dedicated beta service. No routes, bindings or migrations from Club/site. The only keys
+# shared with Club are CLUB_VERIFICATION_SECRET and PASS_VERIFICATION_SECRET (see README.md).
 name = "simple-games-remote-beta"
 account_id = "e0446b9f4490352a4cd19d371f291301"
 main = "src/index.ts"
@@ -6,6 +7,10 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
 
+# A deploy replaces the running [vars] with these values; secrets are kept. Read /health
+# before deploying: ONLINE_ENABLED = "0" here turns online off where it runs as "1"
+# (PURCHASE_SETUP.md). PASS_VERIFICATION_ENABLED is deliberately not a var: it is provisioned
+# with PASS_VERIFICATION_SECRET by `wrangler secret put`, so deploys keep it.
 [vars]
 SERVICE_ENABLED = "1"
 ONLINE_ENABLED = "0"
@@ -18,7 +23,8 @@ enabled = false
 
 [limits]
 # Bounded headroom for official Apple certificate verification on cold requests.
-# Purchase I/O remains capped at 6/account/hour and 3,000/service/day.
+# Remove Ads purchase I/O remains capped at 6/account/hour and 3,000/service/day.
+# Club pass lookups have a per-kind store-read budget per UTC day (src/passBudget.ts).
 cpu_ms = 500
 
 [[durable_objects.bindings]]

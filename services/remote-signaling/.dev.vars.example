@@ -12,5 +12,10 @@ SIGNING_SECRET=local-development-only-replace-with-32-random-bytes
 # APPLE_IAP_PRIVATE_KEY=complete-pkcs8-private-key
 # APPLE_IAP_APP_ID=verified-numeric-simple-games-app-id
 # PLAY_BILLING_SERVICE_ACCOUNT_JSON=dedicated-read-only-purchase-service-account-json
-# Default off. Only enable explicitly on the dedicated internal beta; disable for public1.9.x.
+# Remove Ads only. Default off. Only enable explicitly on the dedicated internal beta; disable
+# for public1.9.x. The Club pass route always verifies test purchases and labels them "test".
 # ALLOW_TEST_PURCHASES=1
+# Club pass lookup route for the Club service (PASS_API.md). Both are needed to serve it; the
+# key must differ from every other secret and match only the local/test Club's copy.
+# PASS_VERIFICATION_ENABLED=1
+# PASS_VERIFICATION_SECRET=replace-with-a-separate-64-hex-character-random-secret

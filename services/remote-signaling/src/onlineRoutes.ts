@@ -50,6 +50,10 @@ export async function accountIdentity(request: Request, env: Env): Promise<strin
 export interface OnlineContext {
   actor: OnlineActor;
   membership: VerifiedMembership;
+  clubStopped: boolean;
+}
+export function refuseWhenStopped(context: OnlineContext): void {
+  if (context.clubStopped) denied('club-stopped');
 }
 export async function verifyOnlineActor(actor: OnlineActor, env: Env): Promise<OnlineContext> {
   if (!onlineEnabled(env) || !actorValid(actor)) denied('disabled', 503);
@@ -79,7 +83,7 @@ export async function verifyOnlineActor(actor: OnlineActor, env: Env): Promise<O
     JSON.stringify(membership.allowedGameIds) !== JSON.stringify(stored.allowedGameIds)
   )
     await onlineLedger(env, 'refresh-membership', { actor, membership });
-  return { actor, membership };
+  return { actor, membership, clubStopped: current.stopped };
 }
 export async function onlineContext(request: Request, env: Env): Promise<OnlineContext> {
   const value = await verifyValue(bearer(request), env.SIGNING_SECRET);
@@ -257,6 +261,7 @@ export async function onlineRoute(
     });
   }
   if (path === '/v2/online/rounds' && request.method === 'POST') {
+    refuseWhenStopped(context);
     if (
       typeof body.game !== 'string' ||
       (membership.allowedGameIds && !membership.allowedGameIds.includes(body.game))
@@ -272,7 +277,8 @@ export async function onlineRoute(
     matchId = round[1]!;
   if (action === 'round' ? request.method !== 'GET' : request.method !== 'POST')
     return failure('method', 405);
-  let activeIds: string[] | undefined;
+  let activeIds: string[] | undefined,
+    clubStopped = false;
   if (action === 'commit' || action === 'result') {
     const roster = await read(await onlineLedger(env, 'round-members', { actor, matchId }));
     const checked = await checkMemberships(membership.endpoint, roster.members as string[], env);
@@ -282,6 +288,7 @@ export async function onlineRoute(
     )
       return failure('membership', 403);
     activeIds = checked.members.map((m) => m.id);
+    clubStopped = checked.stopped;
     if ((roster.members as string[]).some((id) => !activeIds!.includes(id)))
       return failure('membership', 403);
   }
@@ -289,6 +296,7 @@ export async function onlineRoute(
     actor,
     matchId,
     activeIds,
+    ...(action === 'commit' ? { clubStopped } : {}),
     ...(action === 'result' ? { result: body } : {}),
   });
 }

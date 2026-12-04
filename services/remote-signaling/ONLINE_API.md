@@ -174,6 +174,8 @@ Directories are club-scoped; individual rooms and game-specific searches stay ga
 Room creation records the authenticated host/guest/member/seat mapping for match admission.
 Legacy anonymous creation is disabled when `ONLINE_ENABLED=1`; previously issued credentials
 can only resume their existing bounded connection, not open new anonymous play.
+In a stopped club (see "Stopped club" below), creating recruitment and reserving a seat return
+`club-stopped` (403); search, existing reservations, rooms, parking and reconnects continue.
 
 ### Leaving recruitment and returning
 
@@ -247,6 +249,8 @@ signaling room IDs; it does not trust client member/account IDs.
   One atomic transaction checks and subtracts 1 from every human account; insufficient
   balance fails without charging anyone. It returns a committed status and signed receipt.
   Repeated commit returns that receipt without a second charge.
+  In a stopped club, the commit of a still pending round returns `club-stopped` (403) and debits
+  no one; a repeated commit of a round committed before the stop still returns its receipt.
 - `GET /v2/online/rounds/:matchId` returns status. A guest must verify the committed status
   before starting after a P2P receipt. P2P messages alone cannot authorize server credits.
 - `POST /v2/online/rounds/:matchId/cancel` `{}` cancels an uncommitted proposal. There is no
@@ -286,10 +290,45 @@ days beyond their preparation window. Signature timestamp checks make replay aft
 retention invalid. Account balances and per-club ratings persist. No board, chat, input or
 per-turn telemetry is stored.
 
+## Stopped club
+
+The Club service's `POST /api/v1/online-membership/status` answer may carry `club.stopped: true`
+inside its existing `club` object. Only the JSON value `true` means stopped; an absent mark,
+`false` or any other value means not stopped. A stopped club still answers membership, so its
+members stay members. The mark is read from the membership answer of each request and never
+stored.
+
+While the mark is set, only operations that start something new are refused, with
+`403 {"error":"club-stopped"}`:
+
+- `POST /v2/online/rounds` (propose a match);
+- `POST /v2/lobbies` (open recruitment);
+- `POST /v2/lobbies/:game/:id/reservations` (reserve a seat);
+- `POST /v2/online/rounds/:matchId/commit` for a round that is still pending.
+
+The commit refusal is raised inside the ledger, after the replay of a round that is already
+committed and before any balance is debited. A commit that succeeded before the stop and is
+retried afterwards answers 200 with the same receipt and unchanged balances. A round that is not
+pending and has no receipt (for example a cancelled one) keeps answering `round-state` (409).
+
+No count is spent by a refusal: propose is refused before the ledger is called, recruitment and
+reservations before their per-IP admission quota, and commit before the match debit.
+
+Never refused: `ready` and `cancel`, `result` of rounds already started, round status reads,
+`GET /v2/online/rankings`, `POST /v2/online/session`, balance, leaving the membership, push
+registration, lobby search, closing recruitment, and every reconnect path (lobby control
+socket, `park`, `poll`, `release`, `room`, `fulfill`, and the room WebSocket).
+
+A deployment of this service that predates the mark ignores it, so the Club service and this
+service can be deployed in either order. The end-to-end path with the real Club service is not
+yet verified; this service's side is covered by tests with a stubbed Club.
+
 ## Deployment prerequisites
 
-`ONLINE_ENABLED=0` is the checked-in default. The new `OnlineLedger` SQLite Durable Object
-migration must be installed before opting in. `CLUB_VERIFICATION_SECRET` on this Worker
+`ONLINE_ENABLED=0` is the checked-in default. A deployment replaces the running value with
+the checked-in one; check `/health` before deploying an environment that runs with it enabled
+(see [PURCHASE_SETUP.md](PURCHASE_SETUP.md), "Deployment and verification"). The new
+`OnlineLedger` SQLite Durable Object migration must be installed before opting in. `CLUB_VERIFICATION_SECRET` on this Worker
 must equal `CLUB_ONLINE_VERIFICATION_SECRET` on the allowlisted Club service (32+ random
 characters). The Club service exposes authenticated `GET /api/v1/online-membership` and
 secret-authenticated `POST /api/v1/online-membership/status` with at most 50 explicit IDs.

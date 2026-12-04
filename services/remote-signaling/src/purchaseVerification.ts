@@ -24,8 +24,9 @@ export interface VerifiedPurchase extends PurchaseLookup {
   id: string;
   valid: boolean;
 }
+export type PurchaseErrorCode = 'purchase-invalid' | 'purchase-unavailable' | 'purchase-not-found';
 export class PurchaseError extends Error {
-  constructor(readonly code: 'purchase-invalid' | 'purchase-unavailable') {
+  constructor(readonly code: PurchaseErrorCode) {
     super(code);
   }
 }
@@ -48,6 +49,18 @@ export function purchaseProof(value: unknown): value is PurchaseProof {
         !/\s/.test(value.purchaseToken);
 }
 export const testPurchasesAllowed = (env: Env) => env.ALLOW_TEST_PURCHASES === '1';
+export interface ProductDescriptor {
+  readonly productId: string;
+  readonly appleType: 'Non-Consumable' | 'Non-Renewing Subscription';
+  /** Whether Sandbox and Play test purchases are verified at all for this product. */
+  readonly testPurchases: (env: Env) => boolean;
+}
+export const REMOVE_ADS: ProductDescriptor = {
+  productId: PURCHASE.product,
+  appleType: 'Non-Consumable',
+  testPurchases: testPurchasesAllowed,
+};
+export type MissingClassifier = (response: Response) => Promise<boolean>;
 const encoded = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 async function signedToken(key: string, header: unknown, body: unknown, apple: boolean) {
   const algorithm = apple
@@ -63,13 +76,20 @@ async function signedToken(key: string, header: unknown, body: unknown, apple: b
   );
   return input + '.' + Buffer.from(signature).toString('base64url');
 }
-async function providerJson(url: string, init: RequestInit = {}) {
+export async function providerJson(
+  url: string,
+  init: RequestInit = {},
+  missing?: MissingClassifier,
+) {
   const response = await fetch(url, {
     ...init,
     redirect: 'manual',
     signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok) return unavailable();
+  if (!response.ok) {
+    if (missing && (await missing(response))) throw new PurchaseError('purchase-not-found');
+    return unavailable();
+  }
   // Never log provider response bodies, tokens, transaction IDs or upstream error text.
   const text = await response.text();
   if (text.length > 65536) return unavailable();
@@ -78,7 +98,7 @@ async function providerJson(url: string, init: RequestInit = {}) {
   return value;
 }
 let googleCache: { config: string; token: string; expires: number } | undefined;
-async function googleToken(env: Env, now: number) {
+export async function googleToken(env: Env, now: number) {
   const config = env.PLAY_BILLING_SERVICE_ACCOUNT_JSON ?? '';
   if (googleCache?.config === config && googleCache.expires > now) return googleCache.token;
   let sa: unknown;
@@ -130,7 +150,7 @@ async function googleToken(env: Env, now: number) {
   return googleCache.token;
 }
 let appleCache: { config: string; token: string; expires: number } | undefined;
-async function appleToken(env: Env, now: number) {
+export async function appleToken(env: Env, now: number) {
   if (
     !/^[A-Z0-9]{10}$/.test(env.APPLE_IAP_KEY_ID ?? '') ||
     !/^[a-f0-9-]{36}$/i.test(env.APPLE_IAP_ISSUER_ID ?? '') ||
@@ -161,9 +181,13 @@ async function appleToken(env: Env, now: number) {
  * Current purchase/refund state is ALWAYS obtained separately from Apple's API;
  * certificate OCSP alone cannot establish whether a purchase was refunded.
  */
+export function appleEnvironments(env: Env, product: ProductDescriptor): Environment[] {
+  return [Environment.PRODUCTION, ...(product.testPurchases(env) ? [Environment.SANDBOX] : [])];
+}
 export async function decodeAppleTransaction(
   jws: string,
   env: Env,
+  product: ProductDescriptor = REMOVE_ADS,
 ): Promise<JWSTransactionDecodedPayload> {
   const appId = Number(env.APPLE_IAP_APP_ID);
   if (!Number.isSafeInteger(appId) || appId <= 0) return unavailable();
@@ -172,10 +196,7 @@ export async function decodeAppleTransaction(
   const { SignedDataVerifier } =
     await import('@apple/app-store-server-library/dist/jws_verification');
   const roots = APPLE_ROOTS.map((root) => Buffer.from(root, 'base64'));
-  for (const environment of [
-    Environment.PRODUCTION,
-    ...(testPurchasesAllowed(env) ? [Environment.SANDBOX] : []),
-  ]) {
+  for (const environment of appleEnvironments(env, product)) {
     try {
       return await new SignedDataVerifier(
         roots,
@@ -190,7 +211,11 @@ export async function decodeAppleTransaction(
   }
   return invalid();
 }
-function appleIdentity(value: JWSTransactionDecodedPayload, env: Env): PurchaseLookup {
+export function appleIdentity(
+  value: JWSTransactionDecodedPayload,
+  env: Env,
+  product: ProductDescriptor = REMOVE_ADS,
+): PurchaseLookup {
   const environment =
     value.environment === Environment.PRODUCTION
       ? 'production'
@@ -199,22 +224,26 @@ function appleIdentity(value: JWSTransactionDecodedPayload, env: Env): PurchaseL
         : null;
   if (
     !environment ||
-    (environment === 'test' && !testPurchasesAllowed(env)) ||
+    (environment === 'test' && !product.testPurchases(env)) ||
     value.bundleId !== PURCHASE.app ||
-    value.productId !== PURCHASE.product ||
-    value.type !== 'Non-Consumable' ||
+    value.productId !== product.productId ||
+    value.type !== product.appleType ||
     value.inAppOwnershipType !== 'PURCHASED' ||
     !/^\d{1,32}$/.test(value.originalTransactionId ?? '')
   )
     return invalid();
   return { platform: 'ios', environment, reference: value.originalTransactionId! };
 }
-async function result(lookup: PurchaseLookup, valid: boolean): Promise<VerifiedPurchase> {
+export async function result(
+  lookup: PurchaseLookup,
+  valid: boolean,
+  product: ProductDescriptor = REMOVE_ADS,
+): Promise<VerifiedPurchase> {
   return {
     ...lookup,
     valid,
     id: await digestId(
-      `sg-purchase-v1|${lookup.platform}|${lookup.environment}|${PURCHASE.app}|${PURCHASE.product}|${lookup.reference}`,
+      `sg-purchase-v1|${lookup.platform}|${lookup.environment}|${PURCHASE.app}|${product.productId}|${lookup.reference}`,
     ),
   };
 }
