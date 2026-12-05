@@ -853,8 +853,10 @@ Club サービスは、12 か月パスを下の経路で扱う。経路は §4 �
   (返金済みか取り消し済み。どの契約のものかは答えない): 購入はこの契約に反映されない。アプリは承認も
   消費もしない。`pass_revoked` と、`appliedElsewhere: true` の `pass_bound_elsewhere` は、反映の失敗として
   出さず、画面を契約の状態どおりに出す。
-- 429 `rate_limited`、503 `pass_verification_unavailable`、応答なし: 購入はストアに残る。アプリは承認も
-  消費もせず、「もう一度試す」を出して、オーナーの操作で送り直す。タイマーや自動の再試行で送り直さない。
+- 429 `rate_limited`、500、503 `pass_verification_unavailable`、応答なし: 購入はストアに残る。アプリは
+  承認も消費もせず、「もう一度試す」を出して、オーナーの操作で送り直す。タイマーや自動の再試行で
+  送り直さない。500 と応答なしでは、購入がすでに反映されていることがある。そのときは、送り直しの答えが
+  `already-applied` になる。
 
 アプリが送る購入の規則:
 
@@ -935,7 +937,8 @@ Club サービスは、12 か月パスを下の経路で扱う。経路は §4 �
 - ストアに問い合わせる `recover` は、契約ごとに UTC の 1 日 10 件まで。超えると 429 `rate_limited`。
 - `recover` による契約キーの再発行は、契約ごとに UTC の 1 日 3 回まで。超えると 429 `recover_limited`。
 - サービス全体のストアへの照会にも、運用者が決める 1 日の上限がある。使い切ると、UTC の 0 時まで
-  503 `pass_verification_unavailable` を返す。
+  503 `pass_verification_unavailable` を返す。この上限の一部は、反映済みの本番のパスがある契約のために
+  取ってある。そのパスが無い契約には、先に同じ 503 を返すことがある。
 - ストアに問い合わせずに台帳から答える要求(`already-applied`、`appliedElsewhere: true` の
   `pass_bound_elsewhere`、問い合わせずに返す `pass_revoked`)は、ストアへの照会の上限(上の、契約ごと・
   アドレスごと・サービス全体の回数)を使わない。オーナーの経路の既存のレート制限(§4)は、パスの
@@ -963,11 +966,12 @@ Club サービスは、12 か月パスを下の経路で扱う。経路は §4 �
   `{ id, ownerId, platform, environment, productId, state, purchasedAt, appliedAt, startsAt, endsAt, acknowledged, verifiedAt, nextCheck, checkFailures }`。
   ストアの参照も、注文番号から作った値も返さない。反映の前に返金された購入の `ownerId` は `null`。
 - 印は、パスに付く `transaction_differs`・`recheck_gave_up`・`store_not_found`・`store_invalid`・
-  `refund_review` と、契約に付く `force_lowered`。履歴として残し、消さない。
+  `refund_review` と、契約に付く `force_lowered`。履歴として残し、消さない。`force_lowered` は台帳に
+  残るだけで、返す経路は無い。
 - `PATCH /admin/owners/:id`(§4)の本文に `force` が加わる。省略するか、真偽値にする(それ以外は 400
   `invalid_request`)。取り消されていないパスがある契約の期限を、今の期限より前へ下げる要求は、
-  `force: true` が無い限り 409 `force_required`(§9「期間の数え方」)。`force: true` で下げた契約には、
-  印 `force_lowered` を付ける。
+  `force: true` が無い限り 409 `force_required`(§9「期間の数え方」)。この要求を `force: true` で
+  通したとき、契約に印 `force_lowered` を付ける。
 - `GET /admin/stats`(§4)の `clubs` と `perClub` の間に
   `passes: { applied, revoked, refundedBeforeApplied, test }` が加わる。順に、反映済みの本番のパス、
   反映のあとで取り消された本番のパス、反映の前に返金された本番の購入、テスト購入のパスの件数。
