@@ -420,8 +420,9 @@ remote-signaling の README の分離の段落(「Club と secrets を共有し�
     テスト購入の許可を外し、公開版へ黙って持ち込まない)**を、パスの経路に限って意図的に改めるもの。**
     手順 6 を PR B1 で書き直し、`remove_ads` は許可を外したあともテスト購入を拒むことを受け入れ条件にする。
   - ストアが「その購入は無い」と答えた場合は、一時的な障害と区別して返す。
-- 応答は `{ id, platform, environment, productId, reference, binding, purchasedAt, acknowledged, state }`。
-  契約や期限は持たない。1 日の照会予算は `remove_ads` と分け、呼び出しの種別(反映 / 復元 / 再確認 /
+- 応答は `{ id, platform, environment, productId, reference, orderId, binding, purchasedAt, acknowledged, state }`。
+  契約や期限は持たない。`orderId` は Google の注文 ID で、注文番号から契約を引く手順(§3.6 の R0)のために
+  返す(2026-12-05 に追加)。Apple と、ストアが注文 ID を返さない購入(支払い待ちなど)では `null`。1 日の照会予算は `remove_ads` と分け、呼び出しの種別(反映 / 復元 / 再確認 /
   消費の前の確認)でも分ける。
 - **対戦の会員確認**(判断 5): club の応答に「止まっている」の印があるとき、新しく始める操作
   (対戦の提案・募集・席の予約)だけを断り、理由を区別してアプリへ返す。準備・結果の登録・順位の
@@ -714,6 +715,8 @@ remote-signaling の README の分離の段落(「Club と secrets を共有し�
 - 注文番号を添えた問い合わせに、運用者が鍵を再発行して伝える(鍵を入力する欄はオーナー画面に既にある)。
 - 要るもの: 注文番号から契約を引く手順(Google は注文 ID を台帳に控える。Apple は注文番号から取引を
   引く API を運用者が手元で使う)。R1 の限界を救うために、この手順を用意する。
+  Google の注文 ID は、remote-signaling の検証の応答(`orderId`。§3.4)で club に届く。台帳での持ち方は
+  PR B2 で決める。
 - R0 だけにする案は見送った(作るものは少ないが、審査で復元を問われたときに弱い)。
 
 **見送った案**: R0 で提出し、審査で復元を求められたら R1 を足す。作業は後ろへ送れるが、却下 1 回分の

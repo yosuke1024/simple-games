@@ -31,6 +31,8 @@ export interface PassVerification {
   environment: 'production' | 'test';
   productId: typeof CLUB_PASS.productId;
   reference: string;
+  /** Android: the Play order id when the store gives a plain one. iOS: always null. */
+  orderId: string | null;
   binding: string | null;
   purchasedAt: string | null;
   acknowledged: boolean;
@@ -120,6 +122,14 @@ const appleMissing: MissingClassifier = async (response) => {
 const isoTime = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString() : unavailable());
 const binding = (value: unknown) =>
   typeof value === 'string' && UUID.test(value) ? value.toUpperCase() : null;
+// The same check guards the order read's URL path, so "." and ".." are refused here too.
+const plainOrderId = (value: unknown): string | null =>
+  typeof value === 'string' &&
+  /^[A-Za-z0-9._-]{1,256}$/.test(value) &&
+  value !== '.' &&
+  value !== '..'
+    ? value
+    : null;
 const passId = async (lookup: PurchaseLookup) => (await result(lookup, true, CLUB_PASS)).id;
 
 async function android(
@@ -152,12 +162,14 @@ async function android(
   const offer = items[0].productOfferDetails;
   if (object(offer) && offer.quantity !== undefined && offer.quantity !== 1) return unavailable();
   const completed = value.purchaseCompletionTime;
+  const orderId = plainOrderId(value.orderId);
   const answer = async (state: PassState): Promise<PassVerification> => ({
     id: await passId({ platform: 'android', environment, reference }),
     platform: 'android',
     environment,
     productId: CLUB_PASS.productId,
     reference,
+    orderId,
     binding: binding(value.obfuscatedExternalAccountId),
     purchasedAt:
       completed === undefined
@@ -174,14 +186,7 @@ async function android(
   if (offer.consumptionState === 'CONSUMPTION_STATE_YET_TO_BE_CONSUMED') return answer('purchased');
   if (offer.consumptionState !== 'CONSUMPTION_STATE_CONSUMED') return unavailable();
   // Play turns a refunded purchase back to PURCHASED once it is consumed; only the order shows it.
-  const orderId = value.orderId;
-  if (
-    typeof orderId !== 'string' ||
-    !/^[A-Za-z0-9._-]{1,256}$/.test(orderId) ||
-    orderId === '.' ||
-    orderId === '..'
-  )
-    return unavailable();
+  if (orderId === null) return unavailable();
   const orderAuth = `Bearer ${await googleToken(env, now)}`;
   await charge('google-order');
   const order = await providerJson(`${GOOGLE}/orders/${encodeURIComponent(orderId)}`, {
@@ -238,6 +243,7 @@ async function apple(
     environment,
     productId: CLUB_PASS.productId,
     reference,
+    orderId: null,
     binding: binding(current.appAccountToken),
     purchasedAt:
       typeof current.purchaseDate === 'number' &&
