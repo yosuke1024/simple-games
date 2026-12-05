@@ -19,7 +19,7 @@ import {
   type AppleDecoder,
 } from '../src/purchaseVerification.ts';
 import { digestId } from '../src/onlineMembership.ts';
-import type { Env } from '../src/env.ts';
+import { json, type Env } from '../src/env.ts';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -51,6 +51,7 @@ const KEYS = [
   'environment',
   'productId',
   'reference',
+  'orderId',
   'binding',
   'purchasedAt',
   'acknowledged',
@@ -160,6 +161,7 @@ describe('pass verification: Android', () => {
       environment: 'production',
       productId: 'club_pass_12m',
       reference: TOKEN,
+      orderId: ORDER,
       binding: BINDING.toUpperCase(),
       purchasedAt: '2026-12-01T01:02:03.456Z',
       acknowledged: true,
@@ -476,6 +478,131 @@ describe('pass verification: Android', () => {
   });
 });
 
+describe('pass verification: order id', () => {
+  const MALFORMED = [undefined, null, 7, '', '.', '..', 'x'.repeat(257), 'GPA/0000', 'has space'];
+  const cancelled = (patch: Record<string, unknown> = {}, offerPatch = {}) =>
+    purchase({ purchaseStateContext: { purchaseState: 'CANCELLED' }, ...patch }, offerPatch);
+  const pending = (patch: Record<string, unknown> = {}, offerPatch = {}) =>
+    purchase(
+      {
+        purchaseStateContext: { purchaseState: 'PENDING' },
+        purchaseCompletionTime: undefined,
+        ...patch,
+      },
+      offerPatch,
+    );
+  it('returns the order id of an unconsumed purchase with one read', async () => {
+    const s = store({ purchase: () => Response.json(purchase()) });
+    const answer = await verifyPass(androidRequest(), env, { charge: s.charge, now });
+    assert.equal(answer.orderId, ORDER);
+    assert.equal(answer.state, 'purchased');
+    assert.deepEqual(s.log, ['google-purchase', 'purchase']);
+  });
+  it('returns the order id of a consumed purchase, the same one the order read used', async () => {
+    for (const [orderState, state] of [
+      ['PROCESSED', 'purchased'],
+      ['REFUNDED', 'refunded'],
+    ] as const) {
+      const s = store({
+        purchase: () => Response.json(consumed()),
+        order: () => Response.json({ state: orderState }),
+      });
+      const answer = await verifyPass(androidRequest(), env, { charge: s.charge, now });
+      assert.equal(answer.orderId, ORDER);
+      assert.equal(answer.state, state);
+      assert.deepEqual(s.log, ['google-purchase', 'purchase', 'google-order', 'order']);
+      assert.equal(s.urls[1], `${GOOGLE}/orders/${ORDER}`);
+    }
+  });
+  it('returns the order id of a CANCELLED purchase without reading the order', async () => {
+    for (const offerPatch of [{}, { consumptionState: 'CONSUMPTION_STATE_CONSUMED' }]) {
+      const s = store({ purchase: () => Response.json(cancelled({}, offerPatch)) });
+      const answer = await verifyPass(androidRequest(), env, { charge: s.charge, now });
+      assert.equal(answer.orderId, ORDER);
+      assert.equal(answer.state, 'refunded');
+      assert.deepEqual(s.log, ['google-purchase', 'purchase']);
+    }
+  });
+  it('answers a PENDING purchase with the order id the store gives, or null without one', async () => {
+    for (const [orderId, expected] of [
+      [undefined, null],
+      [ORDER, ORDER],
+    ] as const) {
+      const s = store({ purchase: () => Response.json(pending({ orderId })) });
+      const answer = await verifyPass(androidRequest(), env, { charge: s.charge, now });
+      assert.equal(answer.orderId, expected);
+      assert.equal(answer.state, 'pending');
+      assert.deepEqual(s.log, ['google-purchase', 'purchase']);
+    }
+  });
+  it('accepts the longest plain order id', async () => {
+    const longest = `GPA.${'0'.repeat(252)}`;
+    store({ purchase: () => Response.json(purchase({ orderId: longest })) });
+    assert.equal(
+      (await verifyPass(androidRequest(), env, { charge: async () => {}, now })).orderId,
+      longest,
+    );
+  });
+  it('answers null for a missing or malformed order id when the order need not be read', async () => {
+    for (const orderId of MALFORMED)
+      for (const [body, state] of [
+        [purchase({ orderId }), 'purchased'],
+        [cancelled({ orderId }), 'refunded'],
+        [pending({ orderId }), 'pending'],
+      ] as const) {
+        const s = store({ purchase: () => Response.json(body) });
+        const answer = await verifyPass(androidRequest(), env, { charge: s.charge, now });
+        assert.equal(answer.orderId, null, JSON.stringify(orderId));
+        assert.equal(answer.state, state);
+        assert.deepEqual(s.log, ['google-purchase', 'purchase']);
+      }
+  });
+  it('still refuses a consumed purchase with a missing or malformed order id', async () => {
+    for (const orderId of MALFORMED) {
+      const s = store({ purchase: () => Response.json(consumed({ orderId })) });
+      await assert.rejects(
+        verifyPass(androidRequest(), env, { charge: s.charge, now }),
+        code('purchase-unavailable'),
+      );
+      assert.deepEqual(s.log, ['google-purchase', 'purchase']);
+    }
+  });
+  it('answers null on iOS, for a proof and for a recheck lookup', async () => {
+    for (const request of [
+      iosRequest,
+      {
+        v: 1,
+        kind: 'recheck',
+        lookup: { platform: 'ios', environment: 'production', reference: TRANSACTION },
+      } as const,
+    ]) {
+      store({ apple: appleServer });
+      const answer = await verifyPass(request, env, {
+        charge: async () => {},
+        now,
+        decode: decoder(transaction()).decode,
+      });
+      assert.equal(answer.orderId, null);
+      assert.deepEqual(Object.keys(answer), KEYS);
+    }
+  });
+  it('serializes the ten keys in order through the route serializer, Android and iOS', async () => {
+    store({ purchase: () => Response.json(purchase()), apple: appleServer });
+    for (const answer of [
+      await verifyPass(androidRequest(), env, { charge: async () => {}, now }),
+      await verifyPass(iosRequest, env, {
+        charge: async () => {},
+        now,
+        decode: decoder(transaction()).decode,
+      }),
+    ]) {
+      const body = (await json(answer).json()) as Record<string, unknown>;
+      assert.deepEqual(Object.keys(body), KEYS);
+      assert.equal(KEYS.length, 10);
+    }
+  });
+});
+
 describe('pass verification: Apple', () => {
   it('verifies a Sandbox pass as test whatever ALLOW_TEST_PURCHASES says', async () => {
     for (const allowance of [undefined, '0', '1']) {
@@ -510,6 +637,7 @@ describe('pass verification: Apple', () => {
       environment: 'production',
       productId: 'club_pass_12m',
       reference: TRANSACTION,
+      orderId: null,
       binding: BINDING.toUpperCase(),
       purchasedAt: '2026-12-01T01:02:03.456Z',
       acknowledged: true,

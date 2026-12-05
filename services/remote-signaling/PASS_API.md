@@ -48,7 +48,7 @@ The kind selects the budget only. The verification is the same for every kind.
 
 ## Response
 
-200, exactly these nine keys in this order:
+200, exactly these ten keys in this order:
 
 ```json
 {
@@ -57,6 +57,7 @@ The kind selects the budget only. The verification is the same for every kind.
   "environment": "production",
   "productId": "club_pass_12m",
   "reference": "<iOS transactionId or Android purchase token>",
+  "orderId": null,
   "binding": "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX",
   "purchasedAt": "2026-01-01T00:00:00.000Z",
   "acknowledged": true,
@@ -64,17 +65,18 @@ The kind selects the budget only. The verification is the same for every kind.
 }
 ```
 
-| Field          | Meaning                                                                                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | Hash of platform, environment, app, product and the purchase reference (Apple `originalTransactionId`, Android token). One purchase always yields the same `id`; it differs from any `remove_ads` identity. |
-| `platform`     | `ios` or `android`.                                                                                                                                                                                         |
-| `environment`  | `production`, or `test` for Apple Sandbox/TestFlight and Play test purchases (`testPurchaseContext` present).                                                                                               |
-| `productId`    | Always `club_pass_12m`.                                                                                                                                                                                     |
-| `reference`    | iOS: the purchase's `transactionId`. Android: the purchase token. Send it back in a `recheck` lookup.                                                                                                       |
-| `binding`      | Apple `appAccountToken` or Play `obfuscatedExternalAccountId`, upper-cased, when it is a UUID; otherwise `null`.                                                                                            |
-| `purchasedAt`  | ISO 8601 UTC with milliseconds: Apple `purchaseDate`, Play `purchaseCompletionTime`; `null` when the store gives none.                                                                                      |
-| `acknowledged` | Android: `acknowledgementState` is acknowledged. iOS: always `true` (no meaning there).                                                                                                                     |
-| `state`        | See below.                                                                                                                                                                                                  |
+| Field          | Meaning                                                                                                                                                                                                                                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | Hash of platform, environment, app, product and the purchase reference (Apple `originalTransactionId`, Android token). One purchase always yields the same `id`; it differs from any `remove_ads` identity.                                                                                                                                   |
+| `platform`     | `ios` or `android`.                                                                                                                                                                                                                                                                                                                           |
+| `environment`  | `production`, or `test` for Apple Sandbox/TestFlight and Play test purchases (`testPurchaseContext` present).                                                                                                                                                                                                                                 |
+| `productId`    | Always `club_pass_12m`.                                                                                                                                                                                                                                                                                                                       |
+| `reference`    | iOS: the purchase's `transactionId`. Android: the purchase token. Send it back in a `recheck` lookup.                                                                                                                                                                                                                                         |
+| `orderId`      | Android: the Play order id of the purchase as the store returns it, or `null` when the store gives none (a pending purchase, a promo-code purchase) or when it is not a plain id (1–256 characters of `A-Z a-z 0-9 . _ -`, not `.` or `..`). iOS: always `null`. The caller needs it to find a purchase from the order number a buyer quotes. |
+| `binding`      | Apple `appAccountToken` or Play `obfuscatedExternalAccountId`, upper-cased, when it is a UUID; otherwise `null`.                                                                                                                                                                                                                              |
+| `purchasedAt`  | ISO 8601 UTC with milliseconds: Apple `purchaseDate`, Play `purchaseCompletionTime`; `null` when the store gives none.                                                                                                                                                                                                                        |
+| `acknowledged` | Android: `acknowledgementState` is acknowledged. iOS: always `true` (no meaning there).                                                                                                                                                                                                                                                       |
+| `state`        | See below.                                                                                                                                                                                                                                                                                                                                    |
 
 | `state`     | Meaning                                                                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -118,6 +120,7 @@ The service reads `purchases.productsv2` for the token. For the pass:
   - `CANCELED`, order `PENDING`, an unspecified or unknown state, a failed order read, or a
     missing or malformed `orderId` → `purchase-unavailable`.
 - Any other purchase or consumption state → `purchase-unavailable`.
+- `orderId` is returned whenever the store gives a plain one, whether or not the order is read.
 - Promo-code purchases have no `orderId`, so a consumed one can never be decided. Do not
   distribute the pass through promo codes.
 - Google 404 or 410 on the purchase read → `purchase-not-found`. Every other non-2xx answer,
@@ -197,6 +200,8 @@ or the real deployment:
   Apple error response has been read.
 - Whether Play reports a pending purchase that was cancelled before payment as `CANCELLED` has
   not been observed. If it does, the answer is `refunded` although nothing was paid.
+- That every real Play order id is a plain id as defined under `orderId`; one that is not would be
+  answered as `null`, and a consumed purchase carrying one as `purchase-unavailable`.
 - Real order states other than those named above, and the Play Console permission the service
   account needs for `orders.get`.
 - Reads with the real service account and Apple key, production CPU time of a cold verification,

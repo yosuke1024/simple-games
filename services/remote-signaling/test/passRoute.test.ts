@@ -20,6 +20,7 @@ const KEYS = [
   'environment',
   'productId',
   'reference',
+  'orderId',
   'binding',
   'purchasedAt',
   'acknowledged',
@@ -391,6 +392,7 @@ describe('pass verification route', { timeout: 180000 }, () => {
         environment: 'production',
         productId: 'club_pass_12m',
         reference: TOKEN,
+        orderId: ORDER,
         binding: BINDING.toUpperCase(),
         purchasedAt: '2026-12-01T00:00:00.000Z',
         acknowledged: true,
@@ -431,6 +433,34 @@ describe('pass verification route', { timeout: 180000 }, () => {
     await answer(await pass(recheck()), 200);
     assert.equal(reads.order, 2);
     assert.deepEqual(await budgetRows(), { activate: 2, recheck: 3 });
+  });
+  it('returns the order id over HTTP in every state, and null when it is not a plain id', async () => {
+    const withState = (purchaseState: string, orderId: unknown) => ({
+      ...passPurchase(),
+      purchaseStateContext: { purchaseState },
+      orderId,
+    });
+    for (const [body, state, expected] of [
+      [withState('PURCHASED', ORDER), 'purchased', ORDER],
+      [withState('CANCELLED', ORDER), 'refunded', ORDER],
+      [withState('PENDING', ORDER), 'pending', ORDER],
+      [withState('PENDING', undefined), 'pending', null],
+      [withState('PURCHASED', '..'), 'purchased', null],
+      [withState('PURCHASED', 'GPA/0000'), 'purchased', null],
+    ] as const) {
+      purchases.set(TOKEN, { status: 200, body });
+      const answered = await answer(await pass(activate()), 200);
+      assert.deepEqual(Object.keys(answered), KEYS);
+      assert.equal(answered.state, state);
+      assert.equal(answered.orderId, expected);
+    }
+    assert.equal(reads.order, 0);
+    purchases.set(TOKEN, { status: 200, body: passPurchase('CONSUMPTION_STATE_CONSUMED') });
+    order = { status: 200, body: { state: 'REFUNDED' } };
+    const refunded = await answer(await pass(activate()), 200);
+    assert.equal(refunded.state, 'refunded');
+    assert.equal(refunded.orderId, ORDER);
+    assert.equal(reads.order, 1);
   });
   it('refuses the order read when only one unit is left, after spending it on the purchase', async () => {
     purchases.set(TOKEN, { status: 200, body: passPurchase('CONSUMPTION_STATE_CONSUMED') });
