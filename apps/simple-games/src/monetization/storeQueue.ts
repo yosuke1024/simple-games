@@ -89,6 +89,9 @@ function startItem<T>(
   running = slot;
   // Runs once per item: on settle or on backstop, whichever is first.
   const release = (): void => {
+    // The two early returns overlap on purpose: `released` makes release run
+    // once per item, and `running !== slot` covers an item dropped by the
+    // test hook. Removing either one alone changes nothing today.
     if (slot.released) return;
     slot.released = true;
     clearTimeout(slot.timer);

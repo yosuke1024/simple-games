@@ -30,7 +30,11 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject };
 }
 
-/** Lets every queued microtask run (fake timers stay where they are). */
+/**
+ * Lets every queued microtask run (fake timers stay where they are). Before
+ * a "has not started" check the tests also run zero-delay timers, so a start
+ * deferred to a timer would be seen too.
+ */
 async function flush(): Promise<void> {
   for (let i = 0; i < 10; i += 1) await Promise.resolve();
 }
@@ -67,6 +71,7 @@ describe('ordering', () => {
       return second.promise;
     });
     await flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(log).toEqual(['a:start']);
     first.resolve('A');
     await flush();
@@ -187,6 +192,7 @@ describe('backstop', () => {
     slow.resolve('a');
     await expect(a).resolves.toBe('a');
     await flush();
+    await vi.advanceTimersByTimeAsync(0);
     // The late settle of the first item must not release the second's turn.
     expect(third).not.toHaveBeenCalled();
     secondGate.resolve('b');
@@ -208,6 +214,7 @@ describe('backstop', () => {
     slow.resolve('a');
     await expect(a).resolves.toBe('a');
     await flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(vi.getTimerCount()).toBe(1);
     expect(third).not.toHaveBeenCalled();
 
@@ -299,6 +306,7 @@ describe('nesting', () => {
       return 'outer';
     });
     await flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(inner).toBeDefined();
     expect(innerRun).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.read - 1);
@@ -353,6 +361,7 @@ describe('no visibility rule', () => {
     window.dispatchEvent(new Event('blur'));
     window.dispatchEvent(new Event('focus'));
     await flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(waitingRun).not.toHaveBeenCalled();
 
     gate.resolve('purchased');
@@ -394,6 +403,7 @@ describe('resetStoreQueueForTesting', () => {
 
     old.resolve('old');
     await flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(waitingRun).not.toHaveBeenCalled();
     gate.resolve('g');
     await flush();

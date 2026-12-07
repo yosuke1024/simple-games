@@ -6,8 +6,8 @@
  * billing client on every call, so a call made around the queue could cut
  * off one waiting in it. The queue holds that line only if nothing else can
  * reach the plugin, so this gate checks that no non-test file under src/
- * other than `storeQueue.ts` reaches it, and that `storeQueue.ts` does not
- * hand the plugin object out.
+ * other than `storeQueue.ts` reaches it, and pins the exact list of names
+ * `storeQueue.ts` exports.
  *
  * A file reaches the plugin when it has:
  * - a value import of the package or of any path inside it
@@ -20,7 +20,17 @@
  *   literal (`registerPlugin('NativePurchases')`,
  *   `Capacitor.Plugins['NativePurchases']`);
  * - a property access named `NativePurchases`
- *   (`Capacitor.Plugins.NativePurchases`).
+ *   (`Capacitor.Plugins.NativePurchases`);
+ * - a destructuring that takes `NativePurchases` by name
+ *   (`const { NativePurchases } = Capacitor.Plugins`,
+ *   `const { NativePurchases: store } = …`).
+ *
+ * The list of exports is pinned rather than judged, because a check by name
+ * cannot see a getter or an alias that returns the plugin object. Adding an
+ * export to `storeQueue.ts` therefore means editing this file, which is the
+ * point: a new export is where the plugin object could leave the queue. What
+ * the listed functions do with the plugin is for the reader of
+ * `storeQueue.ts`, not for this gate.
  *
  * The scan reads each file with the TypeScript parser (as
  * importBoundaries.test.ts does), so every form is judged by the grammar
@@ -64,7 +74,9 @@ function listSourceFiles(dir: string): string[] {
  * A plain-text first pass, so only the few files that could match are
  * parsed. It uses fixed literals only. A name assembled at run time (for
  * example by concatenating 'Native' and 'Purchases') is not detected here,
- * and would not be detected by the syntax check either.
+ * and would not be detected by the syntax check either. A literal written
+ * with escapes (a `\u` escape for one of its letters) is also missed here,
+ * although the syntax check would decode and flag it.
  */
 function mayMentionPlugin(source: string): boolean {
   return source.includes('native-purchases') || source.includes(PLUGIN_NAME);
@@ -151,6 +163,11 @@ function pluginAccesses(source: string, fileName = 'sample.ts'): string[] {
     if (ts.isPropertyAccessExpression(node) && node.name.text === PLUGIN_NAME) {
       found.push('the plugin name as a property');
     }
+    if (ts.isBindingElement(node)) {
+      const key = node.propertyName ?? node.name;
+      if ((ts.isIdentifier(key) || ts.isStringLiteralLike(key)) && key.text === PLUGIN_NAME)
+        found.push('the plugin name in a destructuring');
+    }
     ts.forEachChild(node, visit);
   };
   visit(parse(source, fileName));
@@ -200,6 +217,52 @@ function pluginHandOuts(source: string, fileName = 'sample.ts'): string[] {
   return found;
 }
 
+/** The names storeQueue.ts may export, values and types together. */
+const QUEUE_EXPORTS = [
+  'PURCHASE_TYPE',
+  'STORE_BACKSTOP_MS',
+  'StoreCallKind',
+  'enqueueStoreCall',
+  'resetStoreQueueForTesting',
+];
+
+function bindingNames(name: ts.BindingName): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((element) =>
+    ts.isOmittedExpression(element) ? [] : bindingNames(element.name),
+  );
+}
+
+/**
+ * Every name a module exports, values and types, re-exports included,
+ * sorted. `export *` is listed as `*`, a default export as `default` and
+ * `export =` as `export =`.
+ */
+function exportedNames(source: string, fileName = 'sample.ts'): string[] {
+  const names: string[] = [];
+  for (const statement of parse(source, fileName).statements) {
+    if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause;
+      if (!clause) names.push('*');
+      else if (ts.isNamespaceExport(clause)) names.push(clause.name.text);
+      else for (const element of clause.elements) names.push(element.name.text);
+    } else if (ts.isExportAssignment(statement)) {
+      names.push(statement.isExportEquals ? 'export =' : 'default');
+    } else if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+      if (hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) names.push('default');
+      else if (ts.isVariableStatement(statement)) {
+        for (const declaration of statement.declarationList.declarations)
+          names.push(...bindingNames(declaration.name));
+      } else if ('name' in statement) {
+        const name = statement.name as ts.Node | undefined;
+        if (name && (ts.isIdentifier(name) || ts.isStringLiteral(name))) names.push(name.text);
+        else names.push('an export without a plain name');
+      } else names.push('an export without a plain name');
+    }
+  }
+  return names.sort();
+}
+
 describe('the purchase plugin is reached only through the store queue', () => {
   it('finds no file outside monetization/storeQueue.ts that reaches the plugin', () => {
     const offenders: string[] = [];
@@ -218,7 +281,9 @@ describe('the purchase plugin is reached only through the store queue', () => {
     }
     expect(
       offenders,
-      `Only src/${ALLOWED} may reach ${PLUGIN}; use \`import type\` and enqueueStoreCall:\n${offenders.join('\n')}`,
+      `Only src/${ALLOWED} may reach ${PLUGIN}; use \`import type\` and enqueueStoreCall. ` +
+        `A check such as Capacitor.isPluginAvailable('${PLUGIN_NAME}') belongs in src/${ALLOWED} too:\n` +
+        offenders.join('\n'),
     ).toEqual([]);
 
     // The rule is about something real: the queue itself does import it…
@@ -228,9 +293,17 @@ describe('the purchase plugin is reached only through the store queue', () => {
       queueForms.some((form) => VALUE_IMPORT_FORMS.has(form)),
       `src/${ALLOWED} no longer imports ${PLUGIN} as a value`,
     ).toBe(true);
-    // …and does not hand the plugin object out to anyone else.
+    // …and does not hand the plugin object out by name…
     const handOuts = pluginHandOuts(allowedSource ?? '', ALLOWED);
     expect(handOuts, `src/${ALLOWED} hands the plugin out: ${handOuts.join(', ')}`).toEqual([]);
+    // …nor under any other name: its exports are exactly this list. A new
+    // export is where the plugin object could leave the queue, so adding one
+    // means editing this list on purpose.
+    const exported = exportedNames(allowedSource ?? '', ALLOWED);
+    expect(
+      exported,
+      `src/${ALLOWED} exports ${exported.join(', ')}; the gate allows exactly ${[...QUEUE_EXPORTS].sort().join(', ')}`,
+    ).toEqual([...QUEUE_EXPORTS].sort());
   });
 
   it('skips only *.test.ts(x) and __fixtures__/, and scans everything else', () => {
@@ -281,6 +354,11 @@ describe('pluginAccesses (the detector the gate relies on)', () => {
     ['Plugins by string key', `const p = Capacitor.Plugins['NativePurchases'];`],
     ['Plugins by template key', 'const p = Capacitor.Plugins[`NativePurchases`];'],
     ['Plugins by property', `const p = Capacitor.Plugins.NativePurchases;`],
+    ['Plugins by destructuring', `const { NativePurchases } = Capacitor.Plugins;`],
+    [
+      'Plugins by renaming destructuring',
+      `const { NativePurchases: store } = Capacitor.Plugins as any;`,
+    ],
   ];
   it.each(flagged)('flags %s', (_label, source) => {
     expect(pluginAccesses(source)).not.toEqual([]);
@@ -306,6 +384,7 @@ describe('pluginAccesses (the detector the gate relies on)', () => {
     ],
     ['the import in a string', `const s = "import { NativePurchases } from '${PLUGIN}'";`],
     ['a longer name in a string', `const s = 'NativePurchasesPlugin';`],
+    ['an object literal key', `const o = { NativePurchases: 1 };`],
   ];
   it.each(allowed)('does not flag %s', (_label, source) => {
     expect(pluginAccesses(source)).toEqual([]);
@@ -351,5 +430,38 @@ describe('pluginHandOuts (what storeQueue.ts must not export)', () => {
       `export function enqueueStoreCall() { return NativePurchases as NativePurchasesPlugin; }`,
     ].join('\n');
     expect(pluginHandOuts(source)).toEqual([]);
+  });
+});
+
+describe('exportedNames (the list the gate pins for storeQueue.ts)', () => {
+  const queue = [
+    `import { NativePurchases, type NativePurchasesPlugin } from '${PLUGIN}';`,
+    `export { PURCHASE_TYPE } from '${PLUGIN}';`,
+    `export type StoreCallKind = 'read' | 'interactive';`,
+    `export const STORE_BACKSTOP_MS = { read: 1, interactive: 2 } as const;`,
+    `export function enqueueStoreCall() { return NativePurchases as NativePurchasesPlugin; }`,
+    `export function resetStoreQueueForTesting(): void {}`,
+  ].join('\n');
+
+  it('lists the queue’s exports, values and types together', () => {
+    expect(exportedNames(queue)).toEqual([...QUEUE_EXPORTS].sort());
+  });
+
+  const added: Array<[string, string, string]> = [
+    ['a getter', `export function getStorePlugin() { return NativePurchases; }`, 'getStorePlugin'],
+    ['an alias const', `export const store = NativePurchases;`, 'store'],
+    ['a renamed export', `const plugin = NativePurchases;\nexport { plugin as queue };`, 'queue'],
+    ['a type export', `export type Plugin = NativePurchasesPlugin;`, 'Plugin'],
+    ['an interface export', `export interface Plugin { x: 1 }`, 'Plugin'],
+    ['a destructured export', `export const { a, b: [c] } = { a: 1, b: [2] };`, 'a'],
+    ['export *', `export * from './other';`, '*'],
+    ['export * as', `export * as other from './other';`, 'other'],
+    ['a default export', `export default NativePurchases;`, 'default'],
+    ['a default function', `export default function () {}`, 'default'],
+  ];
+  it.each(added)('changes the list for %s', (_label, statement, name) => {
+    const names = exportedNames(`${queue}\n${statement}`);
+    expect(names).not.toEqual([...QUEUE_EXPORTS].sort());
+    expect(names).toContain(name);
   });
 });
