@@ -286,13 +286,16 @@ function installedJava(): string {
   return read(join(installedJavaRoot(), PLUGIN_JAVA));
 }
 
-/** Every file under `dir`, as sorted paths relative to it. */
+/**
+ * Every Java or Kotlin source under `dir`, as sorted paths relative to it.
+ * Other files (a .DS_Store left by a file browser) are not sources.
+ */
 function sourceFiles(dir: string, prefix = ''): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(join(dir, prefix), { withFileTypes: true })) {
     const path = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
     if (entry.isDirectory()) found.push(...sourceFiles(dir, path));
-    else found.push(path);
+    else if (path.endsWith('.java') || path.endsWith('.kt')) found.push(path);
   }
   return found.sort();
 }
