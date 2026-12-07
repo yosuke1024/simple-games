@@ -16,10 +16,11 @@
  * A. pnpm-workspace.yaml registers the patch, and the patch file hashes to
  *    the hash pnpm-lock.yaml records for it, everywhere it records one;
  * B. the Android and iOS projects point at the installed copy built from
- *    that hash (the directory name carries it), on the only lines of those
- *    files that name the plugin, and the generated Gradle file holds nothing
- *    but generated lines, so a stale native project cannot build the old
- *    plugin;
+ *    that hash (the directory name carries its first characters), on the
+ *    only lines of those files that name the plugin; every other line of the
+ *    generated Gradle file is a comment, an include or a projectDir
+ *    assignment in the generated form, and neither file holds a backslash,
+ *    so a stale native project cannot build the old plugin;
  * C. the patch changes code only in the lines listed here, so a reviewer
  *    reads every behavioural change in this file, and the product id in it
  *    is the pass the canon sells, not the ad removal;
@@ -66,9 +67,10 @@ const SWIFT_FILE = 'ios/Sources/NativePurchasesPlugin/NativePurchasesPlugin.swif
 // The lines `cap sync` writes for the plugin. Each native file names it on
 // exactly these two lines; a third line that names it (in any letter case)
 // could point the build somewhere else (Gradle uses the last assignment). A
-// line that re-points it without naming it is what the form checks in
-// nativePathsOf are for. Only these two generated files are read: the
-// hand-written android/settings.gradle that applies the first is not.
+// line that re-points it without naming it, or that spells the name with an
+// escape, is what the form checks in nativePathsOf are for. Only these two
+// generated files are read: the hand-written android/settings.gradle that
+// applies the first is not.
 const GRADLE_PROJECT = 'capgo-native-purchases';
 const GRADLE_INCLUDE = "include ':capgo-native-purchases'";
 const GRADLE_DIR_PREFIX = "project(':capgo-native-purchases').projectDir = new File('";
@@ -300,9 +302,15 @@ function isGeneratedGradleLine(line: string): boolean {
  *   re-point a project; and the plugin is named on its two lines only.
  * - Swift: the plugin's package is named on its two lines only, and its
  *   npm name appears in no other path (a second, unnamed package).
+ * - Neither holds a backslash. `cap sync` writes every path with forward
+ *   slashes, so a backslash could only be an escape, and an escape can spell
+ *   a name so that the checks above do not see it.
  */
 function nativePathsOf(gradleText: string, swiftText: string): { gradle: string; swift: string } {
   const stale = (why: string) => new Error(`${NATIVE_STALE} (${why})`);
+  if (gradleText.includes('\\') || swiftText.includes('\\')) {
+    throw stale('a backslash in a generated native file');
+  }
 
   for (const line of gradleText.split('\n').map((l) => l.trim())) {
     if (line === '' || line.startsWith('//')) continue;
@@ -374,11 +382,30 @@ function sourceFiles(
 /** The product id that `text` (adRemoval.ts) declares as a plain literal, once. */
 function adRemovalIdOf(text: string): string {
   const declaration = 'export const AD_REMOVAL_PRODUCT_ID = ';
+  const wrong = (what: string) =>
+    new Error(
+      `src/monetization/adRemoval.ts: AD_REMOVAL_PRODUCT_ID ${what}. This gate expects ` +
+        `one line "${declaration}'<id>';" — if the declaration was only reformatted, ` +
+        'update adRemovalIdOf in this gate',
+    );
   const lines = linesMentioning(text, 'AD_REMOVAL_PRODUCT_ID =');
-  if (lines.length !== 1) throw new Error('AD_REMOVAL_PRODUCT_ID is not declared exactly once');
+  if (lines.length !== 1) throw wrong('is not declared exactly once');
   const id = between(lines[0] ?? '', `${declaration}'`, "';");
-  if (id === null || id === '') throw new Error('AD_REMOVAL_PRODUCT_ID is not a plain literal');
+  if (id === null || id === '') throw wrong('is not a plain literal');
   return id;
+}
+
+/**
+ * How often a source names the two calls that settle a purchase, and how
+ * many unicode escapes it holds (Java decodes them before anything else, so
+ * one can spell a name the counts would not see).
+ */
+function mentions(text: string): { acknowledge: number; consume: number; escapes: number } {
+  return {
+    acknowledge: countOf(text, 'acknowledgePurchase'),
+    consume: countOf(text, 'consumeAsync'),
+    escapes: countOf(text, '\\u'),
+  };
 }
 
 /** The id of the one product the app already sells, read from its source. */
@@ -592,24 +619,24 @@ describe('D. the installed plugin has the rule where it decides and acts', () =>
 
   // Bare names, so the spelling of a call does not matter (a method reference,
   // a space before the bracket, another argument), and no unicode escape, so a
-  // name cannot be written in a way the count does not see. A call built by
-  // reflection would still pass here; in the patch it is a code line, which
-  // section C refuses. A new mention in a later plugin version would be a place
-  // that could acknowledge the pass without being asked; a new version also
-  // means a new patch file name, so this is re-read then.
+  // name cannot be written in a way the count does not see. A harmless escape
+  // in a vendor comment or string trips this too: read it, do not work around
+  // it. A call built by reflection would still pass here; in the patch it is a
+  // code line, which section C refuses. A new mention in a later plugin
+  // version would be a place that could acknowledge the pass without being
+  // asked; a new version also means a new patch file name, so this is re-read
+  // then.
   it('names acknowledge and consume a known number of times, in the plugin file only', () => {
     const java = installedJava();
     // 13 = the patch's own comment (1), the two automatic calls pinned above
     // (2), the private method they call (5: its name, its log line, the
     // parameter object twice, the library call) and the plugin method the app
-    // calls (5, the same five).
-    expect(countOf(java, 'acknowledgePurchase')).toBe(13);
+    // calls (5, the same five). 2 = the automatic consume pinned above and
+    // the plugin method the app calls.
+    expect(mentions(java)).toEqual({ acknowledge: 13, consume: 2, escapes: 0 });
     expect(countOf(java, 'acknowledgePurchase(purchase.getPurchaseToken())')).toBe(2);
     expect(countOf(java, 'billingClient.acknowledgePurchase(')).toBe(2);
-    // The automatic consume pinned above and the plugin method the app calls.
-    expect(countOf(java, 'consumeAsync')).toBe(2);
     expect(countOf(java, 'billingClient.consumeAsync(')).toBe(2);
-    expect(countOf(java, '\\u')).toBe(0);
 
     // The plugin's other Android sources, in any source set: these two files,
     // which name neither.
@@ -619,9 +646,11 @@ describe('D. the installed plugin has the rule where it decides and acts', () =>
       'main/java/ee/forgr/nativepurchases/PurchaseActionDecider.java',
     ]);
     for (const file of others) {
-      const text = read(join(installedSrcRoot(), file));
-      expect(countOf(text, 'acknowledgePurchase') + countOf(text, 'consumeAsync'), file).toBe(0);
-      expect(countOf(text, '\\u'), file).toBe(0);
+      expect(mentions(read(join(installedSrcRoot(), file))), file).toEqual({
+        acknowledge: 0,
+        consume: 0,
+        escapes: 0,
+      });
     }
   });
 });
@@ -822,14 +851,39 @@ describe('nativePathsOf', () => {
     }
   });
 
-  it("refuses the plugin's own Gradle line in another form", () => {
+  it("refuses the plugin's own Gradle lines in another form or order", () => {
+    const own: [string, RegExp][] = [
+      ['new File("../x/@capgo/native-purchases/android")', FORM],
+      ["new File('../x/@capgo' + '/native-purchases/android')", FORM],
+      ["new File('')", /unexpected Gradle line/],
+    ];
+    for (const [value, why] of own) {
+      expect(() => nativePathsOf(gradle([], value), swift()), value).toThrow(why);
+    }
+    const swapped = [
+      "project(':capgo-native-purchases').projectDir = new File('../x/@capgo/native-purchases/android')",
+      "include ':capgo-native-purchases'",
+    ].join('\n');
+    expect(() => nativePathsOf(swapped, swift())).toThrow(/unexpected Gradle line/);
+  });
+
+  it('refuses a backslash in either file', () => {
+    // A Groovy or Swift escape would spell the name so that no line "names" it.
+    const BACKSLASH = /a backslash in a generated native file/;
     expect(() =>
-      nativePathsOf(gradle([], 'new File("../x/@capgo/native-purchases/android")'), swift()),
-    ).toThrow();
+      nativePathsOf(
+        gradle([
+          "project(':capgo-native\\u002dpurchases').projectDir = new File('../old/android')",
+        ]),
+        swift(),
+      ),
+    ).toThrow(BACKSLASH);
     expect(() =>
-      nativePathsOf(gradle([], "new File('../x/@capgo' + '/native-purchases/android')"), swift()),
-    ).toThrow();
-    expect(() => nativePathsOf(gradle([], "new File('')"), swift())).toThrow();
+      nativePathsOf(
+        gradle(),
+        swift(['        .package(path: "../old/@capgo/native\\u{2d}purchases"),'], ','),
+      ),
+    ).toThrow(BACKSLASH);
   });
 
   it('refuses a second Swift package for the plugin, named or not', () => {
@@ -843,20 +897,28 @@ describe('nativePathsOf', () => {
     }
   });
 
-  it('refuses a Swift path line in another form, or a missing product line', () => {
+  it('refuses a Swift line in another form, or a missing product line', () => {
     const lines = swift().split('\n');
     const withLine = (from: string, to: string) =>
       lines.map((l) => (l.includes(from) ? to : l)).join('\n');
-    expect(() =>
-      nativePathsOf(
-        gradle(),
-        withLine(
-          '.package(name: "Capgo',
-          '.package(name: "CapgoNativePurchases", path: "../x/@capgo/native-purchases" + "")',
-        ),
-      ),
-    ).toThrow();
-    expect(() => nativePathsOf(gradle(), withLine('.product(name: "Capgo', ''))).toThrow();
+    const SWIFT_FORM = /unexpected Swift line/;
+    const cases: [string, string, RegExp][] = [
+      [
+        '.package(name: "Capgo',
+        '.package(name: "CapgoNativePurchases", path: "../x/@capgo/native-purchases" + "")',
+        SWIFT_FORM,
+      ],
+      ['.package(name: "Capgo', '.package(name: "CapgoNativePurchases", path: "")', SWIFT_FORM],
+      [
+        '.product(name: "Capgo',
+        '.product(name: "CapgoNativePurchases", package: "CapgoNativePurchases", moduleAliases: [:])',
+        SWIFT_FORM,
+      ],
+      ['.product(name: "Capgo', '', /on 1 lines/],
+    ];
+    for (const [from, to, why] of cases) {
+      expect(() => nativePathsOf(gradle(), withLine(from, to)), to).toThrow(why);
+    }
   });
 });
 
@@ -887,6 +949,19 @@ describe('sourceFiles', () => {
   it('refuses a symbolic link', () => {
     const linked = (path: string) => (path === '/src/debug' ? [entry('L', 'link')] : list(path));
     expect(() => sourceFiles('/src', linked)).toThrow();
+  });
+});
+
+describe('mentions', () => {
+  it('counts the bare names however they are called, and unicode escapes', () => {
+    const text = [
+      'acknowledgePurchase(token);',
+      'client.acknowledgePurchase (params, listener);',
+      'billingClient.consumeAsync(params, this::onConsumeResponse);',
+      '// \\u0061cknowledgePurchase(token);',
+    ].join('\n');
+    expect(mentions(text)).toEqual({ acknowledge: 2, consume: 1, escapes: 1 });
+    expect(mentions('nothing here')).toEqual({ acknowledge: 0, consume: 0, escapes: 0 });
   });
 });
 

@@ -26,9 +26,9 @@ the billing client that call itself opened:
 
 - `handlePurchase()`, the purchase listener. The plugin installs it on every billing client
   it opens and reads the option from the call that opened the client. A purchase update that
-  arrives while another call's client is open (a product or purchase query, a restore, a
-  billing support check, an explicit acknowledge) is acknowledged there, whatever the
-  purchase asked for.
+  arrives while the client of any other plugin call is open (a query, a restore, a billing
+  support check, an explicit acknowledge or consume) is acknowledged there, whatever the
+  `purchaseProduct()` call asked for.
 - `handlePurchases()`, the callback of `restorePurchases()`, starts an acknowledge for every
   unacknowledged purchase it finds and has no such option. Settings' "Restore purchase"
   calls it.
@@ -52,8 +52,8 @@ the patch's hash. Normal CI/local `pnpm install --frozen-lockfile` applies the p
 Capacitor synchronization; a failed or unused patch must stop installation. Do not edit
 `node_modules` directly or enable unused-patch tolerance.
 
-The installed copy's directory name begins with the patch hash, and two generated native
-files point at that directory by name: `apps/simple-games/android/capacitor.settings.gradle` and
+The installed copy's directory name carries the start of the patch hash (after
+`patch_hash=`), and two generated native files point at that directory by name: `apps/simple-games/android/capacitor.settings.gradle` and
 `apps/simple-games/ios/App/CapApp-SPM/Package.swift`. To change the patch:
 
 1. From the repository root, `pnpm patch @capgo/native-purchases@8.6.4`; edit the directory
