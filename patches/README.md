@@ -20,15 +20,18 @@ purchase is acknowledged only after that answer). Google Play refunds a purchase
 acknowledged, so holding the acknowledgement back is what returns the money when the server
 never applies the purchase.
 
-Unpatched, the plugin acknowledges without being asked in two places, and the
-`autoAcknowledgePurchases: false` option of `purchaseProduct()` reaches neither:
+Unpatched, the plugin acknowledges without being asked in two places. `purchaseProduct()`
+has an `autoAcknowledgePurchases: false` option, but it reaches only the purchase listener of
+the billing client that call itself opened:
 
 - `handlePurchase()`, the purchase listener. The plugin installs it on every billing client
-  it opens, not only the one `purchaseProduct()` opens, so a purchase update that arrives
-  while another call's client is open (a product or purchase query, a restore, a billing
-  support check, an explicit acknowledge) is acknowledged there.
+  it opens and reads the option from the call that opened the client. A purchase update that
+  arrives while another call's client is open (a product or purchase query, a restore, a
+  billing support check, an explicit acknowledge) is acknowledged there, whatever the
+  purchase asked for.
 - `handlePurchases()`, the callback of `restorePurchases()`, starts an acknowledge for every
-  unacknowledged purchase it finds. Settings' "Restore purchase" calls it.
+  unacknowledged purchase it finds and has no such option. Settings' "Restore purchase"
+  calls it.
 
 The patch adds one check to each (`requiresExplicitAck`). What does not change:
 
@@ -49,8 +52,8 @@ the patch's hash. Normal CI/local `pnpm install --frozen-lockfile` applies the p
 Capacitor synchronization; a failed or unused patch must stop installation. Do not edit
 `node_modules` directly or enable unused-patch tolerance.
 
-The installed copy's directory name contains the patch hash, and two generated native files
-point at that directory by name: `apps/simple-games/android/capacitor.settings.gradle` and
+The installed copy's directory name begins with the patch hash, and two generated native
+files point at that directory by name: `apps/simple-games/android/capacitor.settings.gradle` and
 `apps/simple-games/ios/App/CapApp-SPM/Package.swift`. To change the patch:
 
 1. From the repository root, `pnpm patch @capgo/native-purchases@8.6.4`; edit the directory
@@ -62,9 +65,11 @@ point at that directory by name: `apps/simple-games/android/capacitor.settings.g
 `apps/simple-games/src/test/purchasePluginPatch.test.ts` fails when these drift apart. It
 also fails when the patch adds or removes a Java line that is not blank, a comment, a log
 call (an added log call must carry a fixed message) or one of the lines listed in the test;
-when the Swift changes are not exactly the listed `print` lines; and when the installed Java
-does not have the check where the plugin decides and acts, or mentions acknowledge or consume
-anywhere new.
+when the Swift lines it adds are not exactly the listed `print` lines, or a Swift line it
+removes is not a `print` call; when the installed Java does not have the check where the
+plugin decides and acts; and when the number of times the plugin file names
+`acknowledgePurchase` or `consumeAsync` changes, or another Java or Kotlin source of the
+plugin names either.
 
 That test pins source text. No test runs the patched Java: the plugin has no unit tests, and
 the pull request's Android artifact build only compiles it. That the pass really stays

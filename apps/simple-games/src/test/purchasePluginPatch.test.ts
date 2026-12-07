@@ -17,14 +17,16 @@
  *    the hash pnpm-lock.yaml records for it, everywhere it records one;
  * B. the Android and iOS projects point at the installed copy built from
  *    that hash (the directory name carries it), on the only lines of those
- *    files that mention the plugin, so a stale native project cannot build
- *    the old plugin;
+ *    files that name the plugin, and the generated Gradle file holds nothing
+ *    but generated lines, so a stale native project cannot build the old
+ *    plugin;
  * C. the patch changes code only in the lines listed here, so a reviewer
  *    reads every behavioural change in this file, and the product id in it
  *    is the pass the canon sells, not the ad removal;
  * D. the installed Java has those lines as unbroken blocks, from the
  *    decision through every branch that acts on it, and the names that
- *    acknowledge or consume occur a known number of times.
+ *    acknowledge or consume occur a known number of times, in the plugin
+ *    file only.
  *
  * Files are read with node:fs only, and patterns are fixed: nothing read
  * from a file is turned into a pattern. The helpers are unit-tested at the
@@ -55,28 +57,41 @@ const PACKAGE = '@capgo/native-purchases@8.6.4';
 const CLUB_PASS_PRODUCT_ID = 'club_pass_12m';
 
 const SEGMENT_PREFIX = '@capgo+native-purchases@8.6.4_patch_hash=';
-const JAVA_ROOT = 'src/main/java';
-const PLUGIN_JAVA = 'ee/forgr/nativepurchases/NativePurchasesPlugin.java';
-const JAVA_FILE = `android/${JAVA_ROOT}/${PLUGIN_JAVA}`;
+// The plugin's Android sources, relative to its android/ directory.
+const ANDROID_SRC = 'src';
+const PLUGIN_JAVA = 'main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java';
+const JAVA_FILE = `android/${ANDROID_SRC}/${PLUGIN_JAVA}`;
 const SWIFT_FILE = 'ios/Sources/NativePurchasesPlugin/NativePurchasesPlugin.swift';
 
-// The lines `cap sync` writes for the plugin. Each native file mentions it on
-// exactly these two lines; a third line, however it is spelled, could point
-// the build somewhere else (Gradle uses the last assignment).
+// The lines `cap sync` writes for the plugin. Each native file names it on
+// exactly these two lines; a third line that names it (in any letter case)
+// could point the build somewhere else (Gradle uses the last assignment). A
+// line that re-points it without naming it is what the form checks in
+// nativePathsOf are for. Only these two generated files are read: the
+// hand-written android/settings.gradle that applies the first is not.
 const GRADLE_PROJECT = 'capgo-native-purchases';
 const GRADLE_INCLUDE = "include ':capgo-native-purchases'";
 const GRADLE_DIR_PREFIX = "project(':capgo-native-purchases').projectDir = new File('";
 const SWIFT_PACKAGE = 'CapgoNativePurchases';
+const SWIFT_NPM_NAME = 'native-purchases';
 const SWIFT_PATH_PREFIX = '.package(name: "CapgoNativePurchases", path: "';
 const SWIFT_PRODUCT = '.product(name: "CapgoNativePurchases", package: "CapgoNativePurchases")';
 
 const HASH_MISMATCH =
   'the patch file and pnpm-lock.yaml disagree — regenerate with "pnpm patch" / ' +
-  '"pnpm patch-commit" (see patches/README.md); do not edit either by hand';
+  '"pnpm patch-commit" (see patches/README.md); do not edit either by hand. If pnpm was ' +
+  'upgraded and the lockfile is freshly written, its layout may have changed instead: ' +
+  'update what this gate reads, not the files';
 const NATIVE_STALE =
   'run "pnpm install --frozen-lockfile"; if it still fails, the patch changed without ' +
   'regenerating the native files — run "pnpm exec cap sync" in apps/simple-games and ' +
-  'commit capacitor.settings.gradle and Package.swift with the patch';
+  'commit capacitor.settings.gradle and Package.swift with the patch. If pnpm or ' +
+  'Capacitor was upgraded and the files are freshly generated, the form they are written ' +
+  'in may have changed instead: update what this gate reads, not the files';
+const CANON_PHRASE =
+  'docs/architecture/managed-clubs.md no longer has the sentence that names the Club ' +
+  'House product by id. If the sentence was reworded, hold the id to the new wording ' +
+  'here; do not drop the check';
 
 // ---- helpers ----------------------------------------------------------------
 
@@ -244,7 +259,11 @@ function lockedHash(lock: string): string {
   for (let i = top + 1; lines[i]?.startsWith(' '); i++) {
     if (lines[i]?.trim() === `'${PACKAGE}':`) {
       const next = (lines[i + 1] ?? '').trim();
-      expect(next.startsWith('hash: '), HASH_MISMATCH).toBe(true);
+      expect(
+        next.startsWith('hash: '),
+        `the line after ${PACKAGE} under patchedDependencies is not "hash: …" — ` +
+          'the lockfile layout changed: update lockedHash in this gate',
+      ).toBe(true);
       return next.slice('hash: '.length);
     }
   }
@@ -259,55 +278,116 @@ function patchHash(): string {
   return createHash('sha256').update(readFileSync(PATCH)).digest('hex');
 }
 
-/** The plugin's directory as each native project names it. */
-function nativePaths(): { gradle: string; swift: string } {
-  const gradleLines = linesMentioning(read(GRADLE), GRADLE_PROJECT);
-  const swiftLines = linesMentioning(read(SWIFT), SWIFT_PACKAGE);
-  const [include = '', projectDir = ''] = gradleLines;
-  const [packageLine = '', productLine = ''] = swiftLines;
-  expect(gradleLines, `${NATIVE_STALE} (lines naming the plugin in Gradle)`).toHaveLength(2);
-  expect(swiftLines, `${NATIVE_STALE} (lines naming the plugin in Package.swift)`).toHaveLength(2);
-  expect(include, NATIVE_STALE).toBe(GRADLE_INCLUDE);
-  expect(withoutComma(productLine), NATIVE_STALE).toBe(SWIFT_PRODUCT);
-  const gradle = between(projectDir, GRADLE_DIR_PREFIX, "')");
-  const swift = between(withoutComma(packageLine), SWIFT_PATH_PREFIX, '")');
-  if (gradle === null || swift === null) {
-    throw new Error(`${NATIVE_STALE} (the plugin's path line is not the generated one)`);
+/** True for the two statements `cap sync` writes per plugin in capacitor.settings.gradle. */
+function isGeneratedGradleLine(line: string): boolean {
+  if (between(line, "include ':", "'") !== null) return true;
+  const assign = "').projectDir = new File('";
+  const at = line.indexOf(assign);
+  if (at < 0) return false;
+  // "project(':name')" and ".projectDir = new File('path')", each a plain value.
+  return (
+    between(line.slice(0, at + 2), "project(':", "')") !== null &&
+    between(line.slice(at + 2), ".projectDir = new File('", "')") !== null
+  );
+}
+
+/**
+ * The plugin's directory as each native project names it, from the text of
+ * capacitor.settings.gradle and Package.swift. Throws when either is not what
+ * `cap sync` writes:
+ * - Gradle: besides blank lines and comments, every line is an include or a
+ *   projectDir assignment in the generated form, so no other statement can
+ *   re-point a project; and the plugin is named on its two lines only.
+ * - Swift: the plugin's package is named on its two lines only, and its
+ *   npm name appears in no other path (a second, unnamed package).
+ */
+function nativePathsOf(gradleText: string, swiftText: string): { gradle: string; swift: string } {
+  const stale = (why: string) => new Error(`${NATIVE_STALE} (${why})`);
+
+  for (const line of gradleText.split('\n').map((l) => l.trim())) {
+    if (line === '' || line.startsWith('//')) continue;
+    if (!isGeneratedGradleLine(line)) throw stale(`not a generated Gradle line: ${line}`);
   }
+  const gradleLines = linesMentioning(gradleText, GRADLE_PROJECT);
+  const [include = '', projectDir = ''] = gradleLines;
+  if (gradleLines.length !== 2)
+    throw stale(`Gradle names the plugin on ${gradleLines.length} lines`);
+  if (include !== GRADLE_INCLUDE) throw stale(`unexpected Gradle line: ${include}`);
+  const gradle = between(projectDir, GRADLE_DIR_PREFIX, "')");
+  if (gradle === null || gradle === '') throw stale(`unexpected Gradle line: ${projectDir}`);
+
+  const swiftLines = linesMentioning(swiftText, SWIFT_PACKAGE);
+  const [packageLine = '', productLine = ''] = swiftLines;
+  if (swiftLines.length !== 2)
+    throw stale(`Package.swift names the plugin on ${swiftLines.length} lines`);
+  if (withoutComma(productLine) !== SWIFT_PRODUCT)
+    throw stale(`unexpected Swift line: ${productLine}`);
+  const swift = between(withoutComma(packageLine), SWIFT_PATH_PREFIX, '")');
+  if (swift === null || swift === '') throw stale(`unexpected Swift line: ${packageLine}`);
+  const npmNamed = linesMentioning(swiftText, SWIFT_NPM_NAME);
+  if (npmNamed.length !== 1)
+    throw stale(`Package.swift has ${npmNamed.length} paths to the plugin`);
+
   return { gradle, swift };
 }
 
-/** The root of the installed plugin's Java sources. */
-function installedJavaRoot(): string {
-  return join(resolve(dirname(GRADLE), nativePaths().gradle), JAVA_ROOT);
+function nativePaths(): { gradle: string; swift: string } {
+  return nativePathsOf(read(GRADLE), read(SWIFT));
+}
+
+/** The root of the installed plugin's Android sources (every source set). */
+function installedSrcRoot(): string {
+  return join(resolve(dirname(GRADLE), nativePaths().gradle), ANDROID_SRC);
 }
 
 function installedJava(): string {
-  return read(join(installedJavaRoot(), PLUGIN_JAVA));
+  return read(join(installedSrcRoot(), PLUGIN_JAVA));
+}
+
+interface Entry {
+  name: string;
+  isDirectory(): boolean;
+  isSymbolicLink(): boolean;
 }
 
 /**
  * Every Java or Kotlin source under `dir`, as sorted paths relative to it.
- * Other files (a .DS_Store left by a file browser) are not sources.
+ * Other files (a .DS_Store left by a file browser) are not sources. A
+ * symbolic link is refused: what it points at would go unread.
  */
-function sourceFiles(dir: string, prefix = ''): string[] {
+function sourceFiles(
+  dir: string,
+  list: (path: string) => Entry[] = (path) => readdirSync(path, { withFileTypes: true }),
+  prefix = '',
+): string[] {
   const found: string[] = [];
-  for (const entry of readdirSync(join(dir, prefix), { withFileTypes: true })) {
+  for (const entry of list(prefix === '' ? dir : join(dir, prefix))) {
     const path = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
-    if (entry.isDirectory()) found.push(...sourceFiles(dir, path));
+    if (entry.isSymbolicLink())
+      throw new Error(`a symbolic link among the plugin sources: ${path}`);
+    if (entry.isDirectory()) found.push(...sourceFiles(dir, list, path));
     else if (path.endsWith('.java') || path.endsWith('.kt')) found.push(path);
   }
   return found.sort();
 }
 
-/** The id of the one product the app already sells, read from its source. */
-function adRemovalProductId(): string {
+/** The product id that `text` (adRemoval.ts) declares as a plain literal, once. */
+function adRemovalIdOf(text: string): string {
   const declaration = 'export const AD_REMOVAL_PRODUCT_ID = ';
-  const lines = linesMentioning(read(AD_REMOVAL), declaration);
-  expect(lines, 'adRemoval.ts declares AD_REMOVAL_PRODUCT_ID once').toHaveLength(1);
+  const lines = linesMentioning(text, 'AD_REMOVAL_PRODUCT_ID =');
+  if (lines.length !== 1) throw new Error('AD_REMOVAL_PRODUCT_ID is not declared exactly once');
   const id = between(lines[0] ?? '', `${declaration}'`, "';");
   if (id === null || id === '') throw new Error('AD_REMOVAL_PRODUCT_ID is not a plain literal');
   return id;
+}
+
+/** The id of the one product the app already sells, read from its source. */
+function adRemovalProductId(): string {
+  expect(
+    existsSync(AD_REMOVAL),
+    'src/monetization/adRemoval.ts moved: update AD_REMOVAL in this gate',
+  ).toBe(true);
+  return adRemovalIdOf(read(AD_REMOVAL));
 }
 
 // ---- the gate ---------------------------------------------------------------
@@ -358,7 +438,7 @@ describe('B. the native projects build the patched copy', () => {
     expect(existsSync(gradleDir) && statSync(gradleDir).isDirectory(), NATIVE_STALE).toBe(true);
     expect(existsSync(swiftDir) && statSync(swiftDir).isDirectory(), NATIVE_STALE).toBe(true);
     expect(gradleDir, NATIVE_STALE).toBe(join(swiftDir, 'android'));
-    expect(existsSync(join(gradleDir, JAVA_ROOT, PLUGIN_JAVA)), NATIVE_STALE).toBe(true);
+    expect(existsSync(join(gradleDir, ANDROID_SRC, PLUGIN_JAVA)), NATIVE_STALE).toBe(true);
   });
 });
 
@@ -401,7 +481,7 @@ describe('C. the patch changes purchase behaviour only for the Club House pass',
   // sentence that names what the Club House sells ("商品 ID" = product id), and
   // kept apart from the ad removal, which must go on being acknowledged.
   it('the product id in the patch is the pass the canon sells, not the ad removal', () => {
-    expect(read(CANON)).toContain(`商品 ID \`${CLUB_PASS_PRODUCT_ID}\``);
+    expect(read(CANON), CANON_PHRASE).toContain(`商品 ID \`${CLUB_PASS_PRODUCT_ID}\``);
     expect(adRemovalProductId()).not.toBe(CLUB_PASS_PRODUCT_ID);
   });
 
@@ -510,10 +590,13 @@ describe('D. the installed plugin has the rule where it decides and acts', () =>
     expect(countOf(body, 'consumeAsync')).toBe(0);
   });
 
-  // Bare names, so no spelling of a call slips past (an alias, a space before
-  // the bracket, another argument). A new mention in a later plugin version
-  // would be a place that could acknowledge the pass without being asked; a
-  // new version also means a new patch file name, so this is re-read then.
+  // Bare names, so the spelling of a call does not matter (a method reference,
+  // a space before the bracket, another argument), and no unicode escape, so a
+  // name cannot be written in a way the count does not see. A call built by
+  // reflection would still pass here; in the patch it is a code line, which
+  // section C refuses. A new mention in a later plugin version would be a place
+  // that could acknowledge the pass without being asked; a new version also
+  // means a new patch file name, so this is re-read then.
   it('names acknowledge and consume a known number of times, in the plugin file only', () => {
     const java = installedJava();
     // 13 = the patch's own comment (1), the two automatic calls pinned above
@@ -526,16 +609,19 @@ describe('D. the installed plugin has the rule where it decides and acts', () =>
     // The automatic consume pinned above and the plugin method the app calls.
     expect(countOf(java, 'consumeAsync')).toBe(2);
     expect(countOf(java, 'billingClient.consumeAsync(')).toBe(2);
+    expect(countOf(java, '\\u')).toBe(0);
 
-    // The plugin's other Java sources: these two files, which name neither.
-    const others = sourceFiles(installedJavaRoot()).filter((file) => file !== PLUGIN_JAVA);
+    // The plugin's other Android sources, in any source set: these two files,
+    // which name neither.
+    const others = sourceFiles(installedSrcRoot()).filter((file) => file !== PLUGIN_JAVA);
     expect(others).toEqual([
-      'ee/forgr/nativepurchases/ProductPayloadMapper.java',
-      'ee/forgr/nativepurchases/PurchaseActionDecider.java',
+      'main/java/ee/forgr/nativepurchases/ProductPayloadMapper.java',
+      'main/java/ee/forgr/nativepurchases/PurchaseActionDecider.java',
     ]);
     for (const file of others) {
-      const text = read(join(installedJavaRoot(), file));
+      const text = read(join(installedSrcRoot(), file));
       expect(countOf(text, 'acknowledgePurchase') + countOf(text, 'consumeAsync'), file).toBe(0);
+      expect(countOf(text, '\\u'), file).toBe(0);
     }
   });
 });
@@ -622,6 +708,7 @@ describe('inOrder, hasRun and countOf', () => {
   it('counts non-overlapping occurrences', () => {
     expect(countOf('f( f( g(', 'f(')).toBe(2);
     expect(countOf('nothing', 'f(')).toBe(0);
+    expect(countOf('aaa', 'aa')).toBe(1);
   });
 });
 
@@ -663,11 +750,160 @@ describe('linesMentioning, between and withoutComma', () => {
     expect(between('dir = new File("../a/b")', prefix, "')")).toBeNull();
     // A prefix and a suffix that would have to share a character.
     expect(between("x'", "x'", "'")).toBeNull();
+    // An unclosed line.
+    expect(between("dir = new File('../a/b", prefix, "')")).toBeNull();
   });
 
   it('drops the one comma that ends a list entry', () => {
     expect(withoutComma('.package(name: "A", path: "p"),')).toBe('.package(name: "A", path: "p")');
     expect(withoutComma('.package(name: "A", path: "p")')).toBe('.package(name: "A", path: "p")');
+  });
+});
+
+describe('nativePathsOf', () => {
+  const gradle = (extra: string[] = [], own = "new File('../x/@capgo/native-purchases/android')") =>
+    [
+      '// DO NOT EDIT THIS FILE! IT IS GENERATED',
+      "include ':capacitor-android'",
+      "project(':capacitor-android').projectDir = new File('../core/android')",
+      '',
+      "include ':capgo-native-purchases'",
+      `project(':capgo-native-purchases').projectDir = ${own}`,
+      ...extra,
+    ].join('\n');
+  const swift = (extra: string[] = [], comma = '') =>
+    [
+      '    dependencies: [',
+      '        .package(name: "CapacitorShare", path: "../share"),',
+      `        .package(name: "CapgoNativePurchases", path: "../x/@capgo/native-purchases")${comma}`,
+      ...extra,
+      '    ],',
+      '                .product(name: "CapacitorShare", package: "CapacitorShare"),',
+      `                .product(name: "CapgoNativePurchases", package: "CapgoNativePurchases")${comma}`,
+    ].join('\n');
+
+  it('reads the two paths from generated files, with or without list commas', () => {
+    expect(nativePathsOf(gradle(), swift())).toEqual({
+      gradle: '../x/@capgo/native-purchases/android',
+      swift: '../x/@capgo/native-purchases',
+    });
+    expect(nativePathsOf(gradle(), swift([], ','))).toEqual({
+      gradle: '../x/@capgo/native-purchases/android',
+      swift: '../x/@capgo/native-purchases',
+    });
+  });
+
+  // Each case names the check that has to catch it, so none passes for
+  // another reason.
+  const FORM = /not a generated Gradle line/;
+  const THREE = /on 3 lines/;
+
+  it('refuses a second Gradle line for the plugin, however it is written', () => {
+    const old = '../old/android';
+    const cases: [string, RegExp][] = [
+      [`project(":capgo-native-purchases").projectDir = new File("${old}")`, FORM],
+      [`project(':capgo-native-purchases').setProjectDir(new File('${old}'))`, FORM],
+      [`project(':capgo-native-purchases').projectDir = new File('${old}')`, THREE],
+      [`// project(':capgo-native-purchases').projectDir = new File('${old}')`, THREE],
+    ];
+    for (const [line, why] of cases) {
+      expect(() => nativePathsOf(gradle([line]), swift()), line).toThrow(why);
+    }
+  });
+
+  it('refuses a Gradle statement that is not an include or a projectDir assignment', () => {
+    for (const line of [
+      "def np = ':capgo-' + 'native-purchases'",
+      "project(np).projectDir = new File('../old/android')",
+      "rootProject.children.each { it.projectDir = new File('../old/android') }",
+      "include ':x'; project(':x').projectDir = new File('../old/android')",
+    ]) {
+      expect(() => nativePathsOf(gradle([line]), swift()), line).toThrow(FORM);
+    }
+  });
+
+  it("refuses the plugin's own Gradle line in another form", () => {
+    expect(() =>
+      nativePathsOf(gradle([], 'new File("../x/@capgo/native-purchases/android")'), swift()),
+    ).toThrow();
+    expect(() =>
+      nativePathsOf(gradle([], "new File('../x/@capgo' + '/native-purchases/android')"), swift()),
+    ).toThrow();
+    expect(() => nativePathsOf(gradle([], "new File('')"), swift())).toThrow();
+  });
+
+  it('refuses a second Swift package for the plugin, named or not', () => {
+    const cases: [string, RegExp][] = [
+      ['        .package(name: "CapgoNativePurchases", path: "../old"),', THREE],
+      ['        // .package(name: "CapgoNativePurchases", path: "../old")', THREE],
+      ['        .package(path: "../old/@capgo/native-purchases"),', /2 paths to the plugin/],
+    ];
+    for (const [line, why] of cases) {
+      expect(() => nativePathsOf(gradle(), swift([line], ',')), line).toThrow(why);
+    }
+  });
+
+  it('refuses a Swift path line in another form, or a missing product line', () => {
+    const lines = swift().split('\n');
+    const withLine = (from: string, to: string) =>
+      lines.map((l) => (l.includes(from) ? to : l)).join('\n');
+    expect(() =>
+      nativePathsOf(
+        gradle(),
+        withLine(
+          '.package(name: "Capgo',
+          '.package(name: "CapgoNativePurchases", path: "../x/@capgo/native-purchases" + "")',
+        ),
+      ),
+    ).toThrow();
+    expect(() => nativePathsOf(gradle(), withLine('.product(name: "Capgo', ''))).toThrow();
+  });
+});
+
+describe('sourceFiles', () => {
+  const entry = (name: string, kind: 'file' | 'dir' | 'link' = 'file') => ({
+    name,
+    isDirectory: () => kind === 'dir',
+    isSymbolicLink: () => kind === 'link',
+  });
+  const tree: Record<string, ReturnType<typeof entry>[]> = {
+    '/src': [entry('main', 'dir'), entry('debug', 'dir'), entry('.DS_Store')],
+    '/src/main': [entry('java', 'dir'), entry('kotlin', 'dir'), entry('AndroidManifest.xml')],
+    '/src/main/java': [entry('B.java'), entry('A.java'), entry('notes.txt')],
+    '/src/main/kotlin': [entry('K.kt')],
+    '/src/debug': [entry('D.java')],
+  };
+  const list = (path: string) => tree[path] ?? [];
+
+  it('lists Java and Kotlin sources in every directory, sorted, and nothing else', () => {
+    expect(sourceFiles('/src', list)).toEqual([
+      'debug/D.java',
+      'main/java/A.java',
+      'main/java/B.java',
+      'main/kotlin/K.kt',
+    ]);
+  });
+
+  it('refuses a symbolic link', () => {
+    const linked = (path: string) => (path === '/src/debug' ? [entry('L', 'link')] : list(path));
+    expect(() => sourceFiles('/src', linked)).toThrow();
+  });
+});
+
+describe('adRemovalIdOf', () => {
+  it('reads the id declared as a plain literal', () => {
+    expect(adRemovalIdOf("// x\nexport const AD_REMOVAL_PRODUCT_ID = 'remove_ads';\n")).toBe(
+      'remove_ads',
+    );
+  });
+
+  it('refuses a second declaration, a computed value and an empty id', () => {
+    const line = "export const AD_REMOVAL_PRODUCT_ID = 'remove_ads';";
+    expect(() => adRemovalIdOf(`${line}\n${line}`)).toThrow();
+    expect(() => adRemovalIdOf(`${line}\nAD_REMOVAL_PRODUCT_ID = 'other';`)).toThrow();
+    expect(() => adRemovalIdOf('export const AD_REMOVAL_PRODUCT_ID = OTHER_ID;')).toThrow();
+    expect(() => adRemovalIdOf("export const AD_REMOVAL_PRODUCT_ID = '';")).toThrow();
+    expect(() => adRemovalIdOf('const nothing = 1;')).toThrow();
   });
 });
 
