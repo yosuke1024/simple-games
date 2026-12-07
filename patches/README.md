@@ -20,14 +20,14 @@ purchase is acknowledged only after that answer). Google Play refunds a purchase
 acknowledged, so holding the acknowledgement back is what returns the money when the server
 never applies the purchase.
 
-Unpatched, the plugin acknowledges without being asked in two places. The
-`autoAcknowledgePurchases: false` option of `purchaseProduct()` covers only the billing
-client that call itself opened:
+Unpatched, the plugin acknowledges without being asked in two places, and the
+`autoAcknowledgePurchases: false` option of `purchaseProduct()` reaches neither:
 
-- `handlePurchase()`, the purchase listener of whichever billing client is open. A client
-  opened by another call (`getPurchases()`, `getProduct()`, `restorePurchases()`)
-  acknowledges a purchase update that arrives on it.
-- `handlePurchases()`, the callback of `restorePurchases()`, acknowledges every
+- `handlePurchase()`, the purchase listener. The plugin installs it on every billing client
+  it opens, not only the one `purchaseProduct()` opens, so a purchase update that arrives
+  while another call's client is open (a product or purchase query, a restore, a billing
+  support check, an explicit acknowledge) is acknowledged there.
+- `handlePurchases()`, the callback of `restorePurchases()`, starts an acknowledge for every
   unacknowledged purchase it finds. Settings' "Restore purchase" calls it.
 
 The patch adds one check to each (`requiresExplicitAck`). What does not change:
@@ -38,24 +38,38 @@ The patch adds one check to each (`requiresExplicitAck`). What does not change:
 - The transaction data returned to the app, for every product including the pass.
 - iOS, apart from the log lines above.
 
+The check matches that one product id. A second product that has to wait for the server
+needs the patch and its gate changed first; until then the plugin would acknowledge it on its
+own.
+
 ## What keeps the patch in place
 
-The exact version and patch hash are recorded in `pnpm-workspace.yaml` and `pnpm-lock.yaml`.
-Normal CI/local `pnpm install --frozen-lockfile` applies the patch before Capacitor
-synchronization; a failed or unused patch must stop installation. Do not edit `node_modules`
-directly or enable unused-patch tolerance.
+`pnpm-workspace.yaml` registers the patch for the exact version, and `pnpm-lock.yaml` records
+the patch's hash. Normal CI/local `pnpm install --frozen-lockfile` applies the patch before
+Capacitor synchronization; a failed or unused patch must stop installation. Do not edit
+`node_modules` directly or enable unused-patch tolerance.
 
 The installed copy's directory name contains the patch hash, and two generated native files
 point at that directory by name: `apps/simple-games/android/capacitor.settings.gradle` and
 `apps/simple-games/ios/App/CapApp-SPM/Package.swift`. To change the patch:
 
-1. `pnpm patch @capgo/native-purchases@8.6.4`, edit the extracted copy, `pnpm patch-commit`.
+1. From the repository root, `pnpm patch @capgo/native-purchases@8.6.4`; edit the directory
+   it prints; then `pnpm patch-commit <that directory>`.
 2. In `apps/simple-games`: `pnpm build`, then `pnpm exec cap sync`.
-3. Commit the patch, `pnpm-lock.yaml` and both native files together.
+3. Commit the patch, `pnpm-lock.yaml` and both native files together. If a line of code
+   changed, the lists in the test below change in the same commit.
 
-`apps/simple-games/src/test/purchasePluginPatch.test.ts` fails when these drift apart, and
-when the patch adds or removes a line that is not a log line, a comment, or one of the lines
-listed there. The pull request's Android artifact build compiles the patched Java.
+`apps/simple-games/src/test/purchasePluginPatch.test.ts` fails when these drift apart. It
+also fails when the patch adds or removes a Java line that is not blank, a comment, a log
+call (an added log call must carry a fixed message) or one of the lines listed in the test;
+when the Swift changes are not exactly the listed `print` lines; and when the installed Java
+does not have the check where the plugin decides and acts, or mentions acknowledge or consume
+anywhere new.
+
+That test pins source text. No test runs the patched Java: the plugin has no unit tests, and
+the pull request's Android artifact build only compiles it. That the pass really stays
+unacknowledged until the app asks has to be confirmed on a device, with a sandbox purchase,
+before the pass is sold.
 
 ## On an SDK upgrade
 
@@ -64,10 +78,15 @@ A new plugin version needs a new patch. Read again, in the new version:
 1. Every native log line that could print a credential or an identifier.
 2. Every place that acknowledges or consumes a purchase without the app asking. In 8.6.4
    these are the two above.
-3. That a purchase which cannot open its sheet still ends. In 8.6.4 the plugin only logs
-   the result of `launchBillingFlow`; the call is rejected because Play Billing 8.3.0 also
-   reports a failed launch to the purchase listener. This was read in the library's bytecode,
-   not observed on a device, and it is the reason the patch does not touch that path.
+3. Whether a purchase that cannot open its sheet still ends. In 8.6.4 the plugin only logs
+   the result of `launchBillingFlow`. Play Billing 8.3.0 normally also posts a failed launch
+   to the purchase listener, which rejects the call ("Purchase is not purchased"). It does
+   not post it when the library's worker thread has been interrupted (the library's own
+   timeout, or the client being closed), and with no Activity `launchBillingFlow` throws on
+   a library thread instead; in those cases the call never settles, and the app's store
+   queue (`src/monetization/storeQueue.ts`) stops waiting for it after its backstop. This
+   was read in the library's bytecode, not observed on a device, and it is the reason the
+   patch does not touch that path.
 
 ## Logs outside the SDK
 
