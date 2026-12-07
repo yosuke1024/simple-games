@@ -236,9 +236,11 @@ const nativeStore: AdRemovalStore = {
 
   async restore() {
     try {
-      // Both plugin calls run inside ONE queue item, so no other store call
-      // can start between them (on Android it would rebuild the billing
-      // client under the restore's own acknowledgements).
+      // Both plugin calls run inside ONE queue item, so no OTHER store call
+      // can start between restorePurchases and getPurchases. This orders the
+      // two against other callers only; it does not make the restore's own
+      // background acknowledgements safe (on Android this item's getPurchases
+      // itself rebuilds the billing client, as it always has).
       return await enqueueStoreCall('interactive', async (plugin) => {
         try {
           // Play: also finishes any owned-but-unacknowledged purchase from

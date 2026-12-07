@@ -102,6 +102,13 @@ describe('ordering', () => {
     await expect(enqueueStoreCall('read', () => Promise.resolve(value))).resolves.toBe(value);
     const rejected = enqueueStoreCall('read', () => Promise.reject(reason));
     await expect(rejected).rejects.toBe(reason);
+    // A rejection that carries no reason, or a reason that is not an Error,
+    // reaches the caller as it is: not replaced, not wrapped.
+    const noReason = enqueueStoreCall('read', () => Promise.reject(undefined));
+    await expect(noReason).rejects.toBeUndefined();
+    const plain = { code: 'USER_CANCELLED' };
+    const notAnError = enqueueStoreCall('read', () => Promise.reject(plain));
+    await expect(notAnError).rejects.toBe(plain);
   });
 
   it('calls run synchronously when the queue is idle', () => {
@@ -184,6 +191,51 @@ describe('backstop', () => {
     expect(third).not.toHaveBeenCalled();
     secondGate.resolve('b');
     await expect(c).resolves.toBe('c');
+    expect(third).toHaveBeenCalledTimes(1);
+  });
+
+  it("a late settle after the backstop leaves the follower's own backstop running", async () => {
+    const slow = deferred<string>();
+    const a = enqueueStoreCall('read', () => slow.promise);
+    const second = vi.fn(() => new Promise<never>(() => {}));
+    void enqueueStoreCall('read', second);
+    const third = vi.fn(() => Promise.resolve('c'));
+    const c = enqueueStoreCall('read', third);
+
+    await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.read);
+    expect(second).toHaveBeenCalledTimes(1); // B's run is called here
+    await vi.advanceTimersByTimeAsync(1_000);
+    slow.resolve('a');
+    await expect(a).resolves.toBe('a');
+    await flush();
+    expect(vi.getTimerCount()).toBe(1);
+    expect(third).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.read - 1_000 - 1);
+    expect(third).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(third).toHaveBeenCalledTimes(1);
+    await expect(c).resolves.toBe('c');
+  });
+
+  it("measures a waiting item's backstop from its own run, not from when it was enqueued", async () => {
+    const first = deferred<string>();
+    void enqueueStoreCall('read', () => first.promise);
+    const second = vi.fn(() => new Promise<never>(() => {}));
+    void enqueueStoreCall('read', second);
+    const third = vi.fn(() => Promise.resolve('c'));
+    void enqueueStoreCall('read', third);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    first.resolve('a');
+    await flush();
+    expect(second).toHaveBeenCalledTimes(1); // B's run starts at 10 s
+
+    await vi.advanceTimersByTimeAsync(5_000); // 15 s
+    expect(third).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(9_999); // 24.999 s
+    expect(third).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1); // 25 s
     expect(third).toHaveBeenCalledTimes(1);
   });
 
@@ -276,7 +328,39 @@ describe('no visibility rule', () => {
         ([type]) => type === 'visibilitychange',
       ),
     ).toBe(false);
+    // A handler property is the other way to listen, and jsdom does not fire
+    // `document.onvisibilitychange` for a dispatched event, so the test below
+    // cannot see it: check the properties themselves.
+    expect(document.onvisibilitychange ?? null).toBeNull();
+    expect(window.onpagehide ?? null).toBeNull();
+    expect(window.onpageshow ?? null).toBeNull();
+    expect(window.onfocus ?? null).toBeNull();
+    expect(window.onblur ?? null).toBeNull();
     fresh.resetStoreQueueForTesting();
+  });
+
+  it('keeps the running and the waiting item when the page is hidden, left or refocused', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    expect(document.visibilityState).toBe('hidden');
+    const gate = deferred<string>();
+    const a = enqueueStoreCall('interactive', () => gate.promise);
+    const waitingRun = vi.fn(() => Promise.resolve('b'));
+    const b = enqueueStoreCall('read', waitingRun);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+    await flush();
+    expect(waitingRun).not.toHaveBeenCalled();
+
+    gate.resolve('purchased');
+    await expect(a).resolves.toBe('purchased');
+    await expect(b).resolves.toBe('b');
+    expect(waitingRun).toHaveBeenCalledTimes(1);
+    visibility.mockRestore();
+    hidden.mockRestore();
   });
 });
 

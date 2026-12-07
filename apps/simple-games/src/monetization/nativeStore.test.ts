@@ -542,6 +542,21 @@ describe('store queue: purchase checks the product', () => {
   );
 });
 
+/**
+ * The restore wrote exactly one record: the ad-removal entitlement under
+ * sg.iap, with exactly its three fields, so nothing about the pass was saved.
+ */
+function expectOnlyTheAdRemovalRecord(writes: Array<[string, string]>): void {
+  expect(writes.map(([key]) => key)).toEqual(['sg.iap']);
+  const payload = JSON.parse(writes[0]![1]) as Record<string, unknown>;
+  expect(Object.keys(payload).sort()).toEqual([
+    'adRemovalPurchased',
+    'purchasedAt',
+    'schemaVersion',
+  ]);
+  expect(payload.adRemovalPurchased).toBe(true);
+}
+
 describe('store queue: pass purchases in the list change nothing', () => {
   it('restores and proves only remove_ads on Android', async () => {
     plugin.restorePurchases.mockResolvedValue(undefined);
@@ -569,7 +584,8 @@ describe('store queue: pass purchases in the list change nothing', () => {
       purchaseToken: 'ads-token',
     });
     expect(await restoreAdRemoval()).toBe(true);
-    for (const [, value] of writes) expect(value).not.toContain(PASS_PRODUCT_ID);
+    await flushMicrotasks();
+    expectOnlyTheAdRemovalRecord(writes);
   });
 
   it('restores and proves only remove_ads on iOS', async () => {
@@ -597,7 +613,8 @@ describe('store queue: pass purchases in the list change nothing', () => {
       signedTransaction: 'ads.jws.sig',
     });
     expect(await restoreAdRemoval()).toBe(true);
-    for (const [, value] of writes) expect(value).not.toContain(PASS_PRODUCT_ID);
+    await flushMicrotasks();
+    expectOnlyTheAdRemovalRecord(writes);
   });
 });
 
@@ -641,23 +658,37 @@ describe('store queue: ordering of the shipped calls', () => {
     },
   );
 
-  it('does not overlap a price read and a proof read', async () => {
-    await initNativeStore();
-    const product = gate<{ product: { priceString: string } }>();
-    plugin.getProduct.mockImplementationOnce(() => product.promise);
-    plugin.getPurchases.mockResolvedValue({
-      purchases: [{ productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'tok' }],
-    });
-    const price = getAdRemovalPrice();
-    const proof = readAdRemovalPurchaseProof();
-    await flushMicrotasks();
-    expect(plugin.getProduct).toHaveBeenCalledTimes(1);
-    expect(plugin.getPurchases).not.toHaveBeenCalled();
-    product.resolve({ product: { priceString: '¥580' } });
-    expect(await price).toBe('¥580');
-    expect(await proof).toEqual({ platform: 'android', purchaseToken: 'tok' });
-    expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
-  });
+  it.each([
+    {
+      platform: 'android',
+      owned: { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'tok' },
+      expected: { platform: 'android', purchaseToken: 'tok' },
+    },
+    {
+      platform: 'ios',
+      owned: { productIdentifier: 'remove_ads', jwsRepresentation: 'tok.jws.sig' },
+      expected: { platform: 'ios', signedTransaction: 'tok.jws.sig' },
+    },
+  ])(
+    'does not overlap a price read and a proof read on $platform',
+    async ({ platform, owned, expected }) => {
+      capacitorMock.platform = platform;
+      await initNativeStore();
+      plugin.getProduct.mockClear(); // the iOS boot probe is a getProduct too
+      const product = gate<{ product: { priceString: string } }>();
+      plugin.getProduct.mockImplementationOnce(() => product.promise);
+      plugin.getPurchases.mockResolvedValue({ purchases: [owned] });
+      const price = getAdRemovalPrice();
+      const proof = readAdRemovalPurchaseProof();
+      await flushMicrotasks();
+      expect(plugin.getProduct).toHaveBeenCalledTimes(1);
+      expect(plugin.getPurchases).not.toHaveBeenCalled();
+      product.resolve({ product: { priceString: '¥580' } });
+      expect(await price).toBe('¥580');
+      expect(await proof).toEqual(expected);
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each([
     { platform: 'android', settle: 'resolve' },
@@ -668,6 +699,9 @@ describe('store queue: ordering of the shipped calls', () => {
     'counts queue wait in the proof’s 8 s and does not read the late result ($platform, late $settle)',
     async ({ platform, settle }) => {
       capacitorMock.platform = platform;
+      const { kv, writes } = recordingKV();
+      resetAdRemovalForTesting();
+      await initAdRemoval(kv);
       await initNativeStore();
       vi.useFakeTimers();
       const sheet = gate<unknown>();
@@ -696,6 +730,21 @@ describe('store queue: ordering of the shipped calls', () => {
       await flushMicrotasks();
       // …but the answer already given stays null.
       await expect(proof).resolves.toBeNull();
+      // Nor does the late result act anywhere else: no entitlement, nothing
+      // saved, and nothing kept for the next read, which asks the store again.
+      expect(isAdRemovalActive()).toBe(false);
+      expect(writes).toEqual([]);
+      const fresh =
+        platform === 'ios'
+          ? { productIdentifier: 'remove_ads', jwsRepresentation: 'fresh.jws.sig' }
+          : { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'fresh' };
+      plugin.getPurchases.mockResolvedValueOnce({ purchases: [fresh] });
+      await expect(readAdRemovalPurchaseProof()).resolves.toEqual(
+        platform === 'ios'
+          ? { platform: 'ios', signedTransaction: 'fresh.jws.sig' }
+          : { platform: 'android', purchaseToken: 'fresh' },
+      );
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
     },
   );
 });
