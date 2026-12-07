@@ -35,6 +35,8 @@ import {
   resetNativeStoreForTesting,
   readAdRemovalPurchaseProof,
 } from './nativeStore';
+import { isAdRemovalActive, subscribeAdRemovalPurchase } from './adRemoval';
+import { resetStoreQueueForTesting, STORE_BACKSTOP_MS } from './storeQueue';
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -45,6 +47,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  resetStoreQueueForTesting();
+  vi.useRealTimers();
   resetNativeStoreForTesting();
   resetAdRemovalForTesting();
 });
@@ -232,13 +236,21 @@ describe('price', () => {
 
 describe('purchase', () => {
   it('grants the entitlement on a settled purchase', async () => {
-    plugin.purchaseProduct.mockResolvedValue({ transactionId: 't1', purchaseState: '1' });
+    plugin.purchaseProduct.mockResolvedValue({
+      transactionId: 't1',
+      productIdentifier: 'remove_ads',
+      purchaseState: '1',
+    });
     await initNativeStore();
     expect(await purchaseAdRemoval()).toBe(true);
   });
 
   it('grants nothing on a pending purchase', async () => {
-    plugin.purchaseProduct.mockResolvedValue({ transactionId: 't1', purchaseState: '2' });
+    plugin.purchaseProduct.mockResolvedValue({
+      transactionId: 't1',
+      productIdentifier: 'remove_ads',
+      purchaseState: '2',
+    });
     await initNativeStore();
     expect(await purchaseAdRemoval()).toBe(false);
   });
@@ -324,4 +336,366 @@ describe('restore', () => {
     await initNativeStore();
     expect(await restoreAdRemoval()).toBe(false);
   });
+});
+
+// ---------------------------------------------------------------------------
+// The serial store queue (every plugin call goes through storeQueue.ts). The
+// queue changes only the ORDER of calls; the tests below pin that every
+// method still answers what it answered before, plus the one deliberate
+// change: a purchase call that settles with another product's transaction
+// grants nothing.
+// ---------------------------------------------------------------------------
+
+const PASS_PRODUCT_ID = 'club_pass_12m';
+
+interface Gate<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason: unknown) => void;
+}
+
+function gate<T>(): Gate<T> {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+}
+
+/** A memory store that records every write, to show what was (not) saved. */
+function recordingKV() {
+  const kv = createMemoryKV();
+  const writes: Array<[string, string]> = [];
+  const set = kv.set;
+  kv.set = (key, value) => {
+    writes.push([key, value]);
+    return set(key, value);
+  };
+  return { kv, writes };
+}
+
+describe('store queue: the five calls answer as before', () => {
+  it.each([
+    {
+      platform: 'android',
+      owned: { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'tok' },
+      proof: { platform: 'android', purchaseToken: 'tok' },
+    },
+    {
+      platform: 'ios',
+      owned: { productIdentifier: 'remove_ads', transactionId: 't1', jwsRepresentation: 'a.b.c' },
+      proof: { platform: 'ios', signedTransaction: 'a.b.c' },
+    },
+  ])('returns the settled answers on $platform', async ({ platform, owned, proof }) => {
+    capacitorMock.platform = platform;
+    plugin.purchaseProduct.mockResolvedValue(owned);
+    plugin.restorePurchases.mockResolvedValue(undefined);
+    plugin.getPurchases.mockResolvedValue({ purchases: [owned] });
+    await initNativeStore();
+    expect(isPurchaseAvailable()).toBe(true);
+    expect(await getAdRemovalPrice()).toBe('¥580');
+    expect(await readAdRemovalPurchaseProof()).toEqual(proof);
+    expect(await restoreAdRemoval()).toBe(true);
+    resetAdRemovalForTesting();
+    await initAdRemoval(createMemoryKV());
+    resetNativeStoreForTesting();
+    await initNativeStore();
+    expect(await purchaseAdRemoval()).toBe(true);
+    expect(plugin.purchaseProduct).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['android', 'ios'])(
+    'returns the quiet false/null on every rejection on %s',
+    async (platform) => {
+      capacitorMock.platform = platform;
+      plugin.isBillingSupported.mockRejectedValue(new Error('down'));
+      plugin.getProduct.mockRejectedValue(new Error('down'));
+      plugin.purchaseProduct.mockRejectedValue(new Error('down'));
+      plugin.restorePurchases.mockRejectedValue(new Error('down'));
+      plugin.getPurchases.mockRejectedValue(new Error('down'));
+      await initNativeStore();
+      expect(isPurchaseAvailable()).toBe(false);
+      expect(await getAdRemovalPrice()).toBeNull();
+      expect(await purchaseAdRemoval()).toBe(false);
+      expect(await restoreAdRemoval()).toBe(false);
+      expect(await readAdRemovalPurchaseProof()).toBeNull();
+      expect(isAdRemovalActive()).toBe(false);
+    },
+  );
+
+  it.each(['android', 'ios'])(
+    'returns a null proof after 8 s of silence on %s',
+    async (platform) => {
+      capacitorMock.platform = platform;
+      vi.useFakeTimers();
+      plugin.getPurchases.mockImplementationOnce(() => new Promise(() => {}));
+      const proof = readAdRemovalPurchaseProof();
+      await vi.advanceTimersByTimeAsync(8000);
+      await expect(proof).resolves.toBeNull();
+    },
+  );
+});
+
+describe('store queue: no new time limits on the shipped calls', () => {
+  it('makes the store available when the Android probe answers after more than 15 s', async () => {
+    vi.useFakeTimers();
+    const probe = gate<{ isBillingSupported: boolean }>();
+    plugin.isBillingSupported.mockImplementationOnce(() => probe.promise);
+    const init = initNativeStore();
+    await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.read + 5000);
+    expect(isPurchaseAvailable()).toBe(false);
+    probe.resolve({ isBillingSupported: true });
+    await init;
+    expect(isPurchaseAvailable()).toBe(true);
+  });
+
+  it('makes the store available when the iOS product probe answers after more than 15 s', async () => {
+    capacitorMock.platform = 'ios';
+    vi.useFakeTimers();
+    const probe = gate<{ product: { priceString: string } }>();
+    plugin.getProduct.mockImplementationOnce(() => probe.promise);
+    const init = initNativeStore();
+    await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.read + 5000);
+    expect(isPurchaseAvailable()).toBe(false);
+    probe.resolve({ product: { priceString: '¥580' } });
+    await init;
+    expect(isPurchaseAvailable()).toBe(true);
+  });
+
+  it.each([
+    { platform: 'android', owned: { productIdentifier: 'remove_ads', purchaseState: '1' } },
+    { platform: 'ios', owned: { productIdentifier: 'remove_ads', transactionId: 't1' } },
+  ])(
+    'grants ad removal for a remove_ads purchase that settles late on $platform',
+    async ({ platform, owned }) => {
+      capacitorMock.platform = platform;
+      await initNativeStore();
+      vi.useFakeTimers();
+      const sheet = gate<unknown>();
+      plugin.purchaseProduct.mockImplementationOnce(() => sheet.promise);
+      const bought = purchaseAdRemoval();
+      // Past the queue's interactive backstop: the caller still waits.
+      await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.interactive + 1000);
+      sheet.resolve(owned);
+      expect(await bought).toBe(true);
+      expect(isAdRemovalActive()).toBe(true);
+    },
+  );
+});
+
+describe('store queue: purchase checks the product', () => {
+  it('calls the plugin with exactly the two shipped purchase options', async () => {
+    plugin.purchaseProduct.mockResolvedValue({
+      productIdentifier: 'remove_ads',
+      purchaseState: '1',
+    });
+    await initNativeStore();
+    await purchaseAdRemoval();
+    expect(plugin.purchaseProduct).toHaveBeenCalledTimes(1);
+    const options = plugin.purchaseProduct.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(options).toStrictEqual({ productIdentifier: 'remove_ads', productType: 'inapp' });
+    expect(Object.keys(options).sort()).toEqual(['productIdentifier', 'productType']);
+  });
+
+  it.each([
+    {
+      platform: 'android',
+      stray: { productIdentifier: PASS_PRODUCT_ID, purchaseState: '1', transactionId: 'p1' },
+    },
+    { platform: 'ios', stray: { productIdentifier: PASS_PRODUCT_ID, transactionId: 'p1' } },
+  ])(
+    'grants nothing when the purchase call settles with a pass transaction on $platform',
+    async ({ platform, stray }) => {
+      capacitorMock.platform = platform;
+      const { kv, writes } = recordingKV();
+      resetAdRemovalForTesting();
+      await initAdRemoval(kv);
+      const purchased = vi.fn();
+      subscribeAdRemovalPurchase(purchased);
+      plugin.purchaseProduct.mockResolvedValue(stray);
+      await initNativeStore();
+      // The transaction would entitle by the platform rule alone…
+      expect(isEntitlingTransaction(stray as never)).toBe(true);
+      // …but it is not remove_ads.
+      expect(await purchaseAdRemoval()).toBe(false);
+      expect(isAdRemovalActive()).toBe(false);
+      expect(purchased).not.toHaveBeenCalled();
+      expect(writes).toEqual([]);
+    },
+  );
+
+  it.each(['android', 'ios'])(
+    'returns false when the purchase cannot start and the plugin rejects on %s',
+    async (platform) => {
+      capacitorMock.platform = platform;
+      plugin.purchaseProduct.mockRejectedValue(new Error('billing flow could not start'));
+      await initNativeStore();
+      expect(await purchaseAdRemoval()).toBe(false);
+      expect(isAdRemovalActive()).toBe(false);
+    },
+  );
+});
+
+describe('store queue: pass purchases in the list change nothing', () => {
+  it('restores and proves only remove_ads on Android', async () => {
+    plugin.restorePurchases.mockResolvedValue(undefined);
+    plugin.getPurchases.mockResolvedValue({
+      purchases: [
+        { productIdentifier: PASS_PRODUCT_ID, purchaseState: '1', purchaseToken: 'pass-token' },
+      ],
+    });
+    const { kv, writes } = recordingKV();
+    resetAdRemovalForTesting();
+    await initAdRemoval(kv);
+    await initNativeStore();
+    expect(await restoreAdRemoval()).toBe(false);
+    expect(await readAdRemovalPurchaseProof()).toBeNull();
+    expect(writes).toEqual([]);
+
+    plugin.getPurchases.mockResolvedValue({
+      purchases: [
+        { productIdentifier: PASS_PRODUCT_ID, purchaseState: '1', purchaseToken: 'pass-token' },
+        { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'ads-token' },
+      ],
+    });
+    expect(await readAdRemovalPurchaseProof()).toEqual({
+      platform: 'android',
+      purchaseToken: 'ads-token',
+    });
+    expect(await restoreAdRemoval()).toBe(true);
+    for (const [, value] of writes) expect(value).not.toContain(PASS_PRODUCT_ID);
+  });
+
+  it('restores and proves only remove_ads on iOS', async () => {
+    capacitorMock.platform = 'ios';
+    plugin.restorePurchases.mockResolvedValue(undefined);
+    plugin.getPurchases.mockResolvedValue({
+      purchases: [{ productIdentifier: PASS_PRODUCT_ID, jwsRepresentation: 'pass.jws.sig' }],
+    });
+    const { kv, writes } = recordingKV();
+    resetAdRemovalForTesting();
+    await initAdRemoval(kv);
+    await initNativeStore();
+    expect(await restoreAdRemoval()).toBe(false);
+    expect(await readAdRemovalPurchaseProof()).toBeNull();
+    expect(writes).toEqual([]);
+
+    plugin.getPurchases.mockResolvedValue({
+      purchases: [
+        { productIdentifier: PASS_PRODUCT_ID, jwsRepresentation: 'pass.jws.sig' },
+        { productIdentifier: 'remove_ads', jwsRepresentation: 'ads.jws.sig' },
+      ],
+    });
+    expect(await readAdRemovalPurchaseProof()).toEqual({
+      platform: 'ios',
+      signedTransaction: 'ads.jws.sig',
+    });
+    expect(await restoreAdRemoval()).toBe(true);
+    for (const [, value] of writes) expect(value).not.toContain(PASS_PRODUCT_ID);
+  });
+});
+
+describe('store queue: ordering of the shipped calls', () => {
+  it.each(['android', 'ios'])(
+    'runs restore’s two plugin calls in one item with nothing in between on %s',
+    async (platform) => {
+      capacitorMock.platform = platform;
+      await initNativeStore();
+      plugin.getProduct.mockClear();
+      const log: string[] = [];
+      const restoring = gate<void>();
+      const listing = gate<{ purchases: unknown[] }>();
+      plugin.restorePurchases.mockImplementationOnce(() => {
+        log.push('restorePurchases');
+        return restoring.promise;
+      });
+      plugin.getPurchases.mockImplementationOnce(() => {
+        log.push('getPurchases');
+        return listing.promise;
+      });
+      plugin.getProduct.mockImplementationOnce(() => {
+        log.push('getProduct');
+        return Promise.resolve({ product: { priceString: '¥580' } });
+      });
+
+      const restored = restoreAdRemoval();
+      const price = getAdRemovalPrice();
+      await flushMicrotasks();
+      expect(log).toEqual(['restorePurchases']);
+      restoring.resolve();
+      await flushMicrotasks();
+      expect(log).toEqual(['restorePurchases', 'getPurchases']);
+      listing.resolve({
+        purchases: [{ productIdentifier: 'remove_ads', purchaseState: '1', transactionId: 't1' }],
+      });
+      await flushMicrotasks();
+      expect(log).toEqual(['restorePurchases', 'getPurchases', 'getProduct']);
+      expect(await restored).toBe(true);
+      expect(await price).toBe('¥580');
+    },
+  );
+
+  it('does not overlap a price read and a proof read', async () => {
+    await initNativeStore();
+    const product = gate<{ product: { priceString: string } }>();
+    plugin.getProduct.mockImplementationOnce(() => product.promise);
+    plugin.getPurchases.mockResolvedValue({
+      purchases: [{ productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'tok' }],
+    });
+    const price = getAdRemovalPrice();
+    const proof = readAdRemovalPurchaseProof();
+    await flushMicrotasks();
+    expect(plugin.getProduct).toHaveBeenCalledTimes(1);
+    expect(plugin.getPurchases).not.toHaveBeenCalled();
+    product.resolve({ product: { priceString: '¥580' } });
+    expect(await price).toBe('¥580');
+    expect(await proof).toEqual({ platform: 'android', purchaseToken: 'tok' });
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { platform: 'android', settle: 'resolve' },
+    { platform: 'android', settle: 'reject' },
+    { platform: 'ios', settle: 'resolve' },
+    { platform: 'ios', settle: 'reject' },
+  ])(
+    'counts queue wait in the proof’s 8 s and does not read the late result ($platform, late $settle)',
+    async ({ platform, settle }) => {
+      capacitorMock.platform = platform;
+      await initNativeStore();
+      vi.useFakeTimers();
+      const sheet = gate<unknown>();
+      plugin.purchaseProduct.mockImplementationOnce(() => sheet.promise);
+      const late = gate<unknown>();
+      plugin.getPurchases.mockImplementationOnce(() => late.promise);
+
+      const bought = purchaseAdRemoval();
+      const proof = readAdRemovalPurchaseProof();
+      await vi.advanceTimersByTimeAsync(8000);
+      // Still waiting behind the open purchase sheet: never reached the store.
+      expect(plugin.getPurchases).not.toHaveBeenCalled();
+      await expect(proof).resolves.toBeNull();
+
+      sheet.reject(new Error('User cancelled'));
+      expect(await bought).toBe(false);
+      await flushMicrotasks();
+      // The queued read still runs (the queue drops nothing)…
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
+      const owned =
+        platform === 'ios'
+          ? { productIdentifier: 'remove_ads', jwsRepresentation: 'late.jws.sig' }
+          : { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'late' };
+      if (settle === 'resolve') late.resolve({ purchases: [owned] });
+      else late.reject(new Error('late failure'));
+      await flushMicrotasks();
+      // …but the answer already given stays null.
+      await expect(proof).resolves.toBeNull();
+    },
+  );
 });

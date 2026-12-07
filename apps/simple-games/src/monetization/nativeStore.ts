@@ -11,6 +11,11 @@
  * per-OS surface in one place instead of hunting for `if (ios)` in the flow.
  *
  * Design:
+ * - Every plugin call goes through the serial store queue (storeQueue.ts),
+ *   one at a time, with its arguments unchanged. On Android the plugin
+ *   rebuilds its billing client on every call, so overlapping calls would cut
+ *   each other off. The queue changes only the order of calls: no method here
+ *   gains a time limit it did not have, and the proof read keeps its own 8 s.
  * - Availability is probed asynchronously at boot; until (and unless) the
  *   store answers, the purchase UI simply stays hidden. Registering the store
  *   re-notifies subscribers, so the settings screen picks the buttons up
@@ -23,9 +28,10 @@
  *   purchase ("Ask to Buy") or a user cancel is a quiet `false`/`null`, never
  *   an error surface of its own.
  */
-import { NativePurchases, PURCHASE_TYPE, type Transaction } from '@capgo/native-purchases';
+import type { Transaction } from '@capgo/native-purchases';
 import { Capacitor } from '@capacitor/core';
 import { AD_REMOVAL_PRODUCT_ID, setAdRemovalStore, type AdRemovalStore } from './adRemoval';
+import { enqueueStoreCall, PURCHASE_TYPE } from './storeQueue';
 
 interface PlatformRules {
   /**
@@ -52,7 +58,11 @@ interface PlatformRules {
 const androidRules: PlatformRules = {
   async probeAvailability() {
     try {
-      const { isBillingSupported } = await NativePurchases.isBillingSupported();
+      // No time limit of its own: an answer that arrives late still makes
+      // the store available.
+      const { isBillingSupported } = await enqueueStoreCall('read', (plugin) =>
+        plugin.isBillingSupported(),
+      );
       return isBillingSupported;
     } catch {
       // No Play services: the purchase UI stays hidden, ads keep their rules.
@@ -83,10 +93,12 @@ const androidRules: PlatformRules = {
 const iosRules: PlatformRules = {
   async probeAvailability() {
     try {
-      await NativePurchases.getProduct({
-        productIdentifier: AD_REMOVAL_PRODUCT_ID,
-        productType: PURCHASE_TYPE.INAPP,
-      });
+      await enqueueStoreCall('read', (plugin) =>
+        plugin.getProduct({
+          productIdentifier: AD_REMOVAL_PRODUCT_ID,
+          productType: PURCHASE_TYPE.INAPP,
+        }),
+      );
       return true;
     } catch {
       // Product not configured yet, or the App Store is unreachable.
@@ -133,6 +145,9 @@ export type AdRemovalPurchaseProof =
  * Read only on an explicit Club House visit or a completed purchase/restore.
  * No StoreKit sync/sign-in dialog, purchase flow, persistent proof or log output.
  * Missing data is not a revocation: Play can also return an empty list on failure.
+ * The 8 s limit covers the wait in the store queue as well as the call, so a
+ * read queued behind a long restore or an open purchase sheet returns null
+ * for that visit; a result that arrives after 8 s is not read.
  */
 export async function readAdRemovalPurchaseProof(): Promise<AdRemovalPurchaseProof | null> {
   if (import.meta.env.MODE === 'web') return null;
@@ -142,7 +157,7 @@ export async function readAdRemovalPurchaseProof(): Promise<AdRemovalPurchasePro
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const response = await Promise.race([
-      NativePurchases.getPurchases(selected.purchasesQuery()),
+      enqueueStoreCall('read', (plugin) => plugin.getPurchases(selected.purchasesQuery())),
       new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), 8000);
       }),
@@ -183,10 +198,12 @@ const nativeStore: AdRemovalStore = {
 
   async getPrice() {
     try {
-      const { product } = await NativePurchases.getProduct({
-        productIdentifier: AD_REMOVAL_PRODUCT_ID,
-        productType: PURCHASE_TYPE.INAPP,
-      });
+      const { product } = await enqueueStoreCall('read', (plugin) =>
+        plugin.getProduct({
+          productIdentifier: AD_REMOVAL_PRODUCT_ID,
+          productType: PURCHASE_TYPE.INAPP,
+        }),
+      );
       return product.priceString ?? null;
     } catch {
       // Product missing or store unreachable: the button renders priceless.
@@ -196,11 +213,20 @@ const nativeStore: AdRemovalStore = {
 
   async purchase() {
     try {
-      const transaction = await NativePurchases.purchaseProduct({
-        productIdentifier: AD_REMOVAL_PRODUCT_ID,
-        productType: PURCHASE_TYPE.INAPP,
-      });
-      return isEntitlingTransaction(transaction);
+      const transaction = await enqueueStoreCall('interactive', (plugin) =>
+        plugin.purchaseProduct({
+          productIdentifier: AD_REMOVAL_PRODUCT_ID,
+          productType: PURCHASE_TYPE.INAPP,
+        }),
+      );
+      // The product check is not redundant: on Android the plugin hands a
+      // purchase call whatever purchase its billing client receives first,
+      // so the call can settle with a transaction for another product. Only
+      // a remove_ads transaction grants ad removal.
+      return (
+        transaction.productIdentifier === AD_REMOVAL_PRODUCT_ID &&
+        isEntitlingTransaction(transaction)
+      );
     } catch {
       // Cancelled, pending approval, or the store failed; either way nothing
       // was granted. A purchase that completes later is found by Restore.
@@ -210,19 +236,25 @@ const nativeStore: AdRemovalStore = {
 
   async restore() {
     try {
-      // Play: also finishes any owned-but-unacknowledged purchase from an
-      // interrupted flow. iOS: AppStore.sync(), which may ask the player to
-      // sign in — correct for a button they pressed themselves.
-      await NativePurchases.restorePurchases();
-    } catch {
-      // The ownership query below is the actual decider.
-    }
-    try {
-      const { purchases } = await NativePurchases.getPurchases(rules?.purchasesQuery());
-      return purchases.some(
-        (purchase) =>
-          purchase.productIdentifier === AD_REMOVAL_PRODUCT_ID && isEntitlingTransaction(purchase),
-      );
+      // Both plugin calls run inside ONE queue item, so no other store call
+      // can start between them (on Android it would rebuild the billing
+      // client under the restore's own acknowledgements).
+      return await enqueueStoreCall('interactive', async (plugin) => {
+        try {
+          // Play: also finishes any owned-but-unacknowledged purchase from
+          // an interrupted flow. iOS: AppStore.sync(), which may ask the
+          // player to sign in — correct for a button they pressed themselves.
+          await plugin.restorePurchases();
+        } catch {
+          // The ownership query below is the actual decider.
+        }
+        const { purchases } = await plugin.getPurchases(rules?.purchasesQuery());
+        return purchases.some(
+          (purchase) =>
+            purchase.productIdentifier === AD_REMOVAL_PRODUCT_ID &&
+            isEntitlingTransaction(purchase),
+        );
+      });
     } catch {
       return false;
     }
