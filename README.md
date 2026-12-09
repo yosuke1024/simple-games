@@ -1,5 +1,7 @@
 # Simple Games by PixApps
 
+[App Store](https://apps.apple.com/app/id6802321137) · [Google Play](https://play.google.com/store/apps/details?id=com.pixapps.simplegames) · [Web 版(ブラウザで遊ぶ)](https://pixapps.ai/simple-games/play/)
+
 **Honest by design. Simple games, built in the open.**
 **You don't have to take our word for it. The source code is public.**
 
