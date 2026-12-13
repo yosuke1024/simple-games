@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { REQUEST_TIMEOUT_MS } from '../../api/client';
+import { createApiRequest, REQUEST_TIMEOUT_MS } from '../../api/client';
 import { ClubApiError } from '../../api/errors';
 import {
   activate,
@@ -73,6 +73,16 @@ describe('the requests (managed-clubs.md chapter 9 「パスの API」 購入証
   it('activate adds preconsume: true only for an Android request that asks for it', async () => {
     const f = answering(reply(200, activateApplied));
     await activate(ORIGIN, OWNER_TOKEN, { ...ANDROID, preconsume: true }, f);
+    expect(sentBody(f)).toEqual({
+      platform: 'android',
+      purchaseToken: ANDROID_TOKEN,
+      preconsume: true,
+    });
+  });
+  it('activate sends preconsume: true and nothing else the caller’s Android object carries', async () => {
+    const f = answering(reply(200, activateApplied));
+    const android = { ...ANDROID, preconsume: true, orderId: 'x' };
+    await activate(ORIGIN, OWNER_TOKEN, android as unknown as ActivateRequest, f);
     expect(sentBody(f)).toEqual({
       platform: 'android',
       purchaseToken: ANDROID_TOKEN,
@@ -319,7 +329,7 @@ describe('activate (「`POST /passes/activate`」)', () => {
       ),
     ).toEqual({ kind: 'temporary', code: 'unreachable' });
   });
-  it('an unknown X-Club-Api is temporary unsupported_server', async () => {
+  it('an unknown X-Club-Api is unsupported, not temporary (club.md §10)', async () => {
     expect(
       await activate(
         ORIGIN,
@@ -327,7 +337,7 @@ describe('activate (「`POST /passes/activate`」)', () => {
         ANDROID,
         answering(reply(200, activateApplied, { 'X-Club-Api': '2' })),
       ),
-    ).toEqual({ kind: 'temporary', code: 'unsupported_server' });
+    ).toEqual({ kind: 'unsupported' });
   });
   it('rethrows anything that is not a ClubApiError', async () => {
     const boom = new RangeError('boom');
@@ -437,6 +447,11 @@ describe('recover (「`POST /passes/recover`」)', () => {
       code: expected,
     });
   });
+  it('an unknown X-Club-Api is unsupported, not temporary (club.md §10)', async () => {
+    expect(
+      await recover(ORIGIN, IOS, answering(reply(200, recovered, { 'X-Club-Api': '2' }))),
+    ).toEqual({ kind: 'unsupported' });
+  });
   it('no response and a platform page are temporary unreachable', async () => {
     const f = vi.fn().mockRejectedValue(new TypeError('Failed to fetch')) as FetchMock;
     expect(await recover(ORIGIN, IOS, f)).toEqual({ kind: 'temporary', code: 'unreachable' });
@@ -450,10 +465,16 @@ describe('recover (「`POST /passes/recover`」)', () => {
 describe('the fixture and the proof', () => {
   it('every pass code of the fixture is a code the client knows, with the server’s status', async () => {
     for (const [code, status] of Object.entries(PASS_ERROR_STATUS)) {
-      const f = answering(reply(status, errorBody(code)));
-      const outcome = await activate(ORIGIN, OWNER_TOKEN, ANDROID, f);
-      expect(outcome, code).not.toEqual({ kind: 'temporary', code: 'internal_error' });
+      const send = createApiRequest(ORIGIN, OWNER_TOKEN, answering(reply(status, errorBody(code))));
+      const error = await send('POST', '/managed/passes/activate', {}).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error, code).toBeInstanceOf(ClubApiError);
+      expect(error, code).toMatchObject({ code, status });
     }
+  });
+  it('the recovered fixture has exactly five keys and a key in the reissued shape', () => {
     expect(Object.keys(recovered).sort()).toEqual([
       'applied',
       'owner',

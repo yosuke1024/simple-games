@@ -41,7 +41,9 @@ export function validatePasses(raw: unknown): PassesView | null {
   const owner = validateOwner(raw.owner);
   if (owner === null) return null;
   if (!raw.enabled) {
-    // A service that does not verify passes says so with every pass field empty.
+    // A service that does not verify passes says so with `sales`, `products`
+    // and `binding` null and `purchasable` false; `passes` may still list the
+    // contract's passes.
     if (
       raw.sales !== null ||
       raw.products !== null ||
@@ -55,9 +57,6 @@ export function validatePasses(raw: unknown): PassesView | null {
   if (
     (sales !== 'open' && sales !== 'ended') ||
     typeof purchasable !== 'boolean' ||
-    // The canon makes `purchasable` true only while sales are open; an answer
-    // that says otherwise is malformed, so a buy button can never come from it.
-    (purchasable && sales !== 'open') ||
     typeof binding !== 'string' ||
     !BINDING.test(binding) ||
     !isObject(products) ||
@@ -68,7 +67,11 @@ export function validatePasses(raw: unknown): PassesView | null {
   return {
     kind: 'enabled',
     sales,
-    purchasable,
+    // `purchasable` while sales have ended reads as false instead of refusing
+    // the answer, so a buy entry never comes from it. The canon keeps applying
+    // purchases after sales end, and refusing the whole answer would stop that
+    // over a field that only concerns the buy entry.
+    purchasable: purchasable && sales === 'open',
     products: { ios: products.ios, android: products.android },
     binding,
     owner,
@@ -79,8 +82,9 @@ export function validatePasses(raw: unknown): PassesView | null {
  * Reads the pass state of the owner's contract. The three answers the canon
  * gives for "no pass here" — `enabled: false`, 404 `not_found` (a service
  * without the route) and 404 `passes_disabled` — all resolve `unavailable`;
- * every other error is the caller's, unchanged (401 to its owner-key handling,
- * the rest to a retry).
+ * every other error is the caller's, unchanged: 401 to its owner-key handling,
+ * `unsupported_server` to the version line with nothing more sent (club.md
+ * §10), the rest to a retry.
  */
 export async function fetchPasses(
   origin: string,

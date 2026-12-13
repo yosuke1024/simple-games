@@ -1,8 +1,10 @@
 /**
  * `POST /managed/passes/activate` and `POST /managed/passes/recover`
  * (managed-clubs.md chapter 9 「パスの API」), and the reading of their answers
- * into what the app does next. Native only: nothing on the Web build sends a
- * store purchase. One call is one request: no retry and no timer of its own;
+ * into what the app does next. For the native build: only a native store
+ * purchase produces a proof to send. Keeping this file out of the Web build is
+ * the job of the code that loads it; nothing in this file enforces it. One call
+ * is one request: no retry and no timer of its own;
  * a send again is the owner's action (the canon's 「もう一度試す」).
  */
 import { createApiRequest } from '../../api/client';
@@ -10,7 +12,16 @@ import { ClubApiError, type ClubErrorCode } from '../../api/errors';
 import { assertManagedOrigin, ownerSpaceValidator, type OwnerSpace } from '../../api/managed';
 import { isObject } from '../../api/managementTypes';
 
-/** The server gives the store up to 25 s; a 10 s deadline would report "try again" for purchases already applied. */
+/**
+ * The server gives the store up to 25 s and then does its own work (`activate`
+ * re-reads every ready Club of the contract; `recover` replaces the keys of each
+ * of them), so 10 s would report "try again" for purchases already applied.
+ * 35 s leaves room for that; it is not a guarantee. An answer that arrives after
+ * it is lost to this call: a purchase `activate` applied answers
+ * `already-applied` on the next send; after a `recover` that succeeded, the key
+ * was replaced and the owner recovers again (that uses another of the day's
+ * reissues).
+ */
 export const PASS_REQUEST_TIMEOUT_MS = 35_000;
 
 export type PassProof =
@@ -28,6 +39,12 @@ export type ActivateOutcome =
   | { kind: 'invalid' }
   | { kind: 'disabled' }
   | { kind: 'unauthorized' }
+  /**
+   * The server speaks a Club API version this app does not know: the caller
+   * shows the version line and offers no retry (club.md §10). The purchase
+   * stays in the store.
+   */
+  | { kind: 'unsupported' }
   | { kind: 'temporary'; code: ClubErrorCode };
 
 export type RecoverOutcome =
@@ -36,6 +53,12 @@ export type RecoverOutcome =
   | { kind: 'unavailable' }
   | { kind: 'stale' }
   | { kind: 'limited' }
+  /**
+   * The server speaks a Club API version this app does not know: the caller
+   * shows the version line and offers no retry (club.md §10). The purchase
+   * stays in the store.
+   */
+  | { kind: 'unsupported' }
   | { kind: 'temporary'; code: ClubErrorCode };
 
 /**
@@ -71,6 +94,8 @@ function activateFailure(error: ClubApiError): ActivateOutcome {
       return { kind: 'disabled' };
     case 'unauthorized':
       return { kind: 'unauthorized' };
+    case 'unsupported_server':
+      return { kind: 'unsupported' };
     default:
       // 429, 500, 503 `pass_verification_unavailable`, no response, and any
       // other code: the purchase stays in the store; the owner sends it again.
@@ -95,6 +120,8 @@ function recoverFailure(error: ClubApiError): RecoverOutcome {
       return { kind: 'stale' };
     case 'recover_limited':
       return { kind: 'limited' };
+    case 'unsupported_server':
+      return { kind: 'unsupported' };
     default:
       // Including `unauthorized`: the route never answers 401, and if it does,
       // the owner-key handling of 401 must not run here. A temporary failure

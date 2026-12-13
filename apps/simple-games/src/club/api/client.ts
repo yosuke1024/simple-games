@@ -1,9 +1,8 @@
 /**
- * The Club server's HTTP client (docs/architecture/club.md §5, §10) and the
- * only file under src/ outside services/ that touches `fetch`. One operation
- * is one request with a deadline (10 seconds unless the caller passes a longer
- * one for that request); no retry, no timer-driven anything.
- * The member token goes in the Authorization header and nowhere else.
+ * The Club server's HTTP client (docs/architecture/club.md §5, §10). One
+ * operation is one request with a deadline (10 seconds unless the caller passes
+ * its own for that request); no retry, no timer-driven anything. The member
+ * token goes in the Authorization header and nowhere else.
  */
 import {
   ClubApiError,
@@ -126,7 +125,11 @@ export interface ClubClient {
 export const REQUEST_TIMEOUT_MS = 10_000;
 
 export interface ApiRequestOptions {
-  /** This request's deadline; {@link REQUEST_TIMEOUT_MS} when absent. */
+  /**
+   * This request's deadline in milliseconds, in place of
+   * {@link REQUEST_TIMEOUT_MS}: a positive number within a timer's range (below
+   * 2^31). Callers pass a constant.
+   */
   timeoutMs?: number;
 }
 
@@ -154,10 +157,11 @@ function errorCodeOf(body: unknown): ClubErrorCode {
 }
 
 /**
- * The extra values of an error object that the contract names: only the
- * boolean `appliedElsewhere` of `pass_bound_elsewhere` (managed-clubs.md
- * chapter 9 「パスの API」). Anything else in `error` is never carried, and a
- * value that is not a real boolean is dropped rather than guessed at.
+ * The one extra value of an error object the contract names: the boolean
+ * `appliedElsewhere`, sent with `pass_bound_elsewhere` (managed-clubs.md
+ * chapter 9 「パスの API」). It is carried whatever the code; nothing else in
+ * `error` is carried, and a value that is not a real boolean is dropped rather
+ * than guessed at.
  */
 function errorDetailsOf(body: unknown): ClubErrorDetails | undefined {
   if (typeof body === 'object' && body !== null) {

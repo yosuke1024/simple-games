@@ -417,6 +417,14 @@ describe('GET /managed/owner validation through the public client (characterizat
       }),
     ],
     [
+      'a Basic owner with the Trial member limit',
+      changed('basic', [], (r) => (r.limits.maxMembersPerClub = 5)),
+    ],
+    [
+      'a Trial owner with the Basic member limit',
+      changed('trial', [], (r) => (r.limits.maxMembersPerClub = 50)),
+    ],
+    [
       'limits as text',
       changed('trial', [], (r) => (r.limits = { maxClubs: '1', maxMembersPerClub: '5' })),
     ],

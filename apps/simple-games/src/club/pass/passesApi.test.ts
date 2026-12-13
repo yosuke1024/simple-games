@@ -4,6 +4,7 @@ import { ClubApiError } from '../api/errors';
 import { fetchPasses, validatePasses } from './passesApi';
 import {
   basicOwner,
+  BINDING,
   errorBody,
   ORIGIN,
   OWNER_TOKEN,
@@ -57,7 +58,7 @@ describe('GET /managed/passes — "no pass here" (managed-clubs.md chapter 9 「
   it('404 passes_disabled is unavailable', async () => {
     expect(await read(errorBody('passes_disabled'), 404)).toEqual({ kind: 'unavailable' });
   });
-  it('enabled:false still reads whatever passes the contract has', async () => {
+  it('enabled:false with a non-empty passes list is still unavailable', async () => {
     expect(await read({ ...passesDisabled, passes: [{ anything: true }] })).toEqual({
       kind: 'unavailable',
     });
@@ -75,7 +76,7 @@ describe('GET /managed/passes — enabled', () => {
       owner: passesOpenTrial.owner,
     });
   });
-  it('reads the contract after a purchase, with its pass item', async () => {
+  it('reads the contract after a purchase as enabled with the Basic owner (the pass item is not read)', async () => {
     expect(await read(passesAfterPurchase)).toMatchObject({
       kind: 'enabled',
       owner: basicOwner,
@@ -112,6 +113,20 @@ describe('GET /managed/passes — enabled', () => {
       r.passes.push({ id: 7, state: 'something-new', future: { nested: [1] } }, null, 'text');
     });
     expect(await read(body)).toMatchObject({ kind: 'enabled' });
+  });
+  it('reads purchasable while sales ended as not purchasable, not as malformed', async () => {
+    const view = await read({ ...passesSalesEnded, purchasable: true });
+    expect(view).toMatchObject({ kind: 'enabled', sales: 'ended', purchasable: false });
+  });
+  it('passes an expired Basic owner through unchanged', async () => {
+    const owner = { ...basicOwner, status: 'expired' };
+    const view = await read({ ...passesAfterPurchase, purchasable: false, owner });
+    if (view.kind !== 'enabled') throw new Error('expected enabled');
+    expect(view.owner).toEqual(owner);
+  });
+  it('accepts a product id of one character', async () => {
+    const body = { ...passesOpenTrial, products: { ios: 'a', android: PRODUCT } };
+    expect(await read(body)).toMatchObject({ products: { ios: 'a', android: PRODUCT } });
   });
   it('checks product ids for form only: another well-formed id is accepted', async () => {
     const body = { ...passesOpenTrial, products: { ios: 'com.example.other', android: 'other_1' } };
@@ -186,6 +201,18 @@ describe('GET /managed/passes — errors other than "no pass here" reach the cal
       status: 404,
     });
   });
+  it('a 200 with X-Club-Api 1 and a body that is not JSON is malformed_response, never unavailable', async () => {
+    const f = fetching(new Response('<html>', { status: 200, headers: { 'X-Club-Api': '1' } }));
+    expect(await failure(fetchPasses(ORIGIN, OWNER_TOKEN, f))).toMatchObject({
+      code: 'malformed_response',
+    });
+  });
+  it('a 204 is malformed_response', async () => {
+    const f = fetching(new Response(null, { status: 204, headers: { 'X-Club-Api': '1' } }));
+    expect(await failure(fetchPasses(ORIGIN, OWNER_TOKEN, f))).toMatchObject({
+      code: 'malformed_response',
+    });
+  });
   it('an unknown X-Club-Api is unsupported_server', async () => {
     const f = fetching(reply(200, passesOpenTrial, { 'X-Club-Api': '2' }));
     expect(await failure(fetchPasses(ORIGIN, OWNER_TOKEN, f))).toMatchObject({
@@ -197,6 +224,7 @@ describe('GET /managed/passes — errors other than "no pass here" reach the cal
 describe('GET /managed/passes — each malformed answer is malformed_response', () => {
   const cases: Array<[string, unknown]> = [
     ['a body that is not an object', 'passes'],
+    ['a null body', null],
     ['an array body', [passesOpenTrial]],
     ['no v', changed(passesOpenTrial, (r) => delete r.v)],
     ['v 2', { ...passesOpenTrial, v: 2 }],
@@ -228,7 +256,11 @@ describe('GET /managed/passes — each malformed answer is malformed_response', 
     ['an unknown sales', { ...passesOpenTrial, sales: 'closed' }],
     ['sales null', { ...passesOpenTrial, sales: null }],
     ['purchasable not a boolean', { ...passesOpenTrial, purchasable: 'yes' }],
-    ['purchasable while sales ended', { ...passesSalesEnded, purchasable: true }],
+    [
+      'an unknown sales, not purchasable',
+      { ...passesOpenTrial, sales: 'closed', purchasable: false },
+    ],
+    ['sales null, not purchasable', { ...passesOpenTrial, sales: null, purchasable: false }],
     [
       'a lower-case binding',
       { ...passesOpenTrial, binding: passesOpenTrial.binding.toLowerCase() },
@@ -236,6 +268,26 @@ describe('GET /managed/passes — each malformed answer is malformed_response', 
     ['a binding that is not a UUID', { ...passesOpenTrial, binding: 'ABC' }],
     ['a binding with braces', { ...passesOpenTrial, binding: `{${passesOpenTrial.binding}}` }],
     ['a binding null', { ...passesOpenTrial, binding: null }],
+    ['a binding in a one-element list', { ...passesOpenTrial, binding: [BINDING] }],
+    ['a binding with one character before', { ...passesOpenTrial, binding: `x${BINDING}` }],
+    ['a binding with one character after', { ...passesOpenTrial, binding: `${BINDING}x` }],
+    ['a binding with G for a hex digit', { ...passesOpenTrial, binding: `G${BINDING.slice(1)}` }],
+    ['a binding whose first group has 7 digits', { ...passesOpenTrial, binding: BINDING.slice(1) }],
+    ['a binding whose first group has 9 digits', { ...passesOpenTrial, binding: `0${BINDING}` }],
+    [
+      'a binding whose second group has 3 digits',
+      { ...passesOpenTrial, binding: BINDING.slice(0, 9) + BINDING.slice(10) },
+    ],
+    [
+      'a binding whose last group has 11 digits',
+      { ...passesOpenTrial, binding: BINDING.slice(0, -1) },
+    ],
+    ['a binding whose last group has 13 digits', { ...passesOpenTrial, binding: `${BINDING}0` }],
+    [
+      'a binding with _ for the first -',
+      { ...passesOpenTrial, binding: BINDING.replace('-', '_') },
+    ],
+    ['a binding without the first -', { ...passesOpenTrial, binding: BINDING.replace('-', '') }],
     ['products null', { ...passesOpenTrial, products: null }],
     ['products a list', { ...passesOpenTrial, products: [PRODUCT, PRODUCT] }],
     ['no ios product', { ...passesOpenTrial, products: { android: PRODUCT } }],
@@ -245,6 +297,18 @@ describe('GET /managed/passes — each malformed answer is malformed_response', 
       { ...passesOpenTrial, products: { ios: 'Club', android: PRODUCT } },
     ],
     ['an empty product id', { ...passesOpenTrial, products: { ios: PRODUCT, android: '' } }],
+    [
+      'a product id with -',
+      { ...passesOpenTrial, products: { ios: 'club-pass', android: PRODUCT } },
+    ],
+    [
+      'a product id with a space',
+      { ...passesOpenTrial, products: { ios: 'club pass', android: PRODUCT } },
+    ],
+    [
+      'a product id with /',
+      { ...passesOpenTrial, products: { ios: 'club/pass', android: PRODUCT } },
+    ],
     [
       'a product id of 101 characters',
       { ...passesOpenTrial, products: { ios: 'a'.repeat(101), android: PRODUCT } },

@@ -804,6 +804,13 @@ describe('the pass error codes and their details (managed-clubs.md chapter 9 「
     expect(plain.details).toBeUndefined();
   });
 
+  it('a 200 body carrying an error object resolves unchanged: details come only from error answers', async () => {
+    const body = { v: 1, error: { code: 'pass_bound_elsewhere', appliedElsewhere: true } };
+    const f = vi.fn().mockResolvedValue(reply(200, body));
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    await expect(request('GET', '/managed/passes')).resolves.toEqual(body);
+  });
+
   it('an error constructed with three arguments has no details', () => {
     expect(new ClubApiError('internal_error', 500, 'x').details).toBeUndefined();
     expect(
@@ -856,6 +863,19 @@ describe('a per-request deadline', () => {
     expect(signals[0]?.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
     expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('a request given 5 s is pending at 4,999 ms and unreachable at 5 s', async () => {
+    vi.useFakeTimers();
+    const { f, signals } = never();
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    const state = track(request('GET', '/x', undefined, { timeoutMs: 5_000 }));
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(state.outcome).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state.outcome).toMatchObject({ code: 'unreachable', status: null });
+    expect(signals[0]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('a request without the option on the same function still ends at 10 s', async () => {

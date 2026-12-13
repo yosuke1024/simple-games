@@ -1,9 +1,11 @@
 /**
  * The Club server's answers on the pass routes (managed-clubs.md chapter 9
- * 「パスの API」), copied from the `simple-games-club` repository's tests at
- * commit 4352bd6 with fake values, so that a change on the server shows up
- * here as a diff. Every value is made up: the origin, the ids, the binding, the
- * proofs and the owner key are not real.
+ * 「パスの API」), shaped after the `simple-games-club` repository's tests at
+ * commit 4352bd6, with made-up values. Where a server test asserts only part of
+ * a body, the rest is filled in so the app's validators accept it, and the
+ * comment says so. Copying again after a server change shows the difference as
+ * a diff. Nothing here is real: the origin, the ids, the binding, the proofs
+ * and the owner key are invented.
  */
 
 export const ORIGIN = 'https://club.example.com';
@@ -62,8 +64,9 @@ export const basicOwner = {
   validUntil: PASS_END,
   status: 'active',
 } as const;
-// `GET /passes` after that purchase: the same body as above with the pass and the new owner.
-// The server's clock is then 12 months before the expiry, so the contract is still purchasable.
+// `GET /passes` after that purchase: the test asserts only `passes` and `owner`; the rest is
+// filled in from the body above. The server's clock is then 12 months before the expiry, so the
+// contract is still purchasable.
 export const passesAfterPurchase = {
   ...passesOpenTrial,
   passes: [appliedPassItem],
@@ -71,6 +74,7 @@ export const passesAfterPurchase = {
 };
 
 // test/managed-pass-activate.test.ts:279-280 — sales ended: still enabled, never purchasable.
+// The test asserts only `enabled`, `sales`, `purchasable` and the binding; the rest is filled in.
 export const passesSalesEnded = {
   ...passesOpenTrial,
   sales: 'ended',
@@ -78,7 +82,8 @@ export const passesSalesEnded = {
 };
 
 // test/managed-pass-activate.test.ts:315-327 (with :327 `clubs` of length 1) — `activate` 200
-// `applied`: Trial turned Basic, one club of five members.
+// `applied`: Trial turned Basic, one club of five members. The test asserts only part of the
+// body: the club itself and `adRemoval`'s `active` and `validUntil` are filled in.
 export const activateApplied = {
   v: 1,
   result: 'applied',
@@ -105,7 +110,8 @@ export const activateApplied = {
 // test/managed-pass-activate.test.ts:1009-1011 — `activate` 202 for an Android purchase not yet paid.
 export const activatePending = { v: 1, result: 'pending' };
 
-// test/managed-pass-recover.test.ts:147-156 — `recover` 200: exactly these five keys.
+// test/managed-pass-recover.test.ts:147-156 — `recover` 200: exactly these five keys. The test
+// asserts only the owner's `id` and `status`; its `plan` and `validUntil` are filled in.
 export const recovered = {
   v: 1,
   result: 'recovered',
@@ -116,9 +122,9 @@ export const recovered = {
 
 /**
  * The error envelope `{ error: { code, message } }` (club.md §5-1) and the HTTP
- * status the server answers each pass code with — src/managed/passRoutes.ts
- * (the error constructors before the route handlers) and src/managed/api.ts,
- * which spreads an error's details into `error`. `rate_limited` (429),
+ * status the server answers each pass code with — the error constructors in
+ * src/managed/passRoutes.ts, and src/managed/api.ts, which spreads an error's
+ * details into `error`. `rate_limited` (429),
  * `unauthorized` (401), `invalid_request` (400), `not_found` (404) and
  * `too_large` (413) are the codes the pass routes share with the rest of the API.
  */
