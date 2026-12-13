@@ -76,9 +76,13 @@ describe('GET /managed/passes — enabled', () => {
       owner: passesOpenTrial.owner,
     });
   });
-  it('reads the contract after a purchase as enabled with the Basic owner (the pass item is not read)', async () => {
-    expect(await read(passesAfterPurchase)).toMatchObject({
+  it('reads the contract after a purchase as enabled with the Basic owner', async () => {
+    expect(await read(passesAfterPurchase)).toEqual({
       kind: 'enabled',
+      sales: 'open',
+      purchasable: true,
+      products: { ios: PRODUCT, android: PRODUCT },
+      binding: BINDING,
       owner: basicOwner,
     });
   });

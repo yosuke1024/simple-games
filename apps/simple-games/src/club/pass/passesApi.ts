@@ -1,7 +1,7 @@
 /**
  * `GET /managed/passes` (managed-clubs.md chapter 9 「パスの API」): whether this
  * Club service sells the 12-month pass, and what the app needs to start a
- * purchase. Read on both builds; the purchase itself is native only.
+ * purchase. Meant for both builds; the purchase itself is native only.
  */
 import { createApiRequest } from '../api/client';
 import { ClubApiError } from '../api/errors';
@@ -19,7 +19,7 @@ export type PassesView =
       owner: OwnerSpace['owner'];
     };
 
-/** The contract's binding value: an upper-case UUID (chapter 9 「期間の数え方」). */
+/** The contract's binding value: an upper-case UUID (chapter 9 「パスの API」, `binding`). */
 const BINDING = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/;
 /** A store product id, checked for form only: this file never compares it with anything. */
 const PRODUCT_ID = /^[a-z0-9_.]{1,100}$/;

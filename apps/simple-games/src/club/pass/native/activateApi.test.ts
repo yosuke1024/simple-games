@@ -243,8 +243,17 @@ describe('activate (「`POST /passes/activate`」)', () => {
     ['v 2 with applied', { ...activateApplied, v: 2 }],
     ['an unknown result', { ...activateApplied, result: 'recovered' }],
     ['no result', { v: 1 }],
+    ['v as the text "1" with applied', { ...activateApplied, v: '1' }],
+    ['v as the text "1" with pending', { v: '1', result: 'pending' }],
   ])('any other 2xx body (%s) is temporary malformed_response', async (_r, body) => {
     expect(await activateWith(200, body)).toEqual({
+      kind: 'temporary',
+      code: 'malformed_response',
+    });
+  });
+  it('a 200 whose body is not JSON is temporary malformed_response', async () => {
+    const f = answering(new Response('<html>', { status: 200, headers: { 'X-Club-Api': '1' } }));
+    expect(await activate(ORIGIN, OWNER_TOKEN, ANDROID, f)).toEqual({
       kind: 'temporary',
       code: 'malformed_response',
     });
@@ -306,6 +315,8 @@ describe('activate (「`POST /passes/activate`」)', () => {
     [409, 'pass_proof_stale', 'pass_proof_stale'],
     [404, 'pass_not_found', 'pass_not_found'],
     [429, 'recover_limited', 'recover_limited'],
+    // The pass routes never answer it; a code a route does not answer reads as temporary.
+    [501, 'unsupported_version', 'unsupported_version'],
   ])('%i %s is temporary %s', async (status, code, expected) => {
     expect(await activateWith(status, errorBody(code))).toEqual({
       kind: 'temporary',
@@ -386,6 +397,30 @@ describe('recover (「`POST /passes/recover`」)', () => {
       ownerToken,
     });
   });
+  it('a key of the punctuation a header can carry comes back byte for byte', async () => {
+    const ownerToken = '!#$%&+-./:=?@_~' + 'Aa0'.repeat(3);
+    expect(ownerToken).toHaveLength(24);
+    expect(await recoverWith(200, { ...recovered, ownerToken })).toEqual({
+      kind: 'recovered',
+      ownerToken,
+    });
+  });
+  it.each<[string, string]>([
+    ['a space first', ' ' + 'k'.repeat(16)],
+    ['a space last', 'k'.repeat(16) + ' '],
+    ['a line break first', '\n' + 'k'.repeat(16)],
+    ['a line break last', 'k'.repeat(16) + '\n'],
+    ['a line break inside', 'k'.repeat(8) + '\n' + 'k'.repeat(8)],
+    ['U+00E9 first', '\u00e9' + 'k'.repeat(16)],
+    ['U+00E9 last', 'k'.repeat(16) + '\u00e9'],
+    ['U+3042 first', '\u3042' + 'k'.repeat(16)],
+    ['U+3042 last', 'k'.repeat(16) + '\u3042'],
+  ])('a key holding %s is temporary malformed_response', async (_r, ownerToken) => {
+    expect(await recoverWith(200, { ...recovered, ownerToken })).toEqual({
+      kind: 'temporary',
+      code: 'malformed_response',
+    });
+  });
   it.each<[string, unknown]>([
     ['15 characters', 'k'.repeat(15)],
     ['129 characters', 'k'.repeat(129)],
@@ -441,6 +476,8 @@ describe('recover (「`POST /passes/recover`」)', () => {
     [409, 'pass_unbound', 'pass_unbound'],
     [409, 'pass_bound_elsewhere', 'pass_bound_elsewhere'],
     [418, 'teapot', 'internal_error'],
+    // The pass routes never answer it; a code a route does not answer reads as temporary.
+    [501, 'unsupported_version', 'unsupported_version'],
   ])('%i %s is temporary %s', async (status, code, expected) => {
     expect(await recoverWith(status, errorBody(code))).toEqual({
       kind: 'temporary',
@@ -451,6 +488,13 @@ describe('recover (「`POST /passes/recover`」)', () => {
     expect(
       await recover(ORIGIN, IOS, answering(reply(200, recovered, { 'X-Club-Api': '2' }))),
     ).toEqual({ kind: 'unsupported' });
+  });
+  it('a 200 whose body is not JSON is temporary malformed_response', async () => {
+    const f = answering(new Response('<html>', { status: 200, headers: { 'X-Club-Api': '1' } }));
+    expect(await recover(ORIGIN, IOS, f)).toEqual({
+      kind: 'temporary',
+      code: 'malformed_response',
+    });
   });
   it('no response and a platform page are temporary unreachable', async () => {
     const f = vi.fn().mockRejectedValue(new TypeError('Failed to fetch')) as FetchMock;
@@ -463,7 +507,7 @@ describe('recover (「`POST /passes/recover`」)', () => {
 });
 
 describe('the fixture and the proof', () => {
-  it('every pass code of the fixture is a code the client knows, with the server’s status', async () => {
+  it('every pass code of the fixture is a code the client knows, and its status comes through unchanged', async () => {
     for (const [code, status] of Object.entries(PASS_ERROR_STATUS)) {
       const send = createApiRequest(ORIGIN, OWNER_TOKEN, answering(reply(status, errorBody(code))));
       const error = await send('POST', '/managed/passes/activate', {}).then(

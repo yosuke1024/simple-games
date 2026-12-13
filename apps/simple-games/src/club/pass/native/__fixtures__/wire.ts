@@ -127,6 +127,8 @@ export const recovered = {
  * details into `error`. `rate_limited` (429),
  * `unauthorized` (401), `invalid_request` (400), `not_found` (404) and
  * `too_large` (413) are the codes the pass routes share with the rest of the API.
+ * No test compares these statuses with the server; they were copied by reading
+ * its code.
  */
 export const PASS_ERROR_STATUS = {
   passes_disabled: 404,

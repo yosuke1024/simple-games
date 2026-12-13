@@ -13,9 +13,10 @@ import { assertManagedOrigin, ownerSpaceValidator, type OwnerSpace } from '../..
 import { isObject } from '../../api/managementTypes';
 
 /**
- * The server gives the store up to 25 s and then does its own work (`activate`
- * re-reads every ready Club of the contract; `recover` replaces the keys of each
- * of them), so 10 s would report "try again" for purchases already applied.
+ * The server gives its purchase verification up to 25 s and then does its own
+ * work (`activate` re-reads every ready Club of the contract; `recover`
+ * replaces the keys of each of them), so 10 s would report "try again" for
+ * purchases already applied.
  * 35 s leaves room for that; it is not a guarantee. An answer that arrives after
  * it is lost to this call: a purchase `activate` applied answers
  * `already-applied` on the next send; after a `recover` that succeeded, the key
@@ -23,6 +24,17 @@ import { isObject } from '../../api/managementTypes';
  * reissues).
  */
 export const PASS_REQUEST_TIMEOUT_MS = 35_000;
+
+/**
+ * A new owner key as `recover` accepts it: 16–128 characters (what the stored
+ * owner key accepts) of printable ASCII without a space. A key the
+ * `Authorization` header cannot carry would be stored in place of one that
+ * can: a line break inside it, or a character above U+00FF, makes `fetch`
+ * throw, so every later owner request would fail before it is sent; a space or
+ * a line break at its end is stripped from the header, so the server would be
+ * sent another key. The server issues base64url keys.
+ */
+const OWNER_KEY = /^[\x21-\x7E]{16,128}$/;
 
 export type PassProof =
   { platform: 'ios'; signedTransaction: string } | { platform: 'android'; purchaseToken: string };
@@ -40,9 +52,10 @@ export type ActivateOutcome =
   | { kind: 'disabled' }
   | { kind: 'unauthorized' }
   /**
-   * The server speaks a Club API version this app does not know: the caller
-   * shows the version line and offers no retry (club.md §10). The purchase
-   * stays in the store.
+   * The server speaks a Club API version this app does not know: the caller is
+   * to show the version line and send nothing more to it (club.md §10). The
+   * answer's status and body are not read, so nothing here says whether the
+   * purchase was applied: it is to be neither acknowledged nor consumed.
    */
   | { kind: 'unsupported' }
   | { kind: 'temporary'; code: ClubErrorCode };
@@ -54,9 +67,10 @@ export type RecoverOutcome =
   | { kind: 'stale' }
   | { kind: 'limited' }
   /**
-   * The server speaks a Club API version this app does not know: the caller
-   * shows the version line and offers no retry (club.md §10). The purchase
-   * stays in the store.
+   * The server speaks a Club API version this app does not know: the caller is
+   * to show the version line and send nothing more to it (club.md §10). The
+   * answer's status and body are not read: if that server answered 200, it has
+   * already replaced the owner key, and the new key is not read.
    */
   | { kind: 'unsupported' }
   | { kind: 'temporary'; code: ClubErrorCode };
@@ -164,7 +178,7 @@ export async function activate(
   if (raw.result === 'pending') return { kind: 'pending' };
   if (raw.result !== 'applied' && raw.result !== 'already-applied') return malformed();
   // The purchase is applied whether or not the rest of the body reads: the
-  // caller acknowledges it either way, and reads the owner screen again.
+  // caller is to acknowledge it either way and read the owner screen again.
   let space: OwnerSpace | null;
   try {
     space = ownerSpaceValidator(origin)(raw);
@@ -197,14 +211,12 @@ export async function recover(
   }
   // Only `result` and the key are read: the server has already replaced the
   // old key and returns the new one this once, so refusing the answer over
-  // `v`, `owner` or `applied` would lose the contract. 16–128 characters is
-  // what the stored owner key accepts.
+  // `v`, `owner` or `applied` would throw away the only copy of the new key.
   if (
     !isObject(raw) ||
     raw.result !== 'recovered' ||
     typeof raw.ownerToken !== 'string' ||
-    raw.ownerToken.length < 16 ||
-    raw.ownerToken.length > 128
+    !OWNER_KEY.test(raw.ownerToken)
   )
     return malformed();
   return { kind: 'recovered', ownerToken: raw.ownerToken };

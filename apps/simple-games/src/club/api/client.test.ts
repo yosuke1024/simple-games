@@ -811,6 +811,22 @@ describe('the pass error codes and their details (managed-clubs.md chapter 9 「
     await expect(request('GET', '/managed/passes')).resolves.toEqual(body);
   });
 
+  it('an error answer whose JSON body is null is internal_error with its status, not a TypeError', async () => {
+    const f = vi.fn().mockResolvedValue(reply(409, null));
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    const outcome = await request('GET', '/managed/passes').then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(outcome).toBeInstanceOf(ClubApiError);
+    expect(outcome).toMatchObject({ code: 'internal_error', status: 409 });
+    expect((outcome as ClubApiError).details).toBeUndefined();
+  });
+
+  it('an error built without a message carries its code as the message', () => {
+    expect(new ClubApiError('internal_error', 500).message).toBe('internal_error');
+  });
+
   it('an error constructed with three arguments has no details', () => {
     expect(new ClubApiError('internal_error', 500, 'x').details).toBeUndefined();
     expect(
