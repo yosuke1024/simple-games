@@ -8,7 +8,8 @@ import {
   type PendingClubJoin,
 } from '@/storage/schemas';
 import { createClient } from './api/client';
-import { createManagedClient } from './api/managed';
+import { assertManagedOrigin, createManagedClient, validateOwner } from './api/managed';
+import { ClubApiError } from './api/errors';
 import { createBridge } from './bridge';
 import { inviteFromHref } from './invite';
 import { joinOrRestore } from './join';
@@ -303,4 +304,271 @@ it('compares daily boards by every board-defining field and ignores JSON propert
   expect(dailyComparisonKey(daily)).not.toBe(
     dailyComparisonKey({ ...daily, boardDigest: 'sd1:b' }),
   );
+});
+
+describe('GET /managed/owner validation through the public client (characterization)', () => {
+  // Pins the accept/reject set of `createManagedClient(...).owner()` and the
+  // error it throws (code and status), so moving the validators out of the
+  // client cannot change what an owner screen accepts. The cases that
+  // managed-trial.test.ts already covers are not repeated here.
+  const EXPIRY = '2099-11-23T00:00:00.000Z';
+  const club = (index: number, memberCount: number) => ({
+    id: `c_${index}`,
+    name: `Club ${index}`,
+    endpoint: `${ORIGIN}/clubs/c_${index}`,
+    createdAt: '2026-10-23T00:00:00.000Z',
+    memberCount,
+    status: 'ready',
+    visibility: 'private',
+    approvalRequired: false,
+    allowedGameIds: null,
+  });
+  // A plain JSON object, so each case can change any field to any value.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Raw = Record<string, any>;
+  function space(plan: 'trial' | 'basic', counts: number[] = []): Raw {
+    const validUntil = plan === 'trial' ? null : EXPIRY;
+    const memberCount = counts.reduce((sum, count) => sum + count, 0);
+    return {
+      owner: { id: 'o_one', plan, validUntil, status: 'active' },
+      limits: {
+        maxClubs: plan === 'trial' ? 1 : 3,
+        maxMembersPerClub: plan === 'trial' ? 5 : 50,
+      },
+      clubs: counts.map((count, index) => club(index, count)),
+      benefits: {
+        adRemoval: { requiredMembers: 50, memberCount, active: memberCount >= 50, validUntil },
+      },
+    };
+  }
+  const read = (body: unknown) =>
+    createManagedClient(ORIGIN, 'owner-token', vi.fn().mockResolvedValue(json(body))).owner();
+  async function refused(body: unknown): Promise<void> {
+    const error = await read(body).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(ClubApiError);
+    expect(error).toMatchObject({ code: 'malformed_response', status: 0 });
+  }
+
+  it('accepts the base shapes the cases below change', async () => {
+    expect(await read(space('trial', [5]))).toEqual(space('trial', [5]));
+    expect(await read(space('basic', [50]))).toEqual(space('basic', [50]));
+  });
+
+  it.each<[string, unknown]>([
+    ['a body that is not an object', 'owner'],
+    ['a null body', null],
+    ['an array body', [space('trial')]],
+    ['no owner', { ...space('trial'), owner: undefined }],
+    ['an owner that is not an object', { ...space('trial'), owner: 'o_one' }],
+    ['no limits', { ...space('trial'), limits: null }],
+    ['no benefits object', { ...space('trial'), benefits: 'none' }],
+    ['no adRemoval', { ...space('trial'), benefits: {} }],
+    ['clubs that are not a list', { ...space('trial'), clubs: {} }],
+    ['no clubs', { ...space('trial'), clubs: undefined }],
+  ])('refuses %s', async (_reason, body) => {
+    await refused(body);
+  });
+
+  const changed = (plan: 'trial' | 'basic', counts: number[], change: (raw: Raw) => void): Raw => {
+    const raw = space(plan, counts);
+    change(raw);
+    return raw;
+  };
+  it.each<[string, Raw]>([
+    ['a club the club validator refuses', changed('trial', [1], (r) => (r.clubs[0].id = 'a/b'))],
+    [
+      'a club whose endpoint is another host',
+      changed('trial', [1], (r) => (r.clubs[0].endpoint = 'https://other.example.com/clubs/c_0')),
+    ],
+    ['an owner id that is not text', changed('trial', [], (r) => (r.owner.id = 7))],
+    ['a missing owner id', changed('trial', [], (r) => delete r.owner.id)],
+    ['a missing plan', changed('trial', [], (r) => delete r.owner.plan)],
+    [
+      'a validUntil that is a number',
+      changed('basic', [], (r) => {
+        r.owner.validUntil = Date.parse(EXPIRY);
+        r.benefits.adRemoval.validUntil = r.owner.validUntil;
+      }),
+    ],
+    [
+      'a missing validUntil',
+      changed('trial', [], (r) => {
+        delete r.owner.validUntil;
+        delete r.benefits.adRemoval.validUntil;
+      }),
+    ],
+    [
+      'an empty validUntil',
+      changed('basic', [], (r) => {
+        r.owner.validUntil = '';
+        r.benefits.adRemoval.validUntil = '';
+      }),
+    ],
+    ['an unknown status', changed('trial', [], (r) => (r.owner.status = 'paused'))],
+    ['a missing status', changed('basic', [], (r) => delete r.owner.status)],
+    [
+      'an expired owner without an expiry',
+      changed('trial', [], (r) => {
+        r.owner.status = 'expired';
+        r.benefits.adRemoval.active = false;
+      }),
+    ],
+    [
+      'limits as text',
+      changed('trial', [], (r) => (r.limits = { maxClubs: '1', maxMembersPerClub: '5' })),
+    ],
+    [
+      'a member count that is not a count',
+      changed('basic', [], (r) => (r.benefits.adRemoval.memberCount = -1)),
+    ],
+    [
+      'a fractional member count',
+      changed('basic', [], (r) => (r.benefits.adRemoval.memberCount = 0.5)),
+    ],
+    [
+      'a member count as text',
+      changed('basic', [], (r) => (r.benefits.adRemoval.memberCount = '0')),
+    ],
+    [
+      'an active that is not boolean',
+      changed('basic', [], (r) => (r.benefits.adRemoval.active = 0)),
+    ],
+    [
+      'an inactive benefit at 50 active members',
+      changed('basic', [50], (r) => (r.benefits.adRemoval.active = false)),
+    ],
+    [
+      'an active benefit on an expired owner',
+      changed('basic', [50], (r) => (r.owner.status = 'expired')),
+    ],
+    [
+      'a requiredMembers as text',
+      changed('basic', [], (r) => (r.benefits.adRemoval.requiredMembers = '50')),
+    ],
+  ])('refuses %s', async (_reason, body) => {
+    await refused(body);
+  });
+
+  it('accepts a Trial with a readable expiry, and an expired Basic', async () => {
+    const trial = changed('trial', [], (r) => {
+      r.owner.validUntil = EXPIRY;
+      r.benefits.adRemoval.validUntil = EXPIRY;
+    });
+    expect(await read(trial)).toEqual(trial);
+    const expired = changed('basic', [], (r) => (r.owner.status = 'expired'));
+    expect(await read(expired)).toEqual(expired);
+  });
+
+  it('returns fresh objects with only the known keys', async () => {
+    const raw = changed('basic', [3], (r) => {
+      r.extra = true;
+      r.owner.email = 'x';
+      r.limits.extra = 1;
+      r.benefits.other = {};
+      r.benefits.adRemoval.extra = 1;
+    });
+    const result = await read(raw);
+    expect(result).toEqual(space('basic', [3]));
+    expect(Object.keys(result.owner).sort()).toEqual(['id', 'plan', 'status', 'validUntil']);
+    expect(result.owner).not.toBe(raw.owner);
+  });
+
+  it.each([
+    `${ORIGIN}/`,
+    `${ORIGIN}/clubs/c_one`,
+    'http://managed.example.com',
+    'https://user:secret@managed.example.com',
+    `${ORIGIN}?x=1`,
+    'managed.example.com',
+    '',
+  ])('refuses the origin %j with invalid_request (status 0) before any request', (origin) => {
+    const fetcher = vi.fn();
+    let error: unknown = null;
+    try {
+      createManagedClient(origin, 'owner-token', fetcher);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ClubApiError);
+    expect(error).toMatchObject({ code: 'invalid_request', status: 0 });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it.each([ORIGIN, 'http://localhost:8787', 'http://127.0.0.1:8787'])(
+    'accepts the bare origin %s',
+    (origin) => {
+      expect(() => createManagedClient(origin, 'owner-token', vi.fn())).not.toThrow();
+    },
+  );
+});
+
+describe('validateOwner (the owner object of GET /owner and GET /passes)', () => {
+  const EXPIRY = '2099-11-23T00:00:00.000Z';
+  const trial = { id: 'o_one', plan: 'trial', validUntil: null, status: 'active' };
+  const basic = { id: 'o_one', plan: 'basic', validUntil: EXPIRY, status: 'active' };
+
+  it.each<[string, unknown]>([
+    ['an indefinite active Trial', trial],
+    ['a Trial with an expiry', { ...trial, validUntil: EXPIRY }],
+    ['an expired Trial with an expiry', { ...trial, validUntil: EXPIRY, status: 'expired' }],
+    ['an active Basic', basic],
+    ['an expired Basic', { ...basic, status: 'expired' }],
+  ])('accepts %s', (_reason, raw) => {
+    expect(validateOwner(raw)).toEqual(raw);
+  });
+
+  it.each<[string, unknown]>([
+    ['not an object', 'o_one'],
+    ['null', null],
+    ['an id that is not text', { ...trial, id: 1 }],
+    ['no id', { plan: 'trial', validUntil: null, status: 'active' }],
+    ['an unknown plan', { ...trial, plan: 'plus' }],
+    ['a Basic without an expiry', { ...basic, validUntil: null }],
+    ['an expiry Date.parse cannot read', { ...basic, validUntil: 'later' }],
+    ['an expiry that is a number', { ...basic, validUntil: Date.parse(EXPIRY) }],
+    ['a missing expiry', { id: 'o_one', plan: 'trial', status: 'active' }],
+    ['an unknown status', { ...basic, status: 'paused' }],
+    ['an expired owner without an expiry', { ...trial, status: 'expired' }],
+  ])('refuses %s', (_reason, raw) => {
+    expect(validateOwner(raw)).toBeNull();
+  });
+
+  it('returns a fresh object with only the four keys', () => {
+    const raw = { ...basic, email: 'x', tokenHash: 'y' };
+    const owner = validateOwner(raw);
+    expect(owner).toEqual(basic);
+    expect(Object.keys(owner ?? {}).sort()).toEqual(['id', 'plan', 'status', 'validUntil']);
+    expect(owner).not.toBe(raw);
+  });
+});
+
+describe('assertManagedOrigin', () => {
+  it.each([ORIGIN, 'http://localhost:8787', 'http://127.0.0.1:8787'])(
+    'accepts the bare origin %s',
+    (origin) => {
+      expect(() => assertManagedOrigin(origin)).not.toThrow();
+    },
+  );
+  it.each([
+    `${ORIGIN}/`,
+    `${ORIGIN}/clubs/c_one`,
+    'http://managed.example.com',
+    'https://user:secret@managed.example.com',
+    `${ORIGIN}?x=1`,
+    `${ORIGIN}#x`,
+    'managed.example.com',
+    '',
+  ])('refuses %j with invalid_request (status 0)', (origin) => {
+    let error: unknown = null;
+    try {
+      assertManagedOrigin(origin);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ClubApiError);
+    expect(error).toMatchObject({ code: 'invalid_request', status: 0 });
+  });
 });

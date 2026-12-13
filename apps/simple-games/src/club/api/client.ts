@@ -1,10 +1,16 @@
 /**
  * The Club server's HTTP client (docs/architecture/club.md §5, §10) and the
  * only file under src/ outside services/ that touches `fetch`. One operation
- * is one request; 10-second timeout; no retry, no timer-driven anything.
+ * is one request with a deadline (10 seconds unless the caller passes a longer
+ * one for that request); no retry, no timer-driven anything.
  * The member token goes in the Authorization header and nowhere else.
  */
-import { ClubApiError, SERVER_ERROR_CODES, type ClubErrorCode } from './errors';
+import {
+  ClubApiError,
+  SERVER_ERROR_CODES,
+  type ClubErrorCode,
+  type ClubErrorDetails,
+} from './errors';
 import {
   validateAdmission,
   validateApplicationDecision,
@@ -116,7 +122,20 @@ export interface ClubClient {
   renameClub(name: string): Promise<Club>;
 }
 
+/** The default deadline of one request. */
 export const REQUEST_TIMEOUT_MS = 10_000;
+
+export interface ApiRequestOptions {
+  /** This request's deadline; {@link REQUEST_TIMEOUT_MS} when absent. */
+  timeoutMs?: number;
+}
+
+export type ApiRequest = (
+  method: string,
+  path: string,
+  body?: unknown,
+  options?: ApiRequestOptions,
+) => Promise<unknown>;
 
 const malformed = (status: number): ClubApiError =>
   new ClubApiError('malformed_response', status, 'Unexpected response shape');
@@ -134,25 +153,48 @@ function errorCodeOf(body: unknown): ClubErrorCode {
   return 'internal_error';
 }
 
+/**
+ * The extra values of an error object that the contract names: only the
+ * boolean `appliedElsewhere` of `pass_bound_elsewhere` (managed-clubs.md
+ * chapter 9 「パスの API」). Anything else in `error` is never carried, and a
+ * value that is not a real boolean is dropped rather than guessed at.
+ */
+function errorDetailsOf(body: unknown): ClubErrorDetails | undefined {
+  if (typeof body === 'object' && body !== null) {
+    const error = (body as { error?: unknown }).error;
+    if (typeof error === 'object' && error !== null) {
+      const appliedElsewhere = (error as { appliedElsewhere?: unknown }).appliedElsewhere;
+      if (typeof appliedElsewhere === 'boolean') return { appliedElsewhere };
+    }
+  }
+  return undefined;
+}
+
 /** The shared bounded transport for club and managed-owner APIs. */
 export function createApiRequest(
   endpoint: string,
   memberToken?: string | null,
   fetchImpl?: typeof fetch,
-): (method: string, path: string, body?: unknown) => Promise<unknown> {
+): ApiRequest {
   const base = `${endpoint}/api/v1`;
   /**
-   * One request, settled within {@link REQUEST_TIMEOUT_MS} whatever the platform
-   * does with an abort. Aborting is not enough on its own: a WebView can keep a
+   * One request, settled within its deadline ({@link REQUEST_TIMEOUT_MS}, or the
+   * caller's `timeoutMs` for this one request) whatever the platform does with
+   * an abort. Aborting is not enough on its own: a WebView can keep a
    * fetch pending while the device has no network, and a request that never
    * settles holds everything queued behind it — the Club's outbox, and a Club
    * screen that waits for that outbox — until the app restarts. The deadline
    * covers the body as well as the headers.
    */
-  async function request(method: string, path: string, body?: unknown): Promise<unknown> {
+  async function request(
+    method: string,
+    path: string,
+    body?: unknown,
+    options?: ApiRequestOptions,
+  ): Promise<unknown> {
     // A device that knows it is offline is answered at once: no request, and the
     // screen says it could not reach the Club (club.md §10), instead of waiting
-    // out the timeout.
+    // out the deadline.
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       throw new ClubApiError('unreachable', null, 'Offline');
     }
@@ -162,7 +204,7 @@ export function createApiRequest(
       timer = setTimeout(() => {
         controller.abort();
         reject(new ClubApiError('unreachable', null, 'Timed out'));
-      }, REQUEST_TIMEOUT_MS);
+      }, options?.timeoutMs ?? REQUEST_TIMEOUT_MS);
     });
     try {
       return await Promise.race([exchange(method, path, body, controller.signal), deadline]);
@@ -210,7 +252,7 @@ export function createApiRequest(
       json = undefined;
     }
     if (!response.ok) {
-      throw new ClubApiError(errorCodeOf(json), response.status);
+      throw new ClubApiError(errorCodeOf(json), response.status, undefined, errorDetailsOf(json));
     }
     if (json === undefined) throw malformed(response.status);
     return json;
