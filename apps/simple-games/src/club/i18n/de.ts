@@ -69,7 +69,61 @@ export const de: ClubMessages = {
     'Der Hosting-Zugang ist abgelaufen. Vorhandene Ergebnisse können weiterhin angesehen oder gelöscht werden.',
   clubOwnerLimit: 'Die Clubgrenze deines Plans ist erreicht.',
   clubOwnerKeyInvalid: 'Dieser Besitzerschlüssel ist ungültig.',
-  clubOwnerExpires: 'Zugang bis {date}',
+  clubOwnerExpires: 'Enddatum: {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: '{months}-Monats-Pass',
+  clubPassAdds: 'Die {months} Monate werden im Anschluss an dein aktuelles Enddatum hinzugefügt.',
+  clubPassBuy: 'Für {price} kaufen',
+  clubPassWhat:
+    'Bis zu {clubs} Clubs mit jeweils bis zu {members} Mitgliedern, dich eingeschlossen.',
+  clubPassOnce:
+    'Ein Kauf gilt für {months} Monate. Es gibt keine automatische Verlängerung und keine automatische Abbuchung.',
+  clubPassMembers:
+    'Mitglieder brauchen keinen Pass. Ihre tägliche Anzahl an Partien und ihre Werbung hängen nicht von einem Pass ab.',
+  clubPassAfter:
+    'Nach dem Enddatum bleiben deine Clubs und Ergebnisse erhalten. Dein ältester Club funktioniert weiter wie in einer kostenlosen Testphase, solange er höchstens {members} Mitglieder hat. In deinen anderen Clubs kann nichts Neues begonnen werden.',
+  clubPassTermsNote:
+    'Die Nutzungsbedingungen erläutern Rückerstattungen und die Stornierung eines Kaufs.',
+  clubPassEndsSoon: 'Die Laufzeit deines Plans endet am {date}.',
+  clubPassEnded: 'Die Laufzeit deines Plans endete am {date}.',
+  clubPassRestoreNote:
+    'Wenn du einen Pass gekauft hast, kann „Frühere Käufe prüfen“ deinen Besitzerbereich mit demselben Store-Konto möglicherweise zurückholen.',
+  clubPassRestoreConfirm:
+    'Ein neuer Besitzerschlüssel wird ausgestellt. Schlüssel auf anderen Geräten und in früheren Sicherungsdateien funktionieren dann nicht mehr. Wer dasselbe Store-Konto nutzen kann, kann den Besitzerbereich auf diese Weise ebenfalls übernehmen.',
+  clubPassRestoreReplace:
+    'Der Besitzerschlüssel, der sich jetzt auf diesem Gerät befindet, wird ersetzt.',
+  clubPassNotFound: 'Frühere Käufe konnten hier keinen Besitzerbereich zurückholen.',
+  clubPassRevoked:
+    'Ein erstatteter oder rückgängig gemachter Kauf kann keinen Besitzerbereich zurückholen.',
+  clubPassRecoverLimited:
+    'Das Tageslimit für das Ausstellen eines neuen Schlüssels ist erreicht. Versuche es in 24 Stunden erneut.',
+  clubPassProofStale:
+    'Der Store hat keinen aktuellen Kaufnachweis geliefert. Versuche es später erneut.',
+  clubPassRecoverUnavailable:
+    'Auf diesem Server können frühere Käufe keinen Besitzerbereich zurückholen.',
+  clubPassElsewhere:
+    'Ein früherer Passkauf wurde bereits einem anderen Besitzerbereich angerechnet.',
+  clubPassElsewhereCheckNote:
+    '„Frühere Käufe prüfen“ kann dich möglicherweise zu diesem Besitzerbereich zurückbringen.',
+  clubPassElsewhereBuyNote:
+    'Du kannst auch einen Pass für diesen Bereich kaufen. Der frühere Kauf kann den anderen Bereich dann nicht mehr zurückholen.',
+  clubPassPendingStore:
+    'Es wird gewartet, bis der Store die Zahlung oder Freigabe abgeschlossen hat.',
+  clubPassSaved:
+    'Dein Passkauf ist im Store abgeschlossen. Ob er angerechnet wurde, ist noch nicht bestätigt.',
+  clubPassNotApplied:
+    'Dieser Kauf wurde diesem Besitzerbereich nicht angerechnet. Im Store ist er vorerst noch vorhanden.',
+  clubPassStoreUnavailable:
+    'Der Store ist gerade nicht verfügbar, daher kann der Pass hier nicht gekauft werden.',
+  clubPassSalesEnded:
+    'Der Pass wird nicht mehr verkauft. Ein bereits gekaufter Pass gilt bis zu seinem Enddatum.',
+  clubPassWebNote:
+    'Der Pass kann in der neuesten iOS- oder Android-App gekauft werden, wenn dieser Besitzerbereich geöffnet ist.',
+  clubPassCheck: 'Frühere Käufe prüfen',
+  clubPassRestoreAction: 'Neuen Schlüssel ausstellen',
+  clubPassBuyHere: 'Für diesen Bereich kaufen',
+  clubPassRetry: 'Erneut versuchen',
   clubNoGames: 'Keine Spiele ausgewählt.',
   clubMoreRecords: 'Weitere Ergebnisse',
 

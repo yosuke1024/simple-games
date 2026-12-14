@@ -71,7 +71,52 @@ export const en = {
     'Hosting access has expired. Existing records can still be viewed or deleted.',
   clubOwnerLimit: 'Your plan’s Club limit has been reached.',
   clubOwnerKeyInvalid: 'This owner key is not valid.',
-  clubOwnerExpires: 'Access until {date}',
+  clubOwnerExpires: 'End date: {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: '{months}-month pass',
+  clubPassAdds: 'The {months} months are added after your current end date.',
+  clubPassBuy: 'Buy for {price}',
+  clubPassWhat: 'Up to {clubs} Clubs, each for up to {members} members, including you.',
+  clubPassOnce:
+    'One purchase covers {months} months. There is no automatic renewal and no automatic charge.',
+  clubPassMembers:
+    'Members do not need a pass. Their daily number of matches and their ads do not depend on a pass.',
+  clubPassAfter:
+    'After the end date, your Clubs and records stay. Your oldest Club keeps working as on a free Trial while it has {members} or fewer members. Nothing new can be started in your other Clubs.',
+  clubPassTermsNote: 'The Terms of Use explain refunds and cancelling a purchase.',
+  clubPassEndsSoon: 'Your plan’s term ends on {date}.',
+  clubPassEnded: 'Your plan’s term ended on {date}.',
+  clubPassRestoreNote:
+    'If you bought a pass, “Check earlier purchases” may bring your owner space back with the same store account.',
+  clubPassRestoreConfirm:
+    'A new owner key will be issued. Keys on other devices and in earlier backup files will stop working. Anyone who can use the same store account can also take over the owner space this way.',
+  clubPassRestoreReplace: 'The owner key now on this device will be replaced.',
+  clubPassNotFound: 'Earlier purchases could not bring back an owner space here.',
+  clubPassRevoked: 'A refunded or reversed purchase cannot bring back an owner space.',
+  clubPassRecoverLimited:
+    'The daily limit for issuing a new key has been reached. Try again in 24 hours.',
+  clubPassProofStale: 'The store did not provide a recent proof of purchase. Try again later.',
+  clubPassRecoverUnavailable: 'Earlier purchases cannot bring back an owner space on this server.',
+  clubPassElsewhere: 'An earlier pass purchase was already applied to a different owner space.',
+  clubPassElsewhereCheckNote: '“Check earlier purchases” may return you to that owner space.',
+  clubPassElsewhereBuyNote:
+    'You can also buy a pass for this space. The earlier purchase will then not be able to bring back the other space.',
+  clubPassPendingStore: 'Waiting for the store to finish the payment or approval.',
+  clubPassSaved:
+    'Your pass purchase is complete in the store. It has not been confirmed as applied yet.',
+  clubPassNotApplied:
+    'This purchase was not applied to this owner space. The store still has it for now.',
+  clubPassStoreUnavailable:
+    'The store is not available right now, so the pass cannot be bought here.',
+  clubPassSalesEnded:
+    'The pass is no longer on sale. A pass you already bought works until its end date.',
+  clubPassWebNote:
+    'The pass can be bought in the latest iOS or Android app, with this owner space open.',
+  clubPassCheck: 'Check earlier purchases',
+  clubPassRestoreAction: 'Issue a new key',
+  clubPassBuyHere: 'Buy for this space',
+  clubPassRetry: 'Try again',
   clubNoGames: 'No games selected.',
   clubMoreRecords: 'More records',
 

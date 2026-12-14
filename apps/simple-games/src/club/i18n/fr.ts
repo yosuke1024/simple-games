@@ -69,7 +69,59 @@ export const fr: ClubMessages = {
     'L’accès à l’hébergement a expiré. Les résultats existants restent consultables et supprimables.',
   clubOwnerLimit: 'La limite de Clubs de votre formule est atteinte.',
   clubOwnerKeyInvalid: 'Cette clé propriétaire n’est pas valide.',
-  clubOwnerExpires: 'Accès jusqu’au {date}',
+  clubOwnerExpires: 'Date de fin : {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: 'Pass de {months} mois',
+  clubPassAdds: 'Les {months} mois s’ajoutent après votre date de fin actuelle.',
+  clubPassBuy: 'Acheter pour {price}',
+  clubPassWhat: 'Jusqu’à {clubs} Clubs, chacun pour {members} membres maximum, vous compris.',
+  clubPassOnce:
+    'Un seul achat couvre {months} mois. Il n’y a ni renouvellement automatique ni paiement automatique.',
+  clubPassMembers:
+    'Les membres n’ont pas besoin de pass. Leur nombre de parties par jour et leurs publicités ne dépendent pas d’un pass.',
+  clubPassAfter:
+    'Après la date de fin, vos Clubs et vos résultats restent. Votre Club le plus ancien continue de fonctionner comme avec un essai gratuit tant qu’il compte {members} membres ou moins. Rien de nouveau ne peut être lancé dans vos autres Clubs.',
+  clubPassTermsNote:
+    "Les Conditions d'utilisation expliquent le remboursement et l’annulation d’un achat.",
+  clubPassEndsSoon: 'La période de votre formule prend fin le {date}.',
+  clubPassEnded: 'La période de votre formule a pris fin le {date}.',
+  clubPassRestoreNote:
+    'Si vous avez acheté un pass, « Vérifier les achats précédents » peut vous permettre de retrouver votre espace propriétaire avec le même compte de la boutique.',
+  clubPassRestoreConfirm:
+    'Une nouvelle clé propriétaire sera émise. Les clés des autres appareils et des fichiers de sauvegarde précédents ne fonctionneront plus. Toute personne pouvant utiliser le même compte de la boutique peut aussi reprendre l’espace propriétaire de cette façon.',
+  clubPassRestoreReplace: 'La clé propriétaire actuellement sur cet appareil sera remplacée.',
+  clubPassNotFound:
+    'Les achats précédents n’ont pas permis de retrouver un espace propriétaire ici.',
+  clubPassRevoked:
+    'Un achat remboursé ou révoqué ne permet pas de retrouver un espace propriétaire.',
+  clubPassRecoverLimited:
+    'La limite quotidienne d’émission de nouvelles clés est atteinte. Réessayez dans 24 heures.',
+  clubPassProofStale: 'La boutique n’a pas fourni de preuve d’achat récente. Réessayez plus tard.',
+  clubPassRecoverUnavailable:
+    'Sur ce serveur, les achats précédents ne permettent pas de retrouver un espace propriétaire.',
+  clubPassElsewhere:
+    'Un achat de pass précédent a déjà été appliqué à un autre espace propriétaire.',
+  clubPassElsewhereCheckNote:
+    '« Vérifier les achats précédents » peut vous permettre de retrouver cet espace propriétaire.',
+  clubPassElsewhereBuyNote:
+    'Vous pouvez aussi acheter un pass pour cet espace. L’achat précédent ne permettra alors plus de retrouver l’autre espace.',
+  clubPassPendingStore:
+    'En attente de la finalisation du paiement ou de l’approbation par la boutique.',
+  clubPassSaved:
+    'L’achat de votre pass est finalisé dans la boutique. Son application n’a pas encore été confirmée.',
+  clubPassNotApplied:
+    'Cet achat n’a pas été appliqué à cet espace propriétaire. La boutique le conserve pour l’instant.',
+  clubPassStoreUnavailable:
+    'La boutique n’est pas disponible pour le moment : le pass ne peut donc pas être acheté ici.',
+  clubPassSalesEnded:
+    'Le pass n’est plus en vente. Un pass déjà acheté reste valable jusqu’à sa date de fin.',
+  clubPassWebNote:
+    'Le pass peut être acheté dans la dernière version de l’application iOS ou Android, avec cet espace propriétaire ouvert.',
+  clubPassCheck: 'Vérifier les achats précédents',
+  clubPassRestoreAction: 'Émettre une nouvelle clé',
+  clubPassBuyHere: 'Acheter pour cet espace',
+  clubPassRetry: 'Réessayer',
   clubNoGames: 'Aucun jeu sélectionné.',
   clubMoreRecords: 'Plus de résultats',
 

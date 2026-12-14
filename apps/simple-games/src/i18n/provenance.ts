@@ -41,6 +41,10 @@ export const LOCALE_PROVENANCE: Record<Locale, Provenance> = {
 // Other locales are AI translations. Source-blind back-translation and author
 // approval of these 60 strings completed on 2026-12-03; no native review claimed.
 
+// 2026-12-14: 12-month pass strings (34 high-risk keys) added for 1.10.0, and the owner card end-date
+// line reworded. English and Japanese are the owner's decided copy. Other locales are AI translations;
+// none of the 34 keys has had source-blind back-translation or author approval yet; no native review.
+
 /** The locales the release gate applies to: every one no native has read. */
 export function machineLocales(): Locale[] {
   return (Object.keys(LOCALE_PROVENANCE) as Locale[]).filter(
