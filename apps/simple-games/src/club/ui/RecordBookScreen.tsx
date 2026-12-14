@@ -45,11 +45,17 @@ export function RecordBookScreen({
   managed,
   onAlbums,
   onBack,
+  onOwnerSaved,
 }: {
   connection?: ClubConnection;
   managed?: { origin: string; owner: OwnerSpace; token: string };
   onAlbums: (connection: ClubConnection) => void;
   onBack: () => void;
+  /**
+   * The device copy of the owner state was cleared: the expiry notice below reads it
+   * again, even after this screen has gone.
+   */
+  onOwnerSaved?: () => void;
 }) {
   const { t } = useSettings();
   const [reads, setReads] = useState<Read[]>([]);
@@ -83,6 +89,10 @@ export function RecordBookScreen({
                   origin: managed.origin,
                   ownerToken: managed.token,
                 });
+                // The copy lost its date with the benefit, so the notice on the screens
+                // below must go too (managed-clubs.md chapter 9 「期限のお知らせ」), even
+                // when this screen has gone while the request was in flight.
+                onOwnerSaved?.();
               }
               if (alive.current) setError(errorText(item.reason, t));
             }

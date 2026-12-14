@@ -16,6 +16,7 @@ import {
   saveManagedOwner,
   saveVerifiedManagedOwner,
 } from '../storage/connections';
+import { expiryNotice, formatEndDate, noticeKey } from '../pass/notice';
 import { errorText, NICKNAME_MAX, ScreenFrame } from './common';
 
 export function membershipConnection(joined: ManagedMembership): ClubConnection {
@@ -37,11 +38,17 @@ export function ManagedScreen({
   onOpen,
   onRecords,
   onBack,
+  onOwnerSaved,
 }: {
   origin: string;
   onOpen: (c: ClubConnection) => Promise<void>;
   onRecords: (owner: OwnerSpace, ownerToken: string) => void;
   onBack: () => void;
+  /**
+   * The device copy of the owner state was written or cleared: the screens below
+   * read their expiry notice from it (managed-clubs.md chapter 9 「期限のお知らせ」).
+   */
+  onOwnerSaved?: () => void;
 }) {
   const { t, locale } = useSettings();
   const [key, setKey] = useState('');
@@ -58,6 +65,11 @@ export function ManagedScreen({
   const createId = useRef<string | null>(null);
   const running = useRef(false);
   const alive = useRef(true);
+  /**
+   * Tells ClubRoot to read the copy again after every write that ran, even when this
+   * screen has gone meanwhile: the screens below still show the notice from the copy.
+   */
+  const ownerSaved = () => onOwnerSaved?.();
   const showError = (e: unknown) =>
     e instanceof ClubApiError && e.code === 'unauthorized'
       ? t('clubOwnerKeyInvalid')
@@ -68,6 +80,7 @@ export function ManagedScreen({
       { origin, ownerToken: value },
       data.benefits.adRemoval,
     );
+    ownerSaved();
     // A Reset, a forgotten key or a different owner must win over a delayed reply.
     if (!alive.current) return false;
     if (!saved) throw new Error('owner_state_not_saved');
@@ -83,6 +96,7 @@ export function ManagedScreen({
     } catch (e) {
       if (alive.current && e instanceof ClubApiError && e.code === 'unauthorized') {
         await clearManagedOwnerAdRemoval({ origin, ownerToken: value });
+        ownerSaved();
         if (alive.current) {
           setSpace(null);
           setRejected(true);
@@ -153,6 +167,7 @@ export function ManagedScreen({
       const data = await createManagedClient(origin, value).owner();
       if (!alive.current) return;
       await saveManagedOwner({ origin, ownerToken: value });
+      ownerSaved();
       if (!alive.current) return;
       setToken(value);
       if (await acceptOwner(value, data)) setKey('');
@@ -163,6 +178,7 @@ export function ManagedScreen({
       if (!alive.current) return;
       if (!pendingTrial) {
         await saveManagedOwner({ origin, ownerToken: value, pendingTrial: true });
+        ownerSaved();
         if (!alive.current) return;
         setToken(value);
         setPendingTrial(true);
@@ -197,7 +213,10 @@ export function ManagedScreen({
       );
       if (alive.current) await onOpen(membershipConnection(joined));
     });
-  const date = validUntil ? new Date(validUntil).toLocaleDateString(locale) : '';
+  const date = validUntil ? formatEndDate(validUntil, locale) : '';
+  // Inside the notice window the notice takes the end-date line's place, from the
+  // owner answer just read, not the device copy (chapter 9 「期限のお知らせ」).
+  const notice = expiryNotice(validUntil, Date.now());
   const expired = expiryPassed || (validUntil !== null && Date.parse(validUntil) <= Date.now());
   // Either signal stops the plan: the server's status, or the device clock past the end date.
   const stopped = space?.owner.status === 'expired' || expired;
@@ -210,6 +229,9 @@ export function ManagedScreen({
     (space?.owner.status === 'active' && !expired && space.clubs.length < space.limits.maxClubs) ||
     floorCreate;
   const benefit = space?.benefits.adRemoval;
+  // The note below says the plan stopped whenever the server does, so the date line
+  // says "ended" then too, even when the device clock is still before the end date.
+  const noticeLineKey = notice ? (stopped ? 'clubPassEnded' : noticeKey(notice)) : null;
   return (
     <ScreenFrame title={t('clubOwnerSpace')} onBack={onBack} t={t}>
       {busy ? (
@@ -292,7 +314,11 @@ export function ManagedScreen({
               </p>
             )}
             <p className="club-quiet">
-              {validUntil === null ? t('clubTrialNoExpiry') : t('clubOwnerExpires', { date })}
+              {validUntil === null
+                ? t('clubTrialNoExpiry')
+                : noticeLineKey
+                  ? t(noticeLineKey, { date })
+                  : t('clubOwnerExpires', { date })}
             </p>
             {lapsedBasic ? (
               <p className="club-note">{t('clubPassAfter', { members: TRIAL_CAPACITY.members })}</p>

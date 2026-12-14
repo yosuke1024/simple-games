@@ -54,7 +54,9 @@ const reply = (body: unknown, status = 200) =>
 // date 2026-11-23, and from that day the owner space read the plan as expired
 // (ManagedScreen compares `validUntil` with the real clock) and hid the
 // create form, so the create-a-Club test below failed on every branch.
-const VALID_UNTIL = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+// 90 days, not 30: 30 days sits on the edge of the expiry notice's window
+// (managed-clubs.md chapter 9 「期限のお知らせ」), and these tests are not about it.
+const VALID_UNTIL = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 const owner = {
   owner: { id: 'o_one', plan: 'basic', validUntil: VALID_UNTIL, status: 'active' },
   limits: { maxClubs: 3, maxMembersPerClub: 50 },

@@ -110,6 +110,7 @@ export function ClubScreen({
   onRecords,
   onAlbums,
   onAllClubs,
+  expiryNotice,
 }: {
   navigation?: ReactNode;
   connection: ClubConnection;
@@ -138,6 +139,8 @@ export function ClubScreen({
   onRecords?: () => void;
   onAlbums?: () => void;
   onAllClubs?: () => void;
+  /** The owner's expiry notice, when ClubRoot decides this screen shows it (managed-clubs.md chapter 9 「期限のお知らせ」). */
+  expiryNotice?: ReactNode;
 }) {
   const { t } = useSettings();
   const [data, setData] = useState<ClubData | null>(cached ?? null);
@@ -405,6 +408,9 @@ export function ClubScreen({
           {error}
         </p>
       ) : null}
+      {/* Where the waiting-requests row sits, but before the lists: it comes from the
+          device, so it does not wait for the Club's answer. */}
+      {expiryNotice}
 
       {data ? (
         <>
