@@ -48,10 +48,13 @@ async function loadAll(kv?: KVStore): Promise<{ items: ClubOutboxItem[]; readabl
 }
 
 /**
- * Endpoints that answered `subscription_inactive` in this launch. Their results
- * stay queued under the usual bound (managed-clubs.md chapter 9, 「期限が過ぎたあと」),
- * but they are the first to go when the cap overflows. Memory only, so a new
- * launch starts empty: the accepted limit of this rule.
+ * Endpoints that answered `subscription_inactive` in this launch, until a send to
+ * them goes through again. Their results stay queued under the usual bound, but
+ * they are the first to go when the cap overflows (managed-clubs.md chapter 9,
+ * 「配布済みのアプリとの互換」). Memory only, so a new launch starts empty: the
+ * accepted limit of this rule. For the same reason the set outlives Reset Local
+ * Data and leaving a Club within a launch: an endpoint joined again stays first to
+ * go until a send to it goes through, which only reorders what the cap drops.
  */
 const stoppedClubs = new Set<string>();
 

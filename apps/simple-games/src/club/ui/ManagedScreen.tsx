@@ -24,7 +24,11 @@ import { errorText, NICKNAME_MAX, ScreenFrame } from './common';
 /**
  * Counts the owner answers saved to the device copy, across every mount of the owner
  * screen: a pass read's late 401 compares it to tell whether a newer answer has saved
- * the copy since the read started.
+ * the copy since the read started. It assumes one owner screen mounted at a time, as
+ * ClubRoot renders it, and counts an answer only once its save has finished. The
+ * writes to the copy run one after another, so a 401 landing while a newer answer's
+ * save is queued clears the copy after that save, and the copy stays cleared until
+ * the next owner read (an accepted limit).
  */
 let ownerAnswersAccepted = 0;
 
@@ -115,7 +119,11 @@ export function ManagedScreen({
             // The server refused this key: clear its copy as a refused owner read does. The
             // clear is per credential, so it never touches another key's copy. An owner
             // answer accepted since this read started is newer than the refusal and saved
-            // the copy again: it wins, as the newest answer does on the screen.
+            // the copy again: it wins, as the newest answer does on the screen. Accepted
+            // limit: when the 401 lands after a Reload was pressed but before its answer is
+            // saved, the copy is cleared while the screen, no longer current, keeps the old
+            // card; if that Reload then fails, the card shows the benefit the copy no longer
+            // holds until the next read.
             if (
               accepted === ownerAnswersAccepted &&
               (await clearManagedOwnerAdRemoval({ origin, ownerToken: value }))
@@ -149,7 +157,13 @@ export function ManagedScreen({
     setPendingTrial(false);
     setRejected(false);
     setSpace(data);
-    if (readPassState) readPasses(value);
+    // The card and the pass line come from the same answer: an earlier line goes with
+    // the earlier card when a new read follows. The re-read after creating a Club reads
+    // no pass state, so it keeps the line it has rather than leave the screen without one.
+    if (readPassState) {
+      setPasses(null);
+      readPasses(value);
+    }
     return true;
   };
   async function ownerRequest<T>(value: string, work: () => Promise<T>): Promise<T> {
@@ -245,6 +259,8 @@ export function ManagedScreen({
     run(async () => {
       const value = pendingTrial && token ? token : newOwnerKey();
       if (!alive.current) return;
+      // A safeguard only: the Trial card shows only before any pass read has started on
+      // this mount (a read sets the key and ends the pending signup), so none is in flight.
       dropPasses();
       if (!pendingTrial) {
         await saveManagedOwner({ origin, ownerToken: value, pendingTrial: true });
@@ -303,6 +319,8 @@ export function ManagedScreen({
   const benefit = space?.benefits.adRemoval;
   // The note below says the plan stopped whenever the server does, so the date line
   // says "ended" then too, even when the device clock is still before the end date.
+  // The rows outside this screen read only the device copy's date, so in that case
+  // they still say "ends on" the same date (an accepted difference).
   const noticeLineKey = notice ? (stopped ? 'clubPassEnded' : noticeKey(notice)) : null;
   const passLine =
     passes && passes.token === token ? passLineKey(passes.view, passPurchaseInThisBuild()) : null;

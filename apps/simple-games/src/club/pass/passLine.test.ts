@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OwnerSpace } from '../api/managed';
@@ -106,6 +106,33 @@ describe('the pass line stays out of the purchase code (both builds load it)', (
     const found = imports(read('../ui/ManagedScreen.tsx')).map((i) => i.from);
     expect(found).toContain('../pass/passLine');
     expect(found.filter(native)).toEqual([]);
+  });
+  it('no Club House source outside the native folder imports the native purchase code', () => {
+    const club = resolve(here, '..');
+    const nativeDir = resolve(here, 'native');
+    const sources: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (path !== nativeDir) walk(path);
+        } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+          sources.push(path);
+        }
+      }
+    };
+    walk(club);
+    expect(sources).toContain(resolve(here, '../ui/ManagedScreen.tsx'));
+    const reaches = (file: string, from: string) =>
+      from.startsWith('.')
+        ? `${resolve(dirname(file), from)}${sep}`.startsWith(`${nativeDir}${sep}`)
+        : native(from);
+    const offenders = sources.flatMap((file) =>
+      imports(readFileSync(file, 'utf8'))
+        .filter((i) => reaches(file, i.from))
+        .map((i) => `${file.slice(club.length + 1)} -> ${i.from}`),
+    );
+    expect(offenders).toEqual([]);
   });
   it('the checks see what they look for (planted sources)', () => {
     const planted = [

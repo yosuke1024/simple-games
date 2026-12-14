@@ -41,9 +41,14 @@ export const LOCALE_PROVENANCE: Record<Locale, Provenance> = {
 // Other locales are AI translations. Source-blind back-translation and author
 // approval of these 60 strings completed on 2026-12-03; no native review claimed.
 
-// 2026-12-14: 12-month pass strings (34 high-risk keys) added for 1.10.0, and the owner card end-date
-// line reworded. English and Japanese are the owner's decided copy. Other locales are AI translations;
-// none of the 34 keys has had source-blind back-translation or author approval yet; no native review.
+// 2026-12-14: 12-month pass strings for 1.10.0: 33 keys added (31 of them high-risk) and 3 existing
+// keys raised to the release gate, 34 gated keys in all; the owner card end-date line reworded.
+// English and Japanese are the owner's decided copy. Other locales are AI translations. The same day
+// the 34 keys had a source-blind back-translation in the 12 machine locales (whoever back-translated
+// was not shown the source); 78 strings were corrected and back-translated again. Of the three raised
+// keys, clubOwnerExpires was rewritten in every locale, clubOwnerLimit is unchanged, and the already
+// shipped clubSubscriptionExpired changed in de, hi, vi, zh-hans and zh-hant. No author approval is
+// recorded yet, and no native speaker has read them.
 
 /** The locales the release gate applies to: every one no native has read. */
 export function machineLocales(): Locale[] {

@@ -38,8 +38,14 @@ vi.mock('@capacitor/core', async (original) => {
     },
   };
 });
-/** Makes the copy's clear fail, as a storage write can. */
-const storage = vi.hoisted(() => ({ failClear: false }));
+/**
+ * Makes the copy's clear fail, as a storage write can; `holdSave` holds the plain
+ * save of the copy until the test releases it.
+ */
+const storage = vi.hoisted(() => ({
+  failClear: false,
+  holdSave: null as null | { reached: boolean; release: Promise<void> },
+}));
 vi.mock('../storage/connections', async (original) => {
   const actual = await original<typeof import('../storage/connections')>();
   return {
@@ -48,6 +54,14 @@ vi.mock('../storage/connections', async (original) => {
       storage.failClear
         ? Promise.reject(new Error('storage write failed'))
         : actual.clearManagedOwnerAdRemoval(...args),
+    saveManagedOwner: async (...args: Parameters<typeof actual.saveManagedOwner>) => {
+      const hold = storage.holdSave;
+      if (hold) {
+        hold.reached = true;
+        await hold.release;
+      }
+      return actual.saveManagedOwner(...args);
+    },
   };
 });
 vi.mock('@/ui/clubFeatures', () => ({
@@ -160,6 +174,7 @@ function stubFetch(routes: {
   passes?: Route;
   trial?: Route;
   clubs?: Route;
+  connect?: Route;
 }): ReturnType<typeof vi.fn> {
   const fetcher = vi.fn((url: string, init: RequestInit) => {
     const route = url.endsWith('/managed/owner')
@@ -170,7 +185,9 @@ function stubFetch(routes: {
           ? routes.trial
           : url.endsWith('/managed/clubs')
             ? routes.clubs
-            : undefined;
+            : url.endsWith('/connect')
+              ? routes.connect
+              : undefined;
     if (!route) {
       unexpected.push(url);
       return Promise.reject(new TypeError('unexpected request'));
@@ -263,6 +280,7 @@ beforeEach(() => {
   updates.log = [];
   platform.native = true;
   storage.failClear = false;
+  storage.holdSave = null;
 });
 afterEach(() => {
   cleanup();
@@ -553,6 +571,7 @@ describe('when the pass state is read', () => {
     const user = userEvent.setup();
     await screen.findByRole('button', { name: 'Create a Club' });
     await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await screen.findByText(WEB_NOTE);
     fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
       target: { value: 'Family' },
     });
@@ -568,6 +587,9 @@ describe('when the pass state is read', () => {
       `POST ${API}/managed/clubs`,
       `GET ${API}/managed/owner`,
     ]);
+    // A re-read that reads no pass state keeps the line it has: the screen stays up when
+    // opening the new Club fails.
+    expect(screen.getByText(WEB_NOTE)).toBeInTheDocument();
   });
 
   it('never without a key, nor while a Trial signup is unfinished', async () => {
@@ -753,5 +775,113 @@ describe('an answer that is no longer the current one is dropped', () => {
     await settle();
     expect(updates.log).toEqual([]);
     expect(errors).not.toHaveBeenCalled();
+  });
+});
+
+describe('a new key or a new Trial is not disturbed by the old key', () => {
+  beforeEach(asWeb);
+
+  it('an old key’s late 401 while a new key is being connected shows no refusal', async () => {
+    const owned = ownerSpace('trial', null, 'active', 1);
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const oldPasses = held();
+    const newOwner = held();
+    await saveCopy(owned);
+    stubFetch({
+      owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? newOwner.route() : reply(owned)),
+      passes: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}` ? failure('not_found', 404) : oldPasses.route(),
+      // Opening the Club refuses the old key while its pass read is still in flight.
+      connect: () => failure('unauthorized', 401),
+    });
+    renderOwner();
+    const user = userEvent.setup();
+    await card();
+    await waitFor(() => expect(oldPasses.count).toBe(1));
+    await user.click(screen.getByRole('button', { name: /^Club 0/ }));
+    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: NEW_KEY } });
+    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    await waitFor(() => expect(newOwner.count).toBe(1));
+    oldPasses.answer(failure('unauthorized', 401));
+    await settle();
+    // The new key's owner read is still in flight: no refusal for it.
+    expect(screen.queryByRole('alert')).toBeNull();
+    newOwner.answer(reply(newSpace));
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await settle();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect((await loadManagedOwner())?.ownerToken).toBe(NEW_KEY);
+  });
+
+  it('ClubRoot is told once the entered key is saved, even when the screen has gone meanwhile', async () => {
+    stubFetch({ owner: () => reply(TRIAL) });
+    let release!: () => void;
+    const hold = {
+      reached: false,
+      release: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    };
+    const view = renderOwner();
+    const user = userEvent.setup();
+    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: KEY } });
+    storage.holdSave = hold;
+    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    await waitFor(() => expect(hold.reached).toBe(true));
+    view.unmount();
+    release();
+    await settle();
+    expect((await loadManagedOwner())?.ownerToken).toBe(KEY);
+    expect(view.onOwnerSaved).toHaveBeenCalledOnce();
+  });
+
+  it('ClubRoot is told of the pending Trial copy even when the signup then fails', async () => {
+    stubFetch({ trial: () => Promise.reject(new TypeError('offline')) });
+    const view = renderOwner();
+    const user = userEvent.setup();
+    const start = await screen.findByRole('button', { name: 'Start free Trial' });
+    await waitFor(() => expect(start).not.toBeDisabled());
+    await user.click(start);
+    await screen.findByRole('alert');
+    await settle();
+    expect((await loadManagedOwner())?.pendingTrial).toBe(true);
+    expect(view.onOwnerSaved).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the card and the line come from the same answer', () => {
+  beforeEach(asWeb);
+
+  it('a Reload’s new card does not keep the earlier read’s line while its own read is in flight', async () => {
+    const later = held();
+    const { fetcher } = await open(
+      TRIAL,
+      seq(() => reply(passesBody(TRIAL)), later.route),
+    );
+    expect(lines()).toEqual({ web: true, ended: false });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    expect(lines()).toEqual({ web: false, ended: false });
+    later.answer(reply(passesBody(TRIAL)));
+    await screen.findByText(WEB_NOTE);
+  });
+});
+
+describe('a development build', () => {
+  beforeEach(asWeb);
+
+  it('keeps saying Loading while the second mount run’s owner read is in flight', async () => {
+    await saveCopy(TRIAL);
+    const owner = held();
+    stubFetch({ owner: owner.route, passes: () => reply(passesBody(TRIAL)) });
+    renderOwner({ strict: true });
+    await waitFor(() => expect(owner.count).toBe(1));
+    await settle();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    owner.answer(reply(TRIAL));
+    await card();
+    expect(screen.queryByText('Loading…')).toBeNull();
   });
 });

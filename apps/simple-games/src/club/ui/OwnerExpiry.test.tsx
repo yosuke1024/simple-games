@@ -5,12 +5,12 @@
  * device owns on the official Managed service, dated by the device copy of the
  * owner state and read again whenever the owner screen or the Record Book changes it.
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import { SettingsProvider } from '@/state/SettingsContext';
-import { settingsSchema, type ClubConnection } from '@/storage/schemas';
+import { settingsSchema, type ClubConnection, type LanguageSetting } from '@/storage/schemas';
 import type { ClubRootProps } from '@/ui/clubBridge';
 import type { OnlineClient } from '../online/api';
 import type { OnlineModel } from '../online/useOnline';
@@ -163,9 +163,12 @@ function routeFetch(
   return fetcher;
 }
 
-function renderRoot(props: Partial<ClubRootProps> = {}) {
+/** Lets the replies already given, their bodies and the storage writes land. */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+function renderRoot(props: Partial<ClubRootProps> = {}, language: LanguageSetting = 'en') {
   return render(
-    <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+    <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language }}>
       <ClubRoot
         entry="settings"
         onBack={vi.fn()}
@@ -177,9 +180,9 @@ function renderRoot(props: Partial<ClubRootProps> = {}) {
   );
 }
 
-function renderOwner() {
+function renderOwner(language: LanguageSetting = 'en') {
   return render(
-    <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+    <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language }}>
       <ManagedScreen
         origin={ORIGIN}
         onBack={vi.fn()}
@@ -281,6 +284,18 @@ describe('the owner card (place 3)', () => {
     await showOwner(space('basic', END_ISO, now >= END ? 'expired' : 'active'));
     expect(screen.getByText(line)).toBeInTheDocument();
   });
+
+  it('writes the date in the app’s language, not in US English', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-06-15T12:00:00.000Z'));
+    const end = at(40 * DAY);
+    // The check is only worth having where the two formats differ.
+    expect(formatEndDate(end, 'ja')).not.toBe(formatEndDate(end, 'en-US'));
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
+    routeFetch({ owner: () => reply(space('basic', end)) });
+    renderOwner('ja');
+    expect(await screen.findByText(`期限：${formatEndDate(end, 'ja')}`)).toBeInTheDocument();
+  });
 });
 
 describe('the owner card when the server and the device clock disagree', () => {
@@ -310,6 +325,13 @@ describe('the row itself', () => {
     expect(container.querySelectorAll('[aria-label]')).toHaveLength(0);
     expect(row.textContent).toBe('The sentence.');
     expect(screen.getByRole('button', { name: 'The sentence.' })).toBe(row);
+    // The chevron is decoration: hidden from assistive technology, so the row reads
+    // as the sentence alone.
+    const parts = [...row.children];
+    expect(parts).toHaveLength(2);
+    expect(parts[0]!.textContent).toBe('The sentence.');
+    expect(parts[0]!.getAttribute('aria-hidden')).toBeNull();
+    expect(parts[1]!.getAttribute('aria-hidden')).toBe('true');
     await userEvent.setup().click(row);
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
@@ -330,10 +352,24 @@ describe('the notice outside the owner screen (places 1 and 2)', () => {
     // One entry: the row itself. No second "Owner space" button, no dialog.
     expect(screen.getAllByRole('button', { name: 'Owner space' })).toHaveLength(1);
     expect(screen.queryByRole('dialog')).toBeNull();
-    // Read from the device copy: the first screen asks the server nothing.
+    // Read from the device copy: the first screen asks the server nothing, even once
+    // pending effects have run.
+    await settle();
     expect(fetcher).not.toHaveBeenCalled();
     await userEvent.setup().click(row);
     expect(await screen.findByRole('heading', { name: 'Owner space' })).toBeInTheDocument();
+  });
+
+  it('writes the date in the app’s language, not in US English', async () => {
+    expect(formatEndDate(END, 'ja')).not.toBe(formatEndDate(END, 'en-US'));
+    await saveCopy(END);
+    routeFetch();
+    renderRoot({}, 'ja');
+    expect(
+      await screen.findByRole('button', {
+        name: `プランの期間は ${formatEndDate(END, 'ja')} に終わります。`,
+      }),
+    ).toBeInTheDocument();
   });
 
   it('says the term ended once the end date has passed', async () => {
@@ -470,6 +506,30 @@ describe('the notice outside the owner screen (places 1 and 2)', () => {
     renderRoot({ entry: 'join' });
     await screen.findByRole('heading', { name: 'Play together' });
     expect(noticeRows()).toHaveLength(0);
+  });
+
+  // Back from a door's pushed step leaves the first screen as the only step of the
+  // stack, so the notice shows there (the canon's place 1).
+  it('shows on the first screen after Back from a door’s pushed step', async () => {
+    await saveCopy(END);
+    await addClubConnection(connection('Family', 'member'));
+    routeFetch();
+    const join = renderRoot({ entry: 'join' });
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Play together' });
+    expect(noticeRows()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByRole('heading', { name: 'Family' });
+    expect(noticeRows()).toHaveLength(1);
+    join.unmount();
+
+    await addClubConnection(connection('Friends', 'member'));
+    renderRoot({ clubEndpoint: `${ORIGIN}/clubs/family` });
+    await screen.findByRole('heading', { name: 'Family' });
+    expect(noticeRows()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByRole('button', { name: 'Friends' });
+    expect(noticeRows()).toHaveLength(1);
   });
 
   it('shows nothing on All Clubs pushed over the only Club', async () => {

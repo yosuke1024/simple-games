@@ -155,7 +155,7 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   // 12-month pass (managed-clubs.md chapter 9): never readable as auto-renewing; 12 months and one
   // purchase stay exact; what stops and what stays after the end date are not swapped; a new key
   // stops the keys on other devices and in earlier backups, and the same store account can take the
-  // owner space over; no refund conditions; no urgency. Unapproved until the release gate (C8).
+  // owner space over; no refund conditions; no urgency. Unapproved until the release gate approves them.
   'clubOwnerExpires',
   'clubOwnerLimit',
   'clubSubscriptionExpired',

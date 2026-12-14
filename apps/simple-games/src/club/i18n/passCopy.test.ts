@@ -3,11 +3,15 @@
  * docs/I18N_POLICY.md 「誤訳が「約束の反故」になる文言」 item 1). The general catalog
  * checks live in src/i18n/i18n.test.ts; this file pins what they cannot see:
  * button labels quoted inside sentences, the shell's Terms of Use label, the
- * owner's decided English and Japanese, forgotten translations, and the online
- * catalog's `clubMatchPaused`, which src/i18n/i18n.test.ts does not scan.
+ * owner's decided English and Japanese, forgotten translations, the 24 hours
+ * of the key-issuing limit, and which keys the release gate covers. The online
+ * catalog's `clubMatchPaused` reaches src/i18n/i18n.test.ts only through the
+ * merge in ./index.ts; the check here reads the online catalog directly, so it
+ * still holds if that merge changes.
  */
 import { describe, expect, it } from 'vitest';
 import { catalogs as shellCatalogs, type Locale } from '@/i18n';
+import { HIGH_RISK_KEYS } from '@/i18n/highRiskKeys';
 import { catalogs as clubCatalogs } from './index';
 import { catalogs as onlineCatalogs } from '../online/i18n';
 
@@ -141,7 +145,7 @@ const DECIDED = {
   clubPassRetry: { en: 'Try again', ja: 'もう一度試す' },
 } as const;
 
-/** `clubOwnerExpires` before C4 ("access until"): each machine locale must have been rewritten. */
+/** `clubOwnerExpires` before 2026-12-14 ("access until"): each machine locale must have been rewritten. */
 const OWNER_EXPIRES_BEFORE: Record<string, string> = {
   de: 'Zugang bis {date}',
   fr: 'Accès jusqu’au {date}',
@@ -157,6 +161,70 @@ const OWNER_EXPIRES_BEFORE: Record<string, string> = {
   'zh-hant': '使用期限至{date}',
 };
 
+/**
+ * The keys the release gate must cover for the pass (docs/I18N_POLICY.md
+ * 「誤訳が「約束の反故」になる文言」 item 1), written out here rather than
+ * derived from DECIDED: 30 new club keys, the online catalog's
+ * `clubMatchPaused`, and three existing keys raised to the gate.
+ */
+const PASS_GATED_KEYS = [
+  'clubOwnerExpires',
+  'clubOwnerLimit',
+  'clubSubscriptionExpired',
+  'clubPassTitle',
+  'clubPassAdds',
+  'clubPassBuy',
+  'clubPassWhat',
+  'clubPassOnce',
+  'clubPassMembers',
+  'clubPassAfter',
+  'clubPassTermsNote',
+  'clubPassEndsSoon',
+  'clubPassEnded',
+  'clubPassRestoreNote',
+  'clubPassRestoreConfirm',
+  'clubPassRestoreReplace',
+  'clubPassNotFound',
+  'clubPassRevoked',
+  'clubPassRecoverLimited',
+  'clubPassProofStale',
+  'clubPassRecoverUnavailable',
+  'clubPassElsewhere',
+  'clubPassElsewhereCheckNote',
+  'clubPassElsewhereBuyNote',
+  'clubPassPendingStore',
+  'clubPassSaved',
+  'clubPassNotApplied',
+  'clubPassStoreUnavailable',
+  'clubPassSalesEnded',
+  'clubPassWebNote',
+  'clubMatchPaused',
+  'clubPassCheck',
+  'clubPassRestoreAction',
+  'clubPassBuyHere',
+] as const;
+
+/** Pass keys that stay outside the gate: a plan name and a retry button. */
+const PASS_UNGATED_KEYS = ['clubBasicPlan', 'clubPassRetry'] as const;
+
+/** How each locale writes "24 hours" in `clubPassRecoverLimited` (never "tomorrow"). */
+const RECOVER_HOURS: Record<Locale, string> = {
+  en: '24 hours',
+  ja: '24時間',
+  de: '24 Stunden',
+  es: '24 horas',
+  fr: '24 heures',
+  'pt-br': '24 horas',
+  id: '24 jam',
+  hi: '24 घंटे',
+  vi: '24 giờ',
+  ko: '24시간',
+  tr: '24 saat',
+  th: '24 ชั่วโมง',
+  'zh-hans': '24 小时',
+  'zh-hant': '24小時',
+};
+
 function value(locale: Locale, key: keyof typeof DECIDED): string {
   if (key === 'clubMatchPaused') return onlineCatalogs[locale].clubMatchPaused;
   return clubCatalogs[locale][key];
@@ -167,16 +235,27 @@ describe('12-month pass copy', () => {
     expect(Object.keys(DECIDED)).toHaveLength(36);
     expect(LOCALES).toHaveLength(14);
     expect(Object.keys(OWNER_EXPIRES_BEFORE).sort()).toEqual([...MACHINE_LOCALES].sort());
+    expect(Object.keys(RECOVER_HOURS).sort()).toEqual([...LOCALES].sort());
+    expect(new Set(PASS_GATED_KEYS).size).toBe(34);
+    expect([...PASS_GATED_KEYS, ...PASS_UNGATED_KEYS].sort()).toEqual(Object.keys(DECIDED).sort());
   });
 
-  it.each(LOCALES)('%s quotes its own Check earlier purchases label verbatim', (locale) => {
+  it.each(PASS_GATED_KEYS)('%s is in the release gate', (key) => {
+    expect(HIGH_RISK_KEYS).toContain(key);
+  });
+
+  it.each(PASS_UNGATED_KEYS)('%s stays outside the release gate', (key) => {
+    expect(HIGH_RISK_KEYS).not.toContain(key);
+  });
+
+  it.each(LOCALES)('%s contains its own Check earlier purchases label', (locale) => {
     const label = clubCatalogs[locale].clubPassCheck;
     expect(label.length).toBeGreaterThan(0);
     expect(clubCatalogs[locale].clubPassRestoreNote).toContain(label);
     expect(clubCatalogs[locale].clubPassElsewhereCheckNote).toContain(label);
   });
 
-  it.each(LOCALES)('%s names the shell Terms of Use label verbatim', (locale) => {
+  it.each(LOCALES)('%s contains the shell Terms of Use label', (locale) => {
     expect(clubCatalogs[locale].clubPassTermsNote).toContain(shellCatalogs[locale].termsOfUse);
   });
 
@@ -192,16 +271,13 @@ describe('12-month pass copy', () => {
     expect(clubCatalogs[locale].clubBasicPlan).toBe('Basic');
   });
 
-  it.each(LOCALES.filter((locale) => locale !== 'en'))(
-    '%s translated clubPassRecoverLimited',
-    (locale) => {
-      expect(clubCatalogs[locale].clubPassRecoverLimited).not.toBe(
-        clubCatalogs.en.clubPassRecoverLimited,
-      );
-    },
-  );
+  it.each(LOCALES)('%s clubPassRecoverLimited is translated and says 24 hours', (locale) => {
+    const text = clubCatalogs[locale].clubPassRecoverLimited;
+    if (locale !== 'en') expect(text).not.toBe(clubCatalogs.en.clubPassRecoverLimited);
+    expect(text).toContain(RECOVER_HOURS[locale]);
+  });
 
-  it.each(MACHINE_LOCALES)('%s rewrote clubOwnerExpires as an end-date label', (locale) => {
+  it.each(MACHINE_LOCALES)('%s changed clubOwnerExpires from its earlier value', (locale) => {
     const before = OWNER_EXPIRES_BEFORE[locale];
     expect(before).toBeDefined();
     expect(clubCatalogs[locale].clubOwnerExpires).not.toBe(before);

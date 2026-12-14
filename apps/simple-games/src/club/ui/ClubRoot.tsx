@@ -610,8 +610,10 @@ export function ClubRoot({
     ) : null;
   // The first screen is the only step of the stack, and only the one rootFor gives:
   // a door that opens on a pushed step (a Club, a match, joining, the owner screen)
-  // shows nothing underneath, and an invite to a Club already joined opens that Club
-  // alone, which is the first screen only when it is the only Club.
+  // shows nothing on that step, unless it is a Club this device owns (below); after
+  // Back from it the first screen is the only step again and shows the notice. An
+  // invite to a Club already joined opens that Club alone, which is the first screen
+  // only when it is the only Club.
   const atRoot = stack.length === 1 && (stack[0]!.kind !== 'club' || connections?.length === 1);
   /**
    * A Club this device owns on the official Managed service shows the notice at its
