@@ -5,6 +5,7 @@ import {
   createManagedClient,
   newOwnerKey,
   operationId,
+  TRIAL_CAPACITY,
   type ManagedMembership,
   type OwnerSpace,
 } from '../api/managed';
@@ -198,8 +199,16 @@ export function ManagedScreen({
     });
   const date = validUntil ? new Date(validUntil).toLocaleDateString(locale) : '';
   const expired = expiryPassed || (validUntil !== null && Date.parse(validUntil) <= Date.now());
+  // Either signal stops the plan: the server's status, or the device clock past the end date.
+  const stopped = space?.owner.status === 'expired' || expired;
+  // An ended Basic keeps the free floor (chapter 9 「期限が過ぎたあと」); a stopped Trial does not.
+  const lapsedBasic = space?.owner.plan === 'basic' && stopped;
+  // The floor's first Club: the server's status alone is enough, so a device clock running
+  // behind still offers it. The server refuses it for a stopped Trial, so the form never shows.
+  const floorCreate = lapsedBasic && space.clubs.length === 0;
   const canCreate =
-    space?.owner.status === 'active' && !expired && space.clubs.length < space.limits.maxClubs;
+    (space?.owner.status === 'active' && !expired && space.clubs.length < space.limits.maxClubs) ||
+    floorCreate;
   const benefit = space?.benefits.adRemoval;
   return (
     <ScreenFrame title={t('clubOwnerSpace')} onBack={onBack} t={t}>
@@ -270,18 +279,24 @@ export function ManagedScreen({
       ) : space ? (
         <>
           <section className="club-managed-card">
-            <h2>{space.owner.plan === 'trial' ? t('clubTrialPlan') : 'Basic'}</h2>
-            <p>
-              {t('clubOwnerUsage', {
-                used: space.clubs.length,
-                max: space.limits.maxClubs,
-                members: space.limits.maxMembersPerClub,
-              })}
-            </p>
+            <h2>{space.owner.plan === 'trial' ? t('clubTrialPlan') : t('clubBasicPlan')}</h2>
+            {/* The wire still carries 3 × 50 for an ended Basic; the card does not show it,
+                because only the floor works now (chapter 9 「期限が過ぎたあと」). */}
+            {lapsedBasic ? null : (
+              <p>
+                {t('clubOwnerUsage', {
+                  used: space.clubs.length,
+                  max: space.limits.maxClubs,
+                  members: space.limits.maxMembersPerClub,
+                })}
+              </p>
+            )}
             <p className="club-quiet">
               {validUntil === null ? t('clubTrialNoExpiry') : t('clubOwnerExpires', { date })}
             </p>
-            {space.owner.status === 'expired' || expired ? (
+            {lapsedBasic ? (
+              <p className="club-note">{t('clubPassAfter', { members: TRIAL_CAPACITY.members })}</p>
+            ) : stopped ? (
               <p className="club-note">{t('clubSubscriptionExpired')}</p>
             ) : null}
             <button

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +21,12 @@ const ORIGIN = 'https://managed.example.com';
 const EXPIRY = '2099-11-23T00:00:00.000Z';
 const KEY = 'owner-token-is-secret';
 const DATE = '2026-10-23T00:00:00.000Z';
+const PAST = '2000-01-01T00:00:00.000Z';
+const HOSTING_EXPIRED =
+  'Hosting access has expired. Existing records can still be viewed or deleted.';
+// clubPassAfter with {members} = TRIAL_CAPACITY.members (the free floor).
+const PASS_AFTER =
+  'After the end date, your Clubs and records stay. Your oldest Club keeps working as on a free Trial while it has 5 or fewer members. Nothing new can be started in your other Clubs.';
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -45,6 +54,19 @@ function ownerSpace(plan: 'trial' | 'basic', counts: number[] = []): OwnerSpace 
       adRemoval: { requiredMembers: 50, memberCount, active: memberCount >= 50, validUntil },
     },
   };
+}
+
+/** The same space with another end date and status; an expired owner never has the benefit. */
+function withTerm(
+  space: OwnerSpace,
+  validUntil: string | null,
+  status: 'active' | 'expired',
+): OwnerSpace {
+  space.owner.validUntil = validUntil;
+  space.owner.status = status;
+  space.benefits.adRemoval.validUntil = validUntil;
+  if (status === 'expired') space.benefits.adRemoval.active = false;
+  return space;
 }
 
 function renderOwner() {
@@ -228,20 +250,22 @@ describe('free Trial and owner benefit screen', () => {
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
-  it('keeps 50-member progress visible when hosting access expires, with the benefit inactive', async () => {
+  it('keeps 50-member progress visible when a Basic expires, with the benefit inactive and the floor explained', async () => {
     const expired = ownerSpace('basic', [25, 25]);
     expired.owner.status = 'expired';
     expired.benefits.adRemoval.active = false;
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(expired)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => reply(expired)),
+    );
     renderOwner();
     await screen.findByText('50 / 50 members');
     expect(screen.getByText('This benefit is not active.')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Hosting access has expired. Existing records can still be viewed or deleted.',
-      ),
-    ).toBeInTheDocument();
+    // chapter 9 「期限が過ぎたあと」: the floor is told, not the 3 × 50 the wire still carries.
+    expect(screen.getByText(PASS_AFTER)).toBeInTheDocument();
+    expect(screen.queryByText('2 of 3 Clubs · 50 members per Club')).toBeNull();
+    expect(screen.queryByText(HOSTING_EXPIRED)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Create a Club' })).toBeNull();
     expect((await loadManagedOwner())?.adRemoval?.active).toBe(false);
   });
@@ -251,11 +275,18 @@ describe('free Trial and owner benefit screen', () => {
     expired.owner.validUntil = '2000-01-01T00:00:00.000Z';
     expired.benefits.adRemoval.validUntil = expired.owner.validUntil;
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(expired)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => reply(expired)),
+    );
     renderOwner();
     await screen.findByText('50 / 50 members');
     expect(screen.getByText('This benefit is not active.')).toBeInTheDocument();
     expect(screen.queryByText('Ads are hidden on this device.')).toBeNull();
+    // The device clock alone ends a Basic too: the same card as the server's 'expired'.
+    expect(screen.getByText(PASS_AFTER)).toBeInTheDocument();
+    expect(screen.queryByText('1 of 3 Clubs · 50 members per Club')).toBeNull();
+    expect(screen.queryByText(HOSTING_EXPIRED)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Create a Club' })).toBeNull();
   });
 
@@ -334,5 +365,186 @@ describe('free Trial and owner benefit screen', () => {
     expect((await loadManagedOwner())?.ownerToken).toBe(key);
     expect(screen.queryByRole('button', { name: 'Start free Trial' })).toBeNull();
     expect(fetcher).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the owner card: plan name, an ended term and the free floor (managed-clubs.md chapter 9)', () => {
+  const endDate = (validUntil: string) =>
+    `End date: ${new Date(validUntil).toLocaleDateString('en')}`;
+  const showOwner = async (space: OwnerSpace) => {
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
+    const fetcher = vi.fn().mockImplementation(async () => reply(space));
+    vi.stubGlobal('fetch', fetcher);
+    const view = renderOwner();
+    // Only the loaded card has a date line; a Reload button also shows while the read is in flight.
+    await screen.findByText(/^End date: |^No time limit$/);
+    return { ...view, fetcher };
+  };
+
+  it('names a Basic plan with its own key', async () => {
+    await showOwner(ownerSpace('basic', [1]));
+    expect(screen.getByRole('heading', { name: 'Basic' })).toBeInTheDocument();
+  });
+
+  it('takes the Basic heading from the catalog, not a literal', () => {
+    // en and ja both say "Basic", so a render cannot tell t() from a literal: read the source.
+    const source = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), 'ManagedScreen.tsx'),
+      'utf8',
+    );
+    expect(source).toContain("t('clubBasicPlan')");
+    expect(source).not.toMatch(/['"`]Basic['"`]|>\s*Basic\s*</);
+  });
+
+  // [case, space, capacity line or null, note line or null, date line]
+  it.each<[string, () => OwnerSpace, string | null, string | null, string]>([
+    [
+      'a Trial without an end',
+      () => ownerSpace('trial'),
+      '0 of 1 Clubs · 5 members per Club',
+      null,
+      'No time limit',
+    ],
+    [
+      'a dated active Trial',
+      () => withTerm(ownerSpace('trial'), EXPIRY, 'active'),
+      '0 of 1 Clubs · 5 members per Club',
+      null,
+      endDate(EXPIRY),
+    ],
+    [
+      'a dated Trial stopped by the operator',
+      () => withTerm(ownerSpace('trial'), PAST, 'expired'),
+      '0 of 1 Clubs · 5 members per Club',
+      HOSTING_EXPIRED,
+      endDate(PAST),
+    ],
+    [
+      'an active Basic',
+      () => ownerSpace('basic', [1]),
+      '1 of 3 Clubs · 50 members per Club',
+      null,
+      endDate(EXPIRY),
+    ],
+    [
+      'a Basic the server reports expired',
+      () => withTerm(ownerSpace('basic', [1]), EXPIRY, 'expired'),
+      null,
+      PASS_AFTER,
+      endDate(EXPIRY),
+    ],
+    [
+      'a Basic past its end on the device clock',
+      () => withTerm(ownerSpace('basic', [1]), PAST, 'active'),
+      null,
+      PASS_AFTER,
+      endDate(PAST),
+    ],
+  ])('shows %s as the R2 table says', async (_case, space, capacity, note, date) => {
+    await showOwner(space());
+    for (const line of ['0 of 1 Clubs · 5 members per Club', '1 of 3 Clubs · 50 members per Club'])
+      expect(screen.queryByText(line) !== null).toBe(line === capacity);
+    for (const line of [HOSTING_EXPIRED, PASS_AFTER])
+      expect(screen.queryByText(line) !== null).toBe(line === note);
+    expect(screen.getByText(date)).toBeInTheDocument();
+  });
+
+  // [case, create form offered, space]; R3: active below the limit, or an ended Basic with no Club.
+  it.each<[string, boolean, () => OwnerSpace]>([
+    // The server's status counts even when the device clock still says active.
+    [
+      'an expired Basic with no Club, device clock behind',
+      true,
+      () => withTerm(ownerSpace('basic'), EXPIRY, 'expired'),
+    ],
+    [
+      'a Basic past its end on the device clock, with no Club',
+      true,
+      () => withTerm(ownerSpace('basic'), PAST, 'active'),
+    ],
+    [
+      'an expired Basic that has one Club',
+      false,
+      () => withTerm(ownerSpace('basic', [1]), EXPIRY, 'expired'),
+    ],
+    [
+      'a Basic past its end on the device clock, with one Club',
+      false,
+      () => withTerm(ownerSpace('basic', [1]), PAST, 'active'),
+    ],
+    ['a stopped Trial with no Club', false, () => withTerm(ownerSpace('trial'), PAST, 'expired')],
+    ['an active Basic below its limit', true, () => ownerSpace('basic', [1, 2])],
+    ['an active Basic at its limit', false, () => ownerSpace('basic', [1, 2, 3])],
+  ])('for %s, the create form is offered: %s', async (_case, offered, space) => {
+    await showOwner(space());
+    expect(screen.queryByRole('button', { name: 'Create a Club' }) !== null).toBe(offered);
+  });
+
+  it('creates the floor Club of an expired Basic through POST /managed/clubs', async () => {
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
+    let created = false;
+    const fetcher = vi.fn().mockImplementation(async (url: string, options: RequestInit) => {
+      if (url.endsWith('/managed/clubs') && options.method === 'POST') {
+        created = true;
+        return reply(
+          {
+            endpoint: `${ORIGIN}/clubs/c_0`,
+            club: { id: 'c_0', name: 'Family', createdAt: DATE },
+            member: { id: 'm_one', nickname: 'Ken', role: 'owner', joinedAt: DATE },
+            memberToken: 'member-secret',
+          },
+          201,
+        );
+      }
+      if (url.endsWith('/managed/owner'))
+        return reply(withTerm(ownerSpace('basic', created ? [1] : []), EXPIRY, 'expired'));
+      throw new Error('unexpected request');
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const view = renderOwner();
+    const user = userEvent.setup();
+    await screen.findByText(PASS_AFTER);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
+      target: { value: 'Family' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), {
+      target: { value: 'Ken' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Create a Club' }));
+    await waitFor(() => expect(view.onOpen).toHaveBeenCalledOnce());
+    expect(
+      fetcher.mock.calls.some(
+        ([url, options]) =>
+          String(url) === `${ORIGIN}/api/v1/managed/clubs` &&
+          (options as RequestInit).method === 'POST',
+      ),
+    ).toBe(true);
+    // The floor holds one Club: once it exists, the form is gone.
+    expect(screen.queryByRole('button', { name: 'Create a Club' })).toBeNull();
+  });
+
+  it('shows a server refusal of the floor create as the hosting-expired error', async () => {
+    // A server without the floor answers subscription_inactive (spec R3 and §0).
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
+    const fetcher = vi.fn().mockImplementation(async (url: string, options: RequestInit) => {
+      if (url.endsWith('/managed/clubs') && options.method === 'POST')
+        return reply({ error: { code: 'subscription_inactive', message: 'renewable' } }, 403);
+      if (url.endsWith('/managed/owner'))
+        return reply(withTerm(ownerSpace('basic'), EXPIRY, 'expired'));
+      throw new Error('unexpected request');
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const view = renderOwner();
+    const user = userEvent.setup();
+    await screen.findByText(PASS_AFTER);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
+      target: { value: 'Family' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), {
+      target: { value: 'Ken' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Create a Club' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(HOSTING_EXPIRED);
+    expect(view.onOpen).not.toHaveBeenCalled();
   });
 });
