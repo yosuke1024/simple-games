@@ -32,6 +32,33 @@ const reply = (body: unknown, status = 200) =>
     status,
     headers: { 'X-Club-Api': '1', 'Content-Type': 'application/json' },
   });
+const passesUnavailable = () => reply({ error: { code: 'not_found', message: 'missing' } }, 404);
+type Answer = (url: string, options: RequestInit) => Response | Promise<Response>;
+/**
+ * The owner screen reads the pass state after each owner answer it accepts: that read
+ * is answered as missing, with a fresh Response each time, and every other request
+ * goes to `rest`.
+ */
+function routed(rest: Answer): ReturnType<typeof vi.fn> {
+  return vi.fn((url: string, options: RequestInit) =>
+    url.endsWith('/managed/passes')
+      ? Promise.resolve(passesUnavailable())
+      : Promise.resolve().then(() => rest(url, options)),
+  );
+}
+/** Answers every request but the pass read with the next of `answers`, in order. */
+function queued(...answers: Answer[]): ReturnType<typeof vi.fn> {
+  let next = 0;
+  return routed((url, options) => {
+    const answer = answers[next++];
+    if (!answer) throw new Error(`unexpected request ${url}`);
+    return answer(url, options);
+  });
+}
+/** Lets the replies already given, their bodies and the storage writes land. */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+const callsTo = (fetcher: ReturnType<typeof vi.fn>, path: string) =>
+  fetcher.mock.calls.filter(([url]) => String(url).endsWith(path)).length;
 
 function ownerSpace(plan: 'trial' | 'basic', counts: number[] = []): OwnerSpace {
   const validUntil = plan === 'trial' ? null : EXPIRY;
@@ -111,7 +138,7 @@ describe('free Trial and owner benefit screen', () => {
 
   it('starts without an operator key, saves the recovery credential before signup, and creates only one Trial Club', async () => {
     let bootstrapKey = '';
-    const fetcher = vi.fn().mockImplementation(async (url: string, options: RequestInit) => {
+    const fetcher = routed(async (url, options) => {
       if (url.endsWith('/managed/trial')) {
         const saved = await loadManagedOwner();
         expect(saved).toMatchObject({ origin: ORIGIN, pendingTrial: true });
@@ -166,10 +193,12 @@ describe('free Trial and owner benefit screen', () => {
   });
 
   it('resumes a lost Trial reply with exactly the saved key, including after reopening the screen', async () => {
-    const fetcher = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError('lost response'))
-      .mockResolvedValueOnce(reply(ownerSpace('trial')));
+    const fetcher = queued(
+      () => {
+        throw new TypeError('lost response');
+      },
+      () => reply(ownerSpace('trial')),
+    );
     vi.stubGlobal('fetch', fetcher);
     const first = renderOwner();
     const user = userEvent.setup();
@@ -188,7 +217,14 @@ describe('free Trial and owner benefit screen', () => {
     expect(fetcher).toHaveBeenCalledOnce();
     await user.click(resume);
     await screen.findByText('0 of 1 Clubs · 5 members per Club');
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    // Two Trial signups with the same key, then the one pass read the accepted answer starts.
+    await waitFor(() =>
+      expect(fetcher.mock.calls.map(([url]) => String(url).slice(ORIGIN.length))).toEqual([
+        '/api/v1/managed/trial',
+        '/api/v1/managed/trial',
+        '/api/v1/managed/passes',
+      ]),
+    );
     for (const [, options] of fetcher.mock.calls)
       expect(options.headers.Authorization).toBe(`Bearer ${pending!.ownerToken}`);
     expect((await loadManagedOwner())?.pendingTrial).toBeUndefined();
@@ -199,7 +235,7 @@ describe('free Trial and owner benefit screen', () => {
     const response = new Promise<Response>((done) => {
       resolve = done;
     });
-    const fetcher = vi.fn().mockReturnValue(response);
+    const fetcher = routed(() => response);
     vi.stubGlobal('fetch', fetcher);
     const view = renderOwner();
     const user = userEvent.setup();
@@ -221,11 +257,11 @@ describe('free Trial and owner benefit screen', () => {
 
   it('shows combined progress across Clubs and applies 49 → 50 → 49 only when explicitly reloaded', async () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
-    const fetcher = vi
-      .fn()
-      .mockResolvedValueOnce(reply(ownerSpace('basic', [25, 24])))
-      .mockResolvedValueOnce(reply(ownerSpace('basic', [25, 25])))
-      .mockResolvedValueOnce(reply(ownerSpace('basic', [24, 25])));
+    const fetcher = queued(
+      () => reply(ownerSpace('basic', [25, 24])),
+      () => reply(ownerSpace('basic', [25, 25])),
+      () => reply(ownerSpace('basic', [24, 25])),
+    );
     vi.stubGlobal('fetch', fetcher);
     renderOwner();
     const user = userEvent.setup();
@@ -236,7 +272,11 @@ describe('free Trial and owner benefit screen', () => {
       'value',
       '49',
     );
-    expect(fetcher).toHaveBeenCalledOnce();
+    expect(callsTo(fetcher, '/managed/owner')).toBe(1);
+    expect(fetcher.mock.calls.length - callsTo(fetcher, '/managed/passes')).toBe(1);
+    // One pass read per owner read, once the replies have landed.
+    await settle();
+    expect(callsTo(fetcher, '/managed/passes')).toBe(1);
     expect((await loadManagedOwner())?.adRemoval).toMatchObject({ memberCount: 49, active: false });
     await user.click(screen.getByRole('button', { name: 'Reload' }));
     await screen.findByText('50 / 50 members');
@@ -247,7 +287,10 @@ describe('free Trial and owner benefit screen', () => {
     await screen.findByText('49 / 50 members');
     expect(screen.getByText('This benefit is not active.')).toBeInTheDocument();
     expect((await loadManagedOwner())?.adRemoval).toMatchObject({ memberCount: 49, active: false });
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(callsTo(fetcher, '/managed/owner')).toBe(3);
+    expect(fetcher.mock.calls.length - callsTo(fetcher, '/managed/passes')).toBe(3);
+    await settle();
+    expect(callsTo(fetcher, '/managed/passes')).toBe(3);
   });
 
   it('keeps 50-member progress visible when a Basic expires, with the benefit inactive and the floor explained', async () => {
@@ -257,7 +300,7 @@ describe('free Trial and owner benefit screen', () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation(async () => reply(expired)),
+      routed(() => reply(expired)),
     );
     renderOwner();
     await screen.findByText('50 / 50 members');
@@ -277,7 +320,7 @@ describe('free Trial and owner benefit screen', () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation(async () => reply(expired)),
+      routed(() => reply(expired)),
     );
     renderOwner();
     await screen.findByText('50 / 50 members');
@@ -292,10 +335,10 @@ describe('free Trial and owner benefit screen', () => {
 
   it('clears the matching benefit when opening an owned Club returns unauthorized', async () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
-    const fetcher = vi
-      .fn()
-      .mockResolvedValueOnce(reply(ownerSpace('basic', [50])))
-      .mockResolvedValueOnce(reply({ error: { code: 'unauthorized', message: 'revoked' } }, 401));
+    const fetcher = queued(
+      () => reply(ownerSpace('basic', [50])),
+      () => reply({ error: { code: 'unauthorized', message: 'revoked' } }, 401),
+    );
     vi.stubGlobal('fetch', fetcher);
     renderOwner();
     const user = userEvent.setup();
@@ -308,11 +351,13 @@ describe('free Trial and owner benefit screen', () => {
 
   it('keeps the verified benefit on a temporary network failure but clears it after an explicit unauthorized response', async () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
-    const fetcher = vi
-      .fn()
-      .mockResolvedValueOnce(reply(ownerSpace('basic', [50])))
-      .mockRejectedValueOnce(new TypeError('offline'))
-      .mockResolvedValueOnce(reply({ error: { code: 'unauthorized', message: 'revoked' } }, 401));
+    const fetcher = queued(
+      () => reply(ownerSpace('basic', [50])),
+      () => {
+        throw new TypeError('offline');
+      },
+      () => reply({ error: { code: 'unauthorized', message: 'revoked' } }, 401),
+    );
     vi.stubGlobal('fetch', fetcher);
     renderOwner();
     const user = userEvent.setup();
@@ -332,7 +377,7 @@ describe('free Trial and owner benefit screen', () => {
   it('replaces a refused key with a reissued one through the key form', async () => {
     const reissued = 'c'.repeat(64);
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
-    const fetcher = vi.fn().mockImplementation(async (_url: string, options: RequestInit) => {
+    const fetcher = routed((_url, options) => {
       const auth = (options.headers as Record<string, string>).Authorization;
       return auth === `Bearer ${reissued}`
         ? reply(ownerSpace('basic', [1]))
@@ -353,9 +398,9 @@ describe('free Trial and owner benefit screen', () => {
   it('keeps a rejected Trial bootstrap credential for recovery instead of silently creating another owner', async () => {
     const key = 'b'.repeat(64);
     await saveManagedOwner({ origin: ORIGIN, ownerToken: key, pendingTrial: true });
-    const fetcher = vi
-      .fn()
-      .mockResolvedValue(reply({ error: { code: 'unauthorized', message: 'revoked' } }, 401));
+    const fetcher = routed(() =>
+      reply({ error: { code: 'unauthorized', message: 'revoked' } }, 401),
+    );
     vi.stubGlobal('fetch', fetcher);
     renderOwner();
     const user = userEvent.setup();
@@ -373,7 +418,7 @@ describe('the owner card: plan name, an ended term and the free floor (managed-c
     `End date: ${new Date(validUntil).toLocaleDateString('en')}`;
   const showOwner = async (space: OwnerSpace) => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
-    const fetcher = vi.fn().mockImplementation(async () => reply(space));
+    const fetcher = routed(() => reply(space));
     vi.stubGlobal('fetch', fetcher);
     const view = renderOwner();
     // Only the loaded card has a date line; a Reload button also shows while the read is in flight.
@@ -483,7 +528,7 @@ describe('the owner card: plan name, an ended term and the free floor (managed-c
   it('creates the floor Club of an expired Basic through POST /managed/clubs', async () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
     let created = false;
-    const fetcher = vi.fn().mockImplementation(async (url: string, options: RequestInit) => {
+    const fetcher = routed((url, options) => {
       if (url.endsWith('/managed/clubs') && options.method === 'POST') {
         created = true;
         return reply(
@@ -526,7 +571,7 @@ describe('the owner card: plan name, an ended term and the free floor (managed-c
   it('shows a server refusal of the floor create as the hosting-expired error', async () => {
     // A server without the floor answers subscription_inactive (spec R3 and §0).
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
-    const fetcher = vi.fn().mockImplementation(async (url: string, options: RequestInit) => {
+    const fetcher = routed((url, options) => {
       if (url.endsWith('/managed/clubs') && options.method === 'POST')
         return reply({ error: { code: 'subscription_inactive', message: 'renewable' } }, 403);
       if (url.endsWith('/managed/owner'))

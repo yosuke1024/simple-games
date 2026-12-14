@@ -17,7 +17,16 @@ import {
   saveVerifiedManagedOwner,
 } from '../storage/connections';
 import { expiryNotice, formatEndDate, noticeKey } from '../pass/notice';
+import { passLineKey, passPurchaseInThisBuild } from '../pass/passLine';
+import { fetchPasses, type PassesView } from '../pass/passesApi';
 import { errorText, NICKNAME_MAX, ScreenFrame } from './common';
+
+/**
+ * Counts the owner answers saved to the device copy, across every mount of the owner
+ * screen: a pass read's late 401 compares it to tell whether a newer answer has saved
+ * the copy since the read started.
+ */
+let ownerAnswersAccepted = 0;
 
 export function membershipConnection(joined: ManagedMembership): ClubConnection {
   return {
@@ -62,7 +71,11 @@ export function ManagedScreen({
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The pass state read with this key (chapter 9 「パスの API」); shown only for the key it was read with.
+  const [passes, setPasses] = useState<{ token: string; view: PassesView } | null>(null);
   const createId = useRef<string | null>(null);
+  // Numbers the pass reads: only the newest one may change the screen.
+  const passesRead = useRef(0);
   const running = useRef(false);
   const alive = useRef(true);
   /**
@@ -74,12 +87,60 @@ export function ManagedScreen({
     e instanceof ClubApiError && e.code === 'unauthorized'
       ? t('clubOwnerKeyInvalid')
       : errorText(e, t);
-  const acceptOwner = async (value: string, data: OwnerSpace) => {
+  /** Any pass read still in flight belongs to an older owner read: drop its answer. */
+  const dropPasses = () => {
+    passesRead.current += 1;
+  };
+  /**
+   * One read of the pass state after an owner answer was accepted, never retried and
+   * on no timer (docs/OFFLINE_POLICY.md: the owner opened or reloaded the space). Not
+   * through `ownerRequest`: its 401 handling guards only on `alive`, and a late 401
+   * for an older key must not take away the space a newer key has just opened.
+   */
+  const readPasses = (value: string) => {
+    const id = ++passesRead.current;
+    const accepted = ownerAnswersAccepted;
+    const current = () => alive.current && passesRead.current === id;
+    void fetchPasses(origin, value)
+      .then(
+        (view) => {
+          if (current()) setPasses({ token: value, view });
+        },
+        async (e: unknown) => {
+          // A failed read shows no line, and no error but for a refused key, which is
+          // handled below (chapter 9 「販売を終えるとき」).
+          if (current()) setPasses(null);
+          if (!(e instanceof ClubApiError && e.code === 'unauthorized')) return;
+          try {
+            // The server refused this key: clear its copy as a refused owner read does. The
+            // clear is per credential, so it never touches another key's copy. An owner
+            // answer accepted since this read started is newer than the refusal and saved
+            // the copy again: it wins, as the newest answer does on the screen.
+            if (
+              accepted === ownerAnswersAccepted &&
+              (await clearManagedOwnerAdRemoval({ origin, ownerToken: value }))
+            ) {
+              ownerSaved();
+            }
+          } finally {
+            // The key form follows even when the storage write failed.
+            if (current()) {
+              setSpace(null);
+              setRejected(true);
+              setError(t('clubOwnerKeyInvalid'));
+            }
+          }
+        },
+      )
+      .catch(() => undefined);
+  };
+  const acceptOwner = async (value: string, data: OwnerSpace, readPassState = true) => {
     if (!alive.current) return false;
     const saved = await saveVerifiedManagedOwner(
       { origin, ownerToken: value },
       data.benefits.adRemoval,
     );
+    if (saved) ownerAnswersAccepted += 1;
     ownerSaved();
     // A Reset, a forgotten key or a different owner must win over a delayed reply.
     if (!alive.current) return false;
@@ -88,6 +149,7 @@ export function ManagedScreen({
     setPendingTrial(false);
     setRejected(false);
     setSpace(data);
+    if (readPassState) readPasses(value);
     return true;
   };
   async function ownerRequest<T>(value: string, work: () => Promise<T>): Promise<T> {
@@ -105,28 +167,34 @@ export function ManagedScreen({
       throw e;
     }
   }
-  const readOwner = (value: string) =>
-    ownerRequest(value, async () => {
+  const readOwner = (value: string, readPassState = true) => {
+    dropPasses();
+    return ownerRequest(value, async () => {
       const data = await createManagedClient(origin, value).owner();
-      return acceptOwner(value, data);
+      return acceptOwner(value, data, readPassState);
     });
+  };
   useEffect(() => {
     alive.current = true;
+    // This run's own flag: `alive` is shared, so a development build's StrictMode rerun
+    // would set it back and let the first run read the owner and the passes as well.
+    let cancelled = false;
     void loadManagedOwner()
       .then(async (saved) => {
-        if (!alive.current || saved?.origin !== origin) return;
+        if (cancelled || !alive.current || saved?.origin !== origin) return;
         setToken(saved.ownerToken);
         setPendingTrial(saved.pendingTrial === true);
         // Resume an unfinished signup only when its owner presses Continue.
         if (!saved.pendingTrial) await readOwner(saved.ownerToken);
       })
       .catch((e: unknown) => {
-        if (alive.current) setError(showError(e));
+        if (!cancelled && alive.current) setError(showError(e));
       })
       .finally(() => {
-        if (alive.current) setBusy(false);
+        if (!cancelled && alive.current) setBusy(false);
       });
     return () => {
+      cancelled = true;
       alive.current = false;
     };
     // The owner asked to open this space; no background refresh.
@@ -164,6 +232,7 @@ export function ManagedScreen({
   const connectOwner = () =>
     run(async () => {
       const value = key.trim();
+      dropPasses();
       const data = await createManagedClient(origin, value).owner();
       if (!alive.current) return;
       await saveManagedOwner({ origin, ownerToken: value });
@@ -176,6 +245,7 @@ export function ManagedScreen({
     run(async () => {
       const value = pendingTrial && token ? token : newOwnerKey();
       if (!alive.current) return;
+      dropPasses();
       if (!pendingTrial) {
         await saveManagedOwner({ origin, ownerToken: value, pendingTrial: true });
         ownerSaved();
@@ -203,7 +273,9 @@ export function ManagedScreen({
         setName('');
         setNickname('');
       }
-      if (await readOwner(token)) await onOpen(membershipConnection(joined));
+      // No pass read: opening the new Club replaces this screen at once, so nobody
+      // would see its answer.
+      if (await readOwner(token, false)) await onOpen(membershipConnection(joined));
     });
   const open = (id: string) =>
     run(async () => {
@@ -232,6 +304,8 @@ export function ManagedScreen({
   // The note below says the plan stopped whenever the server does, so the date line
   // says "ended" then too, even when the device clock is still before the end date.
   const noticeLineKey = notice ? (stopped ? 'clubPassEnded' : noticeKey(notice)) : null;
+  const passLine =
+    passes && passes.token === token ? passLineKey(passes.view, passPurchaseInThisBuild()) : null;
   return (
     <ScreenFrame title={t('clubOwnerSpace')} onBack={onBack} t={t}>
       {busy ? (
@@ -338,6 +412,7 @@ export function ManagedScreen({
               {t('clubReload')}
             </button>
           </section>
+          {passLine ? <p className="club-quiet">{t(passLine)}</p> : null}
           {benefit ? (
             <section className="club-managed-card">
               <h2>{t('clubOwnerAdRemovalTitle')}</h2>

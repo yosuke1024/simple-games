@@ -45,6 +45,21 @@ const owner = {
   },
 };
 
+// `GET /managed/passes` with sales open: the owner screen shows its Web guidance line
+// (this test runs outside the native app build), so the pass read has landed.
+const passes = {
+  v: 1,
+  enabled: true,
+  sales: 'open',
+  purchasable: true,
+  products: { ios: 'pass_product', android: 'pass_product' },
+  binding: '0F8D2C34-5A6B-4C7D-8E9F-0A1B2C3D4E5F',
+  passes: [],
+  owner: owner.owner,
+};
+const WEB_NOTE =
+  'The pass can be bought in the latest iOS or Android app, with this owner space open.';
+
 /** Routes on the URL and answers every request at once. */
 function routeFetch() {
   vi.stubGlobal(
@@ -52,6 +67,7 @@ function routeFetch() {
     vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith('/managed/owner')) return Promise.resolve(reply(owner));
+      if (url.endsWith('/managed/passes')) return Promise.resolve(reply(passes));
       return Promise.resolve(reply({ error: { code: 'not_found', message: 'missing' } }, 404));
     }),
   );
@@ -97,10 +113,10 @@ afterEach(() => {
 });
 
 describe('the Club House screens release every timer and listener on unmount', () => {
-  it('the owner screen, with the end-date timer pending', async () => {
+  it('the owner screen, with the end-date timer pending and the pass state read', async () => {
     // Warm-up: React's once-per-document listeners and the storage shims belong to the page.
     const warm = render(ownerScreen());
-    await screen.findByText(NOTICE);
+    await screen.findByText(WEB_NOTE);
     warm.unmount();
     await settle();
 
@@ -108,6 +124,8 @@ describe('the Club House screens release every timer and listener on unmount', (
     try {
       const view = render(ownerScreen());
       await screen.findByText(NOTICE);
+      // Both requests answered: the owner read and the pass read after it.
+      await screen.findByText(WEB_NOTE);
       await settle();
       // The tracker saw the card's end-date timer (about 10 days, so nine digits of ms):
       // the release below is of something that was there.

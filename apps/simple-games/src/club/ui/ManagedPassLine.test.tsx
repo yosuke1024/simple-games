@@ -1,0 +1,757 @@
+/**
+ * The owner screen's pass line (managed-clubs.md chapter 9 「売るもの」, 「販売を終えるとき」,
+ * 「パスの API」): one read of `GET /managed/passes` after the screen accepts an owner
+ * answer from opening, either Reload, entering the key or starting the Trial, and
+ * never after creating a Club. The Web build tells where the pass can be bought when
+ * the app would offer it; both builds tell that sales ended; a failed read shows nothing.
+ *
+ * The build is chosen per test at render time: `MODE` with `vi.stubEnv` and the
+ * platform through the mocked Capacitor. Here the Web build is run with the platform
+ * mocked as native, so only the `MODE` check can make it the Web build; the native
+ * build runs with a `MODE` other than 'web', so only the platform check makes it native.
+ */
+import { StrictMode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../i18n';
+import { catalogs } from '../i18n';
+import { SettingsProvider } from '@/state/SettingsContext';
+import { settingsSchema } from '@/storage/schemas';
+import type { OwnerSpace } from '../api/managed';
+import {
+  loadManagedOwner,
+  saveManagedOwner,
+  saveVerifiedManagedOwner,
+} from '../storage/connections';
+import { ManagedScreen } from './ManagedScreen';
+
+const platform = vi.hoisted(() => ({ native: true }));
+vi.mock('@capacitor/core', async (original) => {
+  const actual = await original<typeof import('@capacitor/core')>();
+  return {
+    ...actual,
+    Capacitor: {
+      ...actual.Capacitor,
+      getPlatform: () => (platform.native ? 'android' : 'web'),
+      isNativePlatform: () => platform.native,
+    },
+  };
+});
+/** Makes the copy's clear fail, as a storage write can. */
+const storage = vi.hoisted(() => ({ failClear: false }));
+vi.mock('../storage/connections', async (original) => {
+  const actual = await original<typeof import('../storage/connections')>();
+  return {
+    ...actual,
+    clearManagedOwnerAdRemoval: (...args: Parameters<typeof actual.clearManagedOwnerAdRemoval>) =>
+      storage.failClear
+        ? Promise.reject(new Error('storage write failed'))
+        : actual.clearManagedOwnerAdRemoval(...args),
+  };
+});
+vi.mock('@/ui/clubFeatures', () => ({
+  MANAGED_CLUB_ORIGIN: 'https://managed.example.com',
+  PRIVATE_CLUBS_ENABLED: false,
+}));
+/**
+ * React 19 drops a state update on an unmounted component without a word, so the
+ * screen's setters are watched: after `updates.watching` is set, every call is logged.
+ */
+const updates = vi.hoisted(() => ({ watching: false, log: [] as unknown[] }));
+vi.mock('react', async (original) => {
+  const actual = await original<typeof import('react')>();
+  const wrapped = new WeakMap<object, unknown>();
+  return {
+    ...actual,
+    useState: (initial: unknown) => {
+      const [value, set] = actual.useState(initial);
+      let watched = wrapped.get(set);
+      if (!watched) {
+        watched = (next: unknown) => {
+          if (updates.watching) updates.log.push(next);
+          set(next);
+        };
+        wrapped.set(set, watched);
+      }
+      return [value, watched];
+    },
+  };
+});
+
+const ORIGIN = 'https://managed.example.com';
+const API = `${ORIGIN}/api/v1`;
+const KEY = 'owner-token-is-secret';
+const NEW_KEY = 'c'.repeat(64);
+const DAY = 86_400_000;
+const WEB_NOTE = catalogs.en.clubPassWebNote;
+const SALES_ENDED = catalogs.en.clubPassSalesEnded;
+const KEY_INVALID = catalogs.en.clubOwnerKeyInvalid;
+const at = (offset: number) => new Date(Date.now() + offset).toISOString();
+
+const reply = (body: unknown, status = 200, api = '1') =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'X-Club-Api': api, 'Content-Type': 'application/json' },
+  });
+const failure = (code: string, status: number) => reply({ error: { code, message: code } }, status);
+
+function ownerSpace(
+  plan: 'trial' | 'basic',
+  validUntil: string | null,
+  status: 'active' | 'expired' = 'active',
+  clubs = 0,
+): OwnerSpace {
+  return {
+    owner: { id: 'o_one', plan, validUntil, status },
+    limits: { maxClubs: plan === 'trial' ? 1 : 3, maxMembersPerClub: plan === 'trial' ? 5 : 50 },
+    clubs: Array.from({ length: clubs }, (_, index) => ({
+      id: `c_${index}`,
+      name: `Club ${index}`,
+      endpoint: `${ORIGIN}/clubs/c_${index}`,
+      createdAt: '2026-10-23T00:00:00.000Z',
+      memberCount: 3,
+      status: 'ready' as const,
+      visibility: 'private' as const,
+      approvalRequired: false,
+      allowedGameIds: null,
+    })),
+    benefits: {
+      adRemoval: { requiredMembers: 50, memberCount: 3 * clubs, active: false, validUntil },
+    },
+  };
+}
+const TRIAL = ownerSpace('trial', null);
+
+/** The body of `GET /managed/passes`, in the shape the Club server answers (copied by value). */
+function passesBody(
+  space: OwnerSpace,
+  { sales = 'open', purchasable = true }: { sales?: 'open' | 'ended'; purchasable?: boolean } = {},
+) {
+  return {
+    v: 1,
+    enabled: true,
+    sales,
+    purchasable,
+    products: { ios: 'pass_product', android: 'pass_product' },
+    binding: '0F8D2C34-5A6B-4C7D-8E9F-0A1B2C3D4E5F',
+    passes: [],
+    owner: space.owner,
+  };
+}
+const passesDisabled = (space: OwnerSpace) => ({
+  v: 1,
+  enabled: false,
+  sales: null,
+  purchasable: false,
+  products: null,
+  binding: null,
+  passes: [],
+  owner: space.owner,
+});
+
+type Route = (init: RequestInit) => Response | Promise<Response>;
+const auth = (init: RequestInit) => (init.headers as Record<string, string>).Authorization;
+let unexpected: string[] = [];
+
+/** Routes on the URL; a request no route answers is recorded and fails the test. */
+function stubFetch(routes: {
+  owner?: Route;
+  passes?: Route;
+  trial?: Route;
+  clubs?: Route;
+}): ReturnType<typeof vi.fn> {
+  const fetcher = vi.fn((url: string, init: RequestInit) => {
+    const route = url.endsWith('/managed/owner')
+      ? routes.owner
+      : url.endsWith('/managed/passes')
+        ? routes.passes
+        : url.endsWith('/managed/trial')
+          ? routes.trial
+          : url.endsWith('/managed/clubs')
+            ? routes.clubs
+            : undefined;
+    if (!route) {
+      unexpected.push(url);
+      return Promise.reject(new TypeError('unexpected request'));
+    }
+    return Promise.resolve().then(() => route(init));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  return fetcher;
+}
+/** Each call waits until the test answers it with `answer`. */
+function held() {
+  const waiting: ((response: Response | Promise<Response>) => void)[] = [];
+  return {
+    route: () => new Promise<Response>((resolve) => waiting.push(resolve)),
+    answer: (response: Response | Promise<Response>, index = waiting.length - 1) =>
+      waiting[index]!(response),
+    get count() {
+      return waiting.length;
+    },
+  };
+}
+/** The answers in order, one per call. */
+function seq(...routes: Route[]): Route {
+  let next = 0;
+  return (init) => {
+    const route = routes[next++];
+    if (!route) throw new Error('no more answers');
+    return route(init);
+  };
+}
+
+const paths = (fetcher: ReturnType<typeof vi.fn>) =>
+  fetcher.mock.calls.map(([url, init]) => `${(init as RequestInit).method} ${String(url)}`);
+const passesCalls = (fetcher: ReturnType<typeof vi.fn>) =>
+  fetcher.mock.calls.filter(([url]) => String(url).endsWith('/managed/passes'));
+/** Lets the replies already given, their bodies and the storage writes land. */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+const lines = () => ({
+  web: screen.queryByText(WEB_NOTE) !== null,
+  ended: screen.queryByText(SALES_ENDED) !== null,
+});
+
+function asWeb() {
+  vi.stubEnv('MODE', 'web');
+  platform.native = true;
+}
+function asNative() {
+  vi.stubEnv('MODE', 'production');
+  platform.native = true;
+}
+
+function renderOwner({ strict = false } = {}) {
+  const handlers = {
+    onBack: vi.fn(),
+    onOpen: vi.fn().mockResolvedValue(undefined),
+    onRecords: vi.fn(),
+    onOwnerSaved: vi.fn(),
+  };
+  const tree = (
+    <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+      <ManagedScreen origin={ORIGIN} {...handlers} />
+    </SettingsProvider>
+  );
+  const view = render(strict ? <StrictMode>{tree}</StrictMode> : tree);
+  return { ...view, ...handlers };
+}
+/** The device copy as an earlier visit left it, with the benefit verified. */
+async function saveCopy(space: OwnerSpace, token = KEY) {
+  await saveManagedOwner({ origin: ORIGIN, ownerToken: token });
+  await saveVerifiedManagedOwner({ origin: ORIGIN, ownerToken: token }, space.benefits.adRemoval);
+}
+/** Only the loaded card has a date line. */
+const card = () => screen.findByText(/^(End date: |No time limit$|Your plan’s term )/);
+
+/** Opens the screen with a saved key and waits until the one pass read has landed. */
+async function open(space: OwnerSpace, passes: Route) {
+  await saveCopy(space);
+  const fetcher = stubFetch({ owner: () => reply(space), passes });
+  const view = renderOwner();
+  await card();
+  await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+  await settle();
+  return { ...view, fetcher };
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  unexpected = [];
+  updates.watching = false;
+  updates.log = [];
+  platform.native = true;
+  storage.failClear = false;
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  expect(unexpected).toEqual([]);
+});
+
+describe('the Web build', () => {
+  beforeEach(asWeb);
+
+  // [case, owner, passes answer, Web guidance shown, sales-ended shown]
+  it.each<[string, () => OwnerSpace, (space: OwnerSpace) => Response, boolean, boolean]>([
+    ['a Trial the app would sell to', () => TRIAL, (s) => reply(passesBody(s)), true, false],
+    [
+      'a Basic with 300 days left, not purchasable now',
+      () => ownerSpace('basic', at(300 * DAY), 'active', 1),
+      (s) => reply(passesBody(s, { purchasable: false })),
+      false,
+      false,
+    ],
+    [
+      'an expired Basic the app would sell to',
+      () => ownerSpace('basic', at(-100 * DAY), 'expired', 1),
+      (s) => reply(passesBody(s)),
+      true,
+      false,
+    ],
+    [
+      'sales ended',
+      () => ownerSpace('basic', at(300 * DAY), 'active', 1),
+      (s) => reply(passesBody(s, { sales: 'ended', purchasable: false })),
+      false,
+      true,
+    ],
+    [
+      'a service without passes (enabled false)',
+      () => TRIAL,
+      (s) => reply(passesDisabled(s)),
+      false,
+      false,
+    ],
+    [
+      'a service without the route (404 not_found)',
+      () => TRIAL,
+      () => failure('not_found', 404),
+      false,
+      false,
+    ],
+    [
+      'passes switched off (404 passes_disabled)',
+      () => TRIAL,
+      () => failure('passes_disabled', 404),
+      false,
+      false,
+    ],
+  ])('%s', async (_case, space, passes, web, ended) => {
+    const owner = space();
+    await open(owner, () => passes(owner));
+    expect(lines()).toEqual({ web, ended });
+  });
+});
+
+describe('the native app build', () => {
+  beforeEach(asNative);
+
+  it('shows no Web guidance when the app would sell the pass', async () => {
+    await open(TRIAL, () => reply(passesBody(TRIAL)));
+    expect(lines()).toEqual({ web: false, ended: false });
+  });
+  it('tells that sales ended', async () => {
+    await open(TRIAL, () => reply(passesBody(TRIAL, { sales: 'ended', purchasable: false })));
+    expect(lines()).toEqual({ web: false, ended: true });
+  });
+});
+
+describe('a pass read that fails shows nothing, on both builds', () => {
+  // A reply the screen can read for the case "sales open, purchasable" if it were valid,
+  // so a failure that leaked through would show the Web line.
+  const valid = passesBody(TRIAL);
+  it.each<[string, string, Route]>(
+    (['web', 'native'] as const).flatMap((build) => [
+      [build, '500', () => failure('internal_error', 500)],
+      [build, '429', () => failure('rate_limited', 429)],
+      [
+        build,
+        'no network',
+        () => {
+          throw new TypeError('offline');
+        },
+      ],
+      [build, 'an unsupported server', () => reply(valid, 200, '2')],
+      [build, 'an answer of an unknown version', () => reply({ ...valid, v: 2 })],
+      [build, 'a malformed body', () => reply({ ...valid, binding: 'not-a-binding' })],
+    ]),
+  )('%s: %s', async (build, _case, passes) => {
+    if (build === 'web') asWeb();
+    else asNative();
+    await saveCopy(TRIAL);
+    const answer = held();
+    const fetcher = stubFetch({ owner: () => reply(TRIAL), passes: answer.route });
+    renderOwner();
+    await card();
+    await waitFor(() => expect(answer.count).toBe(1));
+    await settle();
+    // The end of the failed read is its `setPasses(null)`, the only setter given null
+    // here: wait for it rather than for a fixed time.
+    updates.watching = true;
+    answer.answer(Promise.resolve().then(() => passes({})));
+    await waitFor(() => expect(updates.log).toContain(null));
+    updates.watching = false;
+    expect(lines()).toEqual({ web: false, ended: false });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: catalogs.en.clubPassRetry })).toBeNull();
+    // Never retried by itself.
+    await settle();
+    expect(passesCalls(fetcher)).toHaveLength(1);
+  });
+});
+
+describe('a 401 from the pass read', () => {
+  it.each(['web', 'native'] as const)(
+    '%s: is a refused owner key, as on the owner read',
+    async (build) => {
+      if (build === 'web') asWeb();
+      else asNative();
+      await saveCopy(TRIAL);
+      const passes = held();
+      const fetcher = stubFetch({ owner: () => reply(TRIAL), passes: passes.route });
+      const view = renderOwner();
+      await card();
+      await waitFor(() => expect(passes.count).toBe(1));
+      await settle();
+      // The owner read's own save has told ClubRoot already; the clear must tell it again.
+      const before = view.onOwnerSaved.mock.calls.length;
+      passes.answer(failure('unauthorized', 401));
+      expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
+      expect(screen.getByLabelText('Owner key')).toHaveValue('');
+      expect(screen.queryByText('No time limit')).toBeNull();
+      await waitFor(async () => expect((await loadManagedOwner())?.adRemoval).toBeUndefined());
+      // The key stays for the key form to replace, as after a refused owner read.
+      expect((await loadManagedOwner())?.ownerToken).toBe(KEY);
+      expect(view.onOwnerSaved).toHaveBeenCalledTimes(before + 1);
+      // The owner read was accepted first; the refusal came from the pass read, which is
+      // never tried again.
+      await settle();
+      expect(paths(fetcher)).toEqual([`GET ${API}/managed/owner`, `GET ${API}/managed/passes`]);
+    },
+  );
+
+  it('still offers the key form when clearing the copy fails', async () => {
+    asWeb();
+    await saveCopy(TRIAL);
+    storage.failClear = true;
+    const fetcher = stubFetch({
+      owner: () => reply(TRIAL),
+      passes: () => failure('unauthorized', 401),
+    });
+    const view = renderOwner();
+    expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
+    expect(screen.getByLabelText('Owner key')).toHaveValue('');
+    expect(screen.queryByText('No time limit')).toBeNull();
+    await settle();
+    // Nothing was written, so ClubRoot is told only of the owner read's save.
+    expect(view.onOwnerSaved).toHaveBeenCalledOnce();
+    expect(passesCalls(fetcher)).toHaveLength(1);
+  });
+});
+
+describe('when the pass state is read', () => {
+  beforeEach(asWeb);
+
+  it('once on opening and once on the card’s Reload, with the owner key as the owner read sends it', async () => {
+    const { fetcher } = await open(TRIAL, () => reply(passesBody(TRIAL)));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    expect(paths(fetcher)).toEqual([
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+    ]);
+    const [ownerRead] = fetcher.mock.calls[0]!;
+    expect(ownerRead).toBe(`${API}/managed/owner`);
+    for (const [url, init] of fetcher.mock.calls) {
+      // Only the official Managed origin, the key in the header and never in the URL.
+      expect(String(url).startsWith(`${ORIGIN}/`)).toBe(true);
+      expect(String(url)).not.toContain(KEY);
+      expect(auth(init as RequestInit)).toBe(`Bearer ${KEY}`);
+    }
+  });
+
+  it('once on opening in a development build, where StrictMode runs the mount effect twice', async () => {
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({
+      owner: () => reply(TRIAL),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner({ strict: true });
+    await screen.findByText(WEB_NOTE);
+    await settle();
+    expect(paths(fetcher)).toEqual([`GET ${API}/managed/owner`, `GET ${API}/managed/passes`]);
+  });
+
+  it('once after the Reload shown when the owner read failed', async () => {
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({
+      owner: seq(
+        () => {
+          throw new TypeError('offline');
+        },
+        () => reply(TRIAL),
+      ),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner();
+    const user = userEvent.setup();
+    await screen.findByText('Could not reach the Club');
+    expect(passesCalls(fetcher)).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await screen.findByText(WEB_NOTE);
+    expect(paths(fetcher)).toEqual([
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+    ]);
+  });
+
+  it('once after entering the owner key', async () => {
+    const fetcher = stubFetch({
+      owner: () => reply(TRIAL),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner();
+    const user = userEvent.setup();
+    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: KEY } });
+    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    await screen.findByText(WEB_NOTE);
+    expect(paths(fetcher)).toEqual([`GET ${API}/managed/owner`, `GET ${API}/managed/passes`]);
+    expect(auth(passesCalls(fetcher)[0]![1] as RequestInit)).toBe(`Bearer ${KEY}`);
+  });
+
+  it('once after starting the free Trial', async () => {
+    const fetcher = stubFetch({
+      trial: () => reply(TRIAL, 201),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner();
+    const user = userEvent.setup();
+    const start = await screen.findByRole('button', { name: 'Start free Trial' });
+    await waitFor(() => expect(start).not.toBeDisabled());
+    await user.click(start);
+    await screen.findByText(WEB_NOTE);
+    expect(paths(fetcher)).toEqual([`POST ${API}/managed/trial`, `GET ${API}/managed/passes`]);
+    const [trialCall, passesCall] = fetcher.mock.calls;
+    expect(auth(passesCall![1] as RequestInit)).toBe(auth(trialCall![1] as RequestInit));
+  });
+
+  it('not after creating a Club: the screen leaves for the new Club at once', async () => {
+    const basic = ownerSpace('basic', at(300 * DAY));
+    let created = false;
+    await saveCopy(basic);
+    const fetcher = stubFetch({
+      owner: () => reply(created ? ownerSpace('basic', at(300 * DAY), 'active', 1) : basic),
+      passes: () => reply(passesBody(basic)),
+      clubs: () => {
+        created = true;
+        return reply(
+          {
+            endpoint: `${ORIGIN}/clubs/c_0`,
+            club: { id: 'c_0', name: 'Family', createdAt: '2026-10-23T00:00:00.000Z' },
+            member: {
+              id: 'm_one',
+              nickname: 'Ken',
+              role: 'owner',
+              joinedAt: '2026-10-23T00:00:00.000Z',
+            },
+            memberToken: 'member-secret',
+          },
+          201,
+        );
+      },
+    });
+    const view = renderOwner();
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: 'Create a Club' });
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
+      target: { value: 'Family' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), {
+      target: { value: 'Ken' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Create a Club' }));
+    await waitFor(() => expect(view.onOpen).toHaveBeenCalledOnce());
+    await settle();
+    expect(paths(fetcher)).toEqual([
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+      `POST ${API}/managed/clubs`,
+      `GET ${API}/managed/owner`,
+    ]);
+  });
+
+  it('never without a key, nor while a Trial signup is unfinished', async () => {
+    const fetcher = stubFetch({});
+    const first = renderOwner();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Start free Trial' })).not.toBeDisabled(),
+    );
+    await settle();
+    first.unmount();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: 'b'.repeat(64), pendingTrial: true });
+    renderOwner();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Continue Trial setup' })).not.toBeDisabled(),
+    );
+    await settle();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe('an answer that is no longer the current one is dropped', () => {
+  beforeEach(asWeb);
+
+  /** Opens with KEY (its pass read held), then has KEY refused on Reload and opens NEW_KEY. */
+  async function replaceKey() {
+    const oldPasses = held();
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    // KEY: the space on opening, refused on Reload.
+    const oldOwner = seq(
+      () => reply(TRIAL),
+      () => failure('unauthorized', 401),
+    );
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({
+      owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? reply(newSpace) : oldOwner(init)),
+      passes: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}` ? failure('not_found', 404) : oldPasses.route(),
+    });
+    const view = renderOwner();
+    const user = userEvent.setup();
+    await card();
+    await waitFor(() => expect(oldPasses.count).toBe(1));
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: NEW_KEY } });
+    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    return { oldPasses, view };
+  }
+
+  it('a line shown for the old key is not shown for the new key’s space', async () => {
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const newPasses = held();
+    const oldOwner = seq(
+      () => reply(TRIAL),
+      () => failure('unauthorized', 401),
+    );
+    await saveCopy(TRIAL);
+    stubFetch({
+      owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? reply(newSpace) : oldOwner(init)),
+      passes: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}`
+          ? newPasses.route()
+          : reply(passesBody(TRIAL, { sales: 'ended', purchasable: false })),
+    });
+    renderOwner();
+    const user = userEvent.setup();
+    await screen.findByText(SALES_ENDED);
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: NEW_KEY } });
+    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await waitFor(() => expect(newPasses.count).toBe(1));
+    // The new key's read has not answered: its space shows no line, not the old key's.
+    expect(lines()).toEqual({ web: false, ended: false });
+    newPasses.answer(reply(passesBody(newSpace)));
+    await screen.findByText(WEB_NOTE);
+  });
+
+  it('a late 401 for the same key, after a Reload saved the copy again, leaves the copy alone', async () => {
+    const passes = held();
+    await saveCopy(TRIAL);
+    stubFetch({ owner: () => reply(TRIAL), passes: passes.route });
+    const view = renderOwner();
+    const user = userEvent.setup();
+    await card();
+    await waitFor(() => expect(passes.count).toBe(1));
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(passes.count).toBe(2));
+    await settle();
+    const before = await loadManagedOwner();
+    expect(before?.adRemoval).toBeDefined();
+    const told = view.onOwnerSaved.mock.calls.length;
+    passes.answer(failure('unauthorized', 401), 0);
+    await settle();
+    expect(await loadManagedOwner()).toEqual(before);
+    expect(view.onOwnerSaved).toHaveBeenCalledTimes(told);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('No time limit')).toBeInTheDocument();
+  });
+
+  it('a failed read on Reload takes away the line the earlier read showed', async () => {
+    const { fetcher } = await open(
+      TRIAL,
+      seq(
+        () => reply(passesBody(TRIAL)),
+        () => failure('internal_error', 500),
+      ),
+    );
+    expect(lines()).toEqual({ web: true, ended: false });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    expect(lines()).toEqual({ web: false, ended: false });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a late pass answer for the old key, after a new key opened its space', async () => {
+    const { oldPasses } = await replaceKey();
+    oldPasses.answer(reply(passesBody(TRIAL, { sales: 'ended', purchasable: false })));
+    await settle();
+    expect(lines()).toEqual({ web: false, ended: false });
+  });
+
+  it('a late 401 for the old key leaves the new space and the new key’s copy alone', async () => {
+    const { oldPasses, view } = await replaceKey();
+    const before = await loadManagedOwner();
+    expect(before?.ownerToken).toBe(NEW_KEY);
+    expect(before?.adRemoval).toBeDefined();
+    const told = view.onOwnerSaved.mock.calls.length;
+    oldPasses.answer(failure('unauthorized', 401));
+    await settle();
+    // Nothing was written, so ClubRoot is not told of a change.
+    expect(view.onOwnerSaved).toHaveBeenCalledTimes(told);
+    expect(screen.getByText('1 of 3 Clubs · 50 members per Club')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await loadManagedOwner()).toEqual(before);
+  });
+
+  it('a pass answer that lands after Reload was pressed', async () => {
+    const passes = held();
+    const owner = held();
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({
+      owner: seq(() => reply(TRIAL), owner.route),
+      passes: passes.route,
+    });
+    renderOwner();
+    const user = userEvent.setup();
+    await card();
+    await waitFor(() => expect(passes.count).toBe(1));
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(owner.count).toBe(1));
+    passes.answer(reply(passesBody(TRIAL, { sales: 'ended', purchasable: false })), 0);
+    await settle();
+    expect(lines()).toEqual({ web: false, ended: false });
+    owner.answer(reply(TRIAL));
+    await waitFor(() => expect(passes.count).toBe(2));
+    passes.answer(reply(passesDisabled(TRIAL)), 1);
+    await settle();
+    expect(lines()).toEqual({ web: false, ended: false });
+    expect(passesCalls(fetcher)).toHaveLength(2);
+  });
+
+  it.each<[string, () => Response]>([
+    ['a pass answer', () => reply(passesBody(TRIAL, { sales: 'ended', purchasable: false }))],
+    ['a 401', () => failure('unauthorized', 401)],
+  ])('%s after the screen unmounted changes no state', async (_case, answer) => {
+    const errors = vi.spyOn(console, 'error');
+    const passes = held();
+    await saveCopy(TRIAL);
+    stubFetch({ owner: () => reply(TRIAL), passes: passes.route });
+    const view = renderOwner();
+    await card();
+    await waitFor(() => expect(passes.count).toBe(1));
+    await settle();
+    view.unmount();
+    updates.watching = true;
+    passes.answer(answer());
+    await settle();
+    expect(updates.log).toEqual([]);
+    expect(errors).not.toHaveBeenCalled();
+  });
+});
