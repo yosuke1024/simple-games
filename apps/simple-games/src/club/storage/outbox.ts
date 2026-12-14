@@ -10,7 +10,9 @@
  * one is still sent. The same `clientId` is what lets the server drop a resend
  * whose answer was lost. Only an item an older build queued, which has no
  * `clientId`, still merges with its own kind and keeps the better one. A daily
- * and an old-form result keep the first for their board / challenge.
+ * and an old-form result keep the first for their board / challenge. Past the
+ * cap, a Club that answered `subscription_inactive` this launch loses its
+ * oldest items first, so a stopped Club does not push out the others' results.
  */
 import { loadRecordWithStatus, saveRecord } from '@/storage/repo';
 import {
@@ -45,12 +47,35 @@ async function loadAll(kv?: KVStore): Promise<{ items: ClubOutboxItem[]; readabl
   return { items: value.items, readable };
 }
 
-async function save(items: ClubOutboxItem[], kv?: KVStore): Promise<void> {
-  await saveRecord(
-    clubOutboxSchema,
-    { schemaVersion: 1, items: items.slice(-CLUB_OUTBOX_MAX) },
-    kv,
-  );
+/**
+ * Endpoints that answered `subscription_inactive` in this launch. Their results
+ * stay queued under the usual bound (managed-clubs.md chapter 9, 「期限が過ぎたあと」),
+ * but they are the first to go when the cap overflows. Memory only, so a new
+ * launch starts empty: the accepted limit of this rule.
+ */
+const stoppedClubs = new Set<string>();
+
+/** Forgets every stopped endpoint, as a new launch does. */
+export function resetOutboxStopsForTesting(): void {
+  stoppedClubs.clear();
+}
+
+/**
+ * Brings the list down to {@link CLUB_OUTBOX_MAX}: while over it, the oldest
+ * item of a stopped endpoint goes, except `keep` (the item the current enqueue
+ * just added); when none is left, the oldest overall. Kept items keep their order.
+ */
+function trim(items: ClubOutboxItem[], keep?: ClubOutboxItem): ClubOutboxItem[] {
+  const kept = items.slice();
+  while (kept.length > CLUB_OUTBOX_MAX) {
+    const at = kept.findIndex((i) => i !== keep && stoppedClubs.has(i.endpoint));
+    kept.splice(at < 0 ? 0 : at, 1);
+  }
+  return kept;
+}
+
+async function save(items: ClubOutboxItem[], kv?: KVStore, keep?: ClubOutboxItem): Promise<void> {
+  await saveRecord(clubOutboxSchema, { schemaVersion: 1, items: trim(items, keep) }, kv);
 }
 
 /** What two queued items share when they are the same thing to the server. */
@@ -114,7 +139,7 @@ export function enqueueResult(item: ClubOutboxItem, kv?: KVStore): Promise<boole
     } else {
       return true;
     }
-    await save(items, kv);
+    await save(items, kv, item);
     return true;
   });
 }
@@ -321,13 +346,19 @@ async function flushNow(endpoint: string, client: ClubClient, kv?: KVStore): Pro
     try {
       await deliver(client, item);
       report.sent += 1;
+      stoppedClubs.delete(endpoint);
     } catch (error) {
       if (isFinalError(error)) {
         fate =
           error instanceof ClubApiError && error.code === 'already_submitted'
             ? 'already'
             : 'rejected';
+        // The server took this one before: the Club is accepting results.
+        if (fate === 'already') stoppedClubs.delete(endpoint);
       } else {
+        if (error instanceof ClubApiError && error.code === 'subscription_inactive') {
+          stoppedClubs.add(endpoint);
+        }
         const gaveUp = !isTemporaryBlock(error) && (await countAttempt(item, kv));
         report.outcomes.push({ item, fate: gaveUp ? 'rejected' : 'queued' });
         if (gaveUp) {

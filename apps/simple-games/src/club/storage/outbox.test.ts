@@ -1,6 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createMemoryKV } from '@/storage/kv';
-import { CLUB_OUTBOX_MAX, CLUB_OUTBOX_MAX_ATTEMPTS, type ClubOutboxItem } from '@/storage/schemas';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryKV, type KVStore } from '@/storage/kv';
+import { loadRecord } from '@/storage/repo';
+import {
+  CLUB_OUTBOX_MAX,
+  CLUB_OUTBOX_MAX_ATTEMPTS,
+  clubOutboxSchema,
+  type ClubOutboxItem,
+} from '@/storage/schemas';
 import type { ClubClient } from '../api/client';
 import { ClubApiError, type ClubErrorCode } from '../api/errors';
 import {
@@ -11,6 +17,7 @@ import {
   flushOutbox,
   itemKey,
   pendingFor,
+  resetOutboxStopsForTesting,
 } from './outbox';
 
 const A = 'https://a.example.com';
@@ -117,6 +124,9 @@ const failing = (code: ClubErrorCode, status: number | null = 500) =>
   vi.fn(() => Promise.reject(new ClubApiError(code, status)));
 
 describe('outbox', () => {
+  // The stopped set lives for a launch; each test is a launch of its own.
+  beforeEach(resetOutboxStopsForTesting);
+
   it('appends, filters by endpoint and caps at the oldest', async () => {
     const kv = createMemoryKV();
     for (let i = 0; i < CLUB_OUTBOX_MAX + 5; i++) await enqueueResult(legacy(i % 2 ? A : B, i), kv);
@@ -365,7 +375,7 @@ describe('outbox', () => {
       expect(await pendingFor(A, kv)).toEqual([]);
     });
 
-    it.each(['unreachable', 'rate_limited'] as ClubErrorCode[])(
+    it.each(['unreachable', 'rate_limited', 'subscription_inactive'] as ClubErrorCode[])(
       'stops on %s, keeps the rest, and never counts it against the item',
       async (code) => {
         const kv = createMemoryKV();
@@ -517,6 +527,107 @@ describe('outbox', () => {
       expect(fateOf(item, idle)).toBe('sent');
       // An item nothing has settled is waiting.
       expect(fateOf(score(A, 6), idle)).toBe('queued');
+    });
+  });
+
+  describe('a stopped Club goes first past the cap (managed-clubs.md chapter 9, 「期限が過ぎたあと」)', () => {
+    beforeEach(resetOutboxStopsForTesting);
+
+    /** The whole queue, every Club, in stored order. */
+    const all = async (kv: KVStore) => (await loadRecord(clubOutboxSchema, kv)).items;
+    /** `CLUB_OUTBOX_MAX` items alternating B, A, B, A… so the oldest overall (cid 0) is B's. */
+    async function fill(kv: KVStore): Promise<ClubOutboxItem[]> {
+      const items: ClubOutboxItem[] = [];
+      for (let i = 0; i < CLUB_OUTBOX_MAX; i++) items.push(score(i % 2 ? A : B, i, cid(i)));
+      for (const item of items) await enqueueResult(item, kv);
+      return items;
+    }
+    /** A flush of A that the server answers `subscription_inactive`. */
+    async function stopA(kv: KVStore): Promise<void> {
+      const { client } = clientWith(failing('subscription_inactive', 403));
+      const report = await flushOutbox(A, client, kv);
+      expect(report.outcomes.map((o) => o.fate)).toEqual(['queued']);
+    }
+
+    it('an endpoint answered subscription_inactive loses its oldest item first, and the order of the rest is unchanged', async () => {
+      const kv = createMemoryKV();
+      const items = await fill(kv);
+      await stopA(kv);
+      const extra = score(B, CLUB_OUTBOX_MAX, cid(CLUB_OUTBOX_MAX));
+      await enqueueResult(extra, kv);
+      // cid(1) is A's oldest; cid(0), B's and the oldest overall, stays.
+      expect(await all(kv)).toEqual([...items.filter((i) => idOf(i) !== cid(1)), extra]);
+      expect(await pendingFor(B, kv)).toHaveLength(CLUB_OUTBOX_MAX / 2 + 1);
+    });
+
+    it('a stopped Club that keeps producing results replaces its own oldest, never the one just queued', async () => {
+      const kv = createMemoryKV();
+      await fill(kv);
+      await stopA(kv);
+      await enqueueResult(score(A, 1, cid(CLUB_OUTBOX_MAX)), kv);
+      const ids = (await all(kv)).map(idOf);
+      expect(ids).toHaveLength(CLUB_OUTBOX_MAX);
+      expect(ids).not.toContain(cid(1));
+      expect(ids).toContain(cid(0));
+      expect(ids.at(-1)).toBe(cid(CLUB_OUTBOX_MAX));
+    });
+
+    it('the item just queued stays even when it is the only one of a stopped endpoint', async () => {
+      const kv = createMemoryKV();
+      await enqueueResult(score(A, 1, cid(999)), kv);
+      await stopA(kv);
+      await dropOutboxFor(A, kv);
+      for (let i = 0; i < CLUB_OUTBOX_MAX; i++) await enqueueResult(score(B, i, cid(i)), kv);
+      await enqueueResult(score(A, 1, cid(CLUB_OUTBOX_MAX)), kv);
+      const ids = (await all(kv)).map(idOf);
+      expect(ids).toHaveLength(CLUB_OUTBOX_MAX);
+      expect(ids[0]).toBe(cid(1));
+      expect(ids.at(-1)).toBe(cid(CLUB_OUTBOX_MAX));
+    });
+
+    it('with no stopped item queued, the oldest overall goes, as before', async () => {
+      const kv = createMemoryKV();
+      await enqueueResult(score(A, 1, cid(999)), kv);
+      await stopA(kv);
+      await dropOutboxFor(A, kv);
+      for (let i = 0; i <= CLUB_OUTBOX_MAX; i++) await enqueueResult(score(B, i, cid(i)), kv);
+      const ids = (await all(kv)).map(idOf);
+      expect(ids).toHaveLength(CLUB_OUTBOX_MAX);
+      expect(ids[0]).toBe(cid(1));
+      expect(ids.at(-1)).toBe(cid(CLUB_OUTBOX_MAX));
+    });
+
+    it.each([
+      ['a successful send', () => Promise.resolve({})],
+      ['already_submitted', () => Promise.reject(new ClubApiError('already_submitted', 409))],
+    ] as const)('an endpoint leaves the stopped set on %s', async (_label, firstAnswer) => {
+      const kv = createMemoryKV();
+      await fill(kv);
+      await stopA(kv);
+      // A's oldest item (cid 1) is settled; the flush stops at the next one.
+      let n = 0;
+      const { client } = clientWith(() =>
+        ++n === 1 ? firstAnswer() : Promise.reject(new ClubApiError('unreachable', null)),
+      );
+      await flushOutbox(A, client, kv);
+      expect(await all(kv)).toHaveLength(CLUB_OUTBOX_MAX - 1);
+      await enqueueResult(score(B, 1, cid(CLUB_OUTBOX_MAX)), kv);
+      await enqueueResult(score(B, 1, cid(CLUB_OUTBOX_MAX + 1)), kv);
+      // A is no longer stopped: the oldest overall (B's cid 0) went, not A's cid 3.
+      const ids = (await all(kv)).map(idOf);
+      expect(ids).toHaveLength(CLUB_OUTBOX_MAX);
+      expect(ids).not.toContain(cid(0));
+      expect(ids).toContain(cid(3));
+    });
+
+    it('a new launch (resetOutboxStopsForTesting) starts with no stopped Club', async () => {
+      const kv = createMemoryKV();
+      const items = await fill(kv);
+      await stopA(kv);
+      resetOutboxStopsForTesting();
+      const extra = score(B, CLUB_OUTBOX_MAX, cid(CLUB_OUTBOX_MAX));
+      await enqueueResult(extra, kv);
+      expect(await all(kv)).toEqual([...items.slice(1), extra]);
     });
   });
 
