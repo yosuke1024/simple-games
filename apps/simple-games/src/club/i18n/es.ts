@@ -78,16 +78,16 @@ export const es: ClubMessages = {
   clubPassOnce:
     'Una compra cubre {months} meses. No hay renovación automática ni cargos automáticos.',
   clubPassMembers:
-    'Los miembros no necesitan un pase. Su número diario de partidas y sus anuncios no dependen de ningún pase.',
+    'Los miembros no necesitan un pase. Para los miembros, ni el número diario de partidas ni los anuncios dependen de un pase.',
   clubPassAfter:
     'Después de la fecha de fin, tus Clubes y registros se conservan. Tu Club más antiguo sigue funcionando como en una prueba gratuita mientras tenga {members} miembros o menos. En tus otros Clubes no se puede empezar nada nuevo.',
   clubPassTermsNote: 'Los Términos de uso explican los reembolsos y la cancelación de una compra.',
   clubPassEndsSoon: 'El periodo de tu plan termina el {date}.',
   clubPassEnded: 'El periodo de tu plan terminó el {date}.',
   clubPassRestoreNote:
-    'Si compraste un pase, “Comprobar compras anteriores” puede devolverte tu espacio de propietario con la misma cuenta de la tienda.',
+    'Si compraste un pase, al usar “Comprobar compras anteriores” con la misma cuenta de la tienda, es posible que recuperes tu espacio de propietario.',
   clubPassRestoreConfirm:
-    'Se generará una clave de propietario nueva. Las claves de otros dispositivos y de archivos de copia de seguridad anteriores dejarán de funcionar. Cualquier persona que pueda usar la misma cuenta de la tienda también puede tomar el control del espacio de propietario de esta forma.',
+    'Se generará una clave de propietario nueva. Dejarán de funcionar las claves de otros dispositivos y también las de archivos de copia de seguridad anteriores. Cualquier persona que pueda usar la misma cuenta de la tienda también puede tomar el control del espacio de propietario de esta forma.',
   clubPassRestoreReplace:
     'Se reemplazará la clave de propietario que hay ahora en este dispositivo.',
   clubPassNotFound:
@@ -95,14 +95,14 @@ export const es: ClubMessages = {
   clubPassRevoked:
     'Una compra reembolsada o revertida no puede recuperar un espacio de propietario.',
   clubPassRecoverLimited:
-    'Se ha alcanzado el límite diario para generar una clave nueva. Inténtalo de nuevo en 24 horas.',
+    'Se ha alcanzado el límite diario para generar una clave nueva. Inténtalo de nuevo cuando hayan pasado 24 horas.',
   clubPassProofStale:
-    'La tienda no proporcionó un comprobante de compra reciente. Inténtalo de nuevo más tarde.',
+    'La tienda no proporcionó un comprobante reciente de la compra. Inténtalo de nuevo más tarde.',
   clubPassRecoverUnavailable:
     'En este servidor no se puede recuperar un espacio de propietario a partir de compras anteriores.',
   clubPassElsewhere: 'Una compra anterior de un pase ya se aplicó a otro espacio de propietario.',
   clubPassElsewhereCheckNote:
-    '“Comprobar compras anteriores” puede devolverte a ese espacio de propietario.',
+    'Es posible que “Comprobar compras anteriores” te devuelva a ese espacio de propietario.',
   clubPassElsewhereBuyNote:
     'También puedes comprar un pase para este espacio. En ese caso, la compra anterior ya no podrá recuperar el otro espacio.',
   clubPassPendingStore: 'Esperando a que la tienda complete el pago o la aprobación.',

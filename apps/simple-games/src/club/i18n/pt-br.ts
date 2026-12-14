@@ -78,14 +78,14 @@ export const ptBR: ClubMessages = {
   clubPassOnce:
     'Uma compra cobre {months} meses. Não há renovação automática nem cobrança automática.',
   clubPassMembers:
-    'Os membros não precisam de passe. O número diário de partidas e os anúncios deles não dependem de um passe.',
+    'Os membros não precisam de passe. Para os membros, o número diário de partidas e os anúncios não dependem de um passe.',
   clubPassAfter:
-    'Depois da data de término, seus Clubes e registros continuam. Seu Clube mais antigo continua funcionando como no teste gratuito enquanto tiver {members} membros ou menos. Nos seus outros Clubes, nada novo pode ser iniciado.',
+    'Depois da data de término, seus Clubes e registros continuam. Seu Clube mais antigo continua funcionando como em um teste gratuito enquanto tiver {members} membros ou menos. Nos seus outros Clubes, nada novo pode ser iniciado.',
   clubPassTermsNote: 'Os Termos de uso explicam os reembolsos e o cancelamento de uma compra.',
   clubPassEndsSoon: 'O período do seu plano termina em {date}.',
   clubPassEnded: 'O período do seu plano terminou em {date}.',
   clubPassRestoreNote:
-    'Se você comprou um passe, “Verificar compras anteriores” pode trazer de volta seu espaço do proprietário com a mesma conta da loja.',
+    'Se você comprou um passe, ao usar “Verificar compras anteriores” com a mesma conta da loja, talvez seja possível trazer de volta seu espaço do proprietário.',
   clubPassRestoreConfirm:
     'Uma nova chave do proprietário será emitida. As chaves em outros dispositivos e em arquivos de backup anteriores deixarão de funcionar. Qualquer pessoa que possa usar a mesma conta da loja também pode assumir o espaço do proprietário dessa forma.',
   clubPassRestoreReplace:
@@ -93,16 +93,16 @@ export const ptBR: ClubMessages = {
   clubPassNotFound:
     'Não foi possível trazer de volta um espaço do proprietário aqui a partir de compras anteriores.',
   clubPassRevoked:
-    'Uma compra reembolsada ou estornada não pode trazer de volta um espaço do proprietário.',
+    'Uma compra reembolsada ou revertida não pode trazer de volta um espaço do proprietário.',
   clubPassRecoverLimited:
-    'O limite diário para emitir uma nova chave foi atingido. Tente novamente em 24 horas.',
+    'O limite diário para emitir uma nova chave foi atingido. Tente novamente daqui a 24 horas.',
   clubPassProofStale:
     'A loja não forneceu um comprovante de compra recente. Tente novamente mais tarde.',
   clubPassRecoverUnavailable:
     'Neste servidor, compras anteriores não podem trazer de volta um espaço do proprietário.',
   clubPassElsewhere: 'Uma compra anterior de passe já foi aplicada a outro espaço do proprietário.',
   clubPassElsewhereCheckNote:
-    '“Verificar compras anteriores” pode levar você de volta a esse espaço do proprietário.',
+    '“Verificar compras anteriores” talvez leve você de volta a esse espaço do proprietário.',
   clubPassElsewhereBuyNote:
     'Você também pode comprar um passe para este espaço. Nesse caso, a compra anterior não poderá mais trazer de volta o outro espaço.',
   clubPassPendingStore: 'Aguardando a loja concluir o pagamento ou a aprovação.',

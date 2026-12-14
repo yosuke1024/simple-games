@@ -66,7 +66,7 @@ export const de: ClubMessages = {
   clubInviteApprovalBody:
     'Über diesen Link kann der Beitritt zu {club} angefragt werden. Der Besitzer muss ihn genehmigen.',
   clubSubscriptionExpired:
-    'Der Hosting-Zugang ist abgelaufen. Vorhandene Ergebnisse können weiterhin angesehen oder gelöscht werden.',
+    'Der Hosting-Zugang ist abgelaufen. Vorhandene Aufzeichnungen können weiterhin angesehen oder gelöscht werden.',
   clubOwnerLimit: 'Die Clubgrenze deines Plans ist erreicht.',
   clubOwnerKeyInvalid: 'Dieser Besitzerschlüssel ist ungültig.',
   clubOwnerExpires: 'Enddatum: {date}',
@@ -82,13 +82,13 @@ export const de: ClubMessages = {
   clubPassMembers:
     'Mitglieder brauchen keinen Pass. Ihre tägliche Anzahl an Partien und ihre Werbung hängen nicht von einem Pass ab.',
   clubPassAfter:
-    'Nach dem Enddatum bleiben deine Clubs und Ergebnisse erhalten. Dein ältester Club funktioniert weiter wie in einer kostenlosen Testphase, solange er höchstens {members} Mitglieder hat. In deinen anderen Clubs kann nichts Neues begonnen werden.',
+    'Nach dem Enddatum bleiben deine Clubs und Aufzeichnungen erhalten. Dein ältester Club funktioniert weiter wie in einer kostenlosen Testphase, solange er höchstens {members} Mitglieder hat. In deinen anderen Clubs kann nichts Neues begonnen werden.',
   clubPassTermsNote:
     'Die Nutzungsbedingungen erläutern Rückerstattungen und die Stornierung eines Kaufs.',
   clubPassEndsSoon: 'Die Laufzeit deines Plans endet am {date}.',
   clubPassEnded: 'Die Laufzeit deines Plans endete am {date}.',
   clubPassRestoreNote:
-    'Wenn du einen Pass gekauft hast, kann „Frühere Käufe prüfen“ deinen Besitzerbereich mit demselben Store-Konto möglicherweise zurückholen.',
+    'Wenn du einen Pass gekauft hast, kannst du deinen Besitzerbereich möglicherweise zurückholen, indem du mit demselben Store-Konto „Frühere Käufe prüfen“ verwendest.',
   clubPassRestoreConfirm:
     'Ein neuer Besitzerschlüssel wird ausgestellt. Schlüssel auf anderen Geräten und in früheren Sicherungsdateien funktionieren dann nicht mehr. Wer dasselbe Store-Konto nutzen kann, kann den Besitzerbereich auf diese Weise ebenfalls übernehmen.',
   clubPassRestoreReplace:
@@ -105,7 +105,7 @@ export const de: ClubMessages = {
   clubPassElsewhere:
     'Ein früherer Passkauf wurde bereits einem anderen Besitzerbereich angerechnet.',
   clubPassElsewhereCheckNote:
-    '„Frühere Käufe prüfen“ kann dich möglicherweise zu diesem Besitzerbereich zurückbringen.',
+    '„Frühere Käufe prüfen“ kann dich möglicherweise zu dem anderen Besitzerbereich zurückbringen.',
   clubPassElsewhereBuyNote:
     'Du kannst auch einen Pass für diesen Bereich kaufen. Der frühere Kauf kann den anderen Bereich dann nicht mehr zurückholen.',
   clubPassPendingStore:

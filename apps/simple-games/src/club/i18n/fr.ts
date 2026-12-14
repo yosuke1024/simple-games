@@ -79,17 +79,17 @@ export const fr: ClubMessages = {
   clubPassOnce:
     'Un seul achat couvre {months} mois. Il n’y a ni renouvellement automatique ni paiement automatique.',
   clubPassMembers:
-    'Les membres n’ont pas besoin de pass. Leur nombre de parties par jour et leurs publicités ne dépendent pas d’un pass.',
+    'Les membres n’ont pas besoin de pass. Leur nombre de parties par jour et les publicités qu’ils voient ne dépendent pas d’un pass.',
   clubPassAfter:
     'Après la date de fin, vos Clubs et vos résultats restent. Votre Club le plus ancien continue de fonctionner comme avec un essai gratuit tant qu’il compte {members} membres ou moins. Rien de nouveau ne peut être lancé dans vos autres Clubs.',
   clubPassTermsNote:
-    "Les Conditions d'utilisation expliquent le remboursement et l’annulation d’un achat.",
+    "Les Conditions d'utilisation expliquent le remboursement et l’annulation d’un achat déjà effectué.",
   clubPassEndsSoon: 'La période de votre formule prend fin le {date}.',
   clubPassEnded: 'La période de votre formule a pris fin le {date}.',
   clubPassRestoreNote:
-    'Si vous avez acheté un pass, « Vérifier les achats précédents » peut vous permettre de retrouver votre espace propriétaire avec le même compte de la boutique.',
+    'Si vous avez acheté un pass, « Vérifier les achats précédents » pourrait vous permettre de retrouver votre espace propriétaire avec le même compte de la boutique.',
   clubPassRestoreConfirm:
-    'Une nouvelle clé propriétaire sera émise. Les clés des autres appareils et des fichiers de sauvegarde précédents ne fonctionneront plus. Toute personne pouvant utiliser le même compte de la boutique peut aussi reprendre l’espace propriétaire de cette façon.',
+    'Une nouvelle clé propriétaire sera émise. Les clés des autres appareils et des fichiers de sauvegarde précédents ne fonctionneront plus. Toute personne pouvant utiliser le même compte de la boutique peut aussi prendre le contrôle de l’espace propriétaire de cette façon.',
   clubPassRestoreReplace: 'La clé propriétaire actuellement sur cet appareil sera remplacée.',
   clubPassNotFound:
     'Les achats précédents n’ont pas permis de retrouver un espace propriétaire ici.',
@@ -103,11 +103,10 @@ export const fr: ClubMessages = {
   clubPassElsewhere:
     'Un achat de pass précédent a déjà été appliqué à un autre espace propriétaire.',
   clubPassElsewhereCheckNote:
-    '« Vérifier les achats précédents » peut vous permettre de retrouver cet espace propriétaire.',
+    '« Vérifier les achats précédents » pourrait vous permettre de retrouver cet autre espace propriétaire.',
   clubPassElsewhereBuyNote:
     'Vous pouvez aussi acheter un pass pour cet espace. L’achat précédent ne permettra alors plus de retrouver l’autre espace.',
-  clubPassPendingStore:
-    'En attente de la finalisation du paiement ou de l’approbation par la boutique.',
+  clubPassPendingStore: 'En attente que la boutique finalise le paiement ou l’approbation.',
   clubPassSaved:
     'L’achat de votre pass est finalisé dans la boutique. Son application n’a pas encore été confirmée.',
   clubPassNotApplied:

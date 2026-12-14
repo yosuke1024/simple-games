@@ -74,22 +74,22 @@ export const id: ClubMessages = {
   clubPassAdds: '{months} bulan ditambahkan setelah tanggal berakhir Anda saat ini.',
   clubPassBuy: 'Beli seharga {price}',
   clubPassWhat:
-    'Hingga {clubs} Klub, masing-masing untuk maksimal {members} anggota, termasuk Anda.',
+    'Hingga {clubs} Klub. Setiap Klub dapat berisi maksimal {members} anggota, termasuk Anda.',
   clubPassOnce:
     'Satu kali pembelian berlaku untuk {months} bulan. Tidak ada perpanjangan otomatis dan tidak ada tagihan otomatis.',
   clubPassMembers:
-    'Anggota tidak memerlukan pass. Jumlah pertandingan harian dan iklan anggota tidak bergantung pada pass.',
+    'Anggota tidak memerlukan pass. Bagi anggota, jumlah pertandingan per hari dan iklan tidak bergantung pada pass.',
   clubPassAfter:
     'Setelah tanggal berakhir, Klub dan catatan Anda tetap ada. Klub tertua Anda tetap berfungsi seperti pada uji coba gratis selama anggotanya {members} orang atau kurang. Tidak ada hal baru yang dapat dimulai di Klub Anda yang lain.',
   clubPassTermsNote: 'Ketentuan Penggunaan menjelaskan pengembalian dana dan pembatalan pembelian.',
-  clubPassEndsSoon: 'Masa berlaku paket Anda berakhir pada {date}.',
-  clubPassEnded: 'Masa berlaku paket Anda telah berakhir pada {date}.',
+  clubPassEndsSoon: 'Jangka waktu paket layanan Anda berakhir pada {date}.',
+  clubPassEnded: 'Jangka waktu paket layanan Anda telah berakhir pada {date}.',
   clubPassRestoreNote:
     'Jika Anda pernah membeli pass, “Periksa pembelian sebelumnya” mungkin dapat memulihkan ruang pemilik Anda dengan akun toko aplikasi yang sama.',
   clubPassRestoreConfirm:
     'Kunci pemilik baru akan diterbitkan. Kunci di perangkat lain dan di file cadangan sebelumnya tidak akan berfungsi lagi. Siapa pun yang dapat menggunakan akun toko aplikasi yang sama juga dapat mengambil alih ruang pemilik dengan cara ini.',
   clubPassRestoreReplace: 'Kunci pemilik yang saat ini ada di perangkat ini akan diganti.',
-  clubPassNotFound: 'Pembelian sebelumnya tidak dapat memulihkan ruang pemilik di sini.',
+  clubPassNotFound: 'Pembelian sebelumnya tidak berhasil memulihkan ruang pemilik di sini.',
   clubPassRevoked:
     'Pembelian yang dananya sudah dikembalikan atau yang sudah ditarik kembali tidak dapat memulihkan ruang pemilik.',
   clubPassRecoverLimited:
@@ -112,7 +112,7 @@ export const id: ClubMessages = {
   clubPassSalesEnded:
     'Pass sudah tidak dijual lagi. Pass yang sudah Anda beli tetap berlaku hingga tanggal berakhirnya.',
   clubPassWebNote:
-    'Pass dapat dibeli di aplikasi iOS atau Android versi terbaru, saat ruang pemilik ini dibuka.',
+    'Pass dapat dibeli di versi terbaru aplikasi untuk iOS atau Android, dengan ruang pemilik ini dibuka di aplikasi tersebut.',
   clubPassCheck: 'Periksa pembelian sebelumnya',
   clubPassRestoreAction: 'Terbitkan kunci baru',
   clubPassBuyHere: 'Beli untuk ruang ini',

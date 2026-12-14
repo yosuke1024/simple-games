@@ -65,7 +65,7 @@ export const vi: ClubMessages = {
   clubInviteApprovalBody:
     'Liên kết này cho phép yêu cầu tham gia {club}. Chủ câu lạc bộ phải chấp thuận.',
   clubSubscriptionExpired:
-    'Quyền sử dụng dịch vụ lưu trữ đã hết hạn. Vẫn có thể xem hoặc xóa thành tích hiện có.',
+    'Quyền sử dụng dịch vụ hosting đã hết hạn. Vẫn có thể xem hoặc xóa thành tích hiện có.',
   clubOwnerLimit: 'Đã đạt giới hạn câu lạc bộ của gói.',
   clubOwnerKeyInvalid: 'Khóa chủ câu lạc bộ không hợp lệ.',
   clubOwnerExpires: 'Ngày kết thúc: {date}',
@@ -79,9 +79,9 @@ export const vi: ClubMessages = {
   clubPassOnce:
     'Một lần mua dùng được {months} tháng. Không tự động gia hạn và không tự động trừ tiền.',
   clubPassMembers:
-    'Thành viên không cần thẻ. Số trận đấu mỗi ngày và quảng cáo của thành viên không phụ thuộc vào thẻ.',
+    'Thành viên không cần thẻ. Đối với thành viên, số trận đấu mỗi ngày và quảng cáo không phụ thuộc vào thẻ.',
   clubPassAfter:
-    'Sau ngày kết thúc, các câu lạc bộ và thành tích của bạn vẫn được giữ. Câu lạc bộ bạn tạo sớm nhất vẫn hoạt động như khi dùng thử miễn phí, miễn là có từ {members} thành viên trở xuống. Không thể bắt đầu điều gì mới trong các câu lạc bộ khác của bạn.',
+    'Sau ngày kết thúc, các câu lạc bộ và thành tích của bạn vẫn được giữ. Câu lạc bộ cũ nhất của bạn vẫn hoạt động như khi dùng thử miễn phí, miễn là có từ {members} thành viên trở xuống. Không thể bắt đầu điều gì mới trong các câu lạc bộ khác của bạn.',
   clubPassTermsNote: 'Điều khoản sử dụng có giải thích về việc hoàn tiền và hủy giao dịch mua.',
   clubPassEndsSoon: 'Thời hạn gói của bạn kết thúc vào {date}.',
   clubPassEnded: 'Thời hạn gói của bạn đã kết thúc vào {date}.',
@@ -91,11 +91,12 @@ export const vi: ClubMessages = {
     'Một khóa chủ câu lạc bộ mới sẽ được cấp. Khóa trên các thiết bị khác và trong các tệp sao lưu trước đây sẽ không dùng được nữa. Bất kỳ ai dùng được cùng tài khoản cửa hàng cũng có thể tiếp quản không gian chủ câu lạc bộ theo cách này.',
   clubPassRestoreReplace: 'Khóa chủ câu lạc bộ hiện có trên thiết bị này sẽ bị thay thế.',
   clubPassNotFound:
-    'Không thể lấy lại không gian chủ câu lạc bộ tại đây từ các giao dịch mua trước đây.',
+    'Tại đây, đã không thể lấy lại không gian chủ câu lạc bộ nào từ các giao dịch mua trước đây.',
   clubPassRevoked:
     'Giao dịch mua đã được hoàn tiền hoặc đã bị đảo ngược không thể dùng để lấy lại không gian chủ câu lạc bộ.',
   clubPassRecoverLimited: 'Đã đạt giới hạn số lần cấp khóa mới trong ngày. Hãy thử lại sau 24 giờ.',
-  clubPassProofStale: 'Cửa hàng chưa cung cấp bằng chứng mua hàng gần đây. Hãy thử lại sau.',
+  clubPassProofStale:
+    'Cửa hàng đã không cung cấp bằng chứng mới về giao dịch mua. Hãy thử lại sau.',
   clubPassRecoverUnavailable:
     'Trên máy chủ này, không thể dùng giao dịch mua trước đây để lấy lại không gian chủ câu lạc bộ.',
   clubPassElsewhere:
@@ -108,7 +109,7 @@ export const vi: ClubMessages = {
   clubPassSaved:
     'Giao dịch mua thẻ của bạn đã hoàn tất trên cửa hàng. Việc áp dụng vẫn chưa được xác nhận.',
   clubPassNotApplied:
-    'Giao dịch mua này không được áp dụng cho không gian chủ câu lạc bộ này. Hiện tại cửa hàng vẫn còn giữ giao dịch.',
+    'Giao dịch mua này đã không được áp dụng cho không gian chủ câu lạc bộ này. Hiện tại, giao dịch mua vẫn còn ở cửa hàng.',
   clubPassStoreUnavailable: 'Hiện không dùng được cửa hàng nên không thể mua thẻ tại đây.',
   clubPassSalesEnded:
     'Thẻ không còn được bán nữa. Thẻ bạn đã mua vẫn dùng được đến ngày kết thúc của thẻ.',

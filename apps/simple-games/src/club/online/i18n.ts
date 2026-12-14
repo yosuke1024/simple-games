@@ -381,7 +381,7 @@ const id: OnlineMessages = {
   clubOnlineDeletionCopy: 'Salin kode',
   clubOnlineDeletionCopied: 'Kode disalin',
   clubMatchPaused:
-    'Klub ini sedang tidak menerima pertandingan baru. Peringkat pertandingan dan rekornya tetap ada.',
+    'Klub ini sedang tidak menerima pertandingan baru. Peringkat pertandingan dan rekor Klub ini tetap ada.',
 };
 const vi: OnlineMessages = {
   clubOnlinePurchasePending: 'Chưa thể xác nhận quyền lợi mua hàng của bạn. Vui lòng thử lại sau.',
