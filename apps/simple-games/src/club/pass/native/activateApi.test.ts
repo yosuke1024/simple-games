@@ -411,6 +411,9 @@ describe('recover (「`POST /passes/recover`」)', () => {
     ['a line break first', '\n' + 'k'.repeat(16)],
     ['a line break last', 'k'.repeat(16) + '\n'],
     ['a line break inside', 'k'.repeat(8) + '\n' + 'k'.repeat(8)],
+    ['a tab first', '\t' + 'k'.repeat(16)],
+    ['a tab last', 'k'.repeat(16) + '\t'],
+    ['U+007F (DEL) last', 'k'.repeat(16) + '\u007f'],
     ['U+00E9 first', '\u00e9' + 'k'.repeat(16)],
     ['U+00E9 last', 'k'.repeat(16) + '\u00e9'],
     ['U+3042 first', '\u3042' + 'k'.repeat(16)],
@@ -435,6 +438,7 @@ describe('recover (「`POST /passes/recover`」)', () => {
   });
   it.each<[string, unknown]>([
     ['a body that is not an object', RECOVERED_TOKEN],
+    ['JSON null', null],
     ['an array', [recovered]],
     ['another result', { ...recovered, result: 'applied' }],
     ['no result', { ownerToken: RECOVERED_TOKEN }],
@@ -491,6 +495,13 @@ describe('recover (「`POST /passes/recover`」)', () => {
   });
   it('a 200 whose body is not JSON is temporary malformed_response', async () => {
     const f = answering(new Response('<html>', { status: 200, headers: { 'X-Club-Api': '1' } }));
+    expect(await recover(ORIGIN, IOS, f)).toEqual({
+      kind: 'temporary',
+      code: 'malformed_response',
+    });
+  });
+  it('a 204 with no body is temporary malformed_response', async () => {
+    const f = answering(new Response(null, { status: 204, headers: { 'X-Club-Api': '1' } }));
     expect(await recover(ORIGIN, IOS, f)).toEqual({
       kind: 'temporary',
       code: 'malformed_response',

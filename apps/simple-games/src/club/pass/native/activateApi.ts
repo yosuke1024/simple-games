@@ -69,8 +69,8 @@ export type RecoverOutcome =
   /**
    * The server speaks a Club API version this app does not know: the caller is
    * to show the version line and send nothing more to it (club.md §10). The
-   * answer's status and body are not read: if that server answered 200, it has
-   * already replaced the owner key, and the new key is not read.
+   * answer's status and body are not read, so nothing here says whether that
+   * server replaced the owner key; if it did, the new key is lost.
    */
   | { kind: 'unsupported' }
   | { kind: 'temporary'; code: ClubErrorCode };
