@@ -1506,7 +1506,8 @@ describe('the online start alert', () => {
   it("Club's sentence appears once in the whole screen, in the start alert", async () => {
     const controller = await refusedStart('club-stopped');
     act(() => controller.flush());
-    const found = screen.getAllByText('stopped en');
+    // A pattern, not the exact string: a copy appended to another line counts too.
+    const found = screen.getAllByText(/stopped en/);
     expect(found).toHaveLength(1);
     expect(found[0]).toHaveAttribute('role', 'alert');
   });
@@ -1522,9 +1523,9 @@ describe('the online start alert', () => {
     const controller = await refusedStart('club-stopped');
     fixtures.locale = 'ja';
     act(() => controller.flush());
-    expect(screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped ja')).toHaveLength(
-      1,
-    );
-    expect(screen.queryByText('stopped en')).toBeNull();
+    const found = screen.getAllByText(/stopped ja/);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText(/stopped en/)).toBeNull();
   });
 });

@@ -1266,7 +1266,8 @@ describe('the group online start alert', () => {
   it("Club's sentence appears once in the whole screen, in the start alert", async () => {
     const controller = await refusedStart('club-stopped');
     act(() => controller.notify());
-    const found = screen.getAllByText('stopped en');
+    // A pattern, not the exact string: a copy appended to another line counts too.
+    const found = screen.getAllByText(/stopped en/);
     expect(found).toHaveLength(1);
     expect(found[0]).toHaveAttribute('role', 'alert');
   });
@@ -1281,10 +1282,10 @@ describe('the group online start alert', () => {
   it('the start alert follows the device language', async () => {
     const controller = await refusedStart('club-stopped', true, 'ja');
     act(() => controller.notify());
-    expect(screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped ja')).toHaveLength(
-      1,
-    );
-    expect(screen.queryByText('stopped en')).toBeNull();
+    const found = screen.getAllByText(/stopped ja/);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText(/stopped en/)).toBeNull();
     expect(screen.queryByText(nearbyText('ja', 'onlineStartError'))).toBeNull();
   });
   it('the Root draws one start alert while RemotePanel is on the same screen', async () => {

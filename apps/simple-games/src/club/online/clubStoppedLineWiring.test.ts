@@ -24,8 +24,12 @@ const READER = 'clubStoppedText';
 const READER_CALL = /\bclubStoppedText\s*(?:\?\.)?\(/;
 /** The shared translator called with a literal Club key. */
 const T_CLUB_KEY = /\bt\(\s*['"`]club[A-Z]/;
-/** `translate(locale, 'club…')`: the locale comes first and may itself be a call. */
-const TRANSLATE_CLUB_KEY = /\btranslate\(\s*(?:[^,()]|\([^()]*\))+,\s*['"`]club[A-Z]/;
+/**
+ * `translate(locale, 'club…')`: the locale comes first and may itself be a call, with up to two
+ * levels of parentheses (`pick(getLocale())`).
+ */
+const TRANSLATE_CLUB_KEY =
+  /\btranslate\(\s*(?:[^,()]|\((?:[^()]|\([^()]*\))*\))+,\s*['"`]club[A-Z]/;
 /** The server's code as a string literal; comments name it bare. */
 const QUOTED_CODE = /['"`]club-stopped['"`]/;
 /** A call of the round's reason reader, plain or optional. */
@@ -126,13 +130,17 @@ describe('the stopped-Club sentence reaches screens only through clubStoppedText
 
   it('only the screens that show the alert read the reason', () => {
     // The definition in onlineRound.ts has the same shape as a call.
-    expect(pathsWhere((text) => REFUSAL_TEXT_CALL.test(text))).toEqual([
+    const found = pathsWhere((text) => REFUSAL_TEXT_CALL.test(text));
+    expect(found).toEqual([
       'nearby/GroupRoot.tsx',
       'nearby/NearbyRoot.tsx',
       'nearby/onlineRound.ts',
     ]);
+    // Every reader but the definition calls it exactly once.
+    const readers = found.filter((path) => path !== 'nearby/onlineRound.ts');
+    expect(readers).toEqual(['nearby/GroupRoot.tsx', 'nearby/NearbyRoot.tsx']);
     const everyCall = new RegExp(REFUSAL_TEXT_CALL.source, 'g');
-    for (const root of ['nearby/GroupRoot.tsx', 'nearby/NearbyRoot.tsx']) {
+    for (const root of readers) {
       expect(textOf(root).match(everyCall) ?? [], root).toHaveLength(1);
     }
     expect(pathsWhere((text) => text.includes('publicRefusal'))).toEqual([
@@ -163,6 +171,11 @@ describe('the stopped-Club sentence reaches screens only through clubStoppedText
         TRANSLATE_CLUB_KEY,
         "translate(getLocale(), 'clubOnlineNoCredits')",
         "translate(getLocale(), 'remoteError')",
+      ],
+      [
+        TRANSLATE_CLUB_KEY,
+        "translate(pick(getLocale()), 'clubOnlineNoCredits')",
+        "translate(pick(getLocale()), 'remoteError')",
       ],
       [QUOTED_CODE, "'club-stopped'", 'club-stopped'],
       [QUOTED_CODE, '"club-stopped"', "'club-stopped-soon'"],

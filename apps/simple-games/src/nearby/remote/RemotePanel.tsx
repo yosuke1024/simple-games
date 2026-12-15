@@ -112,8 +112,9 @@ export function RemotePanel({
   const connected = plugin.authenticated();
   const failed = error || status === 'failed' || publicState === 'failed';
   // The alert a refusal raised stays up while the client only idles: a close is no new attempt,
-  // and the client drops the reason when the next attempt starts. A panel that never saw the
-  // refusal shows nothing, so the sentence is never a standing line.
+  // and the client drops the reason when the next attempt starts, so a held reason is always
+  // the latest attempt's. A panel instance that has not shown a club-stopped failure shows
+  // nothing at idle, so the sentence is never a standing line.
   const online = plugin.online;
   const refused = !!online && plugin.publicRefusal === 'club-stopped';
   const stoppedFailed = refused && publicState === 'failed';
