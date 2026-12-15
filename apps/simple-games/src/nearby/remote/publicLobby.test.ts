@@ -941,23 +941,55 @@ describe('club-stopped refusal reason', () => {
     expect(cooling.client.status).toBe('failed');
     expect(cooling.client.refusal).toBeNull();
   });
-  it('a park expiry failure carries no reason', async () => {
+  it('a failed status raised without a reason clears a held one', async () => {
     const f = fixture(undefined, true);
-    await f.client.publish({ seats: [1, 2, 3], humans: 1, chatEnabled: false });
-    vi.useFakeTimers();
-    f.background();
-    await f.client.background();
-    vi.mocked(f.api.open).mockImplementation(() => {
-      const ready = Promise.reject(new Error('public-closed'));
-      void ready.catch(() => undefined);
-      return { ready, presence: vi.fn(), close: vi.fn() };
-    });
-    // A stale reason must not survive a failure that carries none.
+    const seen = statuses(f);
+    await f.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+    expect(f.client.status).toBe('waiting');
     f.client.refusal = 'club-stopped';
-    f.foreground();
-    await f.client.resume().catch(() => undefined);
+    vi.mocked(f.api.close).mockRejectedValueOnce(new Error('offline'));
+    seen.length = 0;
+    await f.client.close().catch(() => undefined);
+    // close() first idles (which keeps the reason), then fails without one.
+    expect(seen.map((entry) => entry.status)).toEqual(['idle', 'failed']);
+    expect(seen[0]!.refusal).toBe('club-stopped');
     expect(f.client.status).toBe('failed');
     expect(f.client.refusal).toBeNull();
+  });
+  it.each([
+    new Error('public-unavailable'),
+    new Error('invalid-public-response'),
+    new PublicRequestError(),
+  ])('a publish failure that is not the stopped refusal carries no reason (%s)', async (error) => {
+    const f = fixture(undefined, true);
+    vi.mocked(f.api.create).mockRejectedValueOnce(error);
+    await expect(f.client.publish({ seats: [1], humans: 1, chatEnabled: false })).rejects.toBe(
+      error,
+    );
+    expect(f.client.status).toBe('failed');
+    expect(f.client.refusal).toBeNull();
+  });
+  it('a reserve failure that is not the stopped refusal carries no reason', async () => {
+    const f = await guestFixture();
+    vi.mocked(f.api.reserve).mockRejectedValueOnce(new Error('public-unavailable'));
+    await expect(f.client.join(id(1))).rejects.toThrow('public-unavailable');
+    expect(f.client.status).toBe('failed');
+    expect(f.client.refusal).toBeNull();
+  });
+  it('a reserve that runs out of retries carries no reason', async () => {
+    const retried = await guestFixture();
+    vi.mocked(retried.api.reserve).mockRejectedValue(new PublicRequestError());
+    vi.useFakeTimers();
+    const joining = retried.client.join(id(1));
+    const rejected = expect(joining).rejects.toBeInstanceOf(PublicRequestError);
+    await vi.waitFor(() => expect(retried.api.reserve).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.waitFor(() => expect(retried.api.reserve).toHaveBeenCalledTimes(2));
+    await vi.advanceTimersByTimeAsync(2000);
+    await rejected;
+    expect(retried.api.reserve).toHaveBeenCalledTimes(3);
+    expect(retried.client.status).toBe('failed');
+    expect(retried.client.refusal).toBeNull();
   });
   it('going to the background after a refusal keeps the reason', async () => {
     const host = fixture(undefined, true);

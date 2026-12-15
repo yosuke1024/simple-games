@@ -1463,7 +1463,7 @@ describe('Nearby host optional arrival notifications', () => {
 });
 
 describe('the online start alert', () => {
-  async function refusedStart(refusal: 'club-stopped' | null) {
+  async function refusedStart(refusal: 'club-stopped' | null, error = true) {
     await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} onlineLaunch={clubLaunch} />);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: en.remotePublicStart }));
@@ -1471,7 +1471,7 @@ describe('the online start alert', () => {
     const controller = fixtures.controllers.at(-1)!;
     Object.assign(controller, {
       onlineRound: {
-        error: true,
+        error,
         paused: false,
         refusal,
         resultError: false,
@@ -1490,6 +1490,25 @@ describe('the online start alert', () => {
     const alerts = screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped en');
     expect(alerts).toHaveLength(1);
     expect(screen.queryByText(en.onlineStartError)).toBeNull();
+  });
+  it('no start alert without a start error, even if a sentence is on offer', async () => {
+    // The stub still offers the sentence; only error may open the alert.
+    const controller = await refusedStart('club-stopped', false);
+    act(() => controller.flush());
+    expect(screen.queryByText('stopped en')).toBeNull();
+    expect(screen.queryByText(en.onlineStartError)).toBeNull();
+    expect(
+      screen
+        .queryAllByRole('alert')
+        .filter((a) => a.textContent === 'stopped en' || a.textContent === en.onlineStartError),
+    ).toHaveLength(0);
+  });
+  it("Club's sentence appears once in the whole screen, in the start alert", async () => {
+    const controller = await refusedStart('club-stopped');
+    act(() => controller.flush());
+    const found = screen.getAllByText('stopped en');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toHaveAttribute('role', 'alert');
   });
   it('any other start failure still shows onlineStartError', async () => {
     const controller = await refusedStart(null);

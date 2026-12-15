@@ -24,10 +24,12 @@ const READER = 'clubStoppedText';
 const READER_CALL = /\bclubStoppedText\s*(?:\?\.)?\(/;
 /** The shared translator called with a literal Club key. */
 const T_CLUB_KEY = /\bt\(\s*['"`]club[A-Z]/;
-/** `translate(locale, 'club…')`: the locale comes first. */
-const TRANSLATE_CLUB_KEY = /\btranslate\(\s*[^,()]+,\s*['"`]club[A-Z]/;
+/** `translate(locale, 'club…')`: the locale comes first and may itself be a call. */
+const TRANSLATE_CLUB_KEY = /\btranslate\(\s*(?:[^,()]|\([^()]*\))+,\s*['"`]club[A-Z]/;
 /** The server's code as a string literal; comments name it bare. */
 const QUOTED_CODE = /['"`]club-stopped['"`]/;
+/** A call of the round's reason reader, plain or optional. */
+const REFUSAL_TEXT_CALL = /\brefusalText\s*(?:\?\.)?\(/;
 
 interface Source {
   /** Relative to src/, with forward slashes. */
@@ -122,19 +124,51 @@ describe('the stopped-Club sentence reaches screens only through clubStoppedText
     ]);
   });
 
+  it('only the screens that show the alert read the reason', () => {
+    // The definition in onlineRound.ts has the same shape as a call.
+    expect(pathsWhere((text) => REFUSAL_TEXT_CALL.test(text))).toEqual([
+      'nearby/GroupRoot.tsx',
+      'nearby/NearbyRoot.tsx',
+      'nearby/onlineRound.ts',
+    ]);
+    const everyCall = new RegExp(REFUSAL_TEXT_CALL.source, 'g');
+    for (const root of ['nearby/GroupRoot.tsx', 'nearby/NearbyRoot.tsx']) {
+      expect(textOf(root).match(everyCall) ?? [], root).toHaveLength(1);
+    }
+    expect(pathsWhere((text) => text.includes('publicRefusal'))).toEqual([
+      'nearby/remote/RemotePanel.tsx',
+      'nearby/remote/plugin.ts',
+      'nearby/remoteGate.ts',
+    ]);
+  });
+
   it('each pattern matches a planted hit and misses a near-miss', () => {
     const cases: [RegExp, string, string][] = [
       [READER_CALL, 'x.clubStoppedText?.(l)', 'clubStoppedText: (l) =>'],
       [READER_CALL, 'context.clubStoppedText(locale)', 'clubStoppedTextual(locale)'],
       [T_CLUB_KEY, "t('clubMatchPaused')", "t('remoteX')"],
       [T_CLUB_KEY, 't(`clubOnlineError`)', "t('clubhouse')"],
+      [T_CLUB_KEY, "t(\n    'clubMatchPaused')", "t(\n    'remoteX')"],
       [
         TRANSLATE_CLUB_KEY,
         "translate(locale, 'clubOnlineError')",
         "translate(locale, 'remoteError')",
       ],
+      [
+        TRANSLATE_CLUB_KEY,
+        "translate(locale,\n    'clubOnlineError')",
+        "translate(locale,\n    'remoteError')",
+      ],
+      [
+        TRANSLATE_CLUB_KEY,
+        "translate(getLocale(), 'clubOnlineNoCredits')",
+        "translate(getLocale(), 'remoteError')",
+      ],
       [QUOTED_CODE, "'club-stopped'", 'club-stopped'],
       [QUOTED_CODE, '"club-stopped"', "'club-stopped-soon'"],
+      [QUOTED_CODE, '`club-stopped`', '`club-stopped-soon`'],
+      [REFUSAL_TEXT_CALL, 'round.refusalText?.(locale)', 'refusalTextual(locale)'],
+      [REFUSAL_TEXT_CALL, 'round.refusalText (locale)', 'readonly refusalText: string'],
     ];
     for (const [pattern, hit, miss] of cases) {
       expect(pattern.test(hit), `${String(pattern)} should match ${hit}`).toBe(true);

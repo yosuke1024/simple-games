@@ -226,6 +226,7 @@ async function mount(
   strict = false,
   loadedGame?: NearbyGroupGame,
   onlineLaunch?: import('./online').OnlineLaunchContext,
+  language: 'en' | 'ja' = 'en',
 ) {
   const onExit = vi.fn();
   const onActiveChange = vi.fn();
@@ -240,7 +241,7 @@ async function mount(
   let view!: ReturnType<typeof render>;
   await act(async () => {
     const element = (
-      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language }}>
         <GroupRoot {...props} />
       </SettingsProvider>
     );
@@ -248,7 +249,7 @@ async function mount(
   });
   const setVisible = (visible: boolean) =>
     view.rerender(
-      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language }}>
         <GroupRoot {...props} visible={visible} />
       </SettingsProvider>,
     );
@@ -1213,15 +1214,21 @@ describe('group host optional arrival notifications', () => {
 });
 
 describe('the group online start alert', () => {
-  async function refusedStart(refusal: 'club-stopped' | null) {
-    await mount(undefined, false, undefined, clubLaunch);
+  async function refusedStart(
+    refusal: 'club-stopped' | null,
+    error = true,
+    language: 'en' | 'ja' = 'en',
+  ) {
+    await mount(undefined, false, undefined, clubLaunch, language);
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: text('remotePublicStart') }));
+      fireEvent.click(
+        screen.getByRole('button', { name: nearbyText(language, 'remotePublicStart') }),
+      );
     });
     const controller = last();
     Object.assign(controller, {
       onlineRound: {
-        error: true,
+        error,
         paused: false,
         refusal,
         resultError: false,
@@ -1242,6 +1249,27 @@ describe('the group online start alert', () => {
     );
     expect(screen.queryByText(text('onlineStartError'))).toBeNull();
   });
+  it('no start alert without a start error, even if a sentence is on offer', async () => {
+    // The stub still offers the sentence; only error may open the alert.
+    const controller = await refusedStart('club-stopped', false);
+    act(() => controller.notify());
+    expect(screen.queryByText('stopped en')).toBeNull();
+    expect(screen.queryByText(text('onlineStartError'))).toBeNull();
+    expect(
+      screen
+        .queryAllByRole('alert')
+        .filter(
+          (a) => a.textContent === 'stopped en' || a.textContent === text('onlineStartError'),
+        ),
+    ).toHaveLength(0);
+  });
+  it("Club's sentence appears once in the whole screen, in the start alert", async () => {
+    const controller = await refusedStart('club-stopped');
+    act(() => controller.notify());
+    const found = screen.getAllByText('stopped en');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toHaveAttribute('role', 'alert');
+  });
   it('any other start failure still shows onlineStartError', async () => {
     const controller = await refusedStart(null);
     act(() => controller.notify());
@@ -1249,6 +1277,15 @@ describe('the group online start alert', () => {
       screen.getAllByRole('alert').filter((a) => a.textContent === text('onlineStartError')),
     ).toHaveLength(1);
     expect(screen.queryByText(/^stopped /)).toBeNull();
+  });
+  it('the start alert follows the device language', async () => {
+    const controller = await refusedStart('club-stopped', true, 'ja');
+    act(() => controller.notify());
+    expect(screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped ja')).toHaveLength(
+      1,
+    );
+    expect(screen.queryByText('stopped en')).toBeNull();
+    expect(screen.queryByText(nearbyText('ja', 'onlineStartError'))).toBeNull();
   });
   it('the Root draws one start alert while RemotePanel is on the same screen', async () => {
     const controller = await refusedStart('club-stopped');

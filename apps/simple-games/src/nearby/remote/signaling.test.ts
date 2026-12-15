@@ -584,6 +584,8 @@ describe('club-stopped lobby refusal', () => {
     JSON.stringify({ error: 'membership', detail: 'club-stopped' }),
     JSON.stringify('club-stopped'),
     JSON.stringify({ message: 'club-stopped' }),
+    '{"error":"club-stopped"',
+    JSON.stringify({ inner: { error: 'club-stopped' } }),
   ])('other 403 bodies stay plain public-unavailable: %s', async (body) => {
     answer(body);
     await expectPlain(create(online()));
