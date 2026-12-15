@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Share } from '@capacitor/share';
+import { useSettings } from '@/state/SettingsContext';
 import { useNearbyText } from '../i18n';
 import type { RemotePanelProps } from '../remoteGate';
 
@@ -21,6 +22,7 @@ export function RemotePanel({
   onLinkConsumed,
 }: RemotePanelProps) {
   const n = useNearbyText();
+  const { locale } = useSettings();
   const [, render] = useState(0);
   const [input, setInput] = useState('');
   const consumed = useRef<string | null>(null);
@@ -108,6 +110,15 @@ export function RemotePanel({
     launching || busy || ['publishing', 'parked', 'searching', 'joining'].includes(publicState);
   const connected = plugin.authenticated();
   const failed = error || status === 'failed' || publicState === 'failed';
+  // Club's sentence replaces the line only while a public failure raised the alert; the client
+  // keeps the reason through the idle of a background close.
+  const stoppedText =
+    (error === 'public' || publicState === 'failed') &&
+    (publicState === 'failed' || publicState === 'idle') &&
+    plugin.publicRefusal === 'club-stopped' &&
+    plugin.online
+      ? plugin.online.clubStoppedText(locale)
+      : null;
   if (
     !reconnecting &&
     !failed &&
@@ -266,7 +277,9 @@ export function RemotePanel({
               {(error === 'public' ||
                 publicState === 'failed' ||
                 (!privateOpen && status === 'failed')) && (
-                <p role="alert">{n(host ? 'remotePublicHostError' : 'remotePublicError')}</p>
+                <p role="alert">
+                  {stoppedText ?? n(host ? 'remotePublicHostError' : 'remotePublicError')}
+                </p>
               )}
             </div>
           )}

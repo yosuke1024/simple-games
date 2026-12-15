@@ -1,4 +1,9 @@
-import type { OnlineCredentials, OnlineLaunchContext, OnlineListing } from './online';
+import type {
+  OnlineCredentials,
+  OnlineLaunchContext,
+  OnlineListing,
+  OnlineRefusal,
+} from './online';
 import { lazy } from 'react';
 import type { NearbyPlugin } from './native';
 import type { NearbyGameId } from './gameTypes';
@@ -21,6 +26,8 @@ export interface RemoteConnection extends NearbyPlugin {
   selectListing(listing: OnlineListing): void;
   onlineRoomId(peerId?: string): string | undefined;
   readonly publicStatus: PublicStatus;
+  /** Set while publicStatus is 'failed' because the server said the Club is stopped, and through the idle of a later background close. */
+  readonly publicRefusal?: OnlineRefusal | null;
   readonly publicPendingCount: number;
   readonly publicListings: readonly PublicListing[];
   readonly publicSearchAvailableAt: number;

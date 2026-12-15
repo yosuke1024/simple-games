@@ -174,6 +174,9 @@ export class RemotePlugin implements RemoteConnection {
   get publicStatus() {
     return this.publicClient.status;
   }
+  get publicRefusal() {
+    return this.publicClient.refusal;
+  }
   get publicPendingCount() {
     return this.publicClient.pendingCount;
   }

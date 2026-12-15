@@ -3,7 +3,7 @@ import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicLobbyClient, currentOnlineNotificationTarget } from './publicLobby';
 import { matchNotifications } from '../notifications';
-import { PublicRequestError } from './signaling';
+import { ClubStoppedError, PublicRequestError } from './signaling';
 import type { PublicSignaling, PublicReservation } from './signaling';
 import {
   createGuestIdentity,
@@ -635,6 +635,7 @@ describe('public waiting room lifecycle', () => {
     vi.mocked(f.api.reserve).mockRejectedValue(new Error('closed'));
     await expect(f.client.join(id(1))).rejects.toThrow('closed');
     expect(f.api.reserve).toHaveBeenCalledOnce();
+    expect(f.client.refusal).toBeNull();
     expect(vi.mocked(f.api.reserve).mock.calls[0]?.slice(0, 2)).toEqual(['ludo', id(1)]);
     expect(f.api.search).not.toHaveBeenCalled();
   });
@@ -868,4 +869,120 @@ describe('public waiting room lifecycle', () => {
       expect(f.api.read).toHaveBeenCalledTimes(reads);
     },
   );
+});
+describe('club-stopped refusal reason', () => {
+  const statuses = (f: ReturnType<typeof fixture>) => {
+    const seen: { status: string; refusal: string | null }[] = [];
+    f.hooks.changed.mockImplementation(() =>
+      seen.push({ status: f.client.status, refusal: f.client.refusal }),
+    );
+    return seen;
+  };
+  const refusedPublish = async (f: ReturnType<typeof fixture>) => {
+    vi.mocked(f.api.create).mockRejectedValueOnce(new ClubStoppedError());
+    await expect(f.client.publish({ seats: [1], humans: 1, chatEnabled: false })).rejects.toThrow(
+      'public-unavailable',
+    );
+    expect(f.client.status).toBe('failed');
+    expect(f.client.refusal).toBe('club-stopped');
+  };
+  const refusedReserve = async (f: Awaited<ReturnType<typeof guestFixture>>) => {
+    vi.mocked(f.api.reserve).mockRejectedValueOnce(new ClubStoppedError());
+    await expect(f.client.join(id(1))).rejects.toBeInstanceOf(ClubStoppedError);
+    expect(f.api.reserve).toHaveBeenCalledOnce();
+    expect(f.client.status).toBe('failed');
+    expect(f.client.refusal).toBe('club-stopped');
+  };
+  it('a refused publish sets failed with refusal club-stopped, and the next publish clears it', async () => {
+    const f = fixture(undefined, true);
+    const seen = statuses(f);
+    await refusedPublish(f);
+    expect(f.api.close).not.toHaveBeenCalled();
+    const from = seen.findIndex((entry) => entry.status === 'publishing');
+    expect(seen.slice(from).map((entry) => entry.status)).toEqual(['publishing', 'idle', 'failed']);
+    seen.length = 0;
+    await f.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+    expect(seen.find((entry) => entry.status === 'publishing')?.refusal).toBeNull();
+    expect(f.client.status).toBe('waiting');
+    expect(f.client.refusal).toBeNull();
+  });
+  it('a refused reserve is not retried and sets the refusal', async () => {
+    const f = await guestFixture();
+    await refusedReserve(f);
+  });
+  it('a local failure after a refusal does not reuse it', async () => {
+    const inactive = fixture(undefined, true);
+    await refusedPublish(inactive);
+    inactive.background();
+    await expect(
+      inactive.client.publish({ seats: [1], humans: 1, chatEnabled: false }),
+    ).rejects.toThrow('public-unavailable');
+    expect(inactive.client.status).toBe('failed');
+    expect(inactive.client.refusal).toBeNull();
+
+    const seats = fixture(undefined, true);
+    await refusedPublish(seats);
+    await expect(
+      seats.client.publish({ seats: [], humans: 1, chatEnabled: false }),
+    ).rejects.toThrow('invalid-seats');
+    expect(seats.client.status).toBe('idle');
+    expect(seats.client.refusal).toBeNull();
+
+    const unknown = await guestFixture();
+    await refusedReserve(unknown);
+    await expect(unknown.client.join('unknown-id')).rejects.toThrow('public-unavailable');
+    expect(unknown.client.status).toBe('failed');
+    expect(unknown.client.refusal).toBeNull();
+
+    const cooling = await guestFixture();
+    await refusedReserve(cooling);
+    cooling.client.searchAvailableAt = Date.now() + 10000;
+    await expect(cooling.client.search()).rejects.toThrow('search-cooldown');
+    expect(cooling.client.status).toBe('failed');
+    expect(cooling.client.refusal).toBeNull();
+  });
+  it('a park expiry failure carries no reason', async () => {
+    const f = fixture(undefined, true);
+    await f.client.publish({ seats: [1, 2, 3], humans: 1, chatEnabled: false });
+    vi.useFakeTimers();
+    f.background();
+    await f.client.background();
+    vi.mocked(f.api.open).mockImplementation(() => {
+      const ready = Promise.reject(new Error('public-closed'));
+      void ready.catch(() => undefined);
+      return { ready, presence: vi.fn(), close: vi.fn() };
+    });
+    // A stale reason must not survive a failure that carries none.
+    f.client.refusal = 'club-stopped';
+    f.foreground();
+    await f.client.resume().catch(() => undefined);
+    expect(f.client.status).toBe('failed');
+    expect(f.client.refusal).toBeNull();
+  });
+  it('going to the background after a refusal keeps the reason', async () => {
+    const host = fixture(undefined, true);
+    await refusedPublish(host);
+    await host.client.background();
+    expect(host.client.status).toBe('idle');
+    expect(host.client.refusal).toBe('club-stopped');
+    await host.client.publish({ seats: [1], humans: 1, chatEnabled: false });
+    expect(host.client.status).toBe('waiting');
+    expect(host.client.refusal).toBeNull();
+
+    const guest = await guestFixture();
+    await refusedReserve(guest);
+    await guest.client.background();
+    expect(guest.client.status).toBe('idle');
+    expect(guest.client.refusal).toBe('club-stopped');
+    vi.mocked(guest.api.reserve).mockClear();
+    vi.useFakeTimers();
+    const joining = guest.client.join(id(1));
+    await vi.waitFor(() => expect(guest.api.read).toHaveBeenCalledOnce());
+    expect(guest.client.status).toBe('joining');
+    expect(guest.client.refusal).toBeNull();
+    await guest.ready();
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(joining).resolves.toEqual({ peerId: id(3) });
+    expect(guest.client.refusal).toBeNull();
+  });
 });

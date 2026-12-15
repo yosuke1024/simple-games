@@ -5,9 +5,13 @@ import { en } from '../i18n/en';
 import { PROTOCOL_VERSION } from '../session';
 import { RemotePanel } from './RemotePanel';
 
-vi.mock('@/state/SettingsContext', () => ({ useSettings: () => ({ locale: 'en' }) }));
+const settings = vi.hoisted(() => ({ locale: 'en' }));
+vi.mock('@/state/SettingsContext', () => ({ useSettings: () => ({ locale: settings.locale }) }));
 vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn().mockResolvedValue(undefined) } }));
 afterEach(cleanup);
+afterEach(() => {
+  settings.locale = 'en';
+});
 
 function connection() {
   let changed = () => {};
@@ -15,6 +19,7 @@ function connection() {
     status: RemoteConnection['connectionStatus'];
     links: Array<{ peerId: string; seat: number; link: string }>;
     publicStatus: PublicStatus;
+    publicRefusal?: 'club-stopped' | null;
     pendingCount?: number;
     listings: PublicListing[];
     availableAt: number;
@@ -24,6 +29,9 @@ function connection() {
     onlineRoomId: () => undefined,
     get publicStatus() {
       return state.publicStatus;
+    },
+    get publicRefusal() {
+      return state.publicRefusal ?? null;
     },
     get publicPendingCount() {
       return state.pendingCount ?? 0;
@@ -311,5 +319,133 @@ describe('public game discovery', () => {
     await waitFor(() => expect(plugin.searchPublic).toHaveBeenCalledOnce());
     expect(screen.getByRole('button', { name: en.remotePublicRefresh })).toBeDisabled();
     expect(screen.getByText(/Refresh available in/)).toBeInTheDocument();
+  });
+});
+
+describe('club-stopped lobby refusal', () => {
+  const clubStoppedText = (l: string) => `stopped ${l}`;
+  const selected = {
+    id: 'chosen',
+    game: 'yacht' as const,
+    capacity: 2,
+    humans: 1,
+    chatEnabled: false,
+    protocol: 7,
+    hostKey: 'host-key',
+    expires: Date.now() + 10000,
+  };
+  const refusedHost = () => {
+    const club = connection();
+    Object.assign(club.plugin, { online: { clubStoppedText } });
+    club.state.publicStatus = 'failed';
+    club.state.publicRefusal = 'club-stopped';
+    return club;
+  };
+  const refusedMember = async () => {
+    const club = connection();
+    Object.assign(club.plugin, { online: { initialListing: selected, clubStoppedText } });
+    vi.mocked(club.plugin.joinPublic).mockImplementationOnce(async () => {
+      club.state.publicStatus = 'failed';
+      club.state.publicRefusal = 'club-stopped';
+      throw new Error('public-unavailable');
+    });
+    render(<RemotePanel plugin={club.plugin} host={false} onJoin={vi.fn()} />);
+    await waitFor(() => expect(club.plugin.joinPublic).toHaveBeenCalledOnce());
+    expect(await screen.findByRole('alert')).toHaveTextContent('stopped en');
+    return club;
+  };
+  it("host: a club-stopped failure shows Club's sentence, and Open a game stays enabled and retries", async () => {
+    const { plugin } = refusedHost();
+    render(<RemotePanel plugin={plugin} host seats={[1]} onJoin={vi.fn()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('stopped en');
+    expect(screen.queryByText(en.remotePublicHostError)).toBeNull();
+    const start = screen.getByRole('button', { name: en.remotePublicStart });
+    expect(start).toBeEnabled();
+    fireEvent.click(start);
+    await waitFor(() => expect(plugin.publishPublic).toHaveBeenCalledOnce());
+  });
+  it("Club member: a club-stopped reserve shows Club's sentence; Reconnect retries the same listing", async () => {
+    const { plugin } = await refusedMember();
+    expect(screen.queryByText(en.remotePublicError)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: en.remoteRetry }));
+    await waitFor(() => expect(plugin.joinPublic).toHaveBeenCalledTimes(2));
+    expect(plugin.joinPublic).toHaveBeenLastCalledWith('chosen');
+  });
+  it("after the background, the same alert keeps Club's sentence", async () => {
+    const member = await refusedMember();
+    member.state.publicStatus = 'idle';
+    member.notify();
+    expect(screen.getByRole('alert')).toHaveTextContent('stopped en');
+    expect(screen.queryByText(en.remotePublicError)).toBeNull();
+    expect(screen.getByRole('button', { name: en.remoteRetry })).toBeInTheDocument();
+    cleanup();
+
+    const host = connection();
+    Object.assign(host.plugin, { online: { clubStoppedText } });
+    vi.mocked(host.plugin.publishPublic).mockImplementationOnce(async () => {
+      host.state.publicStatus = 'failed';
+      host.state.publicRefusal = 'club-stopped';
+      throw new Error('public-unavailable');
+    });
+    render(<RemotePanel plugin={host.plugin} host seats={[1]} onJoin={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: en.remotePublicStart }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('stopped en');
+    host.state.publicStatus = 'idle';
+    host.notify();
+    expect(screen.getByRole('alert')).toHaveTextContent('stopped en');
+    expect(screen.queryByText(en.remotePublicHostError)).toBeNull();
+  });
+  it('no refusal, or a status that cannot carry it, keeps the existing lines', async () => {
+    const member = connection();
+    Object.assign(member.plugin, { online: { clubStoppedText } });
+    member.state.publicStatus = 'failed';
+    render(<RemotePanel plugin={member.plugin} host={false} onJoin={vi.fn()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(en.remotePublicError);
+    cleanup();
+
+    const unrefused = refusedHost();
+    unrefused.state.publicRefusal = null;
+    render(<RemotePanel plugin={unrefused.plugin} host seats={[1]} onJoin={vi.fn()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(en.remotePublicHostError);
+    cleanup();
+
+    const publishing = connection();
+    Object.assign(publishing.plugin, { online: { clubStoppedText } });
+    publishing.state.publicRefusal = 'club-stopped';
+    vi.mocked(publishing.plugin.publishPublic).mockImplementationOnce(async () => {
+      publishing.state.publicStatus = 'publishing';
+      throw new Error('public-unavailable');
+    });
+    render(<RemotePanel plugin={publishing.plugin} host seats={[1]} onJoin={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: en.remotePublicStart }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.remotePublicHostError);
+    expect(screen.queryByText('stopped en')).toBeNull();
+    cleanup();
+
+    const connectionFailed = connection();
+    Object.assign(connectionFailed.plugin, { online: { clubStoppedText } });
+    connectionFailed.state.publicRefusal = 'club-stopped';
+    connectionFailed.state.status = 'failed';
+    render(<RemotePanel plugin={connectionFailed.plugin} host seats={[1]} onJoin={vi.fn()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(en.remotePublicHostError);
+    cleanup();
+
+    const quiet = connection();
+    Object.assign(quiet.plugin, { online: { clubStoppedText } });
+    quiet.state.publicRefusal = 'club-stopped';
+    render(<RemotePanel plugin={quiet.plugin} host seats={[1]} onJoin={vi.fn()} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('the reconnecting branch never shows the sentence', () => {
+    const { plugin } = refusedHost();
+    render(<RemotePanel plugin={plugin} host reconnecting onJoin={vi.fn()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(en.remoteError);
+    expect(screen.queryByText('stopped en')).toBeNull();
+  });
+  it('the sentence follows the device language', () => {
+    settings.locale = 'ja';
+    const { plugin } = refusedHost();
+    render(<RemotePanel plugin={plugin} host seats={[1]} onJoin={vi.fn()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('stopped ja');
   });
 });
