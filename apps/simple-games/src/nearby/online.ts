@@ -3,6 +3,7 @@ export type {
   OnlineCredentials,
   OnlineLaunchContext,
   OnlineListing,
+  OnlineRefusal,
   OnlineRoundApi,
   OnlineRoundProposal,
   OnlineRoundResult,

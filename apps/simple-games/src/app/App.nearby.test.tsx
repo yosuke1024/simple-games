@@ -118,6 +118,7 @@ const onlineLaunch: OnlineLaunchContext = {
   gameId: 'yacht',
   accessToken: 'secret',
   expires: Date.now() + 300000,
+  clubStoppedText: () => 'stopped',
   api: {
     propose: vi.fn(),
     ready: vi.fn(),

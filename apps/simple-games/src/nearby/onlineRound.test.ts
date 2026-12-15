@@ -18,6 +18,8 @@ const status = (): OnlineRoundStatus => ({
   expires: Date.now() + 120000,
   rated: true,
 });
+/** Club's api rejects with the server's error string as code; Nearby tests may not import Club. */
+const stopped = () => Object.assign(new Error('club-stopped'), { code: 'club-stopped' });
 function device(host = true) {
   let current = status();
   const value = {
@@ -59,6 +61,7 @@ function device(host = true) {
     accessToken: 'token',
     expires: Date.now() + 300000,
     api,
+    clubStoppedText: vi.fn((l: string) => `S:${l}`),
   };
   const hooks = {
     current: () => value,
@@ -77,6 +80,7 @@ function device(host = true) {
     value,
     api,
     hooks,
+    context,
     setStatus: (next: OnlineRoundStatus) => {
       current = next;
     },
@@ -409,5 +413,103 @@ describe('Club online start and result boundary', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+describe('Club online refusal reason', () => {
+  it("keeps the server's club-stopped answer for a refused proposal and drops it on the next attempt", async () => {
+    const d = device();
+    d.api.propose.mockRejectedValueOnce(stopped());
+    await d.round.ready();
+    expect(d.round.error).toBe(true);
+    expect(d.round.refusal).toBe('club-stopped');
+    expect(d.round.refusalText('ja')).toBe('S:ja');
+    expect(d.context.clubStoppedText).toHaveBeenCalledTimes(1);
+    d.api.propose.mockRejectedValueOnce(new Error('offline'));
+    await d.round.ready();
+    expect(d.api.propose).toHaveBeenCalledTimes(2);
+    expect(d.round.error).toBe(true);
+    expect(d.round.refusal).toBeNull();
+    expect(d.round.refusalText('en')).toBeNull();
+    expect(d.context.clubStoppedText).toHaveBeenCalledTimes(1);
+  });
+  it('a successful retry clears the reason', async () => {
+    const d = device();
+    d.api.propose.mockRejectedValueOnce(stopped());
+    await d.round.ready();
+    expect(d.round.refusal).toBe('club-stopped');
+    await d.round.ready();
+    expect(d.api.propose).toHaveBeenCalledTimes(2);
+    expect(d.round.error).toBe(false);
+    expect(d.round.refusal).toBeNull();
+    expect(d.round.refusalText('en')).toBeNull();
+  });
+  it('a refused commit of a pending round keeps the reason and returns false', async () => {
+    const d = device();
+    await d.round.ready();
+    d.api.commit.mockRejectedValueOnce(stopped());
+    expect(await d.round.commit()).toBe(false);
+    expect(d.round.error).toBe(true);
+    expect(d.round.refusal).toBe('club-stopped');
+    expect(d.round.refusalText('en')).toBe('S:en');
+    expect(d.round.status?.status).toBe('pending');
+    await d.round.ready();
+    expect(d.api.cancel).toHaveBeenCalledWith('a'.repeat(32));
+    expect(d.api.propose).toHaveBeenCalledTimes(2);
+    expect(d.api.cancel.mock.invocationCallOrder[0]).toBeLessThan(
+      d.api.propose.mock.invocationCallOrder[1]!,
+    );
+  });
+  it('the reason survives the prepare() that the controllers run on every change', async () => {
+    const d = device();
+    await d.round.ready();
+    d.api.commit.mockRejectedValueOnce(stopped());
+    expect(await d.round.commit()).toBe(false);
+    d.hooks.unready();
+    d.round.prepare();
+    expect(d.round.error).toBe(true);
+    expect(d.round.refusal).toBe('club-stopped');
+    expect(d.round.refusalText('en')).toBe('S:en');
+    expect(d.api.propose).toHaveBeenCalledTimes(1);
+  });
+  it('an Error without code is not a refusal', async () => {
+    const d = device();
+    d.api.propose.mockRejectedValueOnce(new Error('club-stopped'));
+    await d.round.ready();
+    expect(d.round.error).toBe(true);
+    expect(d.round.refusal).toBeNull();
+    d.api.propose.mockRejectedValueOnce(
+      Object.assign(new Error('membership'), { code: 'membership' }),
+    );
+    await d.round.ready();
+    expect(d.api.propose).toHaveBeenCalledTimes(2);
+    expect(d.round.error).toBe(true);
+    expect(d.round.refusal).toBeNull();
+    expect(d.round.refusalText('en')).toBeNull();
+  });
+  it("the unconfirmed commit keeps Nearby's line", async () => {
+    vi.useFakeTimers();
+    try {
+      const d = device();
+      await d.round.ready();
+      d.hooks.send.mockImplementation(() => {});
+      const pending = d.round.commit();
+      await vi.advanceTimersByTimeAsync(15001);
+      expect(await pending).toBe(false);
+      expect(d.api.commit).toHaveBeenCalledTimes(1);
+      expect(d.round.error).toBe(true);
+      expect(d.round.refusal).toBeNull();
+      expect(d.round.refusalText('en')).toBeNull();
+      d.round.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('the guest never gets a reason', async () => {
+    const d = device(false);
+    d.round.prepare();
+    await d.round.ready();
+    expect(d.api.propose).not.toHaveBeenCalled();
+    expect(d.round.refusal).toBeNull();
+    expect(d.round.refusalText('en')).toBeNull();
   });
 });

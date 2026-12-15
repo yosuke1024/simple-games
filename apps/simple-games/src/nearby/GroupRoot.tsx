@@ -687,7 +687,11 @@ export default function GroupRoot({
           </form>
         ) : (
           <>
-            {controller.onlineRound?.error && <p role="alert">{n('onlineStartError')}</p>}
+            {controller.onlineRound?.error && (
+              <p role="alert">
+                {controller.onlineRound.refusalText(locale) ?? n('onlineStartError')}
+              </p>
+            )}
             {controller.onlineRound?.resultError && (
               <div role="alert">
                 <p>{n('onlineResultError')}</p>

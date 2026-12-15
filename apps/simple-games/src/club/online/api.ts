@@ -12,6 +12,7 @@ import type {
   OnlineNotificationToken,
 } from '@/ui/clubOnlineBridge';
 import type { NearbyGameId } from '@/app/nearbyGate';
+import type { Locale } from '@/i18n';
 import {
   ensureOnlineIdentity,
   onlineGeneration,
@@ -21,6 +22,7 @@ import {
   ONLINE_DISCLOSURE_VERSION,
   changeOnlineIdentity,
 } from './storage';
+import { catalogs as onlineText } from './i18n';
 
 export interface OnlineAccount {
   id: string;
@@ -634,6 +636,7 @@ export class OnlineClient {
       gameId,
       ...(initialListing ? { initialListing } : {}),
       api,
+      clubStoppedText: (locale: Locale) => onlineText[locale].clubMatchPaused,
     };
   }
 }

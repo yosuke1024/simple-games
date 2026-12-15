@@ -10,7 +10,7 @@ import type { SavedGroup } from './history';
 import { nearbyText } from './i18n';
 import type { NearbyMessages } from './i18n';
 import GroupRoot, { type GroupSelection } from './GroupRoot';
-import { createLudo } from './games/ludo';
+import { createLudo, isLudoState, ludoResult } from './games/ludo';
 
 interface FixtureController {
   setup: GroupSetup;
@@ -44,6 +44,7 @@ const fixture = vi.hoisted(() => ({
   adsRemoved: false,
   publishPublic: vi.fn(async () => {}),
   createRemote: vi.fn(),
+  remotePanel: vi.fn((_props: { plugin: unknown }) => null),
   // 'web' is jsdom's own answer; 'android' and 'ios' are the two apps.
   platform: 'web' as 'web' | 'android' | 'ios',
 }));
@@ -64,7 +65,7 @@ vi.mock('../services/ads/banner', () => ({
 vi.mock('../monetization/useAdRemoval', () => ({ useAdRemovalActive: () => fixture.adsRemoved }));
 vi.mock('./remoteGate', () => ({
   createRemotePlugin: fixture.createRemote,
-  RemotePanel: () => null,
+  RemotePanel: fixture.remotePanel,
 }));
 
 vi.mock('./history', async () => ({
@@ -207,6 +208,7 @@ const clubLaunch: import('./online').OnlineLaunchContext = {
   gameId: 'ludo',
   accessToken: 'token',
   expires: Date.now() + 300000,
+  clubStoppedText: (l: string) => `stopped ${l}`,
   api: {
     propose: vi.fn(),
     ready: vi.fn(),
@@ -1207,5 +1209,69 @@ describe('group host optional arrival notifications', () => {
     view.unmount();
     await act(async () => {});
     expect(fixture.notifications.configureNearby).toHaveBeenLastCalledWith({ enabled: false });
+  });
+});
+
+describe('the group online start alert', () => {
+  async function refusedStart(refusal: 'club-stopped' | null) {
+    await mount(undefined, false, undefined, clubLaunch);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('remotePublicStart') }));
+    });
+    const controller = last();
+    Object.assign(controller, {
+      onlineRound: {
+        error: true,
+        paused: false,
+        refusal,
+        resultError: false,
+        resultsBusy: false,
+        ratingUpdates: [],
+        retryResults: vi.fn(),
+        refusalText: (l: string) => (refusal === 'club-stopped' ? `stopped ${l}` : null),
+        context: clubLaunch,
+      },
+    });
+    return controller;
+  }
+  it("shows Club's sentence in the start alert only for a club-stopped refusal", async () => {
+    const controller = await refusedStart('club-stopped');
+    act(() => controller.notify());
+    expect(screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped en')).toHaveLength(
+      1,
+    );
+    expect(screen.queryByText(text('onlineStartError'))).toBeNull();
+  });
+  it('any other start failure still shows onlineStartError', async () => {
+    const controller = await refusedStart(null);
+    act(() => controller.notify());
+    expect(
+      screen.getAllByRole('alert').filter((a) => a.textContent === text('onlineStartError')),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/^stopped /)).toBeNull();
+  });
+  it('the Root draws one start alert while RemotePanel is on the same screen', async () => {
+    const controller = await refusedStart('club-stopped');
+    const session = controller.hostSession!;
+    // A finished round: the roll limit (10000) reached with no seat home.
+    const finished = {
+      ...createLudo(() => 0),
+      rollIndex: 10_000,
+      result: { kind: 'noContest' as const },
+      lastRoll: { seat: 0 as const, die: 1, kind: 'noContest' as const },
+    };
+    expect(isLudoState(finished) && ludoResult(finished)).toBeTruthy();
+    session.state = finished;
+    fixture.remotePanel.mockClear();
+    act(() => controller.notify());
+    expect(controller.snapshot?.state).toEqual(finished);
+    expect(screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped en')).toHaveLength(
+      1,
+    );
+    expect(screen.queryByText(text('onlineStartError'))).toBeNull();
+    expect(fixture.remotePanel).toHaveBeenCalled();
+    expect(fixture.remotePanel.mock.calls.at(-1)![0].plugin).toBe(
+      await fixture.createRemote.mock.results[0]!.value,
+    );
   });
 });

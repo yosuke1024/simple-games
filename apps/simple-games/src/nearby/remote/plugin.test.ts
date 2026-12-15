@@ -1370,6 +1370,7 @@ function clubLedger(game: 'yacht' | 'ludo', count: number) {
     accessToken: 'token',
     expires: Date.now() + 300000,
     gameId: game,
+    clubStoppedText: () => 'stopped',
     api: {
       propose: async (value) => {
         const old = [...rounds.values()].find(

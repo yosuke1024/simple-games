@@ -24,6 +24,7 @@ const clubLaunch: import('./online').OnlineLaunchContext = {
   gameId: 'yacht',
   accessToken: 'token',
   expires: Date.now() + 300000,
+  clubStoppedText: (l: string) => `stopped ${l}`,
   api: {
     propose: vi.fn(),
     ready: vi.fn(),
@@ -58,6 +59,7 @@ const fixtures = vi.hoisted(() => ({
   platform: 'web' as 'web' | 'android' | 'ios',
   peerChatEnabled: false,
   adsRemoved: false,
+  locale: 'en' as 'en' | 'ja',
   publishPublic: vi.fn(async () => {}),
   createRemote: vi.fn(),
   adapters: [] as GameAdapter[],
@@ -90,7 +92,7 @@ vi.mock('../state/SettingsContext', async () => {
   const { translate } = await import('../i18n');
   return {
     useSettings: () => ({
-      locale: 'en',
+      locale: fixtures.locale,
       settings: { reducedMotion: true },
       t: (key: Parameters<typeof translate>[1], vars?: Parameters<typeof translate>[2]) =>
         translate('en', key, vars),
@@ -240,6 +242,7 @@ beforeEach(() => {
   fixtures.platform = 'web';
   fixtures.peerChatEnabled = false;
   fixtures.adsRemoved = false;
+  fixtures.locale = 'en';
   fixtures.block.mockResolvedValue(undefined);
   fixtures.saved = [];
   vi.clearAllMocks();
@@ -1456,5 +1459,53 @@ describe('Nearby host optional arrival notifications', () => {
     view.unmount();
     await act(async () => {});
     expect(fixtures.notifications.configureNearby).toHaveBeenLastCalledWith({ enabled: false });
+  });
+});
+
+describe('the online start alert', () => {
+  async function refusedStart(refusal: 'club-stopped' | null) {
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} onlineLaunch={clubLaunch} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: en.remotePublicStart }));
+    });
+    const controller = fixtures.controllers.at(-1)!;
+    Object.assign(controller, {
+      onlineRound: {
+        error: true,
+        paused: false,
+        refusal,
+        resultError: false,
+        resultsBusy: false,
+        ratingUpdates: [],
+        retryResults: vi.fn(),
+        refusalText: (l: string) => (refusal === 'club-stopped' ? `stopped ${l}` : null),
+        context: clubLaunch,
+      },
+    });
+    return controller;
+  }
+  it("shows Club's sentence in the start alert only for a club-stopped refusal", async () => {
+    const controller = await refusedStart('club-stopped');
+    act(() => controller.flush());
+    const alerts = screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped en');
+    expect(alerts).toHaveLength(1);
+    expect(screen.queryByText(en.onlineStartError)).toBeNull();
+  });
+  it('any other start failure still shows onlineStartError', async () => {
+    const controller = await refusedStart(null);
+    act(() => controller.flush());
+    expect(
+      screen.getAllByRole('alert').filter((a) => a.textContent === en.onlineStartError),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/^stopped /)).toBeNull();
+  });
+  it('the start alert follows the device language', async () => {
+    const controller = await refusedStart('club-stopped');
+    fixtures.locale = 'ja';
+    act(() => controller.flush());
+    expect(screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped ja')).toHaveLength(
+      1,
+    );
+    expect(screen.queryByText('stopped en')).toBeNull();
   });
 });

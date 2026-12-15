@@ -1,6 +1,8 @@
+import type { Locale } from '@/i18n';
 import { record } from './gameTypes';
 import type {
   OnlineLaunchContext,
+  OnlineRefusal,
   OnlineRoundProposal,
   OnlineRoundStatus,
   OnlineRoundResult,
@@ -33,12 +35,20 @@ interface Settlement {
   abort?: AbortController;
 }
 const RESULT_CHECK_DELAYS = [1000, 2000, 4000, 8000, 8000];
+/** Club's api keeps the server's error string as code (ui/clubOnlineBridge.ts OnlineRefusal). */
+function refusalOf(cause: unknown): OnlineRefusal | null {
+  return cause instanceof Error && (cause as Error & { code?: unknown }).code === 'club-stopped'
+    ? 'club-stopped'
+    : null;
+}
 /** A start/result boundary only; moves, board state, and chat never enter the ledger. */
 export class OnlineRound {
   status: OnlineRoundStatus | null = null;
   busy = false;
   paused = false;
   error = false;
+  /** Why error is set, when the server said so. Null whenever error is false. */
+  refusal: OnlineRefusal | null = null;
   resultError = false;
   resultsBusy = false;
   private generation = 0;
@@ -202,6 +212,20 @@ export class OnlineRound {
       status.roster.some((p) => p.seat === current.seat && p.memberId === this.context.memberId)
     );
   }
+  private fail(cause?: unknown) {
+    this.error = true;
+    this.refusal = refusalOf(cause);
+  }
+  private clearError() {
+    this.error = false;
+    this.refusal = null;
+  }
+  /** Club's sentence when the last failure was the server's club-stopped refusal; else null. */
+  refusalText(locale: Locale): string | null {
+    return this.error && this.refusal === 'club-stopped'
+      ? this.context.clubStoppedText(locale)
+      : null;
+  }
   prepare() {
     const current = this.hooks.current();
     if (!this.host || !current || !current.visible || this.stopped || this.paused) return;
@@ -213,7 +237,7 @@ export class OnlineRound {
     const old = this.status;
     const generation = ++this.generation;
     this.status = null;
-    this.error = false;
+    this.clearError();
     this.ineligible = false;
     this.hooks.unready();
     this.preparing = (async () => {
@@ -231,9 +255,9 @@ export class OnlineRound {
         if (!this.matches(status)) throw new Error('wrong-round');
         this.accept(status);
         this.hooks.send({ type: 'online-proposal', matchId: status.matchId, round: status.round });
-      } catch {
+      } catch (cause) {
         if (generation === this.generation) {
-          this.error = true;
+          this.fail(cause);
         }
       } finally {
         if (generation === this.generation) {
@@ -259,7 +283,7 @@ export class OnlineRound {
     if (status.status !== 'pending') return false;
     const generation = this.generation;
     this.busy = true;
-    this.error = false;
+    this.clearError();
     this.hooks.changed();
     try {
       const next = await this.context.api.ready(status.matchId);
@@ -268,8 +292,8 @@ export class OnlineRound {
       this.accept(next);
       this.hooks.send({ type: 'online-ready', matchId: next.matchId });
       return next.status === 'pending' && next.ready.includes(this.context.memberId);
-    } catch {
-      this.error = true;
+    } catch (cause) {
+      this.fail(cause);
       return false;
     } finally {
       this.busy = false;
@@ -290,7 +314,7 @@ export class OnlineRound {
     if (!['pending', 'committed'].includes(status.status)) return false;
     const generation = this.generation;
     this.busy = true;
-    this.error = false;
+    this.clearError();
     this.hooks.changed();
     try {
       const next =
@@ -302,10 +326,10 @@ export class OnlineRound {
       const confirmed = this.waitForConfirmation(next);
       this.hooks.send({ type: 'online-commit', matchId: next.matchId });
       const accepted = await confirmed;
-      if (!accepted) this.error = true;
+      if (!accepted) this.fail();
       return accepted && this.hooks.current()?.visible === true;
-    } catch {
-      this.error = true;
+    } catch (cause) {
+      this.fail(cause);
       return false;
     } finally {
       this.busy = false;
@@ -359,8 +383,8 @@ export class OnlineRound {
     let status: OnlineRoundStatus;
     try {
       status = await this.context.api.get(value.matchId);
-    } catch {
-      this.error = true;
+    } catch (cause) {
+      this.fail(cause);
       this.hooks.changed();
       return true;
     }
@@ -375,7 +399,7 @@ export class OnlineRound {
     this.accept(status);
     if (value.type === 'online-commit' && this.hooks.current()?.visible)
       this.hooks.send({ type: 'online-commit-ack', matchId: status.matchId });
-    this.error = false;
+    this.clearError();
     this.hooks.changed();
     return true;
   }
