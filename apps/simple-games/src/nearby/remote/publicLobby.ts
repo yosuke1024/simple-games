@@ -144,8 +144,9 @@ export class PublicLobbyClient {
   }
   private change(status: PublicStatus, refusal: OnlineRefusal | null = null) {
     this.status = status;
-    // idle keeps the reason: after a refusal it comes only from close() (the app going to the
-    // background), which is no new attempt. publish/join/search clear it as their first statement.
+    // idle keeps the reason: it comes only from close() (the background, the host's Ready or
+    // Start, a pause, the away timer), none of which is a new attempt. publish/join/search clear
+    // it as their first statement.
     if (status !== 'idle') this.refusal = status === 'failed' ? refusal : null;
     this.hooks.changed();
   }

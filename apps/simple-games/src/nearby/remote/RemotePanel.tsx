@@ -32,6 +32,7 @@ export function RemotePanel({
   const [error, setError] = useState<'public' | 'private' | null>(null);
   const [copied, setCopied] = useState(false);
   const [privateOpen, setPrivateOpen] = useState(!!incomingLink);
+  const [stoppedSeen, setStoppedSeen] = useState(false);
   useEffect(() => plugin.subscribe(() => render((value) => value + 1)), [plugin]);
   const run = async (action: () => unknown, kind: 'public' | 'private' = 'public') => {
     if (working.current) return;
@@ -110,18 +111,19 @@ export function RemotePanel({
     launching || busy || ['publishing', 'parked', 'searching', 'joining'].includes(publicState);
   const connected = plugin.authenticated();
   const failed = error || status === 'failed' || publicState === 'failed';
-  // Club's sentence replaces the line only while a public failure raised the alert; the client
-  // keeps the reason through the idle of a background close.
-  const stoppedText =
-    (error === 'public' || publicState === 'failed') &&
-    (publicState === 'failed' || publicState === 'idle') &&
-    plugin.publicRefusal === 'club-stopped' &&
-    plugin.online
-      ? plugin.online.clubStoppedText(locale)
-      : null;
+  // The alert a refusal raised stays up while the client only idles: a close is no new attempt,
+  // and the client drops the reason when the next attempt starts. A panel that never saw the
+  // refusal shows nothing, so the sentence is never a standing line.
+  const online = plugin.online;
+  const refused = !!online && plugin.publicRefusal === 'club-stopped';
+  const stoppedFailed = refused && publicState === 'failed';
+  if (stoppedFailed && !stoppedSeen) setStoppedSeen(true);
+  const stoppedUp = stoppedFailed || (stoppedSeen && refused && publicState === 'idle');
+  const stoppedText = stoppedUp && online ? online.clubStoppedText(locale) : null;
   if (
     !reconnecting &&
     !failed &&
+    !stoppedUp &&
     connected &&
     !outputs.length &&
     !publicWaiting &&
@@ -276,7 +278,8 @@ export function RemotePanel({
               )}
               {(error === 'public' ||
                 publicState === 'failed' ||
-                (!privateOpen && status === 'failed')) && (
+                (!privateOpen && status === 'failed') ||
+                stoppedUp) && (
                 <p role="alert">
                   {stoppedText ?? n(host ? 'remotePublicHostError' : 'remotePublicError')}
                 </p>
