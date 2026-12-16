@@ -23,7 +23,8 @@
  *    so a stale native project cannot build the old plugin;
  * C. the patch changes code only in the lines listed here, so a reviewer
  *    reads every behavioural change in this file, and the product id in it
- *    is the pass the canon sells, not the ad removal;
+ *    is the pass the canon sells and the app buys (the constant in
+ *    src/club/pass/native/storeCalls.ts, read with fs), not the ad removal;
  * D. the installed Java has those lines as unbroken blocks, from the
  *    decision through every branch that acts on it, and the names that
  *    acknowledge or consume occur a known number of times, in the plugin
@@ -50,12 +51,12 @@ const CANON = join(REPO, 'docs', 'architecture', 'managed-clubs.md');
 const AD_REMOVAL = join(SRC, 'monetization', 'adRemoval.ts');
 
 const PACKAGE = '@capgo/native-purchases@8.6.4';
-// The pass's product id. The app-side constant does not exist yet; when it
-// does (src/club/pass/native/storeCalls.ts), this gate reads it from that
-// file with fs and compares, instead of repeating the literal. Until then the
-// literal is held to the canon's sentence that names the product, and kept
-// apart from the one product the app already sells (section C).
-const CLUB_PASS_PRODUCT_ID = 'club_pass_12m';
+// The app's constant for the pass's product id. The gate reads it from that
+// file with fs (see CLUB_PASS_PRODUCT_ID below) rather than repeating the
+// literal or importing the module, and holds it to the canon's sentence that
+// names the product, apart from the one product the app already sells
+// (section C).
+const STORE_CALLS = join(SRC, 'club', 'pass', 'native', 'storeCalls.ts');
 
 const SEGMENT_PREFIX = '@capgo+native-purchases@8.6.4_patch_hash=';
 // The plugin's Android sources, relative to its android/ directory.
@@ -276,6 +277,10 @@ function read(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
+// The pass's product id as the app declares it. The patch must name this
+// same id, so the id the app buys is the one the plugin leaves unacknowledged.
+const CLUB_PASS_PRODUCT_ID = clubPassIdOf(read(STORE_CALLS));
+
 function patchHash(): string {
   return createHash('sha256').update(readFileSync(PATCH)).digest('hex');
 }
@@ -389,6 +394,22 @@ function adRemovalIdOf(text: string): string {
         'update adRemovalIdOf in this gate',
     );
   const lines = linesMentioning(text, 'AD_REMOVAL_PRODUCT_ID =');
+  if (lines.length !== 1) throw wrong('is not declared exactly once');
+  const id = between(lines[0] ?? '', `${declaration}'`, "';");
+  if (id === null || id === '') throw wrong('is not a plain literal');
+  return id;
+}
+
+/** The product id that `text` (storeCalls.ts) declares as a plain literal, once. */
+function clubPassIdOf(text: string): string {
+  const declaration = 'export const CLUB_PASS_PRODUCT_ID = ';
+  const wrong = (what: string) =>
+    new Error(
+      `src/club/pass/native/storeCalls.ts: CLUB_PASS_PRODUCT_ID ${what}. This gate expects ` +
+        `one line "${declaration}'<id>';" — if the declaration was only reformatted, ` +
+        'update clubPassIdOf in this gate',
+    );
+  const lines = linesMentioning(text, 'CLUB_PASS_PRODUCT_ID =');
   if (lines.length !== 1) throw wrong('is not declared exactly once');
   const id = between(lines[0] ?? '', `${declaration}'`, "';");
   if (id === null || id === '') throw wrong('is not a plain literal');
@@ -979,6 +1000,21 @@ describe('adRemovalIdOf', () => {
     expect(() => adRemovalIdOf('export const AD_REMOVAL_PRODUCT_ID = OTHER_ID;')).toThrow();
     expect(() => adRemovalIdOf("export const AD_REMOVAL_PRODUCT_ID = '';")).toThrow();
     expect(() => adRemovalIdOf('const nothing = 1;')).toThrow();
+  });
+});
+
+describe('clubPassIdOf', () => {
+  it('reads the id declared as a plain literal', () => {
+    expect(clubPassIdOf("// x\nexport const CLUB_PASS_PRODUCT_ID = 'pass_x';\n")).toBe('pass_x');
+  });
+
+  it('refuses a second declaration, a computed value and an empty id', () => {
+    const line = "export const CLUB_PASS_PRODUCT_ID = 'pass_x';";
+    expect(() => clubPassIdOf(`${line}\n${line}`)).toThrow();
+    expect(() => clubPassIdOf(`${line}\nCLUB_PASS_PRODUCT_ID = 'other';`)).toThrow();
+    expect(() => clubPassIdOf('export const CLUB_PASS_PRODUCT_ID = OTHER_ID;')).toThrow();
+    expect(() => clubPassIdOf("export const CLUB_PASS_PRODUCT_ID = '';")).toThrow();
+    expect(() => clubPassIdOf("export const AD_REMOVAL_PRODUCT_ID = 'pass_x';")).toThrow();
   });
 });
 

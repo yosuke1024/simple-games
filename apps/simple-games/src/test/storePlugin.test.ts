@@ -465,3 +465,47 @@ describe('exportedNames (the list the gate pins for storeQueue.ts)', () => {
     expect(names).toContain(name);
   });
 });
+
+/**
+ * The pass's product id and its activation route appear only under src/club/
+ * (docs/architecture/managed-clubs.md §9): the rest of the app, the ad
+ * removal included, knows nothing of the pass. Plain text, comments included,
+ * so a mention cannot hide in one.
+ */
+function passNamedOutsideClub(path: string, text: string): boolean {
+  return (
+    !isSkipped(path) &&
+    !relative(SRC, path).split(sep).join('/').startsWith('club/') &&
+    (text.includes('club_pass_12m') || text.includes('/passes/activate'))
+  );
+}
+
+describe('the pass is named only inside src/club/', () => {
+  it('no non-test file outside src/club/ holds club_pass_12m or /passes/activate', () => {
+    const offenders = listSourceFiles(SRC)
+      .filter((path) => passNamedOutsideClub(path, readFileSync(path, 'utf8')))
+      .map((path) => relative(SRC, path).split(sep).join('/'));
+    expect(offenders, `the pass is named outside src/club/:\n${offenders.join('\n')}`).toEqual([]);
+
+    // Not blind: the names are where the pass code lives.
+    const club = (...parts: string[]) => readFileSync(join(SRC, 'club', ...parts), 'utf8');
+    expect(club('pass', 'native', 'storeCalls.ts')).toContain('club_pass_12m');
+    expect(club('pass', 'native', 'activateApi.ts')).toContain('/passes/activate');
+  });
+
+  it('flags a planted file outside club/ and not tests or club/', () => {
+    expect(passNamedOutsideClub(join(SRC, 'monetization', 'x.ts'), "'club_pass_12m'")).toBe(true);
+    expect(
+      passNamedOutsideClub(join(SRC, 'ui', 'x.tsx'), "const route = '/passes/activate';"),
+    ).toBe(true);
+    expect(passNamedOutsideClub(join(SRC, 'clubs', 'x.ts'), "'club_pass_12m'")).toBe(true);
+    expect(passNamedOutsideClub(join(SRC, 'club', 'pass', 'x.ts'), "'club_pass_12m'")).toBe(false);
+    expect(passNamedOutsideClub(join(SRC, 'monetization', 'x.test.ts'), "'club_pass_12m'")).toBe(
+      false,
+    );
+    expect(passNamedOutsideClub(join(SRC, 'a', '__fixtures__', 'b.ts'), "'club_pass_12m'")).toBe(
+      false,
+    );
+    expect(passNamedOutsideClub(join(SRC, 'monetization', 'x.ts'), "'remove_ads'")).toBe(false);
+  });
+});
