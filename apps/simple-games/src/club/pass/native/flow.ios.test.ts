@@ -1,0 +1,325 @@
+/**
+ * The pass purchase procedure and the send on open on iOS
+ * (docs/architecture/managed-clubs.md §9): which transactions are sent, in what
+ * order, and what a purchase finishes with. iOS never acknowledges or consumes:
+ * the plugin finishes the transaction at purchase. The store plugin and the
+ * Club server are fakes; every value is made up (./__fixtures__/wire.ts).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { plugin, device } = vi.hoisted(() => ({
+  plugin: {
+    getPurchases: vi.fn(),
+    getProduct: vi.fn(),
+    purchaseProduct: vi.fn(),
+    acknowledgePurchase: vi.fn(),
+    consumePurchase: vi.fn(),
+  },
+  device: { platform: 'ios' },
+}));
+vi.mock('@capgo/native-purchases', () => ({
+  NativePurchases: plugin,
+  PURCHASE_TYPE: { INAPP: 'inapp', SUBS: 'subs' },
+}));
+vi.mock('@capacitor/core', async (original) => {
+  const actual = await original<typeof import('@capacitor/core')>();
+  return {
+    ...actual,
+    Capacitor: {
+      ...actual.Capacitor,
+      getPlatform: () => device.platform,
+      isNativePlatform: () => device.platform !== 'web',
+    },
+  };
+});
+vi.mock('@/ui/clubFeatures', async () => {
+  const wire = await import('./__fixtures__/wire');
+  return { MANAGED_CLUB_ORIGIN: wire.ORIGIN, PRIVATE_CLUBS_ENABLED: false };
+});
+
+import { resetStoreQueueForTesting } from '../../../monetization/storeQueue';
+import { saveManagedOwner } from '../../storage/connections';
+import { validatePasses } from '../passesApi';
+import {
+  prepareAndBuy,
+  productMatches,
+  resetPassFlowForTesting,
+  syncOnOpen,
+  type EnabledView,
+  type FlowAnswer,
+  type PassCredential,
+} from './flow';
+import {
+  activateApplied,
+  basicOwner,
+  BINDING,
+  errorBody,
+  ORIGIN,
+  OWNER_TOKEN,
+  passesOpenTrial,
+  PRODUCT,
+} from './__fixtures__/wire';
+
+// ---- harness -------------------------------------------------------------
+
+type Deferred<T> = { promise: Promise<T>; resolve(value: T): void; reject(reason: unknown): void };
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+type Reply = { status: number; body: unknown; api?: string } | 'unreachable';
+type Sent = { auth: string; body: Record<string, unknown> };
+
+const X: PassCredential = { origin: ORIGIN, ownerToken: OWNER_TOKEN };
+const VIEW = validatePasses(passesOpenTrial) as EnabledView;
+const OTHER_BINDING = '11111111-2222-4333-8444-555555555555';
+
+const R = {
+  applied: { status: 200, body: activateApplied } as Reply,
+  already: { status: 200, body: { ...activateApplied, result: 'already-applied' } } as Reply,
+  error: (code: string, status: number): Reply => ({ status, body: errorBody(code) }),
+};
+
+let list: unknown[] = [];
+let sent: Sent[] = [];
+let sheets: Deferred<unknown>[] = [];
+let answer: (req: Sent) => Reply | Promise<Reply> = () => R.applied;
+
+/** A made-up signed transaction per id, so a request tells which one was sent. */
+const jws = (id: string) => `aaaa.bbbb.${id}`;
+const tx = (id: string, over: Record<string, unknown> = {}) => ({
+  productIdentifier: PRODUCT,
+  transactionId: id,
+  jwsRepresentation: jws(id),
+  appAccountToken: BINDING,
+  purchaseDate: '2026-12-01T00:00:00.000Z',
+  ...over,
+});
+
+async function router(_url: string, init: RequestInit): Promise<Response> {
+  const headers = init.headers as Record<string, string>;
+  const req: Sent = {
+    auth: headers.Authorization ?? '',
+    body: JSON.parse(init.body as string) as Record<string, unknown>,
+  };
+  sent.push(req);
+  const reply = await answer(req);
+  if (reply === 'unreachable') throw new TypeError('network down');
+  return new Response(JSON.stringify(reply.body), {
+    status: reply.status,
+    headers: { 'X-Club-Api': reply.api ?? '1' },
+  });
+}
+
+const signedSent = () => sent.map((s) => s.body.signedTransaction);
+const sheetOpened = (n = 1) => vi.waitFor(() => expect(sheets.length).toBe(n));
+const buy = (view: EnabledView = VIEW) =>
+  prepareAndBuy({ credential: X, view }) as Promise<FlowAnswer>;
+const open = (skipRemembered = true) => syncOnOpen({ credential: X, view: VIEW, skipRemembered });
+
+beforeEach(async () => {
+  device.platform = 'ios';
+  list = [];
+  sent = [];
+  sheets = [];
+  answer = () => R.applied;
+  for (const fn of Object.values(plugin)) fn.mockReset();
+  plugin.getPurchases.mockImplementation(() => Promise.resolve({ purchases: list }));
+  plugin.purchaseProduct.mockImplementation(() => {
+    const d = deferred<unknown>();
+    sheets.push(d);
+    return d.promise;
+  });
+  vi.stubGlobal('fetch', vi.fn(router));
+  await saveManagedOwner(X);
+});
+
+afterEach(() => {
+  resetStoreQueueForTesting();
+  resetPassFlowForTesting();
+  vi.unstubAllGlobals();
+});
+
+// ---- the send on open ------------------------------------------------------
+
+describe('the send on open on iOS', () => {
+  it('reads current entitlements with no binding filter, and never acknowledges or consumes', async () => {
+    list = [tx('1')];
+    await open();
+    expect(plugin.getPurchases).toHaveBeenCalledWith({
+      productType: 'inapp',
+      onlyCurrentEntitlements: true,
+    });
+    expect(plugin.acknowledgePurchase).not.toHaveBeenCalled();
+    expect(plugin.consumePurchase).not.toHaveBeenCalled();
+  });
+
+  it('sends only this contract’s transactions: another or no binding is skipped', async () => {
+    list = [
+      tx('1', { appAccountToken: OTHER_BINDING }),
+      tx('2', { appAccountToken: undefined }),
+      tx('3'),
+    ];
+    await open();
+    expect(signedSent()).toEqual([jws('3')]);
+  });
+
+  it('matches the binding without regard to case', async () => {
+    list = [tx('1', { appAccountToken: BINDING.toLowerCase() })];
+    await open();
+    expect(signedSent()).toEqual([jws('1')]);
+  });
+
+  it('sends the newest first, a transaction without a date last', async () => {
+    list = [
+      tx('old', { purchaseDate: '2026-01-01T00:00:00.000Z' }),
+      tx('none', { purchaseDate: undefined }),
+      tx('new', { purchaseDate: '2026-11-01T00:00:00.000Z' }),
+    ];
+    answer = () => R.error('pass_revoked', 409);
+    await open();
+    expect(signedSent()).toEqual([jws('new'), jws('old'), jws('none')]);
+  });
+
+  it('a 200 then a temporary failure: applyFailed carries the moved expiry and the body', async () => {
+    list = [
+      tx('a', { purchaseDate: '2026-11-01T00:00:00.000Z' }),
+      tx('b', { purchaseDate: '2026-10-01T00:00:00.000Z' }),
+    ];
+    answer = (req) =>
+      req.body.signedTransaction === jws('a') ? R.applied : R.error('internal_error', 500);
+    const r = await open();
+    expect(r.result).toMatchObject({ kind: 'applyFailed', code: 'internal_error', refresh: true });
+    expect(r.result.space?.owner).toEqual(basicOwner);
+  });
+});
+
+// ---- purchase ------------------------------------------------------------
+
+describe('the purchase on iOS', () => {
+  it('opens the sheet with the binding and nothing else', async () => {
+    const p = buy();
+    await sheetOpened();
+    expect(plugin.purchaseProduct).toHaveBeenCalledWith({
+      productIdentifier: PRODUCT,
+      productType: 'inapp',
+      appAccountToken: BINDING,
+    });
+    sheets[0]!.resolve(tx('9'));
+    const r = await p;
+    expect(signedSent()).toEqual([jws('9')]);
+    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+    expect(plugin.acknowledgePurchase).not.toHaveBeenCalled();
+  });
+
+  it('a transaction bound to another contract is not sent: notApplied', async () => {
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx('9', { appAccountToken: OTHER_BINDING }));
+    expect((await p).result).toEqual({ kind: 'notApplied', refresh: false, space: null });
+    expect(sent).toEqual([]);
+  });
+
+  it('a transaction whose proof fails the form check is not sent: notApplied', async () => {
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx('9', { jwsRepresentation: 'not-a-jws' }));
+    expect((await p).result.kind).toBe('notApplied');
+    expect(sent).toEqual([]);
+  });
+
+  it('a rejected sheet, then a new transaction in the list: sent', async () => {
+    list = [tx('1')];
+    const p = buy();
+    await sheetOpened();
+    list = [tx('1'), tx('2')];
+    sheets[0]!.reject(new Error('something'));
+    const r = await p;
+    expect(signedSent()).toEqual([jws('2')]);
+    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+  });
+
+  it('a rejected sheet with only the earlier transactions listed sends nothing', async () => {
+    list = [tx('1')];
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.reject(new Error('cancelled'));
+    expect((await p).result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect(sent).toEqual([]);
+  });
+
+  it('when the list could not be read before the sheet, a rejection sends nothing', async () => {
+    plugin.getPurchases.mockRejectedValueOnce(new Error('store'));
+    const p = buy();
+    await sheetOpened();
+    list = [tx('2')];
+    sheets[0]!.reject(new Error('cancelled'));
+    expect((await p).result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect(sent).toEqual([]);
+  });
+
+  it('“Transaction pending” reads pendingStore; any other rejection is done', async () => {
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.reject(new Error('Transaction pending'));
+    expect((await p).result.kind).toBe('pendingStore');
+    const q = buy();
+    await sheetOpened(2);
+    sheets[1]!.reject(new Error('Transaction cancelled'));
+    expect((await q).result.kind).toBe('done');
+  });
+
+  it('another product’s transaction from the sheet is not sent', async () => {
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx('9', { productIdentifier: 'remove_ads' }));
+    expect((await p).result.kind).toBe('done');
+    expect(sent).toEqual([]);
+  });
+
+  it('a binding the contract cannot have calls no store: done, no line', async () => {
+    const view: EnabledView = { ...VIEW, binding: 'not-a-binding' };
+    const r = await buy(view);
+    expect(r.result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+
+  it('a parallel send on open of the same transaction is awaited: one request, done with refresh', async () => {
+    list = [tx('7')];
+    const held = deferred<Reply>();
+    answer = () => held.promise;
+    const opened = open();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx('7'));
+    await new Promise((r) => setTimeout(r, 20));
+    held.resolve(R.already);
+    const r = await p;
+    await opened;
+    expect(sent).toHaveLength(1);
+    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+    expect(r.result.space?.owner).toEqual(basicOwner);
+  });
+});
+
+describe('productMatches', () => {
+  it('is true only when the server names this app’s product for this platform', () => {
+    expect(productMatches(VIEW)).toBe(true);
+    expect(productMatches({ ...VIEW, products: { ios: 'other_pass', android: PRODUCT } })).toBe(
+      false,
+    );
+    device.platform = 'android';
+    expect(productMatches({ ...VIEW, products: { ios: 'other_pass', android: PRODUCT } })).toBe(
+      true,
+    );
+    device.platform = 'web';
+    expect(productMatches(VIEW)).toBe(false);
+  });
+});

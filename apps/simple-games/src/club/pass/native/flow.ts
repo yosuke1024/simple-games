@@ -1,0 +1,724 @@
+/**
+ * The pass purchase procedure and the send on open (docs/architecture/managed-clubs.md
+ * §9). No React: module state lives in memory only and never crosses a launch.
+ *
+ * Money rules this file keeps:
+ * - Android acknowledges a purchase only after this run's own request got a 200
+ *   for it, and before that answer is handed back; never on a 202 or a 409.
+ * - Android consumes only before a new purchase, and only purchases the server
+ *   answered as applied already, applied elsewhere (by the owner's choice) or
+ *   revoked (§9 「パスの API」 preconsume).
+ * - One purchase at a time: while a flight exists, nothing new starts.
+ * - Every request and its answer carry the credential they were made with; an
+ *   answer earned with one credential is never adopted by another.
+ * - Purchase ids and proofs are never logged, thrown or handed out.
+ */
+import { STORE_BACKSTOP_MS } from '../../../monetization/storeQueue';
+import type { ClubErrorCode } from '../../api/errors';
+import type { OwnerSpace } from '../../api/managed';
+import { loadManagedOwner } from '../../storage/connections';
+import type { PassesView } from '../passesApi';
+import { activate, type ActivateOutcome, type ActivateRequest } from './activateApi';
+import {
+  acknowledgePass,
+  buyPass,
+  CLUB_PASS_PRODUCT_ID,
+  consumePass,
+  passPlatform,
+  readPassPurchases,
+  type BuyResult,
+  type PassPurchase,
+  type PurchaseList,
+} from './storeCalls';
+
+/** Whether a refunded purchase is consumed before a new purchase (tests switch it). */
+export const CONSUME_REVOKED_BEFORE_BUY = true;
+
+export type PassCredential = { origin: string; ownerToken: string };
+export type EnabledView = Extract<PassesView, { kind: 'enabled' }>;
+export type FlightPhase = 'reading' | 'checking' | 'consuming' | 'purchasing' | 'applying';
+export type Flight = { id: number; kind: 'purchase'; phase: FlightPhase; outcomeUnknown: boolean };
+export type FlowStop =
+  | { kind: 'done' }
+  | { kind: 'pendingStore' }
+  | { kind: 'applyFailed'; code: ClubErrorCode; unapplied: boolean }
+  | { kind: 'notApplied' }
+  | { kind: 'storeUnavailable' }
+  | { kind: 'unsupported'; saved: boolean }
+  /** 404: passes disabled, or not found. */
+  | { kind: 'unavailable' }
+  | { kind: 'unauthorized'; saved: boolean }
+  | { kind: 'credentialChanged' }
+  | { kind: 'choice'; canBuyHere: boolean };
+/** Every result carries the 200 it may have had. */
+export type FlowResult = FlowStop & {
+  /** A re-read is owed by this run's 200s; always false when no 200 came. */
+  refresh: boolean;
+  /** The last 200 body of this run that passed validation, or null. */
+  space: OwnerSpace | null;
+};
+/** Every value that carries a result carries the credential it was earned with. */
+export type FlowAnswer = {
+  /** The credential every send of this run used. */
+  credential: PassCredential;
+  result: FlowResult;
+  /** Set only when this answer also finished that flight. */
+  flightId?: number;
+};
+/** skipRemembered: true on open, false on Retry. */
+export type OpenInput = { credential: PassCredential; view: EnabledView; skipRemembered: boolean };
+export type BuyInput = { credential: PassCredential; view: EnabledView };
+
+type FinishedFlight = { flightId: number; credential: PassCredential; result: FlowResult };
+
+/** The mark of the one purchase in progress, with what only this file reads. */
+type FlightRecord = {
+  id: number;
+  phase: FlightPhase;
+  credential: PassCredential;
+  /** Ids the store listed before the purchase; 'unknown' when that read failed. */
+  snapshot: Set<string> | 'unknown';
+  /** When the purchase sheet's call left the store queue. */
+  startedAt: number | null;
+  /** The native purchase call has not settled: the mark must stay. */
+  buyPending: boolean;
+};
+
+type InFlight = {
+  credKey: string;
+  preconsume: boolean;
+  id: string;
+  promise: Promise<ActivateOutcome>;
+};
+
+type ChoiceState = {
+  credential: PassCredential;
+  binding: string;
+  /** Preconsume candidates and the ids applied elsewhere, in the order checked. */
+  candidates: string[];
+  snapshot: Set<string>;
+  sawAny200: boolean;
+  space: OwnerSpace | null;
+};
+
+/** What one run has gathered from its 200s (every result carries them). */
+type Run = {
+  credential: PassCredential;
+  view: EnabledView;
+  /** In a purchase every 200 owes a re-read; on open only a changed expiry does. */
+  inPurchase: boolean;
+  refresh: boolean;
+  space: OwnerSpace | null;
+};
+
+let flight: FlightRecord | null = null;
+let flightCount = 0;
+let finished: FinishedFlight | null = null;
+/** A finish of a flight at or below this id is not recorded (test reset). */
+let finishedFloor = 0;
+let memoryOwner: string | null = null;
+/** Ids whose answer says sending again on open is useless until something changes. */
+const resend = new Set<string>();
+/** Ids that are finally answered (and, on Android, acknowledged when they had a 200). */
+const answered = new Set<string>();
+/** Ids that got any 200 under the memory owner. */
+const got200 = new Set<string>();
+const inFlight = new Map<string, InFlight>();
+/** Ids just bought, or stopped by a temporary failure: the owner is told they are kept. */
+const unconfirmed = new Set<string>();
+/** Origins that answered in a Club API version this app does not know (this launch). */
+const refusedVersion = new Set<string>();
+let choiceState: ChoiceState | null = null;
+let consumeRevoked = CONSUME_REVOKED_BEFORE_BUY;
+let listeners: Array<() => void> = [];
+
+const credKey = (c: PassCredential): string => c.origin + '\n' + c.ownerToken;
+
+function notify(): void {
+  for (const listener of listeners.slice()) listener();
+}
+
+/**
+ * The memories belong to one credential. Another credential's run empties
+ * them first, so a key switch never skips or reports by an earlier key's answers.
+ */
+function checkMemoryOwner(c: PassCredential): void {
+  const key = credKey(c);
+  if (memoryOwner === key) return;
+  resend.clear();
+  answered.clear();
+  got200.clear();
+  choiceState = null;
+  memoryOwner = key;
+}
+
+/** Adds only while `c` still owns the memories; a run of an earlier key adds nothing. */
+function remember(set: Set<string>, c: PassCredential, id: string): void {
+  if (memoryOwner === credKey(c)) set.add(id);
+}
+
+/** A run whose credential no longer owns the memories reads them as empty. */
+function remembered(set: Set<string>, c: PassCredential, id: string): boolean {
+  return memoryOwner === credKey(c) && set.has(id);
+}
+
+/** Whether the key on the device is still the one this run sends with. */
+async function storedMatches(c: PassCredential): Promise<boolean> {
+  try {
+    const owner = await loadManagedOwner();
+    return owner?.origin === c.origin && owner.ownerToken === c.ownerToken;
+  } catch {
+    return false;
+  }
+}
+
+function requestOf(
+  proof: NonNullable<PassPurchase['proof']>,
+  preconsume: boolean,
+): ActivateRequest {
+  if (proof.platform === 'ios')
+    return { platform: 'ios', signedTransaction: proof.signedTransaction };
+  return preconsume
+    ? { platform: 'android', purchaseToken: proof.purchaseToken, preconsume: true }
+    : { platform: 'android', purchaseToken: proof.purchaseToken };
+}
+
+/**
+ * Sends one purchase. The same credential and request kind share one request
+ * in progress; anything else with the same id waits for it first, so one proof
+ * is never in two requests at once (managed-clubs.md §9). `own` is false for a
+ * shared answer: its sender acknowledges and remembers.
+ */
+async function send(
+  c: PassCredential,
+  purchase: PassPurchase,
+  preconsume: boolean,
+): Promise<{ outcome: ActivateOutcome; own: boolean }> {
+  const proof = purchase.proof;
+  if (proof === null) return { outcome: { kind: 'invalid' }, own: false };
+  const key = credKey(c) + '\n' + (preconsume ? 'p' : 'a') + '\n' + purchase.id;
+  for (;;) {
+    const same = inFlight.get(key);
+    if (same) return { outcome: await same.promise, own: false };
+    let other: InFlight | undefined;
+    inFlight.forEach((entry) => {
+      if (entry.id === purchase.id) other = entry;
+    });
+    if (!other) break;
+    // Another credential's answer, or the other request kind's, is never adopted.
+    await other.promise.then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+  const promise = (async (): Promise<ActivateOutcome> => {
+    try {
+      return await activate(c.origin, c.ownerToken, requestOf(proof, preconsume));
+    } catch {
+      return { kind: 'temporary', code: 'internal_error' };
+    } finally {
+      inFlight.delete(key);
+    }
+  })();
+  inFlight.set(key, { credKey: credKey(c), preconsume, id: purchase.id, promise });
+  return { outcome: await promise, own: true };
+}
+
+/** The 200 rule: what a 200 owes the screen. */
+function took200(run: Run, outcome: { space: OwnerSpace | null }): void {
+  run.refresh =
+    run.refresh ||
+    run.inPurchase ||
+    outcome.space === null ||
+    outcome.space.owner.validUntil !== run.view.owner.validUntil;
+  run.space = outcome.space ?? run.space;
+}
+
+/**
+ * After this run's own 200: Android acknowledges an unacknowledged purchase
+ * here, before the answer can reach the screen. A failed acknowledge leaves
+ * the id unanswered, so the next open sends it again (and acknowledges then).
+ */
+async function after200(c: PassCredential, purchase: PassPurchase, own: boolean): Promise<void> {
+  if (!own) return;
+  remember(got200, c, purchase.id);
+  unconfirmed.delete(purchase.id);
+  if (purchase.acknowledged === false) {
+    if ((await acknowledgePass(purchase.id)) === 'ok') remember(answered, c, purchase.id);
+    return;
+  }
+  remember(answered, c, purchase.id);
+}
+
+/** Whether the owner may have paid for this purchase without it being applied. */
+function isUnconfirmed(c: PassCredential, p: PassPurchase): boolean {
+  return (
+    unconfirmed.has(p.id) ||
+    (passPlatform() === 'android' && p.acknowledged === false && !remembered(got200, c, p.id))
+  );
+}
+
+const resultOf = (run: Run, stop: FlowStop): FlowResult => ({
+  ...stop,
+  refresh: run.refresh,
+  space: run.space,
+});
+
+/** iOS: this contract's purchases only, newest first (no date last). */
+function iosOrder(items: PassPurchase[], binding: string): PassPurchase[] {
+  const time = (p: PassPurchase): number => {
+    const t = p.purchaseDate === null ? NaN : Date.parse(p.purchaseDate);
+    return Number.isFinite(t) ? t : -Infinity;
+  };
+  return items
+    .filter((p) => p.binding !== null && p.binding.toUpperCase() === binding.toUpperCase())
+    .sort((a, b) => time(b) - time(a) || 0);
+}
+
+/** Whether the server's product for this platform is the pass this app sells. */
+export function productMatches(view: EnabledView): boolean {
+  const platform = passPlatform();
+  return platform !== null && view.products[platform] === CLUB_PASS_PRODUCT_ID;
+}
+
+/**
+ * On opening the owner screen (and on Retry): sends the store's pass purchases
+ * the server may not have applied, one at a time. Opening skips purchases this
+ * launch already has a final answer for; Retry sends them again.
+ */
+export async function syncOnOpen(input: OpenInput): Promise<FlowAnswer> {
+  const { credential, view, skipRemembered } = input;
+  checkMemoryOwner(credential);
+  const run: Run = { credential, view, inPurchase: false, refresh: false, space: null };
+  if (refusedVersion.has(credential.origin)) {
+    return { credential, result: resultOf(run, { kind: 'unsupported', saved: false }) };
+  }
+  const platform = passPlatform();
+  const list: PurchaseList = await readPassPurchases();
+  if (list.kind !== 'ok' || platform === null) {
+    return { credential, result: resultOf(run, { kind: 'done' }) };
+  }
+  const items =
+    platform === 'ios'
+      ? iosOrder(list.value, view.binding)
+      : list.value.filter((p) => p.state === 'purchased');
+  const anyPending = list.value.some((p) => p.state === 'pending');
+  let stop: FlowStop | null = null;
+  for (const item of items) {
+    if (item.proof === null) continue;
+    if (
+      skipRemembered &&
+      (remembered(answered, credential, item.id) || remembered(resend, credential, item.id))
+    )
+      continue;
+    const { outcome, own } = await send(credential, item, false);
+    switch (outcome.kind) {
+      case 'applied':
+      case 'already-applied':
+        took200(run, outcome);
+        await after200(credential, item, own);
+        break;
+      case 'revoked':
+        if (own) remember(answered, credential, item.id);
+        break;
+      case 'elsewhere':
+        if (own) remember(outcome.appliedElsewhere ? answered : resend, credential, item.id);
+        break;
+      case 'invalid':
+      case 'unbound':
+        if (own) remember(resend, credential, item.id);
+        break;
+      case 'pending':
+        stop = { kind: 'pendingStore' };
+        break;
+      case 'temporary': {
+        const unapplied = isUnconfirmed(credential, item);
+        unconfirmed.add(item.id);
+        stop = { kind: 'applyFailed', code: outcome.code, unapplied };
+        break;
+      }
+      case 'unsupported':
+        refusedVersion.add(credential.origin);
+        stop = { kind: 'unsupported', saved: isUnconfirmed(credential, item) };
+        break;
+      case 'unauthorized':
+        // Only a purchase in progress tells the owner the purchase is kept.
+        stop = { kind: 'unauthorized', saved: false };
+        break;
+      case 'disabled':
+        stop = { kind: 'unavailable' };
+        break;
+    }
+    if (stop) break;
+  }
+  const result = resultOf(run, stop ?? (anyPending ? { kind: 'pendingStore' } : { kind: 'done' }));
+  const cleared = clearUnknownOutcome(platform, run, list.value, result);
+  return cleared ?? { credential, result };
+}
+
+/**
+ * Android only: a purchase sheet that never settled may still have charged.
+ * A read that shows every new purchase finally answered for the flight's own
+ * credential ends that flight; its late settle is handled by the procedure.
+ * iOS never ends a flight by a read.
+ */
+function clearUnknownOutcome(
+  platform: 'ios' | 'android',
+  run: Run,
+  items: PassPurchase[],
+  result: FlowResult,
+): FlowAnswer | null {
+  const c = run.credential;
+  const held = flight;
+  if (
+    platform !== 'android' ||
+    held === null ||
+    result.kind !== 'done' ||
+    !outcomeUnknownOf(held) ||
+    credKey(held.credential) !== credKey(c) ||
+    memoryOwner !== credKey(c) ||
+    items.some((p) => p.state === 'pending')
+  )
+    return null;
+  const snapshot = held.snapshot;
+  const settled = items.every(
+    (p) =>
+      (snapshot !== 'unknown' && snapshot.has(p.id)) ||
+      remembered(answered, c, p.id) ||
+      remembered(resend, c, p.id),
+  );
+  if (!settled) return null;
+  const ended: FlowResult = { kind: 'done', refresh: true, space: run.space };
+  flight = null;
+  recordFinish(held.id, c, ended);
+  notify();
+  return { credential: c, result: ended, flightId: held.id };
+}
+
+function outcomeUnknownOf(record: FlightRecord): boolean {
+  return (
+    record.phase === 'purchasing' &&
+    record.startedAt !== null &&
+    Date.now() - record.startedAt >= STORE_BACKSTOP_MS.interactive
+  );
+}
+
+/** Never overwrites a newer flight's outcome. Returns whether it wrote. */
+function recordFinish(id: number, credential: PassCredential, result: FlowResult): boolean {
+  if (id <= finishedFloor || (finished?.flightId ?? 0) >= id) return false;
+  finished = { flightId: id, credential, result };
+  return true;
+}
+
+/** One purchase procedure, holding its own flight record. */
+type Procedure = Run & { record: FlightRecord };
+
+function setPhase(p: Procedure, phase: FlightPhase): void {
+  if (flight !== p.record) return;
+  p.record.phase = phase;
+  notify();
+}
+
+function finish(p: Procedure, stop: FlowStop): FlowAnswer {
+  const result = resultOf(p, stop);
+  let changed = false;
+  if (flight === p.record && !p.record.buyPending) {
+    flight = null;
+    changed = true;
+  }
+  if (recordFinish(p.record.id, p.credential, result)) changed = true;
+  if (changed) notify();
+  return { credential: p.credential, result };
+}
+
+/** Step 0: raises the mark synchronously, so a second press finds it. */
+function raise(c: PassCredential, view: EnabledView): Procedure {
+  const record: FlightRecord = {
+    id: ++flightCount,
+    phase: 'reading',
+    credential: c,
+    snapshot: 'unknown',
+    startedAt: null,
+    buyPending: false,
+  };
+  flight = record;
+  notify();
+  checkMemoryOwner(c);
+  return { credential: c, view, inPurchase: true, refresh: false, space: null, record };
+}
+
+/** Opens the purchase sheet; the mark stays while the native call is unsettled. */
+async function openSheet(p: Procedure): Promise<BuyResult> {
+  setPhase(p, 'purchasing');
+  p.record.buyPending = true;
+  try {
+    return await buyPass(p.view.binding, () => {
+      p.record.startedAt = Date.now();
+    });
+  } finally {
+    p.record.buyPending = false;
+  }
+}
+
+/** Sends a purchase just made (managed-clubs.md §9, the purchase's own send). */
+async function sendJustBought(p: Procedure, purchase: PassPurchase): Promise<FlowAnswer> {
+  const c = p.credential;
+  if (purchase.proof === null) return finish(p, { kind: 'notApplied' });
+  // After the mark was ended by a read, an answered purchase is not sent again.
+  if (
+    flight !== p.record &&
+    (remembered(answered, c, purchase.id) || remembered(resend, c, purchase.id))
+  )
+    return finish(p, { kind: 'done' });
+  unconfirmed.add(purchase.id);
+  setPhase(p, 'applying');
+  const { outcome, own } = await send(c, purchase, false);
+  switch (outcome.kind) {
+    case 'applied':
+    case 'already-applied':
+      took200(p, outcome);
+      await after200(c, purchase, own);
+      return finish(p, { kind: 'done' });
+    case 'pending':
+      return finish(p, { kind: 'pendingStore' });
+    case 'invalid':
+    case 'unbound':
+      if (own) remember(resend, c, purchase.id);
+      return finish(p, { kind: 'notApplied' });
+    case 'elsewhere':
+      if (!outcome.appliedElsewhere) {
+        if (own) remember(resend, c, purchase.id);
+        return finish(p, { kind: 'notApplied' });
+      }
+      if (own) remember(answered, c, purchase.id);
+      p.refresh = true;
+      return finish(p, { kind: 'done' });
+    case 'revoked':
+      if (own) remember(answered, c, purchase.id);
+      p.refresh = true;
+      return finish(p, { kind: 'done' });
+    case 'unauthorized':
+      return finish(p, { kind: 'unauthorized', saved: true });
+    case 'disabled':
+      return finish(p, { kind: 'unavailable' });
+    case 'temporary':
+      return finish(p, { kind: 'applyFailed', code: outcome.code, unapplied: true });
+    case 'unsupported':
+      refusedVersion.add(c.origin);
+      return finish(p, { kind: 'unsupported', saved: true });
+  }
+}
+
+async function buyIos(p: Procedure): Promise<FlowAnswer> {
+  const c = p.credential;
+  if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
+  const before = await readPassPurchases();
+  const snapshot = before.kind === 'ok' ? new Set(before.value.map((i) => i.id)) : 'unknown';
+  p.record.snapshot = snapshot;
+  if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
+  const bought = await openSheet(p);
+  if (bought.kind === 'refused') return finish(p, { kind: 'done' });
+  const binding = p.view.binding.toUpperCase();
+  if (bought.kind === 'bought') {
+    // A purchase bound to another contract is never sent with this key.
+    if (bought.purchase.binding?.toUpperCase() !== binding || bought.purchase.proof === null)
+      return finish(p, { kind: 'notApplied' });
+    return sendJustBought(p, bought.purchase);
+  }
+  if (snapshot === 'unknown') return finish(p, { kind: 'done' });
+  const after = await readPassPurchases();
+  const fresh =
+    after.kind === 'ok'
+      ? iosOrder(after.value, binding).find((i) => !snapshot.has(i.id) && i.proof !== null)
+      : undefined;
+  if (fresh) return sendJustBought(p, fresh);
+  return finish(p, {
+    kind: bought.kind === 'rejected' && bought.pendingText ? 'pendingStore' : 'done',
+  });
+}
+
+async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
+  const c = p.credential;
+  if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
+  const list = await readPassPurchases();
+  if (list.kind !== 'ok') return finish(p, { kind: 'storeUnavailable' });
+  const snapshot = new Set(list.value.map((i) => i.id));
+  p.record.snapshot = snapshot;
+  if (list.value.some((i) => i.state === 'pending')) return finish(p, { kind: 'pendingStore' });
+  const candidates: string[] = [];
+  const elsewhere: string[] = [];
+  const checked: PassPurchase[] = [];
+  for (const item of list.value) {
+    if (item.state !== 'purchased') continue;
+    if (item.proof === null) return finish(p, { kind: 'notApplied' });
+    setPhase(p, 'checking');
+    if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
+    const { outcome, own } = await send(c, item, true);
+    checked.push(item);
+    switch (outcome.kind) {
+      case 'already-applied':
+        took200(p, outcome);
+        await after200(c, item, own);
+        candidates.push(item.id);
+        break;
+      case 'applied':
+        // The contract got this purchase now: no new purchase is needed.
+        took200(p, outcome);
+        await after200(c, item, own);
+        return finish(p, { kind: 'done' });
+      case 'revoked':
+        if (own) remember(answered, c, item.id);
+        if (consumeRevoked) candidates.push(item.id);
+        break;
+      case 'elsewhere':
+        if (outcome.appliedElsewhere) {
+          if (own) remember(answered, c, item.id);
+          elsewhere.push(item.id);
+          break;
+        }
+        if (own) remember(resend, c, item.id);
+        return finish(p, { kind: 'notApplied' });
+      case 'invalid':
+      case 'unbound':
+        if (own) remember(resend, c, item.id);
+        return finish(p, { kind: 'notApplied' });
+      case 'unauthorized':
+        return finish(p, {
+          kind: 'unauthorized',
+          saved: checked.some((i) => isUnconfirmed(c, i)),
+        });
+      case 'pending':
+        return finish(p, { kind: 'pendingStore' });
+      case 'temporary': {
+        const unapplied = isUnconfirmed(c, item);
+        unconfirmed.add(item.id);
+        return finish(p, { kind: 'applyFailed', code: outcome.code, unapplied });
+      }
+      case 'unsupported':
+        refusedVersion.add(c.origin);
+        return finish(p, { kind: 'unsupported', saved: isUnconfirmed(c, item) });
+      case 'disabled':
+        return finish(p, { kind: 'unavailable' });
+    }
+  }
+  if (elsewhere.length > 0) {
+    // A purchase applied to another contract is consumed only by the owner's choice.
+    choiceState = {
+      credential: c,
+      binding: p.view.binding,
+      candidates: candidates.concat(elsewhere),
+      snapshot,
+      sawAny200: p.refresh,
+      space: p.space,
+    };
+    return finish(p, { kind: 'choice', canBuyHere: p.view.sales === 'open' });
+  }
+  return consumeAndBuy(p, candidates, snapshot);
+}
+
+/** Android: consumes the candidates, then opens the sheet. */
+async function consumeAndBuy(
+  p: Procedure,
+  candidates: string[],
+  snapshot: Set<string>,
+): Promise<FlowAnswer> {
+  const c = p.credential;
+  const left = new Set(snapshot);
+  if (candidates.length > 0) {
+    setPhase(p, 'consuming');
+    if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
+    for (const id of candidates) {
+      if ((await consumePass(id)) !== 'ok') {
+        // Play may still own the pass: buying now would be refused or doubled.
+        await readPassPurchases();
+        return finish(p, { kind: 'done' });
+      }
+      left.delete(id);
+    }
+  }
+  if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
+  const bought = await openSheet(p);
+  if (bought.kind === 'refused') return finish(p, { kind: 'done' });
+  if (bought.kind === 'bought') return sendJustBought(p, bought.purchase);
+  // Android's reject text does not tell cancel from already-owned: read the list.
+  const after = await readPassPurchases();
+  if (after.kind !== 'ok') return finish(p, { kind: 'done' });
+  const fresh = after.value.filter((i) => !left.has(i.id));
+  const purchased = fresh.find((i) => i.state === 'purchased');
+  if (purchased) return sendJustBought(p, purchased);
+  if (fresh.some((i) => i.state === 'pending')) return finish(p, { kind: 'pendingStore' });
+  return finish(p, { kind: 'done' });
+}
+
+/** Null: a flight exists, nothing started. */
+export function prepareAndBuy(input: BuyInput): Promise<FlowAnswer | null> {
+  if (flight !== null) return Promise.resolve(null);
+  const p = raise(input.credential, input.view);
+  choiceState = null;
+  return passPlatform() === 'ios' ? buyIos(p) : buyAndroid(p);
+}
+
+/** "Buy for this space" on the choice; null as prepareAndBuy. */
+export function continueAfterChoice(input: BuyInput): Promise<FlowAnswer | null> {
+  if (flight !== null) return Promise.resolve(null);
+  const choice = choiceState;
+  choiceState = null;
+  const p = raise(input.credential, input.view);
+  if (choice === null || credKey(choice.credential) !== credKey(input.credential)) {
+    return Promise.resolve(finish(p, { kind: 'credentialChanged' }));
+  }
+  p.refresh = choice.sawAny200;
+  p.space = choice.space;
+  p.record.snapshot = choice.snapshot;
+  return consumeAndBuy(p, choice.candidates, choice.snapshot);
+}
+
+/** Cancel on the choice. */
+export function dropChoice(): void {
+  choiceState = null;
+}
+
+export function currentFlight(): Flight | null {
+  if (flight === null) return null;
+  return {
+    id: flight.id,
+    kind: 'purchase',
+    phase: flight.phase,
+    outcomeUnknown: outcomeUnknownOf(flight),
+  };
+}
+
+export function lastFlightOutcome(): {
+  flightId: number;
+  credential: PassCredential;
+  result: FlowResult;
+} | null {
+  return finished === null ? null : { ...finished };
+}
+
+export function subscribeFlight(listener: () => void): () => void {
+  listeners.push(listener);
+  return () => {
+    listeners = listeners.filter((l) => l !== listener);
+  };
+}
+
+export function resetPassFlowForTesting(): void {
+  flight = null;
+  finished = null;
+  finishedFloor = flightCount;
+  memoryOwner = null;
+  resend.clear();
+  answered.clear();
+  got200.clear();
+  inFlight.clear();
+  unconfirmed.clear();
+  refusedVersion.clear();
+  choiceState = null;
+  consumeRevoked = CONSUME_REVOKED_BEFORE_BUY;
+  listeners = [];
+}
+
+export function setConsumeRevokedForTesting(value: boolean): void {
+  consumeRevoked = value;
+}
