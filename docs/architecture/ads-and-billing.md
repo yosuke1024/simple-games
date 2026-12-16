@@ -37,7 +37,9 @@ docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約�
   `src/test/importBoundaries.test.ts` の規則 5 が禁じるのは `club/` の外から `club/` への import で、
   逆向きは禁じない)。
   パスは `sg.iap` と `isAdRemovalPurchased()` に書かない。Web の成果物にパスのストアの呼び出しと反映の送信を入れない
-  (成果物の検査が確かめる範囲は [../ARCHITECTURE.md](../ARCHITECTURE.md)「広告と課金」)。
+  (成果物の検査は、`src/club/pass/native/` だけが含む 3 つの語が Web の成果物に無いことで、そのコードが
+  入っていないことを確かめる。Web のパスの欄が出すのは案内か販売終了の 1 行だけで、購入の行は描画されない。
+  どちらも [../ARCHITECTURE.md](../ARCHITECTURE.md)「広告と課金」)。
 - Managed オーナー特典は `sg.club.managedOwner` に保存した資格をローカルで判定する。
   `sg.iap` や購入済み表示へ混ぜず、設定したサービスの origin・現在の契約キー・期限を検査する。
   起動時の契約照会や Core から Club コードへの静的 import は加えない。Web の広告も同じ
