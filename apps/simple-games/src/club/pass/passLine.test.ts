@@ -103,13 +103,43 @@ describe('the pass line stays out of the purchase code (both builds load it)', (
     ]);
   });
   it('the owner screen imports nothing of the native purchase code', () => {
-    const found = imports(read('../ui/ManagedScreen.tsx')).map((i) => i.from);
-    expect(found).toContain('../pass/passLine');
-    expect(found.filter(native)).toEqual([]);
+    const screen = imports(read('../ui/ManagedScreen.tsx')).map((i) => i.from);
+    expect(screen).toContain('./useManagedPass');
+    expect(screen.filter(native)).toEqual([]);
+    const hook = imports(read('../ui/useManagedPass.ts')).map((i) => i.from);
+    expect(hook).toContain('../pass/passLine');
+    expect(hook).toContain('../pass/loadNative');
+    expect(hook.filter(native)).toEqual([]);
+    expect(imports(read('../ui/ManagedPassSection.tsx')).filter((i) => native(i.from))).toEqual([]);
   });
+  it('only the pass state machine opens the loader among the screens', () => {
+    const ui = resolve(here, '..', 'ui');
+    const openers = readdirSync(ui)
+      .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+      .filter((name) =>
+        imports(readFileSync(join(ui, name), 'utf8')).some((i) =>
+          /(^|\/)pass\/loadNative$/.test(i.from),
+        ),
+      );
+    expect(openers).toEqual(['useManagedPass.ts']);
+  });
+  const club = resolve(here, '..');
+  const nativeDir = resolve(here, 'native');
+  const loader = resolve(here, 'loadNative.ts');
+  const reaches = (file: string, from: string) =>
+    from.startsWith('.')
+      ? `${resolve(dirname(file), from)}${sep}`.startsWith(`${nativeDir}${sep}`)
+      : native(from);
+  /**
+   * The imports of one Club House source that reach the native purchase code.
+   * One edge is exempt, exactly: the loader's own `./native`.
+   */
+  const offendersOf = (file: string, text: string) =>
+    imports(text)
+      .filter((i) => reaches(file, i.from))
+      .filter((i) => !(file === loader && i.from === './native'))
+      .map((i) => `${file.slice(club.length + 1)} -> ${i.from}`);
   it('no Club House source outside the native folder imports the native purchase code', () => {
-    const club = resolve(here, '..');
-    const nativeDir = resolve(here, 'native');
     const sources: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -123,16 +153,24 @@ describe('the pass line stays out of the purchase code (both builds load it)', (
     };
     walk(club);
     expect(sources).toContain(resolve(here, '../ui/ManagedScreen.tsx'));
-    const reaches = (file: string, from: string) =>
-      from.startsWith('.')
-        ? `${resolve(dirname(file), from)}${sep}`.startsWith(`${nativeDir}${sep}`)
-        : native(from);
-    const offenders = sources.flatMap((file) =>
-      imports(readFileSync(file, 'utf8'))
-        .filter((i) => reaches(file, i.from))
-        .map((i) => `${file.slice(club.length + 1)} -> ${i.from}`),
-    );
+    expect(sources).toContain(loader);
+    const offenders = sources.flatMap((file) => offendersOf(file, readFileSync(file, 'utf8')));
     expect(offenders).toEqual([]);
+  });
+  it('the loader is the only door, and asks the same question as the line', () => {
+    const text = read('loadNative.ts');
+    // The return type's `typeof import('./native')` and the call both count.
+    expect(imports(text)).toEqual([
+      { from: '@capacitor/core', typeOnly: false },
+      { from: './native', typeOnly: false },
+      { from: './native', typeOnly: false },
+    ]);
+    expect(text).toMatch(
+      /if \(import\.meta\.env\.MODE !== 'web' && Capacitor\.isNativePlatform\(\)\) return import\('\.\/native'\);/,
+    );
+    expect(read('passLine.ts')).toContain(
+      "import.meta.env.MODE !== 'web' && Capacitor.isNativePlatform()",
+    );
   });
   it('the checks see what they look for (planted sources)', () => {
     const planted = [
@@ -158,5 +196,17 @@ describe('the pass line stays out of the purchase code (both builds load it)', (
         '../pass/passLine',
       ].map(native),
     ).toEqual([true, true, true, false]);
+    // A dynamic import from the screens is flagged; the loader's exemption is
+    // that one edge only, not the folder behind it.
+    expect(
+      offendersOf(resolve(club, 'ui', 'x.ts'), "const m = await import('../pass/native');"),
+    ).toEqual([`ui${sep}x.ts -> ../pass/native`]);
+    expect(offendersOf(loader, "import { syncOnOpen } from './native/flow';")).toEqual([
+      `pass${sep}loadNative.ts -> ./native/flow`,
+    ]);
+    expect(offendersOf(loader, "const m = await import('./native');")).toEqual([]);
+    expect(offendersOf(resolve(here, 'other.ts'), "const m = await import('./native');")).toEqual([
+      `pass${sep}other.ts -> ./native`,
+    ]);
   });
 });

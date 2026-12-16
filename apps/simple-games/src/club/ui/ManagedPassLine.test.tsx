@@ -9,6 +9,10 @@
  * platform through the mocked Capacitor. Here the Web build is run with the platform
  * mocked as native, so only the `MODE` check can make it the Web build; the native
  * build runs with a `MODE` other than 'web', so only the platform check makes it native.
+ *
+ * The native build's purchase code is a fake (`../pass/loadNative` is mocked): by
+ * default it sends nothing, finds no store price and holds no flight, so it adds no
+ * request and the counts below are the screen's own.
  */
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -64,6 +68,41 @@ vi.mock('../storage/connections', async (original) => {
     },
   };
 });
+/** The native purchase code as the loader hands it over; `resetNative` restores the defaults. */
+const native = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const fake = {
+    productMatches: vi.fn(),
+    syncOnOpen: vi.fn(),
+    getPassPrice: vi.fn(),
+    currentFlight: vi.fn(),
+    lastFlightOutcome: vi.fn(),
+    subscribeFlight: vi.fn(),
+    prepareAndBuy: vi.fn(),
+    continueAfterChoice: vi.fn(),
+    dropChoice: vi.fn(),
+  };
+  const reset = () => {
+    listeners.clear();
+    fake.productMatches.mockReset().mockReturnValue(true);
+    fake.syncOnOpen.mockReset().mockImplementation((i: { credential: unknown }) =>
+      Promise.resolve({
+        credential: i.credential,
+        result: { kind: 'done', refresh: false, space: null },
+      }),
+    );
+    fake.getPassPrice.mockReset().mockResolvedValue(null);
+    fake.currentFlight.mockReset().mockReturnValue(null);
+    fake.lastFlightOutcome.mockReset().mockReturnValue(null);
+    fake.subscribeFlight.mockReset().mockImplementation(() => () => undefined);
+    fake.prepareAndBuy.mockReset().mockResolvedValue(null);
+    fake.continueAfterChoice.mockReset().mockResolvedValue(null);
+    fake.dropChoice.mockReset().mockReturnValue(undefined);
+  };
+  reset();
+  return { fake, listeners, reset };
+});
+vi.mock('../pass/loadNative', () => ({ loadPassNative: () => Promise.resolve(native.fake) }));
 vi.mock('@/ui/clubFeatures', () => ({
   MANAGED_CLUB_ORIGIN: 'https://managed.example.com',
   PRIVATE_CLUBS_ENABLED: false,
@@ -274,6 +313,7 @@ async function open(space: OwnerSpace, passes: Route) {
 }
 
 beforeEach(() => {
+  native.reset();
   localStorage.clear();
   unexpected = [];
   updates.watching = false;
@@ -349,8 +389,10 @@ describe('the native app build', () => {
   beforeEach(asNative);
 
   it('shows no Web guidance when the app would sell the pass', async () => {
+    native.fake.getPassPrice.mockResolvedValue('$9.99');
     await open(TRIAL, () => reply(passesBody(TRIAL)));
     expect(lines()).toEqual({ web: false, ended: false });
+    expect(await screen.findByRole('button', { name: 'Buy for $9.99' })).toBeEnabled();
   });
   it('tells that sales ended', async () => {
     await open(TRIAL, () => reply(passesBody(TRIAL, { sales: 'ended', purchasable: false })));
@@ -358,47 +400,176 @@ describe('the native app build', () => {
   });
 });
 
-describe('a pass read that fails shows nothing, on both builds', () => {
-  // A reply the screen can read for the case "sales open, purchasable" if it were valid,
-  // so a failure that leaked through would show the Web line.
-  const valid = passesBody(TRIAL);
-  it.each<[string, string, Route]>(
-    (['web', 'native'] as const).flatMap((build) => [
-      [build, '500', () => failure('internal_error', 500)],
-      [build, '429', () => failure('rate_limited', 429)],
-      [
-        build,
-        'no network',
-        () => {
-          throw new TypeError('offline');
-        },
-      ],
-      [build, 'an unsupported server', () => reply(valid, 200, '2')],
-      [build, 'an answer of an unknown version', () => reply({ ...valid, v: 2 })],
-      [build, 'a malformed body', () => reply({ ...valid, binding: 'not-a-binding' })],
-    ]),
-  )('%s: %s', async (build, _case, passes) => {
-    if (build === 'web') asWeb();
-    else asNative();
-    await saveCopy(TRIAL);
-    const answer = held();
-    const fetcher = stubFetch({ owner: () => reply(TRIAL), passes: answer.route });
-    renderOwner();
-    await card();
-    await waitFor(() => expect(answer.count).toBe(1));
-    await settle();
-    // The end of the failed read is its `setPasses(null)`, the only setter given null
-    // here: wait for it rather than for a fixed time.
-    updates.watching = true;
-    answer.answer(Promise.resolve().then(() => passes({})));
-    await waitFor(() => expect(updates.log).toContain(null));
-    updates.watching = false;
+/** Waits for the screen to keep a failed pass read (the setter given `read.kind` 'failed'). */
+const keptFailure = () =>
+  waitFor(() =>
+    expect(
+      updates.log.some(
+        (value) =>
+          typeof value === 'object' &&
+          value !== null &&
+          (value as { read?: { kind?: string } }).read?.kind === 'failed',
+      ),
+    ).toBe(true),
+  );
+
+// A reply the screen can read for the case "sales open, purchasable" if it were valid,
+// so a failure that leaked through would show the Web line.
+const valid = passesBody(TRIAL);
+const failures: [string, Route][] = [
+  ['500', () => failure('internal_error', 500)],
+  ['429', () => failure('rate_limited', 429)],
+  [
+    'no network',
+    () => {
+      throw new TypeError('offline');
+    },
+  ],
+  ['an unsupported server', () => reply(valid, 200, '2')],
+  ['an answer of an unknown version', () => reply({ ...valid, v: 2 })],
+  ['a malformed body', () => reply({ ...valid, binding: 'not-a-binding' })],
+];
+
+/** Opens with a held pass read and answers it with `passes`; returns once the failure is kept. */
+async function failRead(passes: Route) {
+  await saveCopy(TRIAL);
+  const answer = held();
+  const fetcher = stubFetch({ owner: () => reply(TRIAL), passes: answer.route });
+  renderOwner();
+  await card();
+  await waitFor(() => expect(answer.count).toBe(1));
+  await settle();
+  updates.watching = true;
+  answer.answer(Promise.resolve().then(() => passes({})));
+  await keptFailure();
+  updates.watching = false;
+  await settle();
+  return { fetcher, answer };
+}
+
+describe('a pass read that fails shows nothing in the Web build', () => {
+  beforeEach(asWeb);
+
+  it.each(failures)('%s', async (_case, passes) => {
+    const { fetcher } = await failRead(passes);
     expect(lines()).toEqual({ web: false, ended: false });
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('button', { name: catalogs.en.clubPassRetry })).toBeNull();
     // Never retried by itself.
     await settle();
     expect(passesCalls(fetcher)).toHaveLength(1);
+  });
+});
+
+describe('a pass read that fails in the app build', () => {
+  beforeEach(asNative);
+
+  // [case, the line shown]
+  const lineOf: Record<string, string> = {
+    '500': catalogs.en.clubErr_generic,
+    '429': catalogs.en.clubErr_rate_limited,
+    'no network': catalogs.en.clubErr_unreachable,
+    'an unsupported server': catalogs.en.clubVersionMismatch,
+    'an answer of an unknown version': catalogs.en.clubErr_generic,
+    'a malformed body': catalogs.en.clubErr_generic,
+  };
+
+  it.each(failures)('%s: tells it, and reads again only when asked', async (name, passes) => {
+    const { fetcher, answer } = await failRead(passes);
+    expect(lines()).toEqual({ web: false, ended: false });
+    expect(await screen.findByRole('alert')).toHaveTextContent(lineOf[name]!);
+    const retry = screen.queryByRole('button', { name: catalogs.en.clubPassRetry });
+    // Never retried by itself.
+    await settle();
+    expect(passesCalls(fetcher)).toHaveLength(1);
+    expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+    if (name === 'an unsupported server') {
+      // A newer server: reading again would not help, so nothing is offered.
+      expect(retry).toBeNull();
+      return;
+    }
+    expect(retry).not.toBeNull();
+    await userEvent.setup().click(retry!);
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    answer.answer(reply(passesBody(TRIAL)), 1);
+    await waitFor(() => expect(native.fake.syncOnOpen).toHaveBeenCalledOnce());
+    await settle();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(passesCalls(fetcher)).toHaveLength(2);
+  });
+});
+
+describe('the app build applies what a send answers', () => {
+  beforeEach(asNative);
+
+  it('a refused key while a purchase was applied: the key form, with the purchase kept', async () => {
+    native.fake.getPassPrice.mockResolvedValue('$9.99');
+    let flight: { id: number; kind: 'purchase'; phase: string; outcomeUnknown: boolean } | null =
+      null;
+    let outcome: unknown = null;
+    native.fake.currentFlight.mockImplementation(() => flight);
+    native.fake.lastFlightOutcome.mockImplementation(() => outcome);
+    native.fake.subscribeFlight.mockImplementation((listener: () => void) => {
+      native.listeners.add(listener);
+      return () => native.listeners.delete(listener);
+    });
+    native.fake.prepareAndBuy.mockImplementation(() => {
+      flight = { id: 1, kind: 'purchase', phase: 'applying', outcomeUnknown: false };
+      native.listeners.forEach((l) => l());
+      return new Promise(() => undefined);
+    });
+    const { fetcher, onOwnerSaved } = await open(TRIAL, () => reply(passesBody(TRIAL)));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Buy for $9.99' }));
+    await user.click(await screen.findByRole('button', { name: 'Buy for $9.99' }));
+    expect(native.fake.prepareAndBuy).toHaveBeenCalledOnce();
+    // The purchase's status line takes the card's place.
+    expect(await screen.findByText(catalogs.en.clubLoading)).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('button', { name: 'Buy for $9.99' })).toBeNull();
+    const told = onOwnerSaved.mock.calls.length;
+    act(() => {
+      flight = null;
+      outcome = {
+        flightId: 1,
+        credential: { origin: ORIGIN, ownerToken: KEY },
+        result: { kind: 'unauthorized', saved: true, refresh: false, space: null },
+      };
+      native.listeners.forEach((l) => l());
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
+    expect(screen.getByText(catalogs.en.clubPassSaved)).toBeInTheDocument();
+    expect(screen.getByLabelText('Owner key')).toHaveValue('');
+    await waitFor(async () => expect((await loadManagedOwner())?.adRemoval).toBeUndefined());
+    expect(onOwnerSaved).toHaveBeenCalledTimes(told + 1);
+    await settle();
+    expect(paths(fetcher)).toEqual([`GET ${API}/managed/owner`, `GET ${API}/managed/passes`]);
+  });
+
+  it('an answer that owes a re-read without a body reads the owner and the pass state once', async () => {
+    native.fake.syncOnOpen.mockImplementationOnce((i: { credential: unknown }) =>
+      Promise.resolve({
+        credential: i.credential,
+        result: { kind: 'done', refresh: true, space: null },
+      }),
+    );
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({
+      owner: () => reply(TRIAL),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner();
+    await card();
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    await settle();
+    expect(paths(fetcher)).toEqual([
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+    ]);
+    // The token was synced once on this mount: the fresh state is not sent again.
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
   });
 });
 

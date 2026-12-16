@@ -17,9 +17,10 @@ import {
   saveVerifiedManagedOwner,
 } from '../storage/connections';
 import { expiryNotice, formatEndDate, noticeKey } from '../pass/notice';
-import { passLineKey, passPurchaseInThisBuild } from '../pass/passLine';
-import { fetchPasses, type PassesView } from '../pass/passesApi';
+import { fetchPasses } from '../pass/passesApi';
 import { errorText, NICKNAME_MAX, ScreenFrame } from './common';
+import { ManagedPassSection } from './ManagedPassSection';
+import { useManagedPass, type PassRead } from './useManagedPass';
 
 /**
  * Counts the owner answers saved to the device copy, across every mount of the owner
@@ -76,7 +77,9 @@ export function ManagedScreen({
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // The pass state read with this key (chapter 9 「パスの API」); shown only for the key it was read with.
-  const [passes, setPasses] = useState<{ token: string; view: PassesView } | null>(null);
+  const [passes, setPasses] = useState<{ token: string; read: PassRead } | null>(null);
+  // A purchase finished in the store when its key was refused: said above the key form.
+  const [passSaved, setPassSaved] = useState(false);
   const createId = useRef<string | null>(null);
   // Numbers the pass reads: only the newest one may change the screen.
   const passesRead = useRef(0);
@@ -108,13 +111,20 @@ export function ManagedScreen({
     void fetchPasses(origin, value)
       .then(
         (view) => {
-          if (current()) setPasses({ token: value, view });
+          if (current()) setPasses({ token: value, read: { kind: 'view', view } });
         },
         async (e: unknown) => {
-          // A failed read shows no line, and no error but for a refused key, which is
-          // handled below (chapter 9 「販売を終えるとき」).
+          // A failed read is kept with its code: the Web build shows nothing for it, the
+          // app offers to read again; a refused key is handled below (chapter 9
+          // 「販売を終えるとき」).
+          if (!(e instanceof ClubApiError && e.code === 'unauthorized')) {
+            if (current()) {
+              const code = e instanceof ClubApiError ? e.code : 'internal_error';
+              setPasses({ token: value, read: { kind: 'failed', code } });
+            }
+            return;
+          }
           if (current()) setPasses(null);
-          if (!(e instanceof ClubApiError && e.code === 'unauthorized')) return;
           try {
             // The server refused this key: clear its copy as a refused owner read does. The
             // clear is per credential, so it never touches another key's copy. An owner
@@ -156,6 +166,7 @@ export function ManagedScreen({
     setToken(value);
     setPendingTrial(false);
     setRejected(false);
+    setPassSaved(false);
     setSpace(data);
     // The card and the pass line come from the same answer: an earlier line goes with
     // the earlier card when a new read follows. The re-read after creating a Club reads
@@ -245,6 +256,7 @@ export function ManagedScreen({
   };
   const connectOwner = () =>
     run(async () => {
+      setPassSaved(false);
       const value = key.trim();
       dropPasses();
       const data = await createManagedClient(origin, value).owner();
@@ -301,6 +313,43 @@ export function ManagedScreen({
       );
       if (alive.current) await onOpen(membershipConnection(joined));
     });
+  /** The pass section asks for one more read of the pass state (its Retry). */
+  const rereadPasses = () => {
+    if (!token) return;
+    setPasses(null);
+    readPasses(token);
+  };
+  /**
+   * The owner card's Reload, for an answer that owes a fresh owner state: one owner
+   * read and the pass read after it. `run` drops it while another run is busy; with a
+   * space shown, those runs read the pass state themselves or leave the screen.
+   */
+  const reloadOwner = () =>
+    void run(async () => {
+      if (token) await readOwner(token);
+    });
+  /** A send refused the key the screen shows: as a refused owner read does. */
+  const refusedByPass = async (value: string, purchaseSaved: boolean) => {
+    if (!alive.current || value !== token) return;
+    await clearManagedOwnerAdRemoval({ origin, ownerToken: value });
+    ownerSaved();
+    if (alive.current) {
+      setSpace(null);
+      setRejected(true);
+      setError(t('clubOwnerKeyInvalid'));
+      setPassSaved(purchaseSaved);
+    }
+  };
+  const pass = useManagedPass({
+    origin,
+    token,
+    ready: space !== null && !pendingTrial && !rejected,
+    passes,
+    onOwnerAnswer: acceptOwner,
+    onReread: rereadPasses,
+    onReloadOwner: reloadOwner,
+    onRefusedKey: (value, saved) => void refusedByPass(value, saved),
+  });
   const date = validUntil ? formatEndDate(validUntil, locale) : '';
   // Inside the notice window the notice takes the end-date line's place, from the
   // owner answer just read, not the device copy (chapter 9 「期限のお知らせ」).
@@ -322,8 +371,6 @@ export function ManagedScreen({
   // The rows outside this screen read only the device copy's date, so in that case
   // they still say "ends on" the same date (an accepted difference).
   const noticeLineKey = notice ? (stopped ? 'clubPassEnded' : noticeKey(notice)) : null;
-  const passLine =
-    passes && passes.token === token ? passLineKey(passes.view, passPurchaseInThisBuild()) : null;
   return (
     <ScreenFrame title={t('clubOwnerSpace')} onBack={onBack} t={t}>
       {busy ? (
@@ -363,6 +410,9 @@ export function ManagedScreen({
         >
           {t('clubReload')}
         </button>
+      ) : null}
+      {!space && (!token || rejected) && passSaved ? (
+        <p className="club-note">{t('clubPassSaved')}</p>
       ) : null}
       {!space && (!token || rejected) ? (
         <form
@@ -430,7 +480,7 @@ export function ManagedScreen({
               {t('clubReload')}
             </button>
           </section>
-          {passLine ? <p className="club-quiet">{t(passLine)}</p> : null}
+          <ManagedPassSection pass={pass} plan={space.owner.plan} lapsedBasic={lapsedBasic} t={t} />
           {benefit ? (
             <section className="club-managed-card">
               <h2>{t('clubOwnerAdRemovalTitle')}</h2>
