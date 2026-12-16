@@ -148,7 +148,7 @@ function readPurchase(platform: PassPlatform, value: unknown): PassPurchase | nu
 
 /**
  * The pass purchases the store lists for this device. A list that is not an
- * array is a failure, not an empty answer. On iOS only current entitlements
+ * array, or an answer marked `queryFailed`, is a failure, not an empty answer. On iOS only current entitlements
  * are asked for (no other Apple ID's purchases), and no binding filter is
  * passed: the caller compares bindings itself.
  */
@@ -163,7 +163,11 @@ export async function readPassPurchases(): Promise<PurchaseList> {
     ),
   );
   if (result.kind !== 'ok') return result;
-  const list: unknown = isRecord(result.value) ? result.value.purchases : undefined;
+  const answer: unknown = result.value;
+  // The patched plugin still resolves when Play answers the query with a
+  // failure, and marks it: whatever list came with it may hide a purchase.
+  if (isRecord(answer) && answer.queryFailed === true) return { kind: 'failed' };
+  const list: unknown = isRecord(answer) ? answer.purchases : undefined;
   if (!Array.isArray(list)) return { kind: 'failed' };
   const purchases: PassPurchase[] = [];
   for (const value of list) {

@@ -1,6 +1,6 @@
 # Native purchase plugin patch
 
-`@capgo__native-purchases@8.6.4.patch` changes two things in the purchase SDK and nothing
+`@capgo__native-purchases@8.6.4.patch` changes three things in the purchase SDK and nothing
 else.
 
 ## 1. No purchase credentials in the SDK's logs (Android and iOS)
@@ -45,6 +45,24 @@ The check matches that one product id. A second product that has to wait for the
 needs the patch and its gate changed first; until then the plugin would acknowledge it on its
 own.
 
+## 3. A purchase query that failed says so (Android)
+
+`getPurchases()` asks Google Play for the in-app purchases and the subscriptions with two
+queries. Unpatched, when Play answers a query with a result that is not OK (or with no list),
+the plugin only logs it; when reading an answer throws, it only logs that too. Either way the
+call then resolves with the purchases it did gather, so a query that failed looks exactly like
+a list that is empty.
+
+The patch sets one flag in those four places, the failure branch and the catch of each query.
+When the flag is set, the resolved object also carries `queryFailed: true`. Nothing else
+changes: the call still resolves, `purchases` still holds what was gathered, and no log line
+is added or changed. A billing client that cannot connect at all is not this case: the plugin
+already rejects the call then.
+
+The Club House pass reads its purchase list through this call, and treats an answer with
+`queryFailed` as a list that could not be read: it never offers a purchase on the strength of
+it. The ad removal does not read the field and behaves as before.
+
 ## What keeps the patch in place
 
 `pnpm-workspace.yaml` registers the patch for the exact version, and `pnpm-lock.yaml` records
@@ -65,6 +83,9 @@ The installed copy's directory name carries the start of the patch hash (after
 `apps/simple-games/src/test/purchasePluginPatch.test.ts` fails when these drift apart. It
 also fails when the patch adds or removes a Java line that is not blank, a comment, a log
 call (an added log call must carry a fixed message) or one of the lines listed in the test;
+when `getPurchases()` does not set its failed-query flag in both failure branches and both
+catches, adds `queryFailed` other than under that flag, or another file of the plugin names
+it;
 when the Swift lines it adds are not exactly the listed `print` lines, or a Swift line it
 removes is not a `print` call; when the installed Java does not have the check where the
 plugin decides and acts; and when the number of times the plugin file names
@@ -74,7 +95,8 @@ plugin names either.
 That test pins source text. No test runs the patched Java: the plugin has no unit tests, and
 the pull request's Android artifact build only compiles it. That the pass really stays
 unacknowledged until the app asks has to be confirmed on a device, with a sandbox purchase,
-before the pass is sold.
+before the pass is sold. Likewise, no device has yet shown a failed query arriving with
+`queryFailed`.
 
 ## On an SDK upgrade
 
@@ -83,7 +105,11 @@ A new plugin version needs a new patch. Read again, in the new version:
 1. Every native log line that could print a credential or an identifier.
 2. Every place that acknowledges or consumes a purchase without the app asking. In 8.6.4
    these are the two above.
-3. Whether a purchase that cannot open its sheet still ends. In 8.6.4 the plugin only logs
+3. How `getPurchases()` ends when a query fails: an answer that is not OK, an answer with no
+   list, an answer that throws while it is read, and a billing client that cannot connect.
+   In 8.6.4 the first three resolve with what was gathered (the patch adds `queryFailed`) and
+   the last rejects the call.
+4. Whether a purchase that cannot open its sheet still ends. In 8.6.4 the plugin only logs
    the result of `launchBillingFlow`. Play Billing 8.3.0 normally also posts a failed launch
    to the purchase listener, which rejects the call ("Purchase is not purchased"). It does
    not post it when the library's worker thread has been interrupted (the library's own

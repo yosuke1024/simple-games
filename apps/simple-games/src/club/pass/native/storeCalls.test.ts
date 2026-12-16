@@ -205,6 +205,27 @@ describe('readPassPurchases', () => {
     expect(await readPassPurchases()).toEqual({ kind: 'failed' });
   });
 
+  it.each<[string, string, unknown[]]>([
+    ['Android', 'android', []],
+    ['Android', 'android', [androidItem()]],
+    ['iOS', 'ios', [iosItem()]],
+  ])(
+    '%s: a query the store answered with a failure is a failure, whatever the list holds',
+    async (_label, platform, purchases) => {
+      capacitorMock.platform = platform;
+      plugin.getPurchases.mockResolvedValue({ purchases, queryFailed: true });
+      expect(await readPassPurchases()).toEqual({ kind: 'failed' });
+    },
+  );
+
+  it.each([
+    ['false', { queryFailed: false }],
+    ['a value other than true', { queryFailed: 'true' }],
+  ])('a failure mark of %s is not a failure', async (_label, mark) => {
+    plugin.getPurchases.mockResolvedValue({ purchases: [], ...mark });
+    expect(await readPassPurchases()).toEqual({ kind: 'ok', value: [] });
+  });
+
   it('off a native platform it fails without calling the store', async () => {
     capacitorMock.platform = 'web';
     expect(await readPassPurchases()).toEqual({ kind: 'failed' });
