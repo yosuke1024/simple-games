@@ -13,6 +13,12 @@
 #       EXPECT_WEB_ANALYTICS=1 のとき統合と測定 ID が存在し、それ以外では
 #       測定 ID が成果物に存在しないことを確認する。
 #
+# パスの購入コード(club/pass/native)は native の成果物にだけ入る
+# (docs/ARCHITECTURE.md「広告と課金」)。Web ビルドではビルド時の MODE で
+# src/club/pass/loadNative.ts の import() ごと畳まれる。両方の成果物を見る
+# `both` のときだけ、印が web dist に**不在**で native dist に**存在**する
+# (空振りでない)ことを確かめる。
+#
 # check-principles.sh は grep だけで動く(ビルド不要)という分担なので、
 # ビルドを前提とするこの検査は別スクリプトになっている。ci.yml が
 # `pnpm build` と `pnpm --filter simple-games build:web` の後に呼ぶ。
@@ -140,12 +146,43 @@ check_web() {
   fi
 }
 
+# パスの購入コードの印: 商品 ID・API の経路・Android の preconsume。
+# どれも native 専用の club/pass/native にだけある語。
+pass_markers=(club_pass_12m passes/activate preconsume)
+
+check_pass_split() {
+  # どちらかの dist が無いときは check_native / check_web が FAIL 済み。
+  if [ ! -d "$native_dist" ] || [ ! -d "$web_dist" ]; then
+    return
+  fi
+  local m web_hits pass_fail=0
+  for m in "${pass_markers[@]}"; do
+    web_hits="$(grep -rlF "$m" "$web_dist" || true)"
+    if [ -n "$web_hits" ]; then
+      printf '\n\033[31mFAIL\033[0m web ビルドにパスの購入コード(%s)が混入しています:\n%s\n' "$m" "$web_hits"
+      printf 'Web 版にパスの購入はありません。src/club/pass/loadNative.ts の MODE の畳み込みが切れています。\n'
+      pass_fail=1
+    fi
+    if ! grep -rqF "$m" "$native_dist"; then
+      printf '\n\033[31mFAIL\033[0m native dist に %s が見つかりません(検査が空振りしています)。\n' "$m"
+      printf 'パスの購入コードが native の成果物に入っていないか、印の語が変わりました。\n'
+      pass_fail=1
+    fi
+  done
+  if [ "$pass_fail" -ne 0 ]; then
+    fail=1
+  else
+    printf '\033[32mok\033[0m   パスの購入コードは native dist にだけある(%s)\n' "${pass_markers[*]}"
+  fi
+}
+
 case "$target" in
   native) check_native ;;
   web) check_web ;;
   both)
     check_native
     check_web
+    check_pass_split
     ;;
   *)
     printf 'usage: %s [native|web]\n' "$0"
