@@ -1749,6 +1749,131 @@ describe('the purchase’s outcome turns unknown on time', () => {
     expect(counts(t)).toEqual(before);
     expect(errors).not.toHaveBeenCalled();
   });
+
+  it('a wall clock behind the timer: the timer is armed once more, and the row appears on time', async () => {
+    const t = await sheetOpen();
+    const before = counts(t);
+    // The device's clock steps back a second while the sheet is out.
+    vi.setSystemTime(Date.now() - 1_000);
+    act(() => vi.advanceTimersByTime(UNKNOWN_IN + 100));
+    expect(t.state).toEqual(PURCHASING);
+    expect(vi.getTimerCount()).toBe(1);
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(t.state).toEqual(PENDING);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(counts(t)).toEqual(before);
+  });
+
+  it('the timer armed once more goes on unmount', async () => {
+    const t = await sheetOpen();
+    vi.setSystemTime(Date.now() - 1_000);
+    act(() => vi.advanceTimersByTime(UNKNOWN_IN + 100));
+    expect(vi.getTimerCount()).toBe(1);
+    t.hook.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('the clock never starts a send', () => {
+  const PENDING = { kind: 'purchaseUnknown', line: { kind: 'pendingStore' } };
+  const UNKNOWN_IN = 10 * 60_000;
+  /** Every call into the native module that reads the store or sends. */
+  const storeCalls = () => [
+    native.fake.syncOnOpen.mock.calls.length,
+    native.fake.getPassPrice.mock.calls.length,
+    native.fake.prepareAndBuy.mock.calls.length,
+    native.fake.continueAfterChoice.mock.calls.length,
+    native.fake.dropChoice.mock.calls.length,
+    native.fake.lastFlightOutcome.mock.calls.length,
+  ];
+
+  /** Another screen's sheet is out when this one opens: its open send is held back. */
+  async function openDuringSheet(token = KEY) {
+    vi.useFakeTimers();
+    native.raise('purchasing', false, Date.now() + UNKNOWN_IN);
+    const t = setup({ token, passes: read(enabled(), token) });
+    await flush();
+    expect(t.state).toEqual({ kind: 'purchasing', price: null });
+    expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(1);
+    return t;
+  }
+  async function turnUnknown(t: ReturnType<typeof setup>) {
+    act(() => vi.advanceTimersByTime(UNKNOWN_IN + 1_000));
+    await flush();
+    expect(t.state).toEqual(PENDING);
+  }
+
+  it('the redraw that shows the pending row starts no send and no read', async () => {
+    const t = await openDuringSheet();
+    const before = storeCalls();
+    await turnUnknown(t);
+    expect(storeCalls()).toEqual(before);
+    expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+    // Nor does any later render while the flight lasts.
+    t.update({ passes: read(enabled()) });
+    await flush();
+    expect(t.state).toEqual(PENDING);
+    expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+  });
+
+  it('Try again on that row sends once; the flight’s end adds no second send', async () => {
+    const t = await openDuringSheet();
+    await turnUnknown(t);
+    act(() => t.pass.retry());
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    expect(native.syncs[0]!.input.skipRemembered).toBe(false);
+    await answerSync({ result: result('pendingStore') });
+    act(() => {
+      native.finish(cred(), result('done', { space: SPACE }));
+    });
+    await flush();
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    expect(t.state).toEqual({ kind: 'refreshing' });
+  });
+
+  it('with no Try again, the held-back open send runs when the flight ends', async () => {
+    const t = await openDuringSheet();
+    await turnUnknown(t);
+    expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+    act(() => {
+      native.finish(cred(), result('done', { space: SPACE }));
+    });
+    await flush();
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    expect(native.syncs[0]!.input.skipRemembered).toBe(true);
+    expect(t.state).toEqual({ kind: 'syncing' });
+  });
+
+  it('a screen opened when the outcome is already unknown sends at open, once', async () => {
+    vi.useFakeTimers();
+    native.raise('purchasing', false, Date.now() - 1);
+    const t = setup({ passes: read(enabled()) });
+    await flush();
+    expect(t.state).toEqual(PENDING);
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+    await answerSync({ result: result('pendingStore') });
+    act(() => {
+      native.finish(cred(), result('done', { space: SPACE }));
+    });
+    await flush();
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+  });
+
+  it('a key change starts clean: each key first seen with the outcome unknown sends at open', async () => {
+    const t = await openDuringSheet();
+    await turnUnknown(t);
+    t.update({ token: OTHER, passes: read(enabled(), OTHER) });
+    await flush();
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    expect(native.syncs[0]!.input.credential).toEqual(cred(OTHER));
+    await answerSync({ credential: cred(OTHER), result: result('pendingStore') });
+    t.update({ token: KEY, passes: read(enabled()) });
+    await flush();
+    expect(native.fake.syncOnOpen).toHaveBeenCalledTimes(2);
+    expect(native.syncs[1]!.input.credential).toEqual(cred());
+  });
 });
 
 describe('Try again always does something', () => {

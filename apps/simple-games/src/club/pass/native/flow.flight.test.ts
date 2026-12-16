@@ -580,6 +580,102 @@ describe('Android: a late settle carries nothing from before the read that ended
   });
 });
 
+describe('Android: once the sheet has settled, the procedure finishes its own flight', () => {
+  beforeEach(() => {
+    fakeClock();
+  });
+
+  const NEWER = '2028-09-09T09:00:00.000Z';
+  const NEWER_BODY = {
+    ...activateApplied,
+    owner: { ...activateApplied.owner, validUntil: NEWER },
+    benefits: { adRemoval: { ...activateApplied.benefits.adRemoval, validUntil: NEWER } },
+  };
+
+  /**
+   * A renewal whose sheet was open past the backstop: T1 answered
+   * already-applied to the preconsume (a body from before the sheet) and was
+   * consumed. A Retry then reads `retryList` and sends it, its send of T1 held
+   * (T2 answers with a later expiry); the procedure's own read after the sheet
+   * is held too.
+   */
+  async function settledWhileRetrySends(retryList: unknown[]) {
+    list = [tx(T1)];
+    answer = (req) => (req.body.preconsume ? R.already : R.applied);
+    const { id, done } = await unknownOutcome();
+    expect(plugin.consumePurchase).toHaveBeenCalledTimes(1);
+    list = retryList;
+    const held = deferred<Reply>();
+    answer = (req) =>
+      req.body.purchaseToken === T1 ? held.promise : { status: 200, body: NEWER_BODY };
+    const retry = open(X, false);
+    await vi.waitFor(() => expect(sent).toHaveLength(1 + retryList.length));
+    await tick();
+    const read = deferred<unknown>();
+    plugin.getPurchases.mockImplementationOnce(() => read.promise);
+    return { id, done, held, retry, read };
+  }
+
+  it('a Retry read that arrives after the sheet settled does not end the flight; nothing from before the sheet comes back', async () => {
+    const { id, done, held, retry, read } = await settledWhileRetrySends([
+      tx(T1, { isAcknowledged: true }),
+    ]);
+    sheets[0]!.reject(new Error('cancelled'));
+    await tick();
+    expect(currentFlight()).toMatchObject({ id, phase: 'purchasing', outcomeUnknown: true });
+    held.resolve(R.already);
+    const r = await retry;
+    expect(r.flightId).toBeUndefined();
+    expect(r.outcomeSeq).toBeUndefined();
+    expect(currentFlight()?.id).toBe(id);
+    expect(lastFlightOutcome()).toBeNull();
+    read.resolve({ purchases: [tx(T1, { isAcknowledged: true })] });
+    const d = await done;
+    // The preconsume's 200 still owes a re-read; its body is as old as the screen's.
+    expect(d.result).toEqual({ kind: 'done', refresh: true, space: null });
+    expect(currentFlight()).toBeNull();
+    expect(lastFlightOutcome()).toEqual({
+      flightId: id,
+      seq: expect.any(Number),
+      late: false,
+      credential: X,
+      result: d.result,
+    });
+  });
+
+  it('a new purchase the Retry applied is sent by the procedure too: its result carries that 200, never the preconsume body', async () => {
+    const { id, done, held, retry, read } = await settledWhileRetrySends([
+      tx(T2),
+      tx(T1, { isAcknowledged: true }),
+    ]);
+    sheets[0]!.reject(new Error('item already owned'));
+    await tick();
+    held.resolve(R.already);
+    const r = await retry;
+    expect(r.flightId).toBeUndefined();
+    expect(currentFlight()?.id).toBe(id);
+    read.resolve({
+      purchases: [tx(T1, { isAcknowledged: true }), tx(T2, { isAcknowledged: true })],
+    });
+    const d = await done;
+    expect(sent.map((s) => [s.body.purchaseToken, s.body.preconsume])).toEqual([
+      [T1, true],
+      [T2, undefined],
+      [T1, undefined],
+      [T2, undefined],
+    ]);
+    expect(d.result).toMatchObject({ kind: 'done', refresh: true });
+    expect(d.result.space?.owner.validUntil).toBe(NEWER);
+    expect(lastFlightOutcome()).toEqual({
+      flightId: id,
+      seq: expect.any(Number),
+      late: false,
+      credential: X,
+      result: d.result,
+    });
+  });
+});
+
 describe('the flight tells when its outcome turns unknown', () => {
   it('unknownAt is null until the sheet call starts, then the start plus the backstop, heard once', async () => {
     fakeClock();

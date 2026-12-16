@@ -226,6 +226,25 @@ describe('a final answer is not sent again on reopening', () => {
   );
 });
 
+describe('a 200 clears the memory of an earlier refusal', () => {
+  it('refused, then applied by Try again with a failed acknowledge: reopening sends it again and acknowledges it', async () => {
+    list = [tx(T1)];
+    answer = () => R.error('purchase_invalid', 400);
+    expect((await open()).result.kind).toBe('notApplied');
+    answer = () => R.applied;
+    plugin.acknowledgePurchase.mockRejectedValueOnce(new Error('billing'));
+    expect((await open(X, false)).result.kind).toBe('done');
+    expect(ackedTokens()).toEqual([T1]);
+    const r = await open();
+    expect(sent.map((s) => s.body.purchaseToken)).toEqual([T1, T1, T1]);
+    expect(ackedTokens()).toEqual([T1, T1]);
+    expect(r.result.kind).toBe('done');
+    // Acknowledged now: the next reopen sends nothing.
+    await open();
+    expect(sent).toHaveLength(3);
+  });
+});
+
 // ---- what the owner is told is kept ------------------------------------------
 
 describe('the purchases told as kept, over more than one run', () => {

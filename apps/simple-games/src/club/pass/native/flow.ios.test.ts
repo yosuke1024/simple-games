@@ -55,6 +55,7 @@ import {
   activateApplied,
   basicOwner,
   BINDING,
+  boundElsewhereBody,
   errorBody,
   ORIGIN,
   OWNER_TOKEN,
@@ -86,6 +87,10 @@ const R = {
   applied: { status: 200, body: activateApplied } as Reply,
   already: { status: 200, body: { ...activateApplied, result: 'already-applied' } } as Reply,
   error: (code: string, status: number): Reply => ({ status, body: errorBody(code) }),
+  elsewhere: (appliedElsewhere: boolean): Reply => ({
+    status: 409,
+    body: boundElsewhereBody(appliedElsewhere),
+  }),
 };
 
 let list: unknown[] = [];
@@ -499,6 +504,21 @@ describe('iOS: what the device holds is sent before the sheet opens', () => {
     expect((await p).result).toEqual({ kind: 'done', refresh: false, space: null });
   });
 
+  it.each<[string, Reply]>([
+    ['revoked', R.error('pass_revoked', 409)],
+    ['applied to another contract', R.elsewhere(true)],
+  ])(
+    'an answer %s owes a re-read, as everywhere in a purchase: done with refresh, no sheet',
+    async (_n, reply) => {
+      list = [tx('5')];
+      answer = () => reply;
+      expect((await buy()).result).toEqual({ kind: 'done', refresh: true, space: null });
+      expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+      // The same answers on open stay silent.
+      expect((await open(false)).result).toEqual({ kind: 'done', refresh: false, space: null });
+    },
+  );
+
   it('when everything listed is remembered, the sheet opens with no request first', async () => {
     list = [
       tx('5'),
@@ -537,9 +557,10 @@ describe('iOS: what the device holds is sent before the sheet opens', () => {
       await saveManagedOwner({ origin: ORIGIN, ownerToken: 'c'.repeat(64) });
       return R.error('pass_revoked', 409);
     };
+    // The revoked answer owes a re-read; the stop then comes before the next send.
     expect((await buy()).result).toEqual({
       kind: 'credentialChanged',
-      refresh: false,
+      refresh: true,
       space: null,
     });
     expect(signedSent()).toEqual([jws('5')]);

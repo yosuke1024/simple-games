@@ -249,7 +249,8 @@ describe('the purchase on Android', () => {
     sheets[0]!.reject(new Error('cancelled'));
     list = [];
     const r = await p;
-    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+    // The preconsume's 200 owes a re-read; its body, from before the sheet, is dropped.
+    expect(r.result).toEqual({ kind: 'done', refresh: true, space: null });
   });
 
   it('a revoked purchase is consumed before buying while the switch is on, and not when off', async () => {
@@ -639,6 +640,25 @@ describe('the send on open on Android', () => {
       space: null,
     });
     expect(sent).toEqual([]);
+  });
+
+  it('a list Play answered with a failure: storeUnavailable on open, no request, and no sheet at Buy', async () => {
+    plugin.getPurchases.mockImplementation(() =>
+      Promise.resolve({ purchases: [tx(T1)], queryFailed: true }),
+    );
+    expect((await open()).result).toEqual({
+      kind: 'storeUnavailable',
+      refresh: false,
+      space: null,
+    });
+    expect((await buy()).result).toEqual({
+      kind: 'storeUnavailable',
+      refresh: false,
+      space: null,
+    });
+    expect(sent).toEqual([]);
+    expect(plugin.consumePurchase).not.toHaveBeenCalled();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
   });
 
   it.each<[string, Reply]>([
@@ -1060,7 +1080,7 @@ describe('the choice', () => {
     expect(sent).toHaveLength(2);
   }
 
-  it('continuing consumes every earlier candidate, carries the earlier 200, and sends no listed purchase again', async () => {
+  it('continuing consumes every earlier candidate, carries the earlier re-read but not its body past the sheet, and sends no listed purchase again', async () => {
     await choice();
     const p = continueAfterChoice({ credential: X, view: CURRENT }) as Promise<FlowAnswer>;
     await sheetOpened();
@@ -1068,6 +1088,14 @@ describe('the choice', () => {
     sheets[0]!.reject(new Error('cancelled'));
     const r = await p;
     expect(sent).toHaveLength(2);
+    expect(r.result).toEqual({ kind: 'done', refresh: true, space: null });
+  });
+
+  it('a consume that fails after the choice carries the earlier 200 with its body: no sheet opened', async () => {
+    await choice();
+    plugin.consumePurchase.mockRejectedValue(new Error('billing'));
+    const r = (await continueAfterChoice({ credential: X, view: CURRENT })) as FlowAnswer;
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
     expect(r.result).toMatchObject({ kind: 'done', refresh: true });
     expect(r.result.space?.owner).toEqual(basicOwner);
   });

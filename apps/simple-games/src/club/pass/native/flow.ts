@@ -63,14 +63,19 @@ export type FlowStop =
 /** Every result carries the 200 it may have had. */
 export type FlowResult = FlowStop & {
   /**
-   * A re-read is owed: set by this run's 200s, and in a purchase by an answer
-   * `revoked` or applied elsewhere; false otherwise.
+   * A re-read is owed. Set on open by a 200 whose expiry moved or whose body
+   * could not be used; in a purchase by every 200 and by every answer
+   * `revoked` or applied elsewhere (before the sheet, after it, and before the
+   * iOS sheet alike); and when a read ends a flight. A settle after that read
+   * drops what the procedure owed from before it.
    */
   refresh: boolean;
   /**
    * The body of this run's last 200, or null when there was none or that body
    * could not be used (refresh is true then, so the owner is read again rather
-   * than an older body saved).
+   * than an older body saved). A purchase drops its body from before the sheet
+   * when the sheet's call returns: that body is as old as the screen's own
+   * view, so a result after the sheet carries a 200 earned after it, or none.
    */
   space: OwnerSpace | null;
 };
@@ -131,7 +136,11 @@ type ChoiceState = {
   /** Preconsume candidates and the ids applied elsewhere, in the order checked. */
   candidates: string[];
   snapshot: Set<string>;
-  /** What the run before the choice owed: a re-read, and the last 200's body. */
+  /**
+   * What the run before the choice owed: a re-read, and the last 200's body.
+   * Both are handed on to the continued procedure; the body lasts only until
+   * its sheet's call returns, the re-read past it.
+   */
   refresh: boolean;
   space: OwnerSpace | null;
 };
@@ -202,6 +211,11 @@ function checkMemoryOwner(c: PassCredential): void {
 /** Adds only while `c` still owns the memories; a run of an earlier key adds nothing. */
 function remember(set: Set<string>, c: PassCredential, id: string): void {
   if (memoryOwner === credKey(c)) set.add(id);
+}
+
+/** Drops only while `c` still owns the memories; a run of an earlier key drops nothing. */
+function forget(set: Set<string>, c: PassCredential, id: string): void {
+  if (memoryOwner === credKey(c)) set.delete(id);
 }
 
 /** A run whose credential no longer owns the memories reads them as empty. */
@@ -287,10 +301,13 @@ function took200(run: Run, outcome: { space: OwnerSpace | null }): void {
  * After this run's own 200: Android acknowledges an unacknowledged purchase
  * here, before the answer can reach the screen. A failed acknowledge leaves
  * the id unanswered, so the next open sends it again (and acknowledges then).
+ * The 200 also drops an earlier refusal of the id, which would otherwise make
+ * the next open skip it as not applied and never acknowledge it.
  */
 async function after200(c: PassCredential, purchase: PassPurchase, own: boolean): Promise<void> {
   if (!own) return;
   remember(got200, c, purchase.id);
+  forget(resend, c, purchase.id);
   unconfirmed.delete(purchase.id);
   if (purchase.acknowledged === false) {
     if ((await acknowledgePass(purchase.id)) === 'ok') remember(answered, c, purchase.id);
@@ -358,7 +375,9 @@ type SendListedEnd = {
 /**
  * Sends the listed purchases the server may not have applied, one at a time,
  * by one set of rules for the open, the Retry and the iOS purchase, so the
- * same answers lead to the same memories and stops.
+ * same answers lead to the same memories and stops. A purchase differs in
+ * three things only: every 200 owes a re-read, so do `revoked` and applied
+ * elsewhere, and a 401 says a purchase is kept (never on open or Retry).
  */
 async function sendListed(input: SendListed): Promise<SendListedEnd> {
   const { run, items, skipRemembered, beforeSend } = input;
@@ -399,10 +418,13 @@ async function sendListed(input: SendListed): Promise<SendListedEnd> {
         break;
       case 'revoked':
         if (own) remember(answered, c, item.id);
+        // In a purchase the contract may have lost this period: re-read it.
+        if (run.inPurchase) run.refresh = true;
         break;
       case 'elsewhere':
         if (own) remember(outcome.appliedElsewhere ? answered : resend, c, item.id);
         if (!outcome.appliedElsewhere) markNotApplied();
+        else if (run.inPurchase) run.refresh = true;
         break;
       case 'invalid':
       case 'unbound':
@@ -481,6 +503,8 @@ export async function syncOnOpen(input: OpenInput): Promise<FlowAnswer> {
  * Android only: a purchase sheet that never settled may still have charged.
  * A read that shows every new purchase finally answered for the flight's own
  * credential ends that flight; its late settle is handled by the procedure.
+ * Only while the sheet's call is unsettled: once it has returned, the
+ * procedure knows its outcome and finishes the flight itself.
  * The run's notApplied (a purchase answered as not applied, which counts as
  * finally answered) is kept in the outcome, so the purchase entry stays shut.
  * iOS never ends a flight by a read.
@@ -496,6 +520,7 @@ function clearUnknownOutcome(
   if (
     platform !== 'android' ||
     held === null ||
+    !held.buyPending ||
     (result.kind !== 'done' && result.kind !== 'notApplied') ||
     !outcomeUnknownOf(held) ||
     credKey(held.credential) !== credKey(c) ||
@@ -614,12 +639,12 @@ async function openSheet(p: Procedure): Promise<BuyResult> {
     });
   } finally {
     p.record.buyPending = false;
-    // A read that ended this flight already delivered what was known before
-    // the sheet: a late settle carries only what it learns itself.
-    if (p.record.endedByRead) {
-      p.refresh = false;
-      p.space = null;
-    }
+    // A body from before the sheet is as old as the screen's own view: a
+    // result after the sheet carries a 200 earned after it, or none.
+    p.space = null;
+    // A read that ended this flight already delivered the re-read owed from
+    // before the sheet: a late settle carries only what it learns itself.
+    if (p.record.endedByRead) p.refresh = false;
   }
 }
 

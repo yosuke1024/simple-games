@@ -135,6 +135,10 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   const loadStarted = useRef(false);
   const busyRef = useRef(false);
   const syncedFor = useRef<string | null>(null);
+  // The flight this key's open send was held back for. When that flight's outcome turns
+  // unknown the send stays held: the redraw that shows the pending row follows the clock,
+  // not an owner action. It runs when the flight ends, or never once Try again has sent.
+  const heldOpen = useRef<{ token: string; flightId: number } | null>(null);
   // Try again with no enabled view known: the next send for this key skips nothing that
   // is remembered. Used by exactly that one send; dropped on a key change.
   const noSkipFor = useRef<string | null>(null);
@@ -175,6 +179,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     latestView.current = null;
     hiddenUntilView.current = false;
     noSkipFor.current = null;
+    heldOpen.current = null;
   }
   if (seenPasses.current !== input.passes) {
     seenPasses.current = input.passes;
@@ -425,6 +430,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     const enabled =
       current?.kind === 'view' && current.view.kind === 'enabled' ? current.view : null;
     if (flight && !flight.outcomeUnknown) {
+      if (syncedFor.current !== token) heldOpen.current = { token, flightId: flight.id };
       state =
         flight.phase === 'consuming'
           ? { kind: 'consuming' }
@@ -436,8 +442,13 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         kind: 'purchaseUnknown',
         line: isLine(stop.current) ? stop.current : { kind: 'pendingStore' },
       };
-      // A screen opened while the store's answer is unknown still sends what the device holds.
-      if (syncRunning.current?.token !== token && syncable(enabled)) wantSync = enabled;
+      // A screen opened while the store's answer is unknown still sends what the device
+      // holds; one that held its send back while this flight was in progress keeps it held.
+      const heldBack = heldOpen.current;
+      const heldForThis =
+        heldBack !== null && heldBack.token === token && heldBack.flightId === flight.id;
+      if (!heldForThis && syncRunning.current?.token !== token && syncable(enabled))
+        wantSync = enabled;
     } else if (syncRunning.current?.token === token) {
       state = { kind: 'syncing' };
     } else if (hiddenUntilView.current) {
@@ -499,19 +510,43 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   // The one redraw when the purchase's outcome turns unknown (managed-clubs.md §9): the
   // pending row and Try again then appear without any event. It sends and reads nothing,
   // and goes with the flight and on unmount. The delay stays far below setTimeout's limit:
-  // the flow's backstop is minutes.
+  // the flow's backstop is minutes. The timer counts elapsed time while the flow compares
+  // the wall clock: when that clock stepped back, the same flight is still not unknown at
+  // the fire, and the timer is armed once more for the time left, so the row is not lost.
+  // One timer is live at a time; its handle stays in a ref so the cleanup clears it.
   const purchasingFlight =
     state.kind === 'purchasing' && native !== null ? native.currentFlight() : null;
   const redrawFlightId = purchasingFlight?.id ?? null;
   const redrawAt = purchasingFlight?.unknownAt ?? null;
+  const redrawTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (redrawFlightId === null || redrawAt === null) return;
-    const timer = setTimeout(
-      rerender,
-      Math.max(0, redrawAt - Date.now()) + UNKNOWN_REDRAW_MARGIN_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [redrawFlightId, redrawAt, rerender]);
+    if (!native || redrawFlightId === null || redrawAt === null) return;
+    const arm = () => {
+      redrawTimer.current = setTimeout(
+        fire,
+        Math.max(0, redrawAt - Date.now()) + UNKNOWN_REDRAW_MARGIN_MS,
+      );
+    };
+    const fire = () => {
+      redrawTimer.current = null;
+      const flight = native.currentFlight();
+      if (
+        flight !== null &&
+        flight.id === redrawFlightId &&
+        !flight.outcomeUnknown &&
+        Date.now() < redrawAt
+      ) {
+        arm();
+        return;
+      }
+      rerender();
+    };
+    arm();
+    return () => {
+      if (redrawTimer.current !== null) clearTimeout(redrawTimer.current);
+      redrawTimer.current = null;
+    };
+  }, [native, redrawFlightId, redrawAt, rerender]);
 
   // The open sync: once per key and mount, marked before the call.
   useEffect(() => {
@@ -627,7 +662,9 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       }
       stop.current = null;
       if (failedPrice) price.current = null;
-      // Retry sends what the reopening would skip.
+      // Retry sends what the reopening would skip. It is this key's send: an open send
+      // still held back does not follow it.
+      syncedFor.current = c.ownerToken;
       startSync(native, c.ownerToken, view, false);
       rerender();
     },
