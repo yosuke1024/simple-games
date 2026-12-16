@@ -187,6 +187,29 @@ describe('the send on open on iOS', () => {
     expect(signedSent()).toEqual([jws('new'), jws('old'), jws('none')]);
   });
 
+  it('a purchase list that cannot be read, on open and on Retry: storeUnavailable', async () => {
+    plugin.getPurchases.mockRejectedValue(new Error('store'));
+    expect((await open()).result).toEqual({
+      kind: 'storeUnavailable',
+      refresh: false,
+      space: null,
+    });
+    expect((await open(false)).result).toEqual({
+      kind: 'storeUnavailable',
+      refresh: false,
+      space: null,
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it('a transaction answered as not applied stays silent: done, on open and on reopen', async () => {
+    list = [tx('1')];
+    answer = () => R.error('purchase_invalid', 400);
+    expect((await open()).result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect((await open()).result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect(sent).toHaveLength(1);
+  });
+
   it('a 200 then a temporary failure: applyFailed carries the moved expiry and the body', async () => {
     list = [
       tx('a', { purchaseDate: '2026-11-01T00:00:00.000Z' }),
@@ -254,14 +277,39 @@ describe('the purchase on iOS', () => {
     expect(sent).toEqual([]);
   });
 
-  it('when the list could not be read before the sheet, a rejection sends nothing', async () => {
+  it('a list that cannot be read before the sheet opens no sheet: storeUnavailable', async () => {
     plugin.getPurchases.mockRejectedValueOnce(new Error('store'));
+    expect((await buy()).result).toEqual({ kind: 'storeUnavailable', refresh: false, space: null });
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
+  it('a rejected sheet and a list that cannot be read after it: pendingStore with the pending text, storeUnavailable without', async () => {
     const p = buy();
     await sheetOpened();
-    list = [tx('2')];
-    sheets[0]!.reject(new Error('cancelled'));
-    expect((await p).result).toEqual({ kind: 'done', refresh: false, space: null });
+    plugin.getPurchases.mockRejectedValueOnce(new Error('store'));
+    sheets[0]!.reject(new Error('Transaction pending'));
+    expect((await p).result).toEqual({ kind: 'pendingStore', refresh: false, space: null });
+    const q = buy();
+    await sheetOpened(2);
+    plugin.getPurchases.mockRejectedValueOnce(new Error('store'));
+    sheets[1]!.reject(new Error('Transaction cancelled'));
+    expect((await q).result).toEqual({ kind: 'storeUnavailable', refresh: false, space: null });
     expect(sent).toEqual([]);
+  });
+
+  it('a purchase whose send failed, then a Retry whose list cannot be read, is never done', async () => {
+    answer = () => R.error('pass_verification_unavailable', 503);
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx('9'));
+    expect((await p).result).toMatchObject({ kind: 'applyFailed', unapplied: true });
+    plugin.getPurchases.mockRejectedValueOnce(new Error('store'));
+    expect((await open(false)).result).toEqual({
+      kind: 'storeUnavailable',
+      refresh: false,
+      space: null,
+    });
   });
 
   it('“Transaction pending” reads pendingStore; any other rejection is done', async () => {
@@ -321,5 +369,61 @@ describe('productMatches', () => {
     );
     device.platform = 'web';
     expect(productMatches(VIEW)).toBe(false);
+  });
+});
+
+describe('iOS: what the purchase sends, and what a launch remembers', () => {
+  it('a 200 is final: reopening does not send the transaction again', async () => {
+    list = [tx('1')];
+    await open();
+    await open();
+    expect(signedSent()).toEqual([jws('1')]);
+  });
+
+  it('a key changed while the list was read opens no sheet', async () => {
+    plugin.getPurchases.mockImplementationOnce(async () => {
+      await saveManagedOwner({ origin: ORIGIN, ownerToken: 'c'.repeat(64) });
+      return { purchases: [] };
+    });
+    expect((await buy()).result).toEqual({
+      kind: 'credentialChanged',
+      refresh: false,
+      space: null,
+    });
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+
+  it('a transaction from the sheet matches the binding without regard to case', async () => {
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx('9', { appAccountToken: BINDING.toLowerCase() }));
+    expect((await p).result).toMatchObject({ kind: 'done', refresh: true });
+    expect(signedSent()).toEqual([jws('9')]);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['whose proof fails the form check', { jwsRepresentation: 'not-a-jws' }],
+    ['bound to another contract', { appAccountToken: OTHER_BINDING }],
+  ])('after a rejected sheet, a new transaction %s is not sent: done', async (_n, over) => {
+    list = [tx('1')];
+    const p = buy();
+    await sheetOpened();
+    list = [tx('1'), tx('2', over)];
+    sheets[0]!.reject(new Error('Transaction cancelled'));
+    expect((await p).result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect(sent).toEqual([]);
+  });
+
+  it('a transaction just bought whose send failed is told as kept on the next failure', async () => {
+    answer = () => R.error('pass_verification_unavailable', 503);
+    list = [tx('8')];
+    expect((await open()).result).toMatchObject({ kind: 'applyFailed', unapplied: false });
+    resetPassFlowForTesting();
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx('9'));
+    expect((await p).result).toMatchObject({ kind: 'applyFailed', unapplied: true });
+    list = [tx('9')];
+    expect((await open()).result).toMatchObject({ kind: 'applyFailed', unapplied: true });
   });
 });

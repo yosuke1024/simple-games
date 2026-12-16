@@ -52,7 +52,10 @@ export type FlowStop =
   | { kind: 'choice'; canBuyHere: boolean };
 /** Every result carries the 200 it may have had. */
 export type FlowResult = FlowStop & {
-  /** A re-read is owed by this run's 200s; always false when no 200 came. */
+  /**
+   * A re-read is owed: set by this run's 200s, and by a purchase whose answer
+   * was `revoked` or applied elsewhere; false otherwise.
+   */
   refresh: boolean;
   /** The last 200 body of this run that passed validation, or null. */
   space: OwnerSpace | null;
@@ -62,26 +65,43 @@ export type FlowAnswer = {
   /** The credential every send of this run used. */
   credential: PassCredential;
   result: FlowResult;
-  /** Set only when this answer also finished that flight. */
+  /**
+   * flightId and outcomeSeq are set together, only when this answer was also
+   * recorded as that flight's outcome.
+   */
   flightId?: number;
+  outcomeSeq?: number;
 };
 /** skipRemembered: true on open, false on Retry. */
 export type OpenInput = { credential: PassCredential; view: EnabledView; skipRemembered: boolean };
 export type BuyInput = { credential: PassCredential; view: EnabledView };
 
-type FinishedFlight = { flightId: number; credential: PassCredential; result: FlowResult };
+/**
+ * A recorded flight outcome. `seq` grows with every outcome recorded; `late`
+ * marks the second outcome of a flight a read had ended, written when its
+ * purchase call settled afterwards.
+ */
+type FinishedFlight = {
+  flightId: number;
+  seq: number;
+  late: boolean;
+  credential: PassCredential;
+  result: FlowResult;
+};
 
 /** The mark of the one purchase in progress, with what only this file reads. */
 type FlightRecord = {
   id: number;
   phase: FlightPhase;
   credential: PassCredential;
-  /** Ids the store listed before the purchase; 'unknown' when that read failed. */
+  /** Ids the store listed before the purchase; 'unknown' until that read succeeds. */
   snapshot: Set<string> | 'unknown';
   /** When the purchase sheet's call left the store queue. */
   startedAt: number | null;
   /** The native purchase call has not settled: the mark must stay. */
   buyPending: boolean;
+  /** A read ended this flight before its purchase call settled. */
+  endedByRead: boolean;
 };
 
 type InFlight = {
@@ -114,6 +134,8 @@ type Run = {
 let flight: FlightRecord | null = null;
 let flightCount = 0;
 let finished: FinishedFlight | null = null;
+/** Counts every recorded outcome, so a listener can tell a new one from one it applied. */
+let outcomeCount = 0;
 /** A finish of a flight at or below this id is not recorded (test reset). */
 let finishedFloor = 0;
 let memoryOwner: string | null = null;
@@ -134,8 +156,18 @@ let listeners: Array<() => void> = [];
 
 const credKey = (c: PassCredential): string => c.origin + '\n' + c.ownerToken;
 
+/**
+ * Every listener hears every change: one that throws neither silences the
+ * others nor breaks the purchase that changed the state.
+ */
 function notify(): void {
-  for (const listener of listeners.slice()) listener();
+  for (const listener of listeners.slice()) {
+    try {
+      listener();
+    } catch {
+      // A listener's failure is its own; the purchase goes on.
+    }
+  }
 }
 
 /**
@@ -295,8 +327,11 @@ export async function syncOnOpen(input: OpenInput): Promise<FlowAnswer> {
   }
   const platform = passPlatform();
   const list: PurchaseList = await readPassPurchases();
-  if (list.kind !== 'ok' || platform === null) {
-    return { credential, result: resultOf(run, { kind: 'done' }) };
+  if (platform === null) return { credential, result: resultOf(run, { kind: 'done' }) };
+  // A list that cannot be read may hide a paid purchase: never done, so no
+  // purchase entry is offered until a read succeeds.
+  if (list.kind !== 'ok') {
+    return { credential, result: resultOf(run, { kind: 'storeUnavailable' }) };
   }
   const items =
     platform === 'ios'
@@ -304,13 +339,26 @@ export async function syncOnOpen(input: OpenInput): Promise<FlowAnswer> {
       : list.value.filter((p) => p.state === 'purchased');
   const anyPending = list.value.some((p) => p.state === 'pending');
   let stop: FlowStop | null = null;
+  // Android: Play refuses a new purchase while it still owns one that was
+  // finally answered as not applied to this contract, so such a purchase ends
+  // the run notApplied (a later stop, or a pending purchase, wins). iOS can
+  // buy again, and its transactions never leave the list: it stays silent.
+  let notApplied = false;
+  const markNotApplied = (): void => {
+    if (platform === 'android') notApplied = true;
+  };
   for (const item of items) {
-    if (item.proof === null) continue;
-    if (
-      skipRemembered &&
-      (remembered(answered, credential, item.id) || remembered(resend, credential, item.id))
-    )
+    if (item.proof === null) {
+      // Nothing to send, and on Android Play still owns it: the Buy path answers
+      // notApplied for it too.
+      markNotApplied();
       continue;
+    }
+    if (skipRemembered && remembered(answered, credential, item.id)) continue;
+    if (skipRemembered && remembered(resend, credential, item.id)) {
+      markNotApplied();
+      continue;
+    }
     const { outcome, own } = await send(credential, item, false);
     switch (outcome.kind) {
       case 'applied':
@@ -323,10 +371,12 @@ export async function syncOnOpen(input: OpenInput): Promise<FlowAnswer> {
         break;
       case 'elsewhere':
         if (own) remember(outcome.appliedElsewhere ? answered : resend, credential, item.id);
+        if (!outcome.appliedElsewhere) markNotApplied();
         break;
       case 'invalid':
       case 'unbound':
         if (own) remember(resend, credential, item.id);
+        markNotApplied();
         break;
       case 'pending':
         stop = { kind: 'pendingStore' };
@@ -351,7 +401,12 @@ export async function syncOnOpen(input: OpenInput): Promise<FlowAnswer> {
     }
     if (stop) break;
   }
-  const result = resultOf(run, stop ?? (anyPending ? { kind: 'pendingStore' } : { kind: 'done' }));
+  const end: FlowStop = anyPending
+    ? { kind: 'pendingStore' }
+    : notApplied
+      ? { kind: 'notApplied' }
+      : { kind: 'done' };
+  const result = resultOf(run, stop ?? end);
   const cleared = clearUnknownOutcome(platform, run, list.value, result);
   return cleared ?? { credential, result };
 }
@@ -360,6 +415,8 @@ export async function syncOnOpen(input: OpenInput): Promise<FlowAnswer> {
  * Android only: a purchase sheet that never settled may still have charged.
  * A read that shows every new purchase finally answered for the flight's own
  * credential ends that flight; its late settle is handled by the procedure.
+ * The run's notApplied (a purchase answered as not applied, which counts as
+ * finally answered) is kept in the outcome, so the purchase entry stays shut.
  * iOS never ends a flight by a read.
  */
 function clearUnknownOutcome(
@@ -373,7 +430,7 @@ function clearUnknownOutcome(
   if (
     platform !== 'android' ||
     held === null ||
-    result.kind !== 'done' ||
+    (result.kind !== 'done' && result.kind !== 'notApplied') ||
     !outcomeUnknownOf(held) ||
     credKey(held.credential) !== credKey(c) ||
     memoryOwner !== credKey(c) ||
@@ -388,11 +445,14 @@ function clearUnknownOutcome(
       remembered(resend, c, p.id),
   );
   if (!settled) return null;
-  const ended: FlowResult = { kind: 'done', refresh: true, space: run.space };
+  const ended: FlowResult = { kind: result.kind, refresh: true, space: run.space };
   flight = null;
-  recordFinish(held.id, c, ended);
+  held.endedByRead = true;
+  const seq = recordFinish(held.id, c, ended);
   notify();
-  return { credential: c, result: ended, flightId: held.id };
+  return seq === null
+    ? { credential: c, result: ended }
+    : { credential: c, result: ended, flightId: held.id, outcomeSeq: seq };
 }
 
 function outcomeUnknownOf(record: FlightRecord): boolean {
@@ -403,10 +463,32 @@ function outcomeUnknownOf(record: FlightRecord): boolean {
   );
 }
 
-/** Never overwrites a newer flight's outcome. Returns whether it wrote. */
-function recordFinish(id: number, credential: PassCredential, result: FlowResult): boolean {
-  if (id <= finishedFloor || (finished?.flightId ?? 0) >= id) return false;
-  finished = { flightId: id, credential, result };
+/**
+ * Never overwrites a newer flight's outcome. Returns the outcome's seq, or null
+ * when it wrote nothing.
+ */
+function recordFinish(id: number, credential: PassCredential, result: FlowResult): number | null {
+  if (id <= finishedFloor || (finished?.flightId ?? 0) >= id) return null;
+  const seq = ++outcomeCount;
+  finished = { flightId: id, seq, late: false, credential, result };
+  return seq;
+}
+
+/**
+ * A flight a read had ended reports once more when its purchase call settles
+ * with something to show (a 200, a stop): the owner may have paid. Only while
+ * no newer flight was ever raised, so a late answer never covers a newer one.
+ */
+function recordLate(record: FlightRecord, credential: PassCredential, result: FlowResult): boolean {
+  if (
+    !record.endedByRead ||
+    flight !== null ||
+    flightCount !== record.id ||
+    record.id <= finishedFloor ||
+    (result.kind === 'done' && !result.refresh && result.space === null)
+  )
+    return false;
+  finished = { flightId: record.id, seq: ++outcomeCount, late: true, credential, result };
   return true;
 }
 
@@ -426,7 +508,8 @@ function finish(p: Procedure, stop: FlowStop): FlowAnswer {
     flight = null;
     changed = true;
   }
-  if (recordFinish(p.record.id, p.credential, result)) changed = true;
+  if (recordFinish(p.record.id, p.credential, result) !== null) changed = true;
+  else if (recordLate(p.record, p.credential, result)) changed = true;
   if (changed) notify();
   return { credential: p.credential, result };
 }
@@ -440,6 +523,7 @@ function raise(c: PassCredential, view: EnabledView): Procedure {
     snapshot: 'unknown',
     startedAt: null,
     buyPending: false,
+    endedByRead: false,
   };
   flight = record;
   notify();
@@ -513,7 +597,10 @@ async function buyIos(p: Procedure): Promise<FlowAnswer> {
   const c = p.credential;
   if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
   const before = await readPassPurchases();
-  const snapshot = before.kind === 'ok' ? new Set(before.value.map((i) => i.id)) : 'unknown';
+  // Without the list, a purchase made now could not be told from an earlier
+  // one: no sheet opens.
+  if (before.kind !== 'ok') return finish(p, { kind: 'storeUnavailable' });
+  const snapshot = new Set(before.value.map((i) => i.id));
   p.record.snapshot = snapshot;
   if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
   const bought = await openSheet(p);
@@ -525,16 +612,14 @@ async function buyIos(p: Procedure): Promise<FlowAnswer> {
       return finish(p, { kind: 'notApplied' });
     return sendJustBought(p, bought.purchase);
   }
-  if (snapshot === 'unknown') return finish(p, { kind: 'done' });
+  const pendingText = bought.kind === 'rejected' && bought.pendingText;
+  // The sheet may have charged without saying so: the list tells.
   const after = await readPassPurchases();
-  const fresh =
-    after.kind === 'ok'
-      ? iosOrder(after.value, binding).find((i) => !snapshot.has(i.id) && i.proof !== null)
-      : undefined;
+  if (after.kind !== 'ok')
+    return finish(p, { kind: pendingText ? 'pendingStore' : 'storeUnavailable' });
+  const fresh = iosOrder(after.value, binding).find((i) => !snapshot.has(i.id) && i.proof !== null);
   if (fresh) return sendJustBought(p, fresh);
-  return finish(p, {
-    kind: bought.kind === 'rejected' && bought.pendingText ? 'pendingStore' : 'done',
-  });
+  return finish(p, { kind: pendingText ? 'pendingStore' : 'done' });
 }
 
 async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
@@ -559,6 +644,10 @@ async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
       case 'already-applied':
         took200(p, outcome);
         await after200(c, item, own);
+        // The Buy was pressed on a view that no longer shows the contract:
+        // the fresh view decides whether a purchase is offered.
+        if (outcome.space === null || outcome.space.owner.validUntil !== p.view.owner.validUntil)
+          return finish(p, { kind: 'done' });
         candidates.push(item.id);
         break;
       case 'applied':
@@ -611,7 +700,7 @@ async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
       sawAny200: p.refresh,
       space: p.space,
     };
-    return finish(p, { kind: 'choice', canBuyHere: p.view.sales === 'open' });
+    return finish(p, { kind: 'choice', canBuyHere: p.view.purchasable });
   }
   return consumeAndBuy(p, candidates, snapshot);
 }
@@ -623,7 +712,6 @@ async function consumeAndBuy(
   snapshot: Set<string>,
 ): Promise<FlowAnswer> {
   const c = p.credential;
-  const left = new Set(snapshot);
   if (candidates.length > 0) {
     setPhase(p, 'consuming');
     if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
@@ -633,7 +721,6 @@ async function consumeAndBuy(
         await readPassPurchases();
         return finish(p, { kind: 'done' });
       }
-      left.delete(id);
     }
   }
   if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
@@ -642,8 +729,10 @@ async function consumeAndBuy(
   if (bought.kind === 'bought') return sendJustBought(p, bought.purchase);
   // Android's reject text does not tell cancel from already-owned: read the list.
   const after = await readPassPurchases();
-  if (after.kind !== 'ok') return finish(p, { kind: 'done' });
-  const fresh = after.value.filter((i) => !left.has(i.id));
+  if (after.kind !== 'ok') return finish(p, { kind: 'storeUnavailable' });
+  // An id listed before the sheet is never new, consumed or not: a stale list
+  // must not hide the real new purchase behind a consumed one.
+  const fresh = after.value.filter((i) => !snapshot.has(i.id));
   const purchased = fresh.find((i) => i.state === 'purchased');
   if (purchased) return sendJustBought(p, purchased);
   if (fresh.some((i) => i.state === 'pending')) return finish(p, { kind: 'pendingStore' });
@@ -690,6 +779,8 @@ export function currentFlight(): Flight | null {
 
 export function lastFlightOutcome(): {
   flightId: number;
+  seq: number;
+  late: boolean;
   credential: PassCredential;
   result: FlowResult;
 } | null {

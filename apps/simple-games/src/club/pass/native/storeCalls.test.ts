@@ -279,6 +279,26 @@ describe('readPassPurchases', () => {
     });
   });
 
+  it('Android counts a purchase as acknowledged only when the store says true', async () => {
+    const missing: Record<string, unknown> = androidItem({ purchaseToken: 'missing' });
+    delete missing.isAcknowledged;
+    plugin.getPurchases.mockResolvedValue({
+      purchases: [
+        missing,
+        androidItem({ purchaseToken: 'null', isAcknowledged: null }),
+        androidItem({ purchaseToken: 'text', isAcknowledged: 'true' }),
+        androidItem({ purchaseToken: 'yes', isAcknowledged: true }),
+      ],
+    });
+    const result = await readPassPurchases();
+    expect(result.kind === 'ok' && result.value.map((p) => [p.id, p.acknowledged])).toEqual([
+      ['missing', false],
+      ['null', false],
+      ['text', false],
+      ['yes', true],
+    ]);
+  });
+
   it('Android gives a null binding when the store returns null', async () => {
     plugin.getPurchases.mockResolvedValue({ purchases: [androidItem({ appAccountToken: null })] });
     const result = await readPassPurchases();

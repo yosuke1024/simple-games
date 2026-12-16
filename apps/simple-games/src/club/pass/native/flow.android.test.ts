@@ -35,6 +35,16 @@ vi.mock('@/ui/clubFeatures', async () => {
   const wire = await import('./__fixtures__/wire');
   return { MANAGED_CLUB_ORIGIN: wire.ORIGIN, PRIVATE_CLUBS_ENABLED: false };
 });
+/** Set to make reading the stored owner key throw. */
+const ownerRead = vi.hoisted(() => ({ fails: false }));
+vi.mock('../../storage/connections', async (original) => {
+  const actual = await original<typeof import('../../storage/connections')>();
+  return {
+    ...actual,
+    loadManagedOwner: (...args: Parameters<typeof actual.loadManagedOwner>) =>
+      ownerRead.fails ? Promise.reject(new Error('storage')) : actual.loadManagedOwner(...args),
+  };
+});
 
 import { resetStoreQueueForTesting } from '../../../monetization/storeQueue';
 import { saveManagedOwner } from '../../storage/connections';
@@ -42,6 +52,7 @@ import { validatePasses } from '../passesApi';
 import {
   continueAfterChoice,
   currentFlight,
+  dropChoice,
   prepareAndBuy,
   resetPassFlowForTesting,
   setConsumeRevokedForTesting,
@@ -85,6 +96,11 @@ type Sent = { auth: string; body: Record<string, unknown> };
 const X: PassCredential = { origin: ORIGIN, ownerToken: OWNER_TOKEN };
 const Y: PassCredential = { origin: ORIGIN, ownerToken: 'c'.repeat(64) };
 const VIEW = validatePasses(passesOpenTrial) as EnabledView;
+/**
+ * A Buy is pressed on a view that shows the contract the fixture's 200s answer
+ * with: an already-applied preconsume then goes on to consume.
+ */
+const CURRENT = validatePasses(passesAfterPurchase) as EnabledView;
 const T1 = ANDROID_TOKEN;
 const T2 = 'fake-purchase-token-2';
 
@@ -98,6 +114,11 @@ const R = {
     body: boundElsewhereBody(appliedElsewhere),
   }),
   unsupported: { status: 200, body: {}, api: '2' } as Reply,
+  /** A 200 whose body fails validation: no space. */
+  badBody: {
+    status: 200,
+    body: { ...activateApplied, limits: { maxClubs: 9, maxMembersPerClub: 50 } },
+  } as Reply,
 };
 
 let list: unknown[] = [];
@@ -138,12 +159,14 @@ const consumedTokens = () =>
   plugin.consumePurchase.mock.calls.map((c) => (c[0] as { purchaseToken: string }).purchaseToken);
 const bearer = (c: PassCredential) => `Bearer ${c.ownerToken}`;
 const sheetOpened = (n = 1) => vi.waitFor(() => expect(sheets.length).toBe(n));
-const buy = () => prepareAndBuy({ credential: X, view: VIEW }) as Promise<FlowAnswer>;
+const buy = (view: EnabledView = CURRENT) =>
+  prepareAndBuy({ credential: X, view }) as Promise<FlowAnswer>;
 const open = (c: PassCredential = X, skipRemembered = true, view: EnabledView = VIEW) =>
   syncOnOpen({ credential: c, view, skipRemembered });
 
 beforeEach(async () => {
   device.platform = 'android';
+  ownerRead.fails = false;
   list = [];
   sent = [];
   sheets = [];
@@ -266,12 +289,65 @@ describe('the purchase on Android', () => {
     expect((await p).result.kind).toBe('done');
   });
 
-  it('the choice offers no purchase here when sales are not open', async () => {
+  it('the choice offers no purchase here when the contract is not purchasable, sales open or not', async () => {
     list = [tx(T1)];
     answer = () => R.elsewhere(true);
+    const full: EnabledView = { ...CURRENT, sales: 'open', purchasable: false };
+    expect((await buy(full)).result).toMatchObject({ kind: 'choice', canBuyHere: false });
     const ended = validatePasses(passesSalesEnded) as EnabledView;
-    const r = await prepareAndBuy({ credential: X, view: ended });
-    expect(r?.result).toMatchObject({ kind: 'choice', canBuyHere: false });
+    expect((await buy(ended)).result).toMatchObject({ kind: 'choice', canBuyHere: false });
+  });
+
+  it('a preconsume already-applied with an end date the screen has not seen ends done, before consuming', async () => {
+    list = [tx(T1)];
+    answer = () => R.already;
+    const r = await buy(VIEW);
+    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+    expect(r.result.space?.owner).toEqual(basicOwner);
+    expect(ackedTokens()).toEqual([T1]);
+    expect(plugin.consumePurchase).not.toHaveBeenCalled();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+
+  it('a preconsume already-applied whose body fails validation ends done, before consuming', async () => {
+    list = [tx(T1)];
+    answer = () => ({
+      status: 200,
+      body: {
+        ...activateApplied,
+        result: 'already-applied',
+        limits: { maxClubs: 9, maxMembersPerClub: 50 },
+      },
+    });
+    const r = await buy();
+    expect(r.result).toEqual({ kind: 'done', refresh: true, space: null });
+    expect(plugin.consumePurchase).not.toHaveBeenCalled();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+
+  it('after consuming, a rejected sheet: a new purchase is sent, the consumed one listed again is not', async () => {
+    list = [tx(T1)];
+    answer = (req) => (req.body.preconsume ? R.already : R.applied);
+    const p = buy();
+    await sheetOpened();
+    expect(consumedTokens()).toEqual([T1]);
+    list = [tx(T1, { isAcknowledged: true }), tx(T2)];
+    sheets[0]!.reject(new Error('cancelled'));
+    const r = await p;
+    expect(sent.map((s) => [s.body.purchaseToken, s.body.preconsume])).toEqual([
+      [T1, true],
+      [T2, undefined],
+    ]);
+    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+  });
+
+  it('a rejected sheet and a list that cannot be read after it: storeUnavailable', async () => {
+    const p = buy();
+    await sheetOpened();
+    plugin.getPurchases.mockRejectedValueOnce(new Error('store'));
+    sheets[0]!.reject(new Error('cancelled'));
+    expect((await p).result).toEqual({ kind: 'storeUnavailable', refresh: false, space: null });
+    expect(sent).toEqual([]);
   });
 
   it('continuing a choice made for another credential consumes nothing', async () => {
@@ -540,6 +616,72 @@ describe('the send on open on Android', () => {
     expect(plugin.consumePurchase).not.toHaveBeenCalled();
   });
 
+  it('a purchase list that cannot be read, on open and on Retry: storeUnavailable', async () => {
+    plugin.getPurchases.mockRejectedValue(new Error('store'));
+    expect((await open()).result).toEqual({
+      kind: 'storeUnavailable',
+      refresh: false,
+      space: null,
+    });
+    expect((await open(X, false)).result).toEqual({
+      kind: 'storeUnavailable',
+      refresh: false,
+      space: null,
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it.each<[string, Reply]>([
+    ['400 purchase_invalid', R.error('purchase_invalid', 400)],
+    ['409 unbound', R.error('pass_unbound', 409)],
+    ['409 elsewhere false', R.elsewhere(false)],
+  ])(
+    'a purchase answered %s is not applied: notApplied, and again on reopen without a request',
+    async (_n, reply) => {
+      list = [tx(T1, { isAcknowledged: true })];
+      answer = () => reply;
+      expect((await open()).result).toEqual({ kind: 'notApplied', refresh: false, space: null });
+      expect((await open(X, true)).result).toEqual({
+        kind: 'notApplied',
+        refresh: false,
+        space: null,
+      });
+      expect(sent).toHaveLength(1);
+    },
+  );
+
+  it('a purchase with nothing to send is not applied either: notApplied, no request', async () => {
+    // A token with a space in it is never sent: the purchase has no proof.
+    list = [tx('not a token', { isAcknowledged: true })];
+    expect((await open()).result).toEqual({ kind: 'notApplied', refresh: false, space: null });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('a not-applied purchase does not stop the run: a later purchase is still sent', async () => {
+    list = [tx(T1, { isAcknowledged: true }), tx(T2, { isAcknowledged: true })];
+    answer = (req) =>
+      req.body.purchaseToken === T1 ? R.error('purchase_invalid', 400) : R.applied;
+    const r = await open();
+    expect(tokensSent()).toEqual([T1, T2]);
+    expect(r.result).toMatchObject({ kind: 'notApplied', refresh: true });
+    expect(r.result.space?.owner).toEqual(basicOwner);
+  });
+
+  it('a later purchase’s stop wins over a not-applied one', async () => {
+    list = [tx(T1, { isAcknowledged: true }), tx(T2, { isAcknowledged: true })];
+    answer = (req) =>
+      req.body.purchaseToken === T1
+        ? R.error('purchase_invalid', 400)
+        : R.error('pass_verification_unavailable', 503);
+    expect((await open()).result).toMatchObject({ kind: 'applyFailed' });
+  });
+
+  it('a pending purchase’s pendingStore wins over a not-applied one', async () => {
+    list = [tx(T1, { isAcknowledged: true }), tx(T2, { purchaseState: '2' })];
+    answer = () => R.error('purchase_invalid', 400);
+    expect((await open()).result.kind).toBe('pendingStore');
+  });
+
   it('revoked and applied-elsewhere answers are silent', async () => {
     list = [tx(T1), tx(T2)];
     answer = (req) =>
@@ -739,5 +881,182 @@ describe('one proof in one request at a time', () => {
     sheets[0]!.reject(new Error('cancelled'));
     list = [];
     await b;
+  });
+});
+
+// ---- what each step needs before it goes on ----------------------------------
+
+describe('the stored key before the store is touched', () => {
+  it('a key changed before Buy stops the purchase before the list is read', async () => {
+    await saveManagedOwner(Y);
+    const r = await buy();
+    expect(r.result).toEqual({ kind: 'credentialChanged', refresh: false, space: null });
+    expect(plugin.getPurchases).not.toHaveBeenCalled();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+
+  it('a stored key of another origin with the same token counts as changed', async () => {
+    await saveManagedOwner({ origin: 'https://other.example.com', ownerToken: OWNER_TOKEN });
+    expect((await buy()).result.kind).toBe('credentialChanged');
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+
+  it('a stored key that cannot be read counts as changed: nothing is read or bought', async () => {
+    ownerRead.fails = true;
+    expect((await buy()).result.kind).toBe('credentialChanged');
+    expect(plugin.getPurchases).not.toHaveBeenCalled();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+});
+
+describe('the sends and what they carry', () => {
+  it('a send that throws before any request is a temporary failure, not a final answer', async () => {
+    list = [tx(T1, { isAcknowledged: true })];
+    // An origin that carries a path: the send throws before any request is made.
+    const elsewhere: PassCredential = { origin: `${ORIGIN}/path`, ownerToken: OWNER_TOKEN };
+    const r = await open(elsewhere);
+    expect(r.result).toMatchObject({ kind: 'applyFailed', code: 'internal_error' });
+    expect(sent).toEqual([]);
+  });
+
+  it.each<[string, Reply, Reply]>([
+    ['a body that fails validation, then one with the expiry unchanged', R.badBody, R.applied],
+    ['a body with the expiry unchanged, then one that fails validation', R.applied, R.badBody],
+  ])(
+    'on open, %s: the re-read stays owed and the last valid body is kept',
+    async (_n, first, second) => {
+      list = [tx(T1, { isAcknowledged: true }), tx(T2, { isAcknowledged: true })];
+      answer = (req) => (req.body.purchaseToken === T1 ? first : second);
+      const r = await open(X, true, CURRENT);
+      expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+      expect(r.result.space?.owner).toEqual(basicOwner);
+    },
+  );
+
+  it('in a purchase a 200 owes a re-read even when the expiry is the one on screen', async () => {
+    const p = buy(CURRENT);
+    await sheetOpened();
+    sheets[0]!.resolve(tx(T1));
+    const r = await p;
+    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+    expect(r.result.space?.owner.validUntil).toBe(CURRENT.owner.validUntil);
+  });
+
+  it('a stop on open ends the send: a later purchase is not sent', async () => {
+    list = [tx(T1, { isAcknowledged: true }), tx(T2, { isAcknowledged: true })];
+    answer = () => R.error('pass_verification_unavailable', 503);
+    expect((await open()).result.kind).toBe('applyFailed');
+    expect(tokensSent()).toEqual([T1]);
+  });
+
+  it('a purchase from the sheet whose token fails the form check is not sent: notApplied', async () => {
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx('bad token'));
+    expect((await p).result).toEqual({ kind: 'notApplied', refresh: false, space: null });
+    expect(sent).toEqual([]);
+  });
+
+  it('the purchase’s own send goes even for a purchase this launch already answered', async () => {
+    list = [tx(T1, { isAcknowledged: true })];
+    await open();
+    expect(sent).toHaveLength(1);
+    list = [];
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx(T1, { isAcknowledged: true }));
+    expect((await p).result).toMatchObject({ kind: 'done', refresh: true });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.body).toEqual({ platform: 'android', purchaseToken: T1 });
+  });
+
+  it('401 while checking is saved when an earlier checked purchase is unacknowledged without a 200', async () => {
+    list = [tx(T1), tx(T2, { isAcknowledged: true })];
+    answer = (req) =>
+      req.body.purchaseToken === T1 ? R.error('pass_revoked', 409) : R.error('unauthorized', 401);
+    expect((await buy()).result).toMatchObject({ kind: 'unauthorized', saved: true });
+    expect(tokensSent()).toEqual([T1, T2]);
+  });
+
+  it('an unknown API version while checking is saved only for an unacknowledged purchase', async () => {
+    list = [tx(T1)];
+    answer = () => R.unsupported;
+    expect((await buy()).result).toMatchObject({ kind: 'unsupported', saved: true });
+    resetPassFlowForTesting();
+    list = [tx(T1, { isAcknowledged: true })];
+    expect((await buy()).result).toMatchObject({ kind: 'unsupported', saved: false });
+  });
+
+  it('a consume that times out opens no sheet', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    list = [tx(T1)];
+    answer = () => R.already;
+    plugin.consumePurchase.mockReturnValue(new Promise(() => undefined));
+    const p = buy();
+    await vi.waitFor(() => expect(plugin.consumePurchase).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect((await p).result).toMatchObject({ kind: 'done', refresh: true });
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+
+  it('a binding the contract cannot have calls no store: done, no line', async () => {
+    const r = await buy({ ...CURRENT, binding: 'not-a-binding' });
+    expect(r.result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+});
+
+describe('the choice', () => {
+  /** T1 answered already-applied, T2 applied to another contract: a choice. */
+  async function choice(): Promise<void> {
+    list = [tx(T1), tx(T2)];
+    answer = (req) => (req.body.purchaseToken === T1 ? R.already : R.elsewhere(true));
+    expect((await buy()).result.kind).toBe('choice');
+    expect(sent).toHaveLength(2);
+  }
+
+  it('continuing consumes every earlier candidate, carries the earlier 200, and sends no listed purchase again', async () => {
+    await choice();
+    const p = continueAfterChoice({ credential: X, view: CURRENT }) as Promise<FlowAnswer>;
+    await sheetOpened();
+    expect(consumedTokens()).toEqual([T1, T2]);
+    sheets[0]!.reject(new Error('cancelled'));
+    const r = await p;
+    expect(sent).toHaveLength(2);
+    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+    expect(r.result.space?.owner).toEqual(basicOwner);
+  });
+
+  it('a choice is used once', async () => {
+    await choice();
+    const p = continueAfterChoice({ credential: X, view: CURRENT }) as Promise<FlowAnswer>;
+    await sheetOpened();
+    sheets[0]!.reject(new Error('cancelled'));
+    await p;
+    const again = await continueAfterChoice({ credential: X, view: CURRENT });
+    expect(again?.result.kind).toBe('credentialChanged');
+    expect(plugin.consumePurchase).toHaveBeenCalledTimes(2);
+    expect(plugin.purchaseProduct).toHaveBeenCalledTimes(1);
+  });
+
+  it('Cancel discards the choice', async () => {
+    await choice();
+    dropChoice();
+    const r = await continueAfterChoice({ credential: X, view: CURRENT });
+    expect(r?.result.kind).toBe('credentialChanged');
+    expect(plugin.consumePurchase).not.toHaveBeenCalled();
+  });
+
+  it('a new purchase discards an earlier choice', async () => {
+    await choice();
+    list = [];
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.reject(new Error('cancelled'));
+    await p;
+    const r = await continueAfterChoice({ credential: X, view: CURRENT });
+    expect(r?.result.kind).toBe('credentialChanged');
+    expect(plugin.consumePurchase).not.toHaveBeenCalled();
+    expect(plugin.purchaseProduct).toHaveBeenCalledTimes(1);
   });
 });
