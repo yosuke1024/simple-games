@@ -27,9 +27,10 @@ docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約�
   既定実装は「ストア未接続」(購入 UI は非表示、購入済みキャッシュだけ尊重)。
   ストア接続は Play Console での商品作成など人間作業を要する(計画書 §5)。
 - **課金の商品は 2 つまで**([../PRODUCT_PRINCIPLES.md](../PRODUCT_PRINCIPLES.md)「広告と課金」)。
-  2 つ目は Club House のオーナー向け 12 か月パス(2026-12-03 承認・未実装・未販売。規則は
-  [managed-clubs.md](managed-clubs.md) §9)で、以下は実装前の置き場所の決まりである。パスの購入コードは
-  Club House の層(`src/club/`)に置き、Core から静的 import しない。課金プラグイン
+  2 つ目は Club House のオーナー向け 12 か月パス(2026-12-03 承認。規則は
+  [managed-clubs.md](managed-clubs.md) §9)で、以下はその置き場所の決まりである。パスの購入コードは
+  Club House の層(`src/club/pass/`。ネイティブ専用の部分は `src/club/pass/native/` で、入口は
+  `src/club/pass/loadNative.ts` だけ)に置き、Core から静的 import しない。課金プラグイン
   (`@capgo/native-purchases`)は Android で呼び出しのたびに課金クライアントを作り直すので、広告削除と
   パスのプラグイン呼び出し(購入・復元・一覧・商品情報・承認・消費)は、すべて 1 本の直列キューを通す
   (キューは `monetization/` に置ける — `club/` から `monetization/` への import は既にあり、
