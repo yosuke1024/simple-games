@@ -467,11 +467,13 @@ describe('exportedNames (the list the gate pins for storeQueue.ts)', () => {
 });
 
 /**
- * The pass's product id and its activation route appear only under
- * src/club/pass/native/ (docs/architecture/managed-clubs.md §9): that
- * directory is loaded only in the native app, so the rest of the app, the
- * club screens and the ad removal included, knows nothing of the pass's
- * purchase. Plain text, comments included, so a mention cannot hide in one.
+ * The pass's product id (club_pass_12m) and its activation route
+ * (/passes/activate) are written only under src/club/pass/native/
+ * (docs/architecture/managed-clubs.md §9), the directory that is loaded only
+ * in the native app. This checks where those two strings are written, as
+ * plain text with comments included, so a mention cannot hide in one. It does
+ * not check what other code does: the club screens drive the purchase through
+ * the native module, and a string built from parts is not seen.
  */
 function passNamedOutsideNative(path: string, text: string): boolean {
   return (
@@ -481,7 +483,7 @@ function passNamedOutsideNative(path: string, text: string): boolean {
   );
 }
 
-describe('the pass is named only inside src/club/pass/native/', () => {
+describe('the pass product id and activation route are written only inside src/club/pass/native/', () => {
   it('no non-test file outside src/club/pass/native/ holds club_pass_12m or /passes/activate', () => {
     const offenders = listSourceFiles(SRC)
       .filter((path) => passNamedOutsideNative(path, readFileSync(path, 'utf8')))

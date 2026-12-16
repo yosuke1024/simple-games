@@ -1084,10 +1084,11 @@ printf '%s\n' '        // capTextZoom(getResources().getConfiguration());' | gre
 # a. 商品 ID の文字列リテラル('remove_ads' / 'club_pass_12m' を引用符で囲んだ形)は、それぞれ
 #    1 ファイル 1 行(adRemoval.ts と club/pass/native/storeCalls.ts の定数)にだけある。
 #    散文やコメントの裸の ID は拾わない。
-# b. ストアの商品を名指す呼び出しと項目(purchaseProduct( / getProducts( / getProduct( /
-#    productIdentifier)は、広告削除の購入(monetization/nativeStore.ts)とパスの購入
-#    (club/pass/native/storeCalls.ts)の 2 ファイルにだけある。ほかの場所で商品を買う・読む・
-#    照合するコードはここで止まる。2 ファイルの中でどの ID を渡すかは見ない。
+# b. ストアの商品を名指す呼び出しと項目は、広告削除の購入(monetization/nativeStore.ts)と
+#    パスの購入(club/pass/native/storeCalls.ts)の 2 ファイルにだけある。拾う書き方は、名前の
+#    すぐ後に丸括弧が続く呼び出し(purchaseProduct( / getProducts( / getProduct()と、
+#    productIdentifier を含む書き方だけ。p.purchaseProduct?.( や p['purchaseProduct']( のような書き方と、
+#    承認・消費・購入一覧の呼び出しは拾わない。2 ファイルの中でどの ID を渡すかは見ない。
 # c. 自動更新(サブスクリプション)の購入形の語がない: 単語の SUBS、引用符で囲んだ subs、
 #    billingPlanType。これ以外の書き方の自動更新は見えない。
 id_literal="['\"\`](remove_ads|club_pass_12m)['\"\`]"
