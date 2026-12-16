@@ -44,11 +44,13 @@ vi.mock('@capacitor/core', async (original) => {
 });
 /**
  * Makes the copy's clear fail, as a storage write can; `holdSave` holds the plain
- * save of the copy until the test releases it.
+ * save of the copy until the test releases it, `holdVerified` the verified save an
+ * owner answer makes.
  */
 const storage = vi.hoisted(() => ({
   failClear: false,
   holdSave: null as null | { reached: boolean; release: Promise<void> },
+  holdVerified: null as null | { reached: boolean; release: Promise<void> },
 }));
 vi.mock('../storage/connections', async (original) => {
   const actual = await original<typeof import('../storage/connections')>();
@@ -65,6 +67,16 @@ vi.mock('../storage/connections', async (original) => {
         await hold.release;
       }
       return actual.saveManagedOwner(...args);
+    },
+    saveVerifiedManagedOwner: async (
+      ...args: Parameters<typeof actual.saveVerifiedManagedOwner>
+    ) => {
+      const hold = storage.holdVerified;
+      if (hold) {
+        hold.reached = true;
+        await hold.release;
+      }
+      return actual.saveVerifiedManagedOwner(...args);
     },
   };
 });
@@ -321,6 +333,7 @@ beforeEach(() => {
   platform.native = true;
   storage.failClear = false;
   storage.holdSave = null;
+  storage.holdVerified = null;
 });
 afterEach(() => {
   cleanup();
@@ -623,8 +636,29 @@ describe('the purchase-kept note above the key form', () => {
     });
     expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
     expect(screen.getByLabelText('Owner key')).toHaveValue('');
-    return { fetcher, user };
+    /** One more refusal of the same purchase's key, as a later send can bring. */
+    const refuseAgain = (keptNow: boolean) =>
+      act(() => {
+        outcome = {
+          flightId: 1,
+          seq: 2,
+          late: false,
+          credential: { origin: ORIGIN, ownerToken: KEY },
+          result: { kind: 'unauthorized', saved: keptNow, refresh: false, space: null },
+        };
+        native.listeners.forEach((l) => l());
+      });
+    return { fetcher, user, refuseAgain };
   }
+
+  it('a later refusal that kept nothing does not take it away', async () => {
+    const { refuseAgain } = await refusedWhileBuying(true);
+    expect(screen.getByText(catalogs.en.clubPassSaved)).toBeInTheDocument();
+    refuseAgain(false);
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent(KEY_INVALID);
+    expect(screen.getByText(catalogs.en.clubPassSaved)).toBeInTheDocument();
+  });
 
   it('shows only when the flow kept a purchase', async () => {
     await refusedWhileBuying(false);
@@ -699,6 +733,8 @@ function flights() {
   let flight: { id: number; kind: 'purchase'; phase: string; outcomeUnknown: boolean } | null =
     null;
   let outcome: unknown = null;
+  let ids = 0;
+  let seqs = 0;
   native.fake.currentFlight.mockImplementation(() => flight);
   native.fake.lastFlightOutcome.mockImplementation(() => outcome);
   native.fake.subscribeFlight.mockImplementation((listener: () => void) => {
@@ -707,16 +743,17 @@ function flights() {
   });
   const notify = () => act(() => native.listeners.forEach((l) => l()));
   return {
-    /** Another screen's purchase of this key, already applying. */
-    raise() {
-      flight = { id: 1, kind: 'purchase', phase: 'applying', outcomeUnknown: false };
-      notify();
+    /** Another screen's purchase of this key, already applying (`inAct` false: inside one). */
+    raise(inAct = true) {
+      flight = { id: ++ids, kind: 'purchase', phase: 'applying', outcomeUnknown: false };
+      if (inAct) notify();
+      else native.listeners.forEach((l) => l());
     },
     finish(result: { kind: string; refresh: boolean; space: OwnerSpace | null }) {
       flight = null;
       outcome = {
-        flightId: 1,
-        seq: 1,
+        flightId: ids,
+        seq: ++seqs,
         late: false,
         credential: { origin: ORIGIN, ownerToken: KEY },
         result,
@@ -1323,5 +1360,194 @@ describe('a development build', () => {
     owner.answer(reply(TRIAL));
     await card();
     expect(screen.queryByText('Loading…')).toBeNull();
+  });
+});
+
+describe('an owner answer from a send and the pass reads around it', () => {
+  beforeEach(asNative);
+
+  const BUY = { name: 'Buy for $9.99' };
+  const basic = () => ownerSpace('basic', at(300 * DAY), 'active', 1);
+  /** Holds every verified save of the copy until `release` is called. */
+  function holdVerified() {
+    let release!: () => void;
+    storage.holdVerified = { reached: false, release: new Promise((r) => (release = r)) };
+    return {
+      reached: () => storage.holdVerified?.reached === true,
+      release: () => {
+        storage.holdVerified = null;
+        release();
+      },
+    };
+  }
+  /** Opens with a priced pass; every owner read after the first and every pass read is held. */
+  async function openHeld(space: OwnerSpace = TRIAL) {
+    native.fake.getPassPrice.mockResolvedValue('$9.99');
+    const mark = flights();
+    const owner = held();
+    const passes = held();
+    await saveCopy(space);
+    const fetcher = stubFetch({
+      owner: seq(() => reply(space), owner.route, owner.route),
+      passes: passes.route,
+    });
+    const view = renderOwner();
+    await card();
+    await waitFor(() => expect(passes.count).toBe(1));
+    passes.answer(reply(passesBody(space)), 0);
+    await screen.findByRole('button', BUY);
+    return { mark, owner, passes, fetcher, view, user: userEvent.setup() };
+  }
+
+  it('one that reads the pass state drops an older pass read landing during its save', async () => {
+    const { mark, owner, passes, user } = await openHeld();
+    mark.raise();
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(owner.count).toBe(1));
+    owner.answer(reply(TRIAL));
+    // The Reload's own pass read, still in flight.
+    await waitFor(() => expect(passes.count).toBe(2));
+    const save = holdVerified();
+    mark.finish({ kind: 'done', refresh: true, space: basic() });
+    await waitFor(() => expect(save.reached()).toBe(true));
+    passes.answer(reply(passesBody(TRIAL)), 1);
+    await settle();
+    expect(screen.queryByRole('button', BUY)).toBeNull();
+    save.release();
+    await waitFor(() => expect(passes.count).toBe(3));
+    passes.answer(reply(passesBody(basic())), 2);
+    expect(await screen.findByRole('button', BUY)).toBeEnabled();
+  });
+
+  it('one that reads no pass state leaves a pass read in flight alone', async () => {
+    const { mark, owner, passes, user } = await openHeld();
+    native.fake.prepareAndBuy.mockImplementation(() => {
+      mark.raise(false);
+      return new Promise(() => undefined);
+    });
+    await user.click(screen.getByRole('button', BUY));
+    await user.click(screen.getByRole('button', BUY));
+    expect(native.fake.prepareAndBuy).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(owner.count).toBe(1));
+    owner.answer(reply(TRIAL));
+    await waitFor(() => expect(passes.count).toBe(2));
+    // The own purchase, done without a refresh: its body owes no pass read.
+    mark.finish({ kind: 'done', refresh: false, space: basic() });
+    await screen.findByText(/^End date: /);
+    await settle();
+    passes.answer(reply(passesBody(basic())), 1);
+    expect(await screen.findByRole('button', BUY)).toBeEnabled();
+    expect(passes.count).toBe(2);
+  });
+
+  it('an owner read set aside by it resolves as accepted: no fallback pass read', async () => {
+    const { mark, owner, passes } = await openHeld();
+    // An observed purchase done without a body: the owner is reloaded.
+    mark.raise();
+    mark.finish({ kind: 'done', refresh: true, space: null });
+    await waitFor(() => expect(owner.count).toBe(1));
+    // A second one with a body, accepted while that reload is in flight.
+    mark.raise();
+    mark.finish({ kind: 'done', refresh: true, space: basic() });
+    await waitFor(() => expect(passes.count).toBe(2));
+    owner.answer(reply(TRIAL));
+    await settle();
+    await settle();
+    expect(passes.count).toBe(2);
+    passes.answer(reply(passesBody(basic())), 1);
+    await settle();
+    expect(passes.count).toBe(2);
+    expect(screen.getByText(/^End date: /)).toBeInTheDocument();
+  });
+
+  it('an owner read set aside by one that read no pass state reads it once itself', async () => {
+    const { mark, owner, passes } = await openHeld();
+    mark.raise();
+    mark.finish({ kind: 'done', refresh: true, space: null });
+    await waitFor(() => expect(owner.count).toBe(1));
+    // Observed but not done: its body owes no pass read.
+    mark.raise();
+    mark.finish({ kind: 'notApplied', refresh: false, space: basic() });
+    await screen.findByText(/^End date: /);
+    await settle();
+    expect(passes.count).toBe(1);
+    owner.answer(reply(TRIAL));
+    await waitFor(() => expect(passes.count).toBe(2));
+    await settle();
+    expect(passes.count).toBe(2);
+    expect(screen.getByText(/^End date: /)).toBeInTheDocument();
+  });
+
+  it('an owner read set aside after the screen closed starts no pass read', async () => {
+    const { mark, owner, passes, fetcher, view } = await openHeld();
+    mark.raise();
+    mark.finish({ kind: 'done', refresh: true, space: null });
+    await waitFor(() => expect(owner.count).toBe(1));
+    mark.raise();
+    mark.finish({ kind: 'notApplied', refresh: false, space: basic() });
+    await screen.findByText(/^End date: /);
+    await settle();
+    view.unmount();
+    owner.answer(reply(TRIAL));
+    await settle();
+    await settle();
+    expect(passes.count).toBe(1);
+    expect(passesCalls(fetcher)).toHaveLength(1);
+  });
+
+  it('the re-read after creating a Club, set aside, reads no pass state', async () => {
+    const space = ownerSpace('basic', at(300 * DAY));
+    const { mark, owner, passes, view } = await openHeld(space);
+    const created = {
+      endpoint: `${ORIGIN}/clubs/c_0`,
+      club: { id: 'c_0', name: 'Family', createdAt: '2026-10-23T00:00:00.000Z' },
+      member: { id: 'm_one', nickname: 'Ken', role: 'owner', joinedAt: '2026-10-23T00:00:00.000Z' },
+      memberToken: 'member-secret',
+    };
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>;
+    const routed = fetch.getMockImplementation() as (
+      url: string,
+      init: RequestInit,
+    ) => Promise<Response>;
+    fetch.mockImplementation((url: string, init: RequestInit) =>
+      String(url).endsWith('/managed/clubs')
+        ? Promise.resolve(reply(created, 201))
+        : routed(url, init),
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
+      target: { value: 'Family' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), {
+      target: { value: 'Ken' },
+    });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Create a Club' }));
+    await waitFor(() => expect(owner.count).toBe(1));
+    mark.raise();
+    mark.finish({ kind: 'notApplied', refresh: false, space: basic() });
+    await screen.findByText(/^End date: /);
+    await settle();
+    owner.answer(reply(space));
+    await waitFor(() => expect(view.onOpen).toHaveBeenCalledOnce());
+    await settle();
+    expect(passes.count).toBe(1);
+  });
+
+  it('counts from the moment it is handed in: an owner read landing during its save is set aside', async () => {
+    const { mark, owner, passes, user } = await openHeld();
+    mark.raise();
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(owner.count).toBe(1));
+    const save = holdVerified();
+    mark.finish({ kind: 'done', refresh: true, space: basic() });
+    await waitFor(() => expect(save.reached()).toBe(true));
+    owner.answer(reply(TRIAL));
+    await settle();
+    save.release();
+    await settle();
+    await settle();
+    expect(await screen.findByText(/^End date: /)).toBeInTheDocument();
+    expect(screen.queryByText('No time limit')).toBeNull();
+    await waitFor(() => expect(passes.count).toBe(2));
   });
 });

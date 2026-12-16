@@ -3,7 +3,9 @@
  * §9 「パスの API」, 「売るもの」). The screen owns the one `GET /managed/passes` read and
  * hands its result in; this hook decides what the section shows, sends the purchases
  * left on the device once per key and mount, and starts a purchase only when pressed.
- * Nothing here runs on a timer or repeats on its own (docs/OFFLINE_POLICY.md).
+ * Nothing here repeats on its own (docs/OFFLINE_POLICY.md). Its one timer redraws the
+ * screen when a purchase's outcome turns unknown, so the pending row and Try again
+ * appear then; it sends nothing and reads nothing.
  *
  * The native purchase code is reached only through ../pass/loadNative; its types come
  * through the loader's return type, so the Web build never names it.
@@ -97,6 +99,11 @@ const LINE_KINDS: ReadonlySet<string> = new Set([
 ]);
 const isLine = (stop: Stop | PassSectionState | null): stop is PassLine =>
   stop !== null && LINE_KINDS.has(stop.kind);
+/**
+ * The redraw runs this long after the flow's `unknownAt`, so the flow, which compares
+ * the same clock, already tells the outcome unknown when the screen asks again.
+ */
+const UNKNOWN_REDRAW_MARGIN_MS = 50;
 
 /** The stop a result leaves, or null; the kinds that act otherwise are handled by the caller. */
 function lineOf(result: FlowResult): PassLine | null {
@@ -128,6 +135,9 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   const loadStarted = useRef(false);
   const busyRef = useRef(false);
   const syncedFor = useRef<string | null>(null);
+  // Try again with no enabled view known: the next send for this key skips nothing that
+  // is remembered. Used by exactly that one send; dropped on a key change.
+  const noSkipFor = useRef<string | null>(null);
   const syncSeq = useRef(0);
   // The newest sync still running, with the key it sends for.
   const syncRunning = useRef<{ seq: number; token: string } | null>(null);
@@ -164,6 +174,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     confirmOpen.current = false;
     latestView.current = null;
     hiddenUntilView.current = false;
+    noSkipFor.current = null;
   }
   if (seenPasses.current !== input.passes) {
     seenPasses.current = input.passes;
@@ -190,7 +201,9 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       .catch(() => false)
       .then((accepted) => {
         if (accepted || !alive.current || !awaitingOwner.current) return;
-        if (latest.current.token !== ownerToken) return;
+        // Only for the key whose reload was owed, and only while its space shows: a
+        // refused key gets the key form, not a pass read.
+        if (latest.current.token !== ownerToken || !latest.current.ready) return;
         awaitingOwner.current = false;
         latest.current.onReread();
         rerender();
@@ -253,6 +266,8 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         break;
       case 'choice':
         stop.current = { kind: 'choice', canBuyHere: result.canBuyHere, refresh: result.refresh };
+        // A stop row closes the confirmation: once the row goes, Buy is pressed again.
+        confirmOpen.current = false;
         break;
       case 'unavailable':
         stop.current = null;
@@ -271,11 +286,14 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         break;
       default:
         stop.current = lineOf(result);
+        if (stop.current) confirmOpen.current = false;
     }
     rerender();
   };
 
   const startSync = (n: NativePass, token: string, view: EnabledView, skipRemembered: boolean) => {
+    const noSkip = noSkipFor.current === token;
+    if (noSkip) noSkipFor.current = null;
     const seq = ++syncSeq.current;
     syncRunning.current = { seq, token };
     busyRef.current = true;
@@ -290,22 +308,25 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       .syncOnOpen({
         credential: { origin: latest.current.origin, ownerToken: token },
         view,
-        skipRemembered,
+        skipRemembered: skipRemembered && !noSkip,
       })
       .then(
-        (answer) => {
-          finish();
-          if (!alive.current) return;
-          if (answer.outcomeSeq !== undefined) {
-            // The flight listener may have applied this outcome already.
-            if (appliedOutcomes.current.has(answer.outcomeSeq)) {
-              rerender();
-              return;
+        // The section stops being busy only once the answer was applied (or held, or
+        // dropped): no render in between shows Buy over a stop about to be set.
+        async (answer) => {
+          try {
+            if (!alive.current) return;
+            if (answer.outcomeSeq !== undefined) {
+              // The flight listener may have applied this outcome already.
+              if (appliedOutcomes.current.has(answer.outcomeSeq)) return;
+              appliedOutcomes.current.add(answer.outcomeSeq);
             }
-            appliedOutcomes.current.add(answer.outcomeSeq);
+            // A newer sync has started: this one's body still counts, its stop does not.
+            await apply(answer, false, seq !== syncSeq.current);
+          } finally {
+            finish();
+            rerender();
           }
-          // A newer sync has started: this one's body still counts, its stop does not.
-          return apply(answer, false, seq !== syncSeq.current);
         },
         () => {
           finish();
@@ -475,6 +496,23 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  // The one redraw when the purchase's outcome turns unknown (managed-clubs.md §9): the
+  // pending row and Try again then appear without any event. It sends and reads nothing,
+  // and goes with the flight and on unmount. The delay stays far below setTimeout's limit:
+  // the flow's backstop is minutes.
+  const purchasingFlight =
+    state.kind === 'purchasing' && native !== null ? native.currentFlight() : null;
+  const redrawFlightId = purchasingFlight?.id ?? null;
+  const redrawAt = purchasingFlight?.unknownAt ?? null;
+  useEffect(() => {
+    if (redrawFlightId === null || redrawAt === null) return;
+    const timer = setTimeout(
+      rerender,
+      Math.max(0, redrawAt - Date.now()) + UNKNOWN_REDRAW_MARGIN_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [redrawFlightId, redrawAt, rerender]);
+
   // The open sync: once per key and mount, marked before the call.
   useEffect(() => {
     if (!wantSync || !native || token === null || syncedFor.current === token) return;
@@ -572,7 +610,21 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       const line = now.kind === 'purchaseUnknown' ? now.line : isLine(now) ? now : null;
       const c = credential();
       const view = latestView.current;
-      if (!line || !native || !c || !view) return;
+      if (!line || !native || !c) return;
+      if (!view) {
+        // The version line offers no Try again (ManagedPassSection).
+        if (line.kind === 'unsupported') return;
+        // No enabled view to send with: the pass state is read once more, and the send it
+        // leads to skips nothing remembered. Buy cannot come back before that send, which
+        // runs before the ready row; a view without passes hides the section, a failed
+        // read shows its own row.
+        stop.current = null;
+        syncedFor.current = null;
+        noSkipFor.current = c.ownerToken;
+        latest.current.onReread();
+        rerender();
+        return;
+      }
       stop.current = null;
       if (failedPrice) price.current = null;
       // Retry sends what the reopening would skip.

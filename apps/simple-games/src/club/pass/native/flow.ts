@@ -37,7 +37,17 @@ export const CONSUME_REVOKED_BEFORE_BUY = true;
 export type PassCredential = { origin: string; ownerToken: string };
 export type EnabledView = Extract<PassesView, { kind: 'enabled' }>;
 export type FlightPhase = 'reading' | 'checking' | 'consuming' | 'purchasing' | 'applying';
-export type Flight = { id: number; kind: 'purchase'; phase: FlightPhase; outcomeUnknown: boolean };
+export type Flight = {
+  id: number;
+  kind: 'purchase';
+  phase: FlightPhase;
+  outcomeUnknown: boolean;
+  /**
+   * When outcomeUnknown turns true (epoch ms); null until the sheet's call has
+   * left the store queue. The screen redraws by it; this file keeps no timer.
+   */
+  unknownAt: number | null;
+};
 export type FlowStop =
   | { kind: 'done' }
   | { kind: 'pendingStore' }
@@ -53,11 +63,15 @@ export type FlowStop =
 /** Every result carries the 200 it may have had. */
 export type FlowResult = FlowStop & {
   /**
-   * A re-read is owed: set by this run's 200s, and by a purchase whose answer
-   * was `revoked` or applied elsewhere; false otherwise.
+   * A re-read is owed: set by this run's 200s, and in a purchase by an answer
+   * `revoked` or applied elsewhere; false otherwise.
    */
   refresh: boolean;
-  /** The last 200 body of this run that passed validation, or null. */
+  /**
+   * The body of this run's last 200, or null when there was none or that body
+   * could not be used (refresh is true then, so the owner is read again rather
+   * than an older body saved).
+   */
   space: OwnerSpace | null;
 };
 /** Every value that carries a result carries the credential it was earned with. */
@@ -117,7 +131,8 @@ type ChoiceState = {
   /** Preconsume candidates and the ids applied elsewhere, in the order checked. */
   candidates: string[];
   snapshot: Set<string>;
-  sawAny200: boolean;
+  /** What the run before the choice owed: a re-read, and the last 200's body. */
+  refresh: boolean;
   space: OwnerSpace | null;
 };
 
@@ -263,7 +278,9 @@ function took200(run: Run, outcome: { space: OwnerSpace | null }): void {
     run.inPurchase ||
     outcome.space === null ||
     outcome.space.owner.validUntil !== run.view.owner.validUntil;
-  run.space = outcome.space ?? run.space;
+  // The last 200 speaks for the server now: an older body is never kept in
+  // place of one that could not be used.
+  run.space = outcome.space;
 }
 
 /**
@@ -313,6 +330,115 @@ export function productMatches(view: EnabledView): boolean {
   return platform !== null && view.products[platform] === CLUB_PASS_PRODUCT_ID;
 }
 
+/** How one caller runs the shared send of the listed purchases. */
+type SendListed = {
+  run: Run;
+  items: PassPurchase[];
+  /** On open true; on Retry false; before an iOS purchase always true. */
+  skipRemembered: boolean;
+  /**
+   * Called before each send; a stop it returns ends the loop unsent. The
+   * purchase uses it to mark its phase and check the stored key.
+   */
+  beforeSend?: () => Promise<FlowStop | null>;
+};
+
+type SendListedEnd = {
+  /** The stop that ended the loop, or null when every item was gone through. */
+  stop: FlowStop | null;
+  /**
+   * Android only: a purchase Play still owns was answered as not applied to
+   * this contract (Play refuses a new purchase while it owns one).
+   */
+  notApplied: boolean;
+  /** At least one request was made (or shared). */
+  sentAny: boolean;
+};
+
+/**
+ * Sends the listed purchases the server may not have applied, one at a time,
+ * by one set of rules for the open, the Retry and the iOS purchase, so the
+ * same answers lead to the same memories and stops.
+ */
+async function sendListed(input: SendListed): Promise<SendListedEnd> {
+  const { run, items, skipRemembered, beforeSend } = input;
+  const c = run.credential;
+  const platform = passPlatform();
+  let stop: FlowStop | null = null;
+  let notApplied = false;
+  let sentAny = false;
+  const checked: PassPurchase[] = [];
+  // iOS can buy again, and its transactions never leave the list: it stays silent.
+  const markNotApplied = (): void => {
+    if (platform === 'android') notApplied = true;
+  };
+  for (const item of items) {
+    if (item.proof === null) {
+      // Nothing to send, and on Android Play still owns it: the Buy path answers
+      // notApplied for it too.
+      markNotApplied();
+      continue;
+    }
+    if (skipRemembered && remembered(answered, c, item.id)) continue;
+    if (skipRemembered && remembered(resend, c, item.id)) {
+      markNotApplied();
+      continue;
+    }
+    if (beforeSend) {
+      const early = await beforeSend();
+      if (early) return { stop: early, notApplied, sentAny };
+    }
+    sentAny = true;
+    checked.push(item);
+    const { outcome, own } = await send(c, item, false);
+    switch (outcome.kind) {
+      case 'applied':
+      case 'already-applied':
+        took200(run, outcome);
+        await after200(c, item, own);
+        break;
+      case 'revoked':
+        if (own) remember(answered, c, item.id);
+        break;
+      case 'elsewhere':
+        if (own) remember(outcome.appliedElsewhere ? answered : resend, c, item.id);
+        if (!outcome.appliedElsewhere) markNotApplied();
+        break;
+      case 'invalid':
+      case 'unbound':
+        if (own) remember(resend, c, item.id);
+        markNotApplied();
+        break;
+      case 'pending':
+        stop = { kind: 'pendingStore' };
+        break;
+      case 'temporary': {
+        const unapplied = isUnconfirmed(c, item);
+        unconfirmed.add(item.id);
+        stop = { kind: 'applyFailed', code: outcome.code, unapplied };
+        break;
+      }
+      case 'unsupported':
+        refusedVersion.add(c.origin);
+        stop = { kind: 'unsupported', saved: isUnconfirmed(c, item) };
+        break;
+      case 'unauthorized':
+        // Only a purchase in progress tells the owner a purchase is kept: one
+        // it sent may have been paid for and not applied.
+        stop = {
+          kind: 'unauthorized',
+          saved: run.inPurchase && checked.some((i) => isUnconfirmed(c, i)),
+        };
+        break;
+      case 'disabled':
+        stop = { kind: 'unavailable' };
+        break;
+    }
+    if (stop) break;
+  }
+  return { stop, notApplied, sentAny };
+}
+
 /**
  * On opening the owner screen (and on Retry): sends the store's pass purchases
  * the server may not have applied, one at a time. Opening skips purchases this
@@ -338,69 +464,9 @@ export async function syncOnOpen(input: OpenInput): Promise<FlowAnswer> {
       ? iosOrder(list.value, view.binding)
       : list.value.filter((p) => p.state === 'purchased');
   const anyPending = list.value.some((p) => p.state === 'pending');
-  let stop: FlowStop | null = null;
-  // Android: Play refuses a new purchase while it still owns one that was
-  // finally answered as not applied to this contract, so such a purchase ends
-  // the run notApplied (a later stop, or a pending purchase, wins). iOS can
-  // buy again, and its transactions never leave the list: it stays silent.
-  let notApplied = false;
-  const markNotApplied = (): void => {
-    if (platform === 'android') notApplied = true;
-  };
-  for (const item of items) {
-    if (item.proof === null) {
-      // Nothing to send, and on Android Play still owns it: the Buy path answers
-      // notApplied for it too.
-      markNotApplied();
-      continue;
-    }
-    if (skipRemembered && remembered(answered, credential, item.id)) continue;
-    if (skipRemembered && remembered(resend, credential, item.id)) {
-      markNotApplied();
-      continue;
-    }
-    const { outcome, own } = await send(credential, item, false);
-    switch (outcome.kind) {
-      case 'applied':
-      case 'already-applied':
-        took200(run, outcome);
-        await after200(credential, item, own);
-        break;
-      case 'revoked':
-        if (own) remember(answered, credential, item.id);
-        break;
-      case 'elsewhere':
-        if (own) remember(outcome.appliedElsewhere ? answered : resend, credential, item.id);
-        if (!outcome.appliedElsewhere) markNotApplied();
-        break;
-      case 'invalid':
-      case 'unbound':
-        if (own) remember(resend, credential, item.id);
-        markNotApplied();
-        break;
-      case 'pending':
-        stop = { kind: 'pendingStore' };
-        break;
-      case 'temporary': {
-        const unapplied = isUnconfirmed(credential, item);
-        unconfirmed.add(item.id);
-        stop = { kind: 'applyFailed', code: outcome.code, unapplied };
-        break;
-      }
-      case 'unsupported':
-        refusedVersion.add(credential.origin);
-        stop = { kind: 'unsupported', saved: isUnconfirmed(credential, item) };
-        break;
-      case 'unauthorized':
-        // Only a purchase in progress tells the owner the purchase is kept.
-        stop = { kind: 'unauthorized', saved: false };
-        break;
-      case 'disabled':
-        stop = { kind: 'unavailable' };
-        break;
-    }
-    if (stop) break;
-  }
+  // Android: a purchase finally answered as not applied ends the run
+  // notApplied (a later stop, or a pending purchase, wins).
+  const { stop, notApplied } = await sendListed({ run, items, skipRemembered });
   const end: FlowStop = anyPending
     ? { kind: 'pendingStore' }
     : notApplied
@@ -455,12 +521,14 @@ function clearUnknownOutcome(
     : { credential: c, result: ended, flightId: held.id, outcomeSeq: seq };
 }
 
+/** When the sheet's outcome turns unknown, or null while its call has not started. */
+function unknownAtOf(record: FlightRecord): number | null {
+  return record.startedAt === null ? null : record.startedAt + STORE_BACKSTOP_MS.interactive;
+}
+
 function outcomeUnknownOf(record: FlightRecord): boolean {
-  return (
-    record.phase === 'purchasing' &&
-    record.startedAt !== null &&
-    Date.now() - record.startedAt >= STORE_BACKSTOP_MS.interactive
-  );
+  const at = unknownAtOf(record);
+  return record.phase === 'purchasing' && at !== null && Date.now() >= at;
 }
 
 /**
@@ -531,16 +599,27 @@ function raise(c: PassCredential, view: EnabledView): Procedure {
   return { credential: c, view, inPurchase: true, refresh: false, space: null, record };
 }
 
-/** Opens the purchase sheet; the mark stays while the native call is unsettled. */
+/**
+ * Opens the purchase sheet; the mark stays while the native call is unsettled.
+ * Listeners hear the call start, so a screen can tell when its outcome turns
+ * unknown.
+ */
 async function openSheet(p: Procedure): Promise<BuyResult> {
   setPhase(p, 'purchasing');
   p.record.buyPending = true;
   try {
     return await buyPass(p.view.binding, () => {
       p.record.startedAt = Date.now();
+      if (flight === p.record) notify();
     });
   } finally {
     p.record.buyPending = false;
+    // A read that ended this flight already delivered what was known before
+    // the sheet: a late settle carries only what it learns itself.
+    if (p.record.endedByRead) {
+      p.refresh = false;
+      p.space = null;
+    }
   }
 }
 
@@ -602,10 +681,25 @@ async function buyIos(p: Procedure): Promise<FlowAnswer> {
   if (before.kind !== 'ok') return finish(p, { kind: 'storeUnavailable' });
   const snapshot = new Set(before.value.map((i) => i.id));
   p.record.snapshot = snapshot;
+  const binding = p.view.binding.toUpperCase();
+  // A purchase the device holds that this launch has no answer for (an
+  // approval that arrived after the screen's own send) is sent first: put in
+  // the snapshot unsent, it could be paid for again. A press that sent
+  // anything opens no sheet; the fresh view decides whether one is offered.
+  const held = await sendListed({
+    run: p,
+    items: iosOrder(before.value, binding),
+    skipRemembered: true,
+    beforeSend: async () => {
+      setPhase(p, 'checking');
+      return (await storedMatches(c)) ? null : { kind: 'credentialChanged' };
+    },
+  });
+  if (held.stop) return finish(p, held.stop);
+  if (held.sentAny) return finish(p, { kind: 'done' });
   if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
   const bought = await openSheet(p);
   if (bought.kind === 'refused') return finish(p, { kind: 'done' });
-  const binding = p.view.binding.toUpperCase();
   if (bought.kind === 'bought') {
     // A purchase bound to another contract is never sent with this key.
     if (bought.purchase.binding?.toUpperCase() !== binding || bought.purchase.proof === null)
@@ -617,8 +711,12 @@ async function buyIos(p: Procedure): Promise<FlowAnswer> {
   const after = await readPassPurchases();
   if (after.kind !== 'ok')
     return finish(p, { kind: pendingText ? 'pendingStore' : 'storeUnavailable' });
-  const fresh = iosOrder(after.value, binding).find((i) => !snapshot.has(i.id) && i.proof !== null);
-  if (fresh) return sendJustBought(p, fresh);
+  const fresh = iosOrder(after.value, binding).filter((i) => !snapshot.has(i.id));
+  const sendable = fresh.find((i) => i.proof !== null);
+  if (sendable) return sendJustBought(p, sendable);
+  // A new purchase of this contract that cannot be sent may have been paid
+  // for: the purchase entry stays shut, as for one the sheet handed back.
+  if (fresh.length > 0) return finish(p, { kind: 'notApplied' });
   return finish(p, { kind: pendingText ? 'pendingStore' : 'done' });
 }
 
@@ -656,12 +754,15 @@ async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
         await after200(c, item, own);
         return finish(p, { kind: 'done' });
       case 'revoked':
+        // The contract may have lost this purchase's period: a re-read is owed.
         if (own) remember(answered, c, item.id);
+        p.refresh = true;
         if (consumeRevoked) candidates.push(item.id);
         break;
       case 'elsewhere':
         if (outcome.appliedElsewhere) {
           if (own) remember(answered, c, item.id);
+          p.refresh = true;
           elsewhere.push(item.id);
           break;
         }
@@ -697,7 +798,7 @@ async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
       binding: p.view.binding,
       candidates: candidates.concat(elsewhere),
       snapshot,
-      sawAny200: p.refresh,
+      refresh: p.refresh,
       space: p.space,
     };
     return finish(p, { kind: 'choice', canBuyHere: p.view.purchasable });
@@ -756,7 +857,7 @@ export function continueAfterChoice(input: BuyInput): Promise<FlowAnswer | null>
   if (choice === null || credKey(choice.credential) !== credKey(input.credential)) {
     return Promise.resolve(finish(p, { kind: 'credentialChanged' }));
   }
-  p.refresh = choice.sawAny200;
+  p.refresh = choice.refresh;
   p.space = choice.space;
   p.record.snapshot = choice.snapshot;
   return consumeAndBuy(p, choice.candidates, choice.snapshot);
@@ -774,6 +875,7 @@ export function currentFlight(): Flight | null {
     kind: 'purchase',
     phase: flight.phase,
     outcomeUnknown: outcomeUnknownOf(flight),
+    unknownAt: unknownAtOf(flight),
   };
 }
 

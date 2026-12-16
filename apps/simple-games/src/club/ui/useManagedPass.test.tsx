@@ -34,7 +34,13 @@ vi.mock('@capacitor/core', async (original) => {
 
 /** The fake native module: held sends, a held price, and a flight store. */
 const native = vi.hoisted(() => {
-  type Flight = { id: number; kind: 'purchase'; phase: string; outcomeUnknown: boolean };
+  type Flight = {
+    id: number;
+    kind: 'purchase';
+    phase: string;
+    outcomeUnknown: boolean;
+    unknownAt: number | null;
+  };
   const listeners = new Set<() => void>();
   const store = {
     flight: null as Flight | null,
@@ -55,8 +61,8 @@ const native = vi.hoisted(() => {
   }[] = [];
   const prices: ((value: string | null) => void)[] = [];
   const notify = () => [...listeners].forEach((listener) => listener());
-  const raise = (phase = 'reading', outcomeUnknown = false) => {
-    store.flight = { id: ++store.nextId, kind: 'purchase', phase, outcomeUnknown };
+  const raise = (phase = 'reading', outcomeUnknown = false, unknownAt: number | null = null) => {
+    store.flight = { id: ++store.nextId, kind: 'purchase', phase, outcomeUnknown, unknownAt };
     notify();
     return store.flight.id;
   };
@@ -95,9 +101,13 @@ const native = vi.hoisted(() => {
     fake.getPassPrice
       .mockReset()
       .mockImplementation(() => new Promise<string | null>((resolve) => prices.push(resolve)));
-    fake.currentFlight
-      .mockReset()
-      .mockImplementation(() => (store.flight ? { ...store.flight } : null));
+    fake.currentFlight.mockReset().mockImplementation(() => {
+      const flight = store.flight;
+      if (!flight) return null;
+      // As the flow tells it: the outcome turns unknown once its time has come.
+      const due = flight.unknownAt !== null && Date.now() >= flight.unknownAt;
+      return { ...flight, outcomeUnknown: flight.outcomeUnknown || due };
+    });
     fake.lastFlightOutcome.mockReset().mockImplementation(() => store.outcome);
     fake.subscribeFlight.mockReset().mockImplementation((listener: () => void) => {
       listeners.add(listener);
@@ -799,6 +809,47 @@ describe('a stop row stays until a later run, a key change or Cancel', () => {
     expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
     t.update({ token: OTHER, passes: null });
     expect(t.state).toEqual({ kind: 'loading' });
+  });
+
+  it.each<[string, Result, object]>([
+    [
+      'applyFailed',
+      result('applyFailed', { code: 'internal_error', unapplied: true }),
+      { kind: 'applyFailed', code: 'internal_error', unapplied: true },
+    ],
+    ['notApplied', result('notApplied'), { kind: 'notApplied' }],
+    ['pendingStore', result('pendingStore'), { kind: 'pendingStore' }],
+  ])('%s: a later run that ends done takes it away', async (_c, r, shown) => {
+    const t = await openReady();
+    await startBuy(t);
+    act(() => {
+      native.finish(cred(), r);
+    });
+    await flush();
+    expect(t.state).toEqual(shown);
+    act(() => t.pass.retry());
+    expect(t.state).toEqual({ kind: 'syncing' });
+    await answerSync({ result: result('done') });
+    expect(t.state).toEqual({ kind: 'ready', salesEnded: false, price: '$9.99' });
+  });
+
+  it('the choice: a new pass state keeps it, Cancel takes it away', async () => {
+    const t = await openReady();
+    await startBuy(t);
+    act(() => {
+      native.finish(cred(), result('choice', { canBuyHere: false }));
+    });
+    await flush();
+    const choice = { kind: 'choice', canBuyHere: false };
+    expect(t.state).toEqual(choice);
+    t.update({ passes: null });
+    expect(t.state).toEqual(choice);
+    t.update({ passes: read(enabled()) });
+    await flush();
+    expect(t.state).toEqual(choice);
+    act(() => t.pass.cancelChoice());
+    expect(t.state).toEqual({ kind: 'ready', salesEnded: false, price: '$9.99' });
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
   });
 });
 
@@ -1620,5 +1671,287 @@ describe('mount and unmount', () => {
     } finally {
       tracker.restore();
     }
+  });
+});
+
+describe('the purchase’s outcome turns unknown on time', () => {
+  const PURCHASING = { kind: 'purchasing', price: '$9.99' };
+  const PENDING = { kind: 'purchaseUnknown', line: { kind: 'pendingStore' } };
+  const UNKNOWN_IN = 10 * 60_000;
+
+  /** Buys and lets the sheet call leave the store queue: the flow now tells `unknownAt`. */
+  async function sheetOpen() {
+    vi.useFakeTimers();
+    const t = await openReady();
+    await startBuy(t);
+    act(() => {
+      native.store.flight!.phase = 'purchasing';
+      native.store.flight!.unknownAt = Date.now() + UNKNOWN_IN;
+      native.notify();
+    });
+    expect(t.state).toEqual(PURCHASING);
+    return t;
+  }
+  const counts = (t: ReturnType<typeof setup>) => [
+    native.fake.syncOnOpen.mock.calls.length,
+    native.fake.getPassPrice.mock.calls.length,
+    native.fake.prepareAndBuy.mock.calls.length,
+    native.fake.lastFlightOutcome.mock.calls.length,
+    t.calls.onOwnerAnswer.mock.calls.length,
+    t.calls.onReread.mock.calls.length,
+    t.calls.onReloadOwner.mock.calls.length,
+    t.calls.onRefusedKey.mock.calls.length,
+  ];
+
+  it('the pending row with Try again appears by itself; nothing is sent or read for it', async () => {
+    const t = await sheetOpen();
+    const before = counts(t);
+    act(() => vi.advanceTimersByTime(UNKNOWN_IN - 1));
+    expect(t.state).toEqual(PURCHASING);
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(t.state).toEqual(PENDING);
+    expect(counts(t)).toEqual(before);
+    // It redraws once: no timer is left behind for this flight.
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('no timer before the sheet call has left the store queue', async () => {
+    vi.useFakeTimers();
+    const t = await openReady();
+    await startBuy(t);
+    act(() => {
+      native.store.flight!.phase = 'purchasing';
+      native.notify();
+    });
+    expect(t.state).toEqual(PURCHASING);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('the timer goes when the flight ends', async () => {
+    const t = await sheetOpen();
+    expect(vi.getTimerCount()).toBe(1);
+    act(() => {
+      native.finish(cred(), result('done'));
+    });
+    await flush();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(t.state).toEqual({ kind: 'ready', salesEnded: false, price: '$9.99' });
+  });
+
+  it('the timer goes on unmount, and nothing runs at its time', async () => {
+    const errors = vi.spyOn(console, 'error');
+    const t = await sheetOpen();
+    expect(vi.getTimerCount()).toBe(1);
+    const before = counts(t);
+    t.hook.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    act(() => vi.advanceTimersByTime(UNKNOWN_IN + 1_000));
+    expect(counts(t)).toEqual(before);
+    expect(errors).not.toHaveBeenCalled();
+  });
+});
+
+describe('Try again always does something', () => {
+  it('with no enabled view known: the stop goes, the pass state is read once, the send skips nothing', async () => {
+    native.raise('purchasing', true);
+    const t = setup({ passes: null });
+    await flush();
+    const pending = { kind: 'purchaseUnknown', line: { kind: 'pendingStore' } };
+    expect(t.state).toEqual(pending);
+    act(() => t.pass.retry());
+    expect(t.calls.onReread).toHaveBeenCalledOnce();
+    expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+    t.update({ passes: read(enabled()) });
+    await flush();
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    expect(native.fake.syncOnOpen.mock.calls[0]![0]).toMatchObject({ skipRemembered: false });
+    // Used by that one send: the next send for this key skips what is remembered again.
+    await answerSync({ result: result('credentialChanged', { refresh: true }) });
+    t.update({ passes: read(enabled()) });
+    await flush();
+    expect(native.fake.syncOnOpen).toHaveBeenCalledTimes(2);
+    expect(native.fake.syncOnOpen.mock.calls[1]![0]).toMatchObject({ skipRemembered: true });
+  });
+
+  it('a stop row over a view without passes: Try again reads the pass state once', async () => {
+    const t = await openReady();
+    await startBuy(t);
+    act(() => {
+      native.finish(cred(), result('notApplied'));
+    });
+    await flush();
+    t.update({ passes: read({ kind: 'disabled' } as unknown as PassesView) });
+    expect(t.state).toEqual({ kind: 'notApplied' });
+    act(() => t.pass.retry());
+    expect(t.calls.onReread).toHaveBeenCalledOnce();
+    // Nothing shows for a service without passes.
+    expect(t.state).toEqual({ kind: 'hidden' });
+    act(() => t.pass.retry());
+    expect(t.calls.onReread).toHaveBeenCalledOnce();
+  });
+
+  it('a key change drops the one send that skips nothing', async () => {
+    native.raise('purchasing', true);
+    const t = setup({ passes: null });
+    await flush();
+    act(() => t.pass.retry());
+    expect(t.calls.onReread).toHaveBeenCalledOnce();
+    t.update({ token: OTHER });
+    t.update({ token: KEY, passes: read(enabled()) });
+    await flush();
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    expect(native.fake.syncOnOpen.mock.calls[0]![0]).toMatchObject({ skipRemembered: true });
+  });
+});
+
+describe('a sync’s answer is applied before the section stops being busy', () => {
+  it('no Buy shows while its body is being saved; the stop row follows', async () => {
+    const t = await openReady();
+    await startBuy(t);
+    act(() => {
+      native.finish(cred(), result('notApplied'));
+    });
+    await flush();
+    let release!: (accepted: boolean) => void;
+    t.calls.onOwnerAnswer.mockImplementation(
+      () => new Promise<boolean>((resolve) => (release = resolve)),
+    );
+    act(() => t.pass.retry());
+    await answerSync({ result: result('notApplied', { space: SPACE }) });
+    expect(t.calls.onOwnerAnswer).toHaveBeenCalledOnce();
+    expect(t.state).toEqual({ kind: 'syncing' });
+    expect(t.pass.busy).toBe(true);
+    await act(async () => release(true));
+    await flush();
+    expect(t.state).toEqual({ kind: 'notApplied' });
+    expect(t.pass.busy).toBe(false);
+  });
+
+  it('an answer held while the space is hidden still ends the busy section', async () => {
+    const t = setup({ passes: read(enabled()) });
+    await flush();
+    expect(t.pass.busy).toBe(true);
+    t.update({ ready: false });
+    await answerSync({ result: result('notApplied') });
+    expect(t.pass.busy).toBe(false);
+  });
+
+  it('an answer for a key no longer shown still ends the busy section', async () => {
+    const t = setup({ passes: read(enabled()) });
+    await flush();
+    t.update({ token: OTHER, passes: null });
+    expect(t.pass.busy).toBe(true);
+    await answerSync({ result: result('notApplied') });
+    expect(t.pass.busy).toBe(false);
+  });
+});
+
+describe('a stop row closes the confirmation', () => {
+  it.each<[string, Result, (t: ReturnType<typeof setup>) => void]>([
+    ['a line', result('notApplied'), () => undefined],
+    ['the choice', result('choice', { canBuyHere: false }), (t) => t.pass.cancelChoice()],
+  ])('%s: once it goes, Buy must be pressed again', async (_c, r, leave) => {
+    const t = await openReady();
+    act(() => t.pass.openConfirm());
+    expect(t.state).toEqual({ kind: 'confirming', price: '$9.99' });
+    // Another screen's purchase of this key ends with a stop.
+    act(() => {
+      native.raise('applying');
+    });
+    act(() => {
+      native.finish(cred(), r);
+    });
+    await flush();
+    if (r.kind === 'notApplied') {
+      act(() => t.pass.retry());
+      await answerSync({ result: result('done') });
+    } else {
+      act(() => leave(t));
+    }
+    expect(t.state).toEqual({ kind: 'ready', salesEnded: false, price: '$9.99' });
+  });
+});
+
+describe('the fallback pass read after an owed reload', () => {
+  /** A purchase that owes a fresh owner state without a body, with the reload held. */
+  async function owedReload() {
+    const t = await openReady();
+    let settle!: (accepted: boolean) => void;
+    t.calls.onReloadOwner.mockImplementation(
+      () => new Promise<boolean>((resolve) => (settle = resolve)),
+    );
+    await startBuy(t);
+    act(() => {
+      native.finish(cred(), result('done', { refresh: true }));
+    });
+    await flush();
+    expect(t.calls.onReloadOwner).toHaveBeenCalledOnce();
+    return {
+      t,
+      settle: async (accepted: boolean) => {
+        await act(async () => settle(accepted));
+        await flush();
+      },
+    };
+  }
+
+  it('happens once when the reload fails while the section still waits', async () => {
+    const { t, settle } = await owedReload();
+    await settle(false);
+    expect(t.calls.onReread).toHaveBeenCalledOnce();
+  });
+
+  it('not once a pass state for the key has arrived meanwhile', async () => {
+    const { t, settle } = await owedReload();
+    t.update({ passes: read(enabled()) });
+    await settle(false);
+    expect(t.calls.onReread).not.toHaveBeenCalled();
+  });
+
+  it('not after a key change', async () => {
+    const { t, settle } = await owedReload();
+    t.update({ token: OTHER, passes: null });
+    await settle(false);
+    expect(t.calls.onReread).not.toHaveBeenCalled();
+  });
+
+  it('not once the space is no longer shown (a refused key)', async () => {
+    const { t, settle } = await owedReload();
+    t.update({ ready: false });
+    await settle(false);
+    expect(t.calls.onReread).not.toHaveBeenCalled();
+  });
+});
+
+describe('refusals and rejections at the edges', () => {
+  it('a refusal earned with another key while hidden is held, and told if that key shows again', async () => {
+    const t = await openReady();
+    t.update({ ready: false });
+    act(() => native.settleLate(7, cred(OTHER), result('unauthorized', { saved: true })));
+    await flush();
+    expect(t.calls.onRefusedKey).not.toHaveBeenCalled();
+    t.update({ token: OTHER, passes: null, ready: true });
+    await flush();
+    expect(t.calls.onRefusedKey).toHaveBeenCalledOnce();
+    expect(t.calls.onRefusedKey).toHaveBeenCalledWith(OTHER, true);
+  });
+
+  it('a body rejected after unmount starts no reload', async () => {
+    const t = await openReady();
+    let reject!: (e: Error) => void;
+    t.calls.onOwnerAnswer.mockImplementation(
+      () => new Promise<boolean>((_resolve, fail) => (reject = fail)),
+    );
+    await startBuy(t);
+    act(() => {
+      native.finish(cred(), result('done', { refresh: true, space: SPACE }));
+    });
+    await flush();
+    expect(t.calls.onOwnerAnswer).toHaveBeenCalledOnce();
+    t.hook.unmount();
+    await act(async () => reject(new Error('storage write failed')));
+    await flush();
+    expect(t.calls.onReloadOwner).not.toHaveBeenCalled();
+    expect(t.calls.onReread).not.toHaveBeenCalled();
   });
 });

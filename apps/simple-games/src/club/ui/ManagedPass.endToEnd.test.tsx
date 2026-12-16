@@ -15,7 +15,7 @@ import '../i18n';
 import { catalogs } from '../i18n';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { settingsSchema } from '@/storage/schemas';
-import { resetStoreQueueForTesting } from '../../monetization/storeQueue';
+import { resetStoreQueueForTesting, STORE_BACKSTOP_MS } from '../../monetization/storeQueue';
 import { resetPassFlowForTesting } from '../pass/native/flow';
 import { formatEndDate } from '../pass/notice';
 import { saveManagedOwner, saveVerifiedManagedOwner } from '../storage/connections';
@@ -29,6 +29,7 @@ import {
   OWNER_TOKEN,
   PASS_END,
   passesAfterPurchase,
+  passesDisabled,
   passesOpenTrial,
   PRODUCT,
 } from '../pass/native/__fixtures__/wire';
@@ -357,6 +358,7 @@ afterEach(() => {
   cleanup();
   resetPassFlowForTesting();
   resetStoreQueueForTesting();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -697,6 +699,147 @@ describe('iOS', () => {
     expect(log.lastIndexOf('GET passes')).toBeGreaterThan(log.indexOf('press release activate'));
     expectNoBuyUntilFreshRead();
   });
+
+  it("a. a purchase approved after the screen's own send: Buy sends it, opens no sheet, shows the new end date", async () => {
+    await openReady();
+    expect(wire()).toEqual(['GET owner', 'GET passes', 'store getPurchases', 'store getProduct']);
+    // An approval that arrived after the open send: the store lists it from now on.
+    list.push(iosTx('late'));
+
+    await pressBuy();
+    expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
+    await screen.findByRole('button', { name: BUY });
+    await settle();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    expect(sheets).toHaveLength(0);
+    expect(screen.queryByText(en.clubTrialNoExpiry)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(wire()).toEqual([
+      'GET owner',
+      'GET passes',
+      'store getPurchases',
+      'store getProduct',
+      'store getPurchases',
+      'POST activate ios:aaaa.bbbb.late',
+      'GET passes',
+    ]);
+    expect(auths).toEqual([`Bearer ${OWNER_TOKEN}`]);
+    expectNoBuyUntilFreshRead();
+
+    // Nothing is left to send: the next press opens the sheet.
+    await pressBuy();
+    await waitFor(() => expect(sheets).toHaveLength(1));
+    await act(async () => sheets[0]!.reject(new Error('Purchase cancelled')));
+    await screen.findByRole('button', { name: BUY });
+    await settle();
+    expect(wire().slice(7)).toEqual([
+      'store getPurchases',
+      'store purchaseProduct',
+      'store getPurchases',
+    ]);
+    expect(count('POST activate ios:aaaa.bbbb.late')).toBe(1);
+  });
+
+  it('b. the same purchase answered 503: the failure and Try again, no sheet, no enabled Buy', async () => {
+    let first = true;
+    server.activate = () => {
+      if (first) {
+        first = false;
+        return { status: 503, body: errorBody('pass_verification_unavailable') };
+      }
+      return applyNew(basicSpace);
+    };
+    await openReady();
+    list.push(iosTx('late'));
+
+    await pressBuy();
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.clubErr_generic);
+    await settle();
+    expect(screen.getByRole('button', { name: en.clubPassRetry })).toBeEnabled();
+    // Answered as the open send's answer is: on iOS a purchase this launch did not just
+    // buy is not said to be kept.
+    expect(screen.queryByText(en.clubPassSaved)).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
+    expectNoBuySinceConfirm();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    expect(sheets).toHaveLength(0);
+    expect(wire()).toEqual([
+      'GET owner',
+      'GET passes',
+      'store getPurchases',
+      'store getProduct',
+      'store getPurchases',
+      'POST activate ios:aaaa.bbbb.late',
+    ]);
+
+    pressRetry();
+    expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
+    await screen.findByRole('button', { name: BUY });
+    await settle();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    expect(wire()).toEqual([
+      'GET owner',
+      'GET passes',
+      'store getPurchases',
+      'store getProduct',
+      'store getPurchases',
+      'POST activate ios:aaaa.bbbb.late',
+      'store getPurchases',
+      'POST activate ios:aaaa.bbbb.late',
+      'GET passes',
+    ]);
+    expectNoBuyUntilFreshRead();
+  });
+
+  it('e. a stop row and a Reload that brings no enabled pass state: Try again reads the pass state, and the send runs before Buy', async () => {
+    await openReady();
+    listFails = true;
+    await pressBuy();
+    expect(await screen.findByText(en.clubPassStoreUnavailable)).toBeInTheDocument();
+    await settle();
+    expectStoreLine();
+
+    // The server stops handling the pass; meanwhile a purchase was approved.
+    listFails = false;
+    list.push(iosTx('late'));
+    server.view = passesDisabled;
+    log.push('press reload');
+    fireEvent.click(screen.getByRole('button', { name: en.clubReload }));
+    await waitFor(() => expect(count('GET passes')).toBe(2));
+    await settle();
+    // The Reload does not clear the stop row.
+    expectStoreLine();
+
+    // The server handles the pass again by the time Try again reads it.
+    server.view = passesOpenTrial;
+    pressRetry();
+    expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
+    await screen.findByRole('button', { name: BUY });
+    await settle();
+    expect(screen.queryByText(en.clubPassStoreUnavailable)).toBeNull();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    expect(wire()).toEqual([
+      'GET owner',
+      'GET passes',
+      'store getPurchases',
+      'store getProduct',
+      'store getPurchases failed',
+      'GET owner',
+      'GET passes',
+      'GET passes',
+      'store getPurchases',
+      'POST activate ios:aaaa.bbbb.late',
+      'GET passes',
+    ]);
+    // Try again made exactly one pass-state read before the send.
+    const fromRetry = log.slice(log.indexOf('press retry') + 1);
+    expect(fromRetry.indexOf('GET passes')).toBeLessThan(fromRetry.indexOf('store getPurchases'));
+    expect(fromRetry.filter((e) => e === 'GET passes')).toHaveLength(2);
+    // Buy came back only after the send and the read it owed.
+    const buyBack = fromRetry.indexOf('UI buy+');
+    expect(buyBack).toBeGreaterThan(fromRetry.lastIndexOf('GET passes'));
+  });
 });
 
 describe('Android', () => {
@@ -811,12 +954,16 @@ describe('Android', () => {
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
 
     await pressBuy();
-    fireEvent.click(await screen.findByRole('button', { name: en.clubPassBuyHere }));
+    await screen.findByRole('button', { name: en.clubPassBuyHere });
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: en.clubPassBuyHere }));
     await waitFor(() => expect(sheets).toHaveLength(1));
     expect(plugin.purchaseProduct).toHaveBeenCalledWith(androidArgs);
     await act(async () => sheets[0]!.reject(new Error('cancelled')));
     await screen.findByRole('button', { name: BUY });
     await settle();
+    // An answer "applied elsewhere" owes a re-read of the owner and the pass state: when
+    // the choice shows, and again when the run that went on from the choice ends.
     expect(wire()).toEqual([
       'GET owner',
       'GET passes',
@@ -825,11 +972,17 @@ describe('Android', () => {
       'store getProduct',
       'store getPurchases',
       'POST activate android:tok-other preconsume',
+      'GET owner',
+      'GET passes',
       'store getPurchases',
       'POST activate android:tok-other preconsume',
+      'GET owner',
+      'GET passes',
       'store consume tok-other',
       'store purchaseProduct',
       'store getPurchases',
+      'GET owner',
+      'GET passes',
     ]);
   });
 
@@ -964,9 +1117,13 @@ describe('Android', () => {
       'store getProduct',
       'store getPurchases',
       'POST activate android:tok-other preconsume',
+      // The answer "applied elsewhere" owes a re-read; then the Reload's own reads.
+      'GET owner',
+      'GET passes',
       'GET owner',
       'GET passes',
     ]);
+    expect(log.slice(log.indexOf('press reload') + 1)).toEqual(['GET owner', 'GET passes']);
     expect(plugin.consumePurchase).not.toHaveBeenCalled();
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
   });
@@ -1002,6 +1159,118 @@ describe('Android', () => {
       'POST activate android:tok-old preconsume',
       'GET passes',
     ]);
+    expectNoBuyUntilFreshRead();
+  });
+
+  describe('c. a sheet whose call never settles', () => {
+    // Fake clock and timers that still move with real time, so the screen's own waits run;
+    // the test jumps them forward to the moment the purchase's outcome turns unknown.
+    beforeEach(() => {
+      vi.useFakeTimers({
+        shouldAdvanceTime: true,
+        toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+      });
+    });
+
+    async function openSheetThatHangs() {
+      const view = await openReady();
+      await pressBuy();
+      await waitFor(() => expect(sheets).toHaveLength(1));
+      await settle();
+      expect(screen.getByRole('button', { name: BUY })).toBeDisabled();
+      return view;
+    }
+
+    it('at the 10-minute mark the pending row and Try again appear by themselves; nothing is read or sent', async () => {
+      const view = await openSheetThatHangs();
+      log.push('press wait');
+      await act(async () => {
+        vi.advanceTimersByTime(STORE_BACKSTOP_MS.interactive - 1_000);
+      });
+      // Before the mark: still the disabled Buy, no row.
+      expect(screen.queryByText(en.clubPassPendingStore)).toBeNull();
+      expect(screen.queryByRole('button', { name: en.clubPassRetry })).toBeNull();
+      expect(screen.getByRole('button', { name: BUY })).toBeDisabled();
+
+      await act(async () => {
+        vi.advanceTimersByTime(1_000 + 200);
+      });
+      expect(screen.getByText(en.clubPassPendingStore)).toHaveAttribute('role', 'status');
+      expect(screen.getByRole('button', { name: en.clubPassRetry })).toBeEnabled();
+      expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
+      // The timer redrew the screen and did nothing else.
+      expect(log.slice(log.indexOf('press wait') + 1)).toEqual([]);
+      expect(wire()).toEqual([
+        'GET owner',
+        'GET passes',
+        'store getPurchases',
+        'store getProduct',
+        'store getPurchases',
+        'store purchaseProduct',
+      ]);
+      expect(sheets).toHaveLength(1);
+
+      view.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('unmounted before the mark: the screen leaves no timer of its own, and nothing is read or sent', async () => {
+      const view = await openSheetThatHangs();
+      // The screen's redraw timer and the store queue's backstop for the open sheet.
+      const withScreen = vi.getTimerCount();
+      view.unmount();
+      log.push('press unmount');
+      expect(vi.getTimerCount()).toBe(withScreen - 1);
+      await act(async () => {
+        vi.advanceTimersByTime(STORE_BACKSTOP_MS.interactive + 1_000);
+      });
+      expect(vi.getTimerCount()).toBe(0);
+      expect(log.slice(log.indexOf('press unmount') + 1)).toEqual([]);
+    });
+  });
+
+  it('d. preconsume finds the held pass revoked; it is consumed; Cancel in the sheet: the owner and the pass state are read again', async () => {
+    server.space = basicSpace;
+    server.view = passesAfterPurchase;
+    list = [androidTx('tok-old', true)];
+    server.activate = (body) => {
+      if (!body.preconsume)
+        return { status: 200, body: appliedBody(basicSpace, 'already-applied') };
+      // Refunded since the screen opened: the contract is back to its Trial.
+      server.space = trialSpace;
+      server.view = passesOpenTrial;
+      return { status: 409, body: errorBody('pass_revoked') };
+    };
+    await openReady();
+    expect(screen.getByText(endLine(PASS_END))).toBeInTheDocument();
+
+    await pressBuy();
+    await waitFor(() => expect(sheets).toHaveLength(1));
+    await settle();
+    expect(plugin.consumePurchase).toHaveBeenCalledOnce();
+    expect(enabledBuy()).toHaveLength(0);
+    await act(async () => sheets[0]!.reject(new Error('cancelled')));
+    expect(await screen.findByText(en.clubTrialNoExpiry)).toBeInTheDocument();
+    await screen.findByRole('button', { name: BUY });
+    await settle();
+    expect(screen.queryByText(endLine(PASS_END))).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(en.clubPassNotApplied)).toBeNull();
+    expect(wire()).toEqual([
+      'GET owner',
+      'GET passes',
+      'store getPurchases',
+      'POST activate android:tok-old',
+      'store getProduct',
+      'store getPurchases',
+      'POST activate android:tok-old preconsume',
+      'store consume tok-old',
+      'store purchaseProduct',
+      'store getPurchases',
+      'GET owner',
+      'GET passes',
+    ]);
+    expect(plugin.acknowledgePurchase).not.toHaveBeenCalled();
     expectNoBuyUntilFreshRead();
   });
 });

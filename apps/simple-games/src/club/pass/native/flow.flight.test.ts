@@ -476,6 +476,26 @@ describe('Android: a flight ended by a read reports once more when its purchase 
     expect(heard).not.toHaveBeenCalled();
   });
 
+  it.each<[string, Reply]>([
+    ['revoked', R.error('pass_revoked', 409)],
+    ['applied to another contract', R.elsewhere(true)],
+  ])('a late send answered %s carries only a re-read, and is still recorded', async (_n, reply) => {
+    const { id, done, first, heard } = await endedByRead();
+    answer = () => reply;
+    sheets[0]!.resolve(tx(T1));
+    const r = await done;
+    expect(r.result).toEqual({ kind: 'done', refresh: true, space: null });
+    expect(lastFlightOutcome()).toEqual({
+      flightId: id,
+      seq: expect.any(Number),
+      late: true,
+      credential: X,
+      result: r.result,
+    });
+    expect(lastFlightOutcome()!.seq).toBeGreaterThan(first.seq);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
   it('nothing is recorded once a newer flight was raised', async () => {
     const { done, heard } = await endedByRead();
     const newer = buy();
@@ -488,6 +508,102 @@ describe('Android: a flight ended by a read reports once more when its purchase 
     await done;
     expect(lastFlightOutcome()).toEqual(newest);
     expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe('Android: a late settle carries nothing from before the read that ended its flight', () => {
+  beforeEach(() => {
+    fakeClock();
+  });
+
+  /**
+   * A renewal: the held purchase T1 answers already-applied to the preconsume
+   * (a 200 with a body), is consumed, and the sheet stays open past the backstop.
+   */
+  async function afterPreconsume200(): Promise<{ id: number; done: Promise<FlowAnswer> }> {
+    list = [tx(T1)];
+    answer = (req) => (req.body.preconsume ? R.already : R.applied);
+    const out = await unknownOutcome();
+    expect(sent).toHaveLength(1);
+    expect(plugin.consumePurchase).toHaveBeenCalledTimes(1);
+    return out;
+  }
+
+  it('a late purchase the read already applied records nothing more', async () => {
+    const { id, done } = await afterPreconsume200();
+    list = [tx(T1, { isAcknowledged: true }), tx(T2)];
+    const r = await open();
+    expect(r.flightId).toBe(id);
+    expect(sent.map((s) => s.body.purchaseToken)).toEqual([T1, T2]);
+    const ended = lastFlightOutcome();
+    expect(ended).toMatchObject({ flightId: id, late: false, result: { kind: 'done' } });
+    const heard = vi.fn();
+    subscribeFlight(heard);
+    sheets[0]!.resolve(tx(T2));
+    expect((await done).result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect(sent).toHaveLength(2);
+    expect(lastFlightOutcome()).toEqual(ended);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, (sheet: Deferred<unknown>) => void]>([
+    ['a cancelled sheet', (sheet) => sheet.reject(new Error('cancelled'))],
+    [
+      'another product handed back',
+      (sheet) => sheet.resolve(tx(T2, { productIdentifier: 'remove_ads' })),
+    ],
+  ])('%s with nothing new listed records nothing more', async (_n, settle) => {
+    const { id, done } = await afterPreconsume200();
+    list = [tx(T1, { isAcknowledged: true })];
+    expect((await open()).flightId).toBe(id);
+    const ended = lastFlightOutcome();
+    const heard = vi.fn();
+    subscribeFlight(heard);
+    settle(sheets[0]!);
+    expect((await done).result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect(lastFlightOutcome()).toEqual(ended);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('a late send records its own 200 afresh', async () => {
+    const { id, done } = await afterPreconsume200();
+    list = [tx(T1, { isAcknowledged: true })];
+    expect((await open()).flightId).toBe(id);
+    answer = () => ({
+      status: 200,
+      body: { ...activateApplied, limits: { maxClubs: 9, maxMembersPerClub: 50 } },
+    });
+    sheets[0]!.resolve(tx(T2));
+    const r = await done;
+    expect(r.result).toEqual({ kind: 'done', refresh: true, space: null });
+    expect(lastFlightOutcome()).toMatchObject({ flightId: id, late: true, result: r.result });
+  });
+});
+
+describe('the flight tells when its outcome turns unknown', () => {
+  it('unknownAt is null until the sheet call starts, then the start plus the backstop, heard once', async () => {
+    fakeClock();
+    const seen: Array<{ phase: string | null; unknownAt: number | null | undefined; now: number }> =
+      [];
+    subscribeFlight(() => {
+      const f = currentFlight();
+      seen.push({ phase: f?.phase ?? null, unknownAt: f?.unknownAt, now: Date.now() });
+    });
+    const p = buy();
+    await sheetOpened();
+    expect(seen.map((e) => e.phase)).toEqual(['reading', 'purchasing', 'purchasing']);
+    expect(seen[0]!.unknownAt).toBeNull();
+    expect(seen[1]!.unknownAt).toBeNull();
+    expect(seen[2]!.unknownAt).toBe(seen[2]!.now + STORE_BACKSTOP_MS.interactive);
+    const at = currentFlight()!.unknownAt!;
+    expect(at).toBe(seen[2]!.unknownAt);
+    vi.setSystemTime(at - 1);
+    expect(currentFlight()?.outcomeUnknown).toBe(false);
+    vi.setSystemTime(at);
+    expect(currentFlight()).toMatchObject({ outcomeUnknown: true, unknownAt: at });
+    sheets[0]!.reject(new Error('cancelled'));
+    await p;
+    expect(seen).toHaveLength(4);
   });
 });
 
@@ -548,7 +664,16 @@ describe('listeners and shared requests', () => {
     await sheetOpened();
     sheets[0]!.resolve(tx(T2));
     await p;
-    expect(phases).toEqual(['reading', 'checking', 'consuming', 'purchasing', 'applying', null]);
+    // 'purchasing' twice: when the sheet is asked for, and when its call starts.
+    expect(phases).toEqual([
+      'reading',
+      'checking',
+      'consuming',
+      'purchasing',
+      'purchasing',
+      'applying',
+      null,
+    ]);
   });
 
   it('a throwing listener neither stops the others nor makes the purchase throw', async () => {
@@ -562,7 +687,7 @@ describe('listeners and shared requests', () => {
     await sheetOpened();
     sheets[0]!.reject(new Error('cancelled'));
     expect((await p!).result.kind).toBe('done');
-    expect(phases).toEqual(['reading', 'purchasing', null]);
+    expect(phases).toEqual(['reading', 'purchasing', 'purchasing', null]);
   });
 
   it('an unsubscribed listener hears nothing', async () => {
@@ -689,6 +814,7 @@ describe('Android: when a read may end a flight, and what it leaves', () => {
       kind: 'purchase',
       phase: 'applying',
       outcomeUnknown: false,
+      unknownAt: expect.any(Number),
     });
     list = [];
     expect((await open()).flightId).toBeUndefined();
@@ -742,6 +868,7 @@ describe('time in the store queue is not sheet time', () => {
     await tick();
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
     expect(currentFlight()?.outcomeUnknown).toBe(false);
+    expect(currentFlight()?.unknownAt).toBeNull();
     ack.resolve(undefined);
     await sheetOpened();
     sheets[0]!.reject(new Error('cancelled'));

@@ -277,7 +277,7 @@ describe('the purchase on Android', () => {
     list = [tx(T1)];
     answer = () => R.elsewhere(true);
     const r = await buy();
-    expect(r.result).toEqual({ kind: 'choice', canBuyHere: true, refresh: false, space: null });
+    expect(r.result).toEqual({ kind: 'choice', canBuyHere: true, refresh: true, space: null });
     expect(plugin.consumePurchase).not.toHaveBeenCalled();
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
     expect(currentFlight()).toBeNull();
@@ -286,7 +286,17 @@ describe('the purchase on Android', () => {
     expect(consumedTokens()).toEqual([T1]);
     sheets[0]!.reject(new Error('cancelled'));
     list = [];
-    expect((await p).result.kind).toBe('done');
+    expect((await p).result).toEqual({ kind: 'done', refresh: true, space: null });
+  });
+
+  it('a preconsume answered revoked owes a re-read: a cancelled sheet after it is done with refresh', async () => {
+    list = [tx(T1)];
+    answer = () => R.error('pass_revoked', 409);
+    const p = buy();
+    await sheetOpened();
+    list = [];
+    sheets[0]!.reject(new Error('cancelled'));
+    expect((await p).result).toEqual({ kind: 'done', refresh: true, space: null });
   });
 
   it('the choice offers no purchase here when the contract is not purchasable, sales open or not', async () => {
@@ -682,6 +692,39 @@ describe('the send on open on Android', () => {
     expect((await open()).result.kind).toBe('pendingStore');
   });
 
+  it.each<[string, Reply]>([
+    ['a 200', R.already],
+    ['revoked', R.error('pass_revoked', 409)],
+    ['applied to another contract', R.elsewhere(true)],
+  ])(
+    'a purchase remembered as answered by %s never makes a reopen notApplied',
+    async (_n, reply) => {
+      list = [tx(T1, { isAcknowledged: true })];
+      answer = () => reply;
+      expect((await open()).result.kind).toBe('done');
+      expect((await open()).result).toEqual({ kind: 'done', refresh: false, space: null });
+      expect(sent).toHaveLength(1);
+    },
+  );
+
+  it.each<[string, Reply]>([
+    ['400 purchase_invalid', R.error('purchase_invalid', 400)],
+    ['409 unbound', R.error('pass_unbound', 409)],
+    ['409 elsewhere false', R.elsewhere(false)],
+  ])('a shared answer %s makes the run that shared it notApplied too', async (_n, reply) => {
+    list = [tx(T1, { isAcknowledged: true })];
+    const held = deferred<Reply>();
+    answer = () => held.promise;
+    const a = open(X, true);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const b = open(X, false);
+    await new Promise((r) => setTimeout(r, 20));
+    held.resolve(reply);
+    expect((await a).result.kind).toBe('notApplied');
+    expect((await b).result.kind).toBe('notApplied');
+    expect(sent).toHaveLength(1);
+  });
+
   it('revoked and applied-elsewhere answers are silent', async () => {
     list = [tx(T1), tx(T2)];
     answer = (req) =>
@@ -923,13 +966,15 @@ describe('the sends and what they carry', () => {
     ['a body that fails validation, then one with the expiry unchanged', R.badBody, R.applied],
     ['a body with the expiry unchanged, then one that fails validation', R.applied, R.badBody],
   ])(
-    'on open, %s: the re-read stays owed and the last valid body is kept',
+    'on open, %s: the re-read stays owed and the space is the last 200’s body',
     async (_n, first, second) => {
       list = [tx(T1, { isAcknowledged: true }), tx(T2, { isAcknowledged: true })];
       answer = (req) => (req.body.purchaseToken === T1 ? first : second);
       const r = await open(X, true, CURRENT);
       expect(r.result).toMatchObject({ kind: 'done', refresh: true });
-      expect(r.result.space?.owner).toEqual(basicOwner);
+      // A body that could not be used is not replaced by an older one.
+      if (second === R.badBody) expect(r.result.space).toBeNull();
+      else expect(r.result.space?.owner).toEqual(basicOwner);
     },
   );
 

@@ -41,9 +41,11 @@ import { resetStoreQueueForTesting } from '../../../monetization/storeQueue';
 import { saveManagedOwner } from '../../storage/connections';
 import { validatePasses } from '../passesApi';
 import {
+  currentFlight,
   prepareAndBuy,
   productMatches,
   resetPassFlowForTesting,
+  subscribeFlight,
   syncOnOpen,
   type EnabledView,
   type FlowAnswer,
@@ -259,6 +261,8 @@ describe('the purchase on iOS', () => {
 
   it('a rejected sheet, then a new transaction in the list: sent', async () => {
     list = [tx('1')];
+    await open();
+    sent = [];
     const p = buy();
     await sheetOpened();
     list = [tx('1'), tx('2')];
@@ -270,6 +274,8 @@ describe('the purchase on iOS', () => {
 
   it('a rejected sheet with only the earlier transactions listed sends nothing', async () => {
     list = [tx('1')];
+    await open();
+    sent = [];
     const p = buy();
     await sheetOpened();
     sheets[0]!.reject(new Error('cancelled'));
@@ -338,20 +344,20 @@ describe('the purchase on iOS', () => {
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
   });
 
-  it('a parallel send on open of the same transaction is awaited: one request, done with refresh', async () => {
+  it('a parallel send on open of the same transaction is awaited: one request, done with refresh, no sheet', async () => {
     list = [tx('7')];
     const held = deferred<Reply>();
     answer = () => held.promise;
     const opened = open();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     const p = buy();
-    await sheetOpened();
-    sheets[0]!.resolve(tx('7'));
     await new Promise((r) => setTimeout(r, 20));
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
     held.resolve(R.already);
     const r = await p;
     await opened;
     expect(sent).toHaveLength(1);
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
     expect(r.result).toMatchObject({ kind: 'done', refresh: true });
     expect(r.result.space?.owner).toEqual(basicOwner);
   });
@@ -401,17 +407,49 @@ describe('iOS: what the purchase sends, and what a launch remembers', () => {
     expect(signedSent()).toEqual([jws('9')]);
   });
 
-  it.each<[string, Record<string, unknown>]>([
-    ['whose proof fails the form check', { jwsRepresentation: 'not-a-jws' }],
-    ['bound to another contract', { appAccountToken: OTHER_BINDING }],
-  ])('after a rejected sheet, a new transaction %s is not sent: done', async (_n, over) => {
+  it('after a rejected sheet, a new transaction bound to another contract is not sent: done', async () => {
     list = [tx('1')];
+    await open();
+    sent = [];
     const p = buy();
     await sheetOpened();
-    list = [tx('1'), tx('2', over)];
+    list = [tx('1'), tx('2', { appAccountToken: OTHER_BINDING })];
     sheets[0]!.reject(new Error('Transaction cancelled'));
     expect((await p).result).toEqual({ kind: 'done', refresh: false, space: null });
     expect(sent).toEqual([]);
+  });
+
+  it.each<[string, Error]>([
+    ['cancelled', new Error('Transaction cancelled')],
+    ['pending', new Error('Transaction pending')],
+  ])(
+    'after a sheet rejected as %s, a new transaction of this contract that cannot be sent is notApplied',
+    async (_n, reason) => {
+      list = [tx('1')];
+      await open();
+      sent = [];
+      const p = buy();
+      await sheetOpened();
+      list = [tx('1'), tx('2', { jwsRepresentation: 'not-a-jws' })];
+      sheets[0]!.reject(reason);
+      expect((await p).result).toEqual({ kind: 'notApplied', refresh: false, space: null });
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it('after a sheet that handed back another product, a new transaction that cannot be sent is notApplied; one that can is sent', async () => {
+    const p = buy();
+    await sheetOpened();
+    list = [tx('2', { jwsRepresentation: 'not-a-jws' })];
+    sheets[0]!.resolve(tx('2', { productIdentifier: 'remove_ads' }));
+    expect((await p).result.kind).toBe('notApplied');
+    list = [];
+    const q = buy();
+    await sheetOpened(2);
+    list = [tx('3', { jwsRepresentation: 'not-a-jws' }), tx('4')];
+    sheets[1]!.resolve(tx('4', { productIdentifier: 'remove_ads' }));
+    expect((await q).result).toMatchObject({ kind: 'done', refresh: true });
+    expect(signedSent()).toEqual([jws('4')]);
   });
 
   it('a transaction just bought whose send failed is told as kept on the next failure', async () => {
@@ -419,11 +457,92 @@ describe('iOS: what the purchase sends, and what a launch remembers', () => {
     list = [tx('8')];
     expect((await open()).result).toMatchObject({ kind: 'applyFailed', unapplied: false });
     resetPassFlowForTesting();
+    list = [];
     const p = buy();
     await sheetOpened();
     sheets[0]!.resolve(tx('9'));
     expect((await p).result).toMatchObject({ kind: 'applyFailed', unapplied: true });
     list = [tx('9')];
     expect((await open()).result).toMatchObject({ kind: 'applyFailed', unapplied: true });
+  });
+});
+
+describe('iOS: what the device holds is sent before the sheet opens', () => {
+  it('a listed purchase the send on open never saw is sent and applied: done with refresh, no sheet', async () => {
+    list = [tx('5')];
+    const phases: Array<string | null> = [];
+    subscribeFlight(() => phases.push(currentFlight()?.phase ?? null));
+    const r = await buy();
+    expect(signedSent()).toEqual([jws('5')]);
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+    expect(r.result.space?.owner).toEqual(basicOwner);
+    expect(phases).toEqual(['reading', 'checking', null]);
+  });
+
+  it('a temporary failure of that send stops the press: applyFailed, no sheet', async () => {
+    list = [tx('5')];
+    answer = () => R.error('pass_verification_unavailable', 503);
+    expect((await buy()).result).toMatchObject({ kind: 'applyFailed', refresh: false });
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+
+  it('an answer that it is not applied ends done with no sheet; the next press opens the sheet without sending', async () => {
+    list = [tx('5')];
+    answer = () => R.error('purchase_invalid', 400);
+    expect((await buy()).result).toEqual({ kind: 'done', refresh: false, space: null });
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    const p = buy();
+    await sheetOpened();
+    expect(sent).toHaveLength(1);
+    sheets[0]!.reject(new Error('Transaction cancelled'));
+    expect((await p).result).toEqual({ kind: 'done', refresh: false, space: null });
+  });
+
+  it('when everything listed is remembered, the sheet opens with no request first', async () => {
+    list = [
+      tx('5'),
+      tx('6', { appAccountToken: OTHER_BINDING }),
+      tx('7', { jwsRepresentation: 'x' }),
+    ];
+    await open();
+    expect(signedSent()).toEqual([jws('5')]);
+    const p = buy();
+    await sheetOpened();
+    expect(sent).toHaveLength(1);
+    sheets[0]!.reject(new Error('Transaction cancelled'));
+    await p;
+  });
+
+  it('401: the purchase is told as kept only when a sent purchase may be unapplied', async () => {
+    answer = () => R.error('pass_verification_unavailable', 503);
+    const p = buy();
+    await sheetOpened();
+    sheets[0]!.resolve(tx('9'));
+    expect((await p).result).toMatchObject({ kind: 'applyFailed', unapplied: true });
+    list = [tx('9')];
+    answer = () => R.error('unauthorized', 401);
+    expect((await buy()).result).toMatchObject({ kind: 'unauthorized', saved: true });
+    resetPassFlowForTesting();
+    expect((await buy()).result).toMatchObject({ kind: 'unauthorized', saved: false });
+    expect(plugin.purchaseProduct).toHaveBeenCalledTimes(1);
+  });
+
+  it('a key changed while one is sent sends no more and opens no sheet', async () => {
+    list = [
+      tx('5', { purchaseDate: '2026-11-01T00:00:00.000Z' }),
+      tx('6', { purchaseDate: '2026-10-01T00:00:00.000Z' }),
+    ];
+    answer = async () => {
+      await saveManagedOwner({ origin: ORIGIN, ownerToken: 'c'.repeat(64) });
+      return R.error('pass_revoked', 409);
+    };
+    expect((await buy()).result).toEqual({
+      kind: 'credentialChanged',
+      refresh: false,
+      space: null,
+    });
+    expect(signedSent()).toEqual([jws('5')]);
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
   });
 });

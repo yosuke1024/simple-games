@@ -362,7 +362,9 @@ export function ManagedScreen({
       setSpace(null);
       setRejected(true);
       setError(t('clubOwnerKeyInvalid'));
-      setPassSaved(purchaseSaved);
+      // A purchase kept in the store stays said when a later send of the same refused key
+      // kept nothing; trying another key or an accepted owner answer clears it.
+      setPassSaved((was) => was || purchaseSaved);
     }
   };
   const pass = useManagedPass({
