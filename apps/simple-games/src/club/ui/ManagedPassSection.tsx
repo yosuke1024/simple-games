@@ -100,7 +100,13 @@ export function ManagedPassSection({
           </>
         );
       case 'storeUnavailable':
-        return <p className="club-quiet">{t('clubPassStoreUnavailable')}</p>;
+        // Try again reads the store once more; nothing reads it on its own.
+        return (
+          <>
+            <p className="club-quiet">{t('clubPassStoreUnavailable')}</p>
+            {retry}
+          </>
+        );
     }
   };
 
@@ -164,7 +170,7 @@ export function ManagedPassSection({
         if (s.salesEnded) return <p className="club-quiet">{t('clubPassSalesEnded')}</p>;
         return s.price === null ? null : buyRow(s.price, false);
       case 'purchaseUnknown':
-        return s.line ? lineRow(s.line) : null;
+        return lineRow(s.line);
       case 'choice':
         return (
           <>

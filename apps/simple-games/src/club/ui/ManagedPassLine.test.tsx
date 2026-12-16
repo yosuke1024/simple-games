@@ -491,6 +491,14 @@ describe('a pass read that fails in the app build', () => {
     expect(retry).not.toBeNull();
     await userEvent.setup().click(retry!);
     await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    // One request, the pass state only; while it runs, the failure and its Retry are gone.
+    expect(paths(fetcher)).toEqual([
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+      `GET ${API}/managed/passes`,
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: catalogs.en.clubPassRetry })).toBeNull();
     answer.answer(reply(passesBody(TRIAL)), 1);
     await waitFor(() => expect(native.fake.syncOnOpen).toHaveBeenCalledOnce());
     await settle();
@@ -531,6 +539,8 @@ describe('the app build applies what a send answers', () => {
       flight = null;
       outcome = {
         flightId: 1,
+        seq: 1,
+        late: false,
         credential: { origin: ORIGIN, ownerToken: KEY },
         result: { kind: 'unauthorized', saved: true, refresh: false, space: null },
       };
@@ -570,6 +580,265 @@ describe('the app build applies what a send answers', () => {
     ]);
     // The token was synced once on this mount: the fresh state is not sent again.
     expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the purchase-kept note above the key form', () => {
+  beforeEach(asNative);
+
+  /** Opens with a priced pass, buys, and has the purchase's send refuse the key. */
+  async function refusedWhileBuying(saved: boolean, owner: Route = () => reply(TRIAL)) {
+    native.fake.getPassPrice.mockResolvedValue('$9.99');
+    let flight: { id: number; kind: 'purchase'; phase: string; outcomeUnknown: boolean } | null =
+      null;
+    let outcome: unknown = null;
+    native.fake.currentFlight.mockImplementation(() => flight);
+    native.fake.lastFlightOutcome.mockImplementation(() => outcome);
+    native.fake.subscribeFlight.mockImplementation((listener: () => void) => {
+      native.listeners.add(listener);
+      return () => native.listeners.delete(listener);
+    });
+    native.fake.prepareAndBuy.mockImplementation(() => {
+      flight = { id: 1, kind: 'purchase', phase: 'applying', outcomeUnknown: false };
+      native.listeners.forEach((l) => l());
+      return new Promise(() => undefined);
+    });
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({ owner, passes: () => reply(passesBody(TRIAL)) });
+    renderOwner();
+    await card();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Buy for $9.99' }));
+    await user.click(await screen.findByRole('button', { name: 'Buy for $9.99' }));
+    act(() => {
+      flight = null;
+      outcome = {
+        flightId: 1,
+        seq: 1,
+        late: false,
+        credential: { origin: ORIGIN, ownerToken: KEY },
+        result: { kind: 'unauthorized', saved, refresh: false, space: null },
+      };
+      native.listeners.forEach((l) => l());
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
+    expect(screen.getByLabelText('Owner key')).toHaveValue('');
+    return { fetcher, user };
+  }
+
+  it('shows only when the flow kept a purchase', async () => {
+    await refusedWhileBuying(false);
+    await settle();
+    expect(screen.queryByText(catalogs.en.clubPassSaved)).toBeNull();
+  });
+
+  it('goes away once the owner tries another key', async () => {
+    const { user } = await refusedWhileBuying(true, (init) =>
+      auth(init) === `Bearer ${NEW_KEY}` ? failure('unauthorized', 401) : reply(TRIAL),
+    );
+    expect(screen.getByText(catalogs.en.clubPassSaved)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Owner key'), { target: { value: NEW_KEY } });
+    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    await settle();
+    expect(screen.getByLabelText('Owner key')).toBeInTheDocument();
+    expect(screen.queryByText(catalogs.en.clubPassSaved)).toBeNull();
+  });
+});
+
+describe('the Buy row follows the plan', () => {
+  beforeEach(asNative);
+
+  const fill = (text: string) => text.replace('{months}', '12');
+  // [case, owner, the pass title shown, the 'adds' line shown]
+  it.each<[string, () => OwnerSpace, boolean, boolean]>([
+    ['a Trial sees the pass title', () => TRIAL, true, false],
+    [
+      'an active Basic is told the pass adds 12 months',
+      () => ownerSpace('basic', at(300 * DAY), 'active', 1),
+      false,
+      true,
+    ],
+    [
+      'a lapsed Basic is not told the pass adds 12 months',
+      () => ownerSpace('basic', at(-100 * DAY), 'expired', 1),
+      false,
+      false,
+    ],
+  ])('%s', async (_case, space, title, adds) => {
+    native.fake.getPassPrice.mockResolvedValue('$9.99');
+    const owner = space();
+    await open(owner, () => reply(passesBody(owner)));
+    expect(await screen.findByRole('button', { name: 'Buy for $9.99' })).toBeEnabled();
+    expect(screen.queryByText(fill(catalogs.en.clubPassTitle)) !== null).toBe(title);
+    expect(screen.queryByText(fill(catalogs.en.clubPassAdds)) !== null).toBe(adds);
+  });
+});
+
+describe('a send’s answer reaches the owner card', () => {
+  beforeEach(asNative);
+
+  it('an owner body from a send is saved and shown', async () => {
+    const basic = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    native.fake.syncOnOpen.mockImplementationOnce((i: { credential: unknown }) =>
+      Promise.resolve({
+        credential: i.credential,
+        result: { kind: 'done', refresh: false, space: basic },
+      }),
+    );
+    await open(TRIAL, () => reply(passesBody(TRIAL)));
+    expect(await screen.findByText(/^End date: /)).toBeInTheDocument();
+    expect(screen.queryByText('No time limit')).toBeNull();
+    await waitFor(async () =>
+      expect((await loadManagedOwner())?.adRemoval).toMatchObject({ memberCount: 3 }),
+    );
+  });
+});
+
+/** A flight mark the test drives; the section sees it through the listener. */
+function flights() {
+  let flight: { id: number; kind: 'purchase'; phase: string; outcomeUnknown: boolean } | null =
+    null;
+  let outcome: unknown = null;
+  native.fake.currentFlight.mockImplementation(() => flight);
+  native.fake.lastFlightOutcome.mockImplementation(() => outcome);
+  native.fake.subscribeFlight.mockImplementation((listener: () => void) => {
+    native.listeners.add(listener);
+    return () => native.listeners.delete(listener);
+  });
+  const notify = () => act(() => native.listeners.forEach((l) => l()));
+  return {
+    /** Another screen's purchase of this key, already applying. */
+    raise() {
+      flight = { id: 1, kind: 'purchase', phase: 'applying', outcomeUnknown: false };
+      notify();
+    },
+    finish(result: { kind: string; refresh: boolean; space: OwnerSpace | null }) {
+      flight = null;
+      outcome = {
+        flightId: 1,
+        seq: 1,
+        late: false,
+        credential: { origin: ORIGIN, ownerToken: KEY },
+        result,
+      };
+      notify();
+    },
+  };
+}
+
+describe('an owner read never replaces a newer pass answer', () => {
+  beforeEach(asNative);
+
+  it('a Reload started before a purchase was applied, landing after it', async () => {
+    const basic = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const mark = flights();
+    const owner = held();
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({
+      owner: seq(() => reply(TRIAL), owner.route),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner();
+    await screen.findByText('No time limit');
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await settle();
+    mark.raise();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(owner.count).toBe(1));
+    mark.finish({ kind: 'done', refresh: true, space: basic });
+    await screen.findByText(/^End date: /);
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    const applied = await loadManagedOwner();
+    expect(applied?.adRemoval).toMatchObject({ memberCount: 3 });
+    owner.answer(reply(TRIAL));
+    await settle();
+    await settle();
+    expect(screen.getByText(/^End date: /)).toBeInTheDocument();
+    expect(screen.queryByText('No time limit')).toBeNull();
+    expect(await loadManagedOwner()).toEqual(applied);
+    // The pass state was read once after the purchase's answer, and not again.
+    expect(passesCalls(fetcher)).toHaveLength(2);
+  });
+});
+
+describe('only the newest pass read may change the screen', () => {
+  beforeEach(asNative);
+
+  it('an older read that fails after a newer one answered is not shown', async () => {
+    const passes = held();
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({ owner: () => reply(TRIAL), passes: passes.route });
+    renderOwner();
+    await card();
+    await waitFor(() => expect(passes.count).toBe(1));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(passes.count).toBe(2));
+    passes.answer(reply(passesBody(TRIAL)), 1);
+    await waitFor(() => expect(native.fake.syncOnOpen).toHaveBeenCalledOnce());
+    await settle();
+    passes.answer(failure('internal_error', 500), 0);
+    await settle();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(catalogs.en.clubErr_generic)).toBeNull();
+    expect(passesCalls(fetcher)).toHaveLength(2);
+  });
+});
+
+describe('an owed owner reload that does not happen', () => {
+  beforeEach(asNative);
+
+  it('the owner read fails: the pass state is read once more, the error line stays', async () => {
+    native.fake.syncOnOpen.mockImplementationOnce((i: { credential: unknown }) =>
+      Promise.resolve({
+        credential: i.credential,
+        result: { kind: 'done', refresh: true, space: null },
+      }),
+    );
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({
+      owner: seq(
+        () => reply(TRIAL),
+        () => failure('internal_error', 500),
+      ),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner();
+    await card();
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    await settle();
+    expect(paths(fetcher)).toEqual([
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+    ]);
+    expect(screen.getByRole('alert')).toHaveTextContent(catalogs.en.clubErr_generic);
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+  });
+
+  it('another action is busy: the pass state is read once at once', async () => {
+    const mark = flights();
+    const owner = held();
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({
+      owner: seq(() => reply(TRIAL), owner.route),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner();
+    await card();
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await settle();
+    mark.raise();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(owner.count).toBe(1));
+    // An observed purchase ending done owes a fresh owner state, and brought no body.
+    mark.finish({ kind: 'done', refresh: false, space: null });
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    expect(owner.count).toBe(1);
+    expect(passesCalls(fetcher)).toHaveLength(2);
   });
 });
 

@@ -83,6 +83,9 @@ export function ManagedScreen({
   const createId = useRef<string | null>(null);
   // Numbers the pass reads: only the newest one may change the screen.
   const passesRead = useRef(0);
+  // Counts the owner answers the pass section handed in: an owner read that started
+  // before one of them was accepted is older than the card it would replace.
+  const passAnswers = useRef(0);
   const running = useRef(false);
   const alive = useRef(true);
   /**
@@ -154,6 +157,9 @@ export function ManagedScreen({
   };
   const acceptOwner = async (value: string, data: OwnerSpace, readPassState = true) => {
     if (!alive.current) return false;
+    // Before the first wait: a pass read already in flight belongs to the earlier card
+    // and must not land between this answer and its own pass read.
+    if (readPassState) dropPasses();
     const saved = await saveVerifiedManagedOwner(
       { origin, ownerToken: value },
       data.benefits.adRemoval,
@@ -194,10 +200,25 @@ export function ManagedScreen({
   }
   const readOwner = (value: string, readPassState = true) => {
     dropPasses();
+    const answersBefore = passAnswers.current;
+    const ownPassRead = passesRead.current;
     return ownerRequest(value, async () => {
       const data = await createManagedClient(origin, value).owner();
+      if (passAnswers.current !== answersBefore) {
+        // A purchase's answer was accepted while this read was in flight: the card on
+        // screen is as new as this data or newer, so this data is not used. The pass
+        // state is still read once when nothing has read it since this read began.
+        if (!alive.current) return false;
+        if (readPassState && passesRead.current === ownPassRead) readPasses(value);
+        return true;
+      }
       return acceptOwner(value, data, readPassState);
     });
+  };
+  /** An owner answer the pass section hands in, counted before anything is awaited. */
+  const acceptPassAnswer = (value: string, data: OwnerSpace, readPassState: boolean) => {
+    passAnswers.current += 1;
+    return acceptOwner(value, data, readPassState);
   };
   useEffect(() => {
     alive.current = true;
@@ -321,13 +342,17 @@ export function ManagedScreen({
   };
   /**
    * The owner card's Reload, for an answer that owes a fresh owner state: one owner
-   * read and the pass read after it. `run` drops it while another run is busy; with a
-   * space shown, those runs read the pass state themselves or leave the screen.
+   * read and the pass read after it. Resolves true when the owner answer was accepted,
+   * false when it could not run (`run` drops it while another run is busy) or failed;
+   * on false the pass section reads the pass state itself, once.
    */
-  const reloadOwner = () =>
-    void run(async () => {
-      if (token) await readOwner(token);
+  const reloadOwner = async (): Promise<boolean> => {
+    let accepted = false;
+    await run(async () => {
+      if (token) accepted = await readOwner(token);
     });
+    return accepted;
+  };
   /** A send refused the key the screen shows: as a refused owner read does. */
   const refusedByPass = async (value: string, purchaseSaved: boolean) => {
     if (!alive.current || value !== token) return;
@@ -345,7 +370,7 @@ export function ManagedScreen({
     token,
     ready: space !== null && !pendingTrial && !rejected,
     passes,
-    onOwnerAnswer: acceptOwner,
+    onOwnerAnswer: acceptPassAnswer,
     onReread: rereadPasses,
     onReloadOwner: reloadOwner,
     onRefusedKey: (value, saved) => void refusedByPass(value, saved),

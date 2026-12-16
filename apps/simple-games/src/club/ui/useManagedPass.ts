@@ -43,8 +43,8 @@ export type PassSectionState =
   | { kind: 'ready'; salesEnded: boolean; price: string | null }
   | { kind: 'confirming'; price: string }
   | { kind: 'purchasing'; price: string | null }
-  /** Never a Buy button, never a loading line. */
-  | { kind: 'purchaseUnknown'; line: PassLine | null }
+  /** Never a Buy button, never a loading line; with no stop, the pending row. */
+  | { kind: 'purchaseUnknown'; line: PassLine }
   | { kind: 'choice'; canBuyHere: boolean }
   | PassLine;
 export type ManagedPassInput = {
@@ -62,8 +62,12 @@ export type ManagedPassInput = {
   ) => Promise<boolean>;
   /** Reads the pass state once more: one request. */
   onReread: () => void;
-  /** The owner card's Reload: the owner, then the pass state once. */
-  onReloadOwner: () => void;
+  /**
+   * The owner card's Reload: the owner, then the pass state once. True when the owner
+   * answer was accepted; false when the reload could not run (another action is busy)
+   * or failed.
+   */
+  onReloadOwner: () => Promise<boolean>;
   onRefusedKey: (ownerToken: string, purchaseSaved: boolean) => void;
 };
 export type ManagedPass = {
@@ -78,7 +82,11 @@ export type ManagedPass = {
 };
 
 type Stop = PassLine | { kind: 'choice'; canBuyHere: boolean; refresh: boolean };
-type Held = { answer: { credential: Credential; result: FlowResult }; observed: boolean };
+type Held = {
+  answer: { credential: Credential; result: FlowResult };
+  observed: boolean;
+  bodyOnly: boolean;
+};
 
 const LINE_KINDS: ReadonlySet<string> = new Set([
   'pendingStore',
@@ -127,7 +135,9 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   const awaitingOwner = useRef(false);
   const ownFlights = useRef(new Set<number>());
   const seenFlights = useRef(new Set<number>());
-  const appliedFlights = useRef(new Set<number>());
+  // Each recorded flight outcome has its own number: a flight ended by a read may report
+  // once more when its purchase call settles late, and each report is applied once.
+  const appliedOutcomes = useRef(new Set<number>());
   const stop = useRef<Stop | null>(null);
   // A 404 from a send: nothing shows until the screen's next pass state.
   const hiddenUntilView = useRef(false);
@@ -144,6 +154,10 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   }, []);
 
   // Events read from the inputs, applied once per new value (idempotent on a rerender).
+  // These ref writes during render, like `latest` above and `stateRef` below, rely on
+  // the owner screen never rendering concurrently (no transition, no Suspense): a render
+  // is never thrown away after it wrote, and each write is keyed to the identity of the
+  // value it reads, so running it twice changes nothing.
   if (seenToken.current !== input.token) {
     seenToken.current = input.token;
     stop.current = null;
@@ -165,6 +179,24 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     }
   }
 
+  /**
+   * A fresh owner state is owed and no usable body came: the owner is read once more.
+   * When that reload cannot run or fails, the section reads the pass state itself, once,
+   * so it is never left waiting for a view that will not come.
+   */
+  const reloadOwed = (ownerToken: string) => {
+    void latest.current
+      .onReloadOwner()
+      .catch(() => false)
+      .then((accepted) => {
+        if (accepted || !alive.current || !awaitingOwner.current) return;
+        if (latest.current.token !== ownerToken) return;
+        awaitingOwner.current = false;
+        latest.current.onReread();
+        rerender();
+      });
+  };
+
   /** Applies one answer: the credential first, then the body, then the state. */
   const apply = async (
     answer: { credential: Credential; result: FlowResult },
@@ -173,14 +205,18 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   ): Promise<void> => {
     if (!alive.current) return;
     const now = latest.current;
-    if (!now.ready) {
+    const { credential, result } = answer;
+    const ownKey = credential.origin === now.origin && credential.ownerToken === now.token;
+    // A refused key is told at once even while the space is not shown: the screen then
+    // offers the key form, and says whether a purchase was kept.
+    const refusedNow = ownKey && result.kind === 'unauthorized' && !bodyOnly;
+    if (!now.ready && !refusedNow) {
       // Applied in arrival order once the space shows again.
-      held.current.push({ answer, observed });
+      held.current.push({ answer, observed, bodyOnly });
       return;
     }
-    const { credential, result } = answer;
     // An answer earned with another key is not this space's: nothing of it is used.
-    if (credential.origin !== now.origin || credential.ownerToken !== now.token) return;
+    if (!ownKey) return;
     if (result.kind !== 'credentialChanged' && result.kind !== 'unauthorized') {
       const owed = result.refresh || (observed && result.kind === 'done');
       // Before any call: the fresh view may arrive while the call runs.
@@ -189,17 +225,20 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         try {
           await now.onOwnerAnswer(credential.ownerToken, result.space, owed);
         } catch (e) {
+          if (!alive.current) return;
+          awaitingOwner.current = true;
+          rerender();
           if (e instanceof Error && e.message === 'owner_state_not_saved') {
-            if (!alive.current) return;
-            awaitingOwner.current = true;
-            rerender();
-            latest.current.onReloadOwner();
+            // The stored key is no longer this screen's: the owner is read once more and
+            // nothing shows until the screen is reopened.
+            void latest.current.onReloadOwner().catch(() => false);
             return;
           }
+          reloadOwed(credential.ownerToken);
         }
       } else if (owed) {
         awaitingOwner.current = true;
-        now.onReloadOwner();
+        reloadOwed(credential.ownerToken);
       }
     }
     if (!alive.current) return;
@@ -228,7 +267,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         stop.current = null;
         syncedFor.current = null;
         awaitingOwner.current = true;
-        after.onReloadOwner();
+        void after.onReloadOwner().catch(() => false);
         break;
       default:
         stop.current = lineOf(result);
@@ -257,13 +296,13 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         (answer) => {
           finish();
           if (!alive.current) return;
-          if (answer.flightId !== undefined) {
+          if (answer.outcomeSeq !== undefined) {
             // The flight listener may have applied this outcome already.
-            if (appliedFlights.current.has(answer.flightId)) {
+            if (appliedOutcomes.current.has(answer.outcomeSeq)) {
               rerender();
               return;
             }
-            appliedFlights.current.add(answer.flightId);
+            appliedOutcomes.current.add(answer.outcomeSeq);
           }
           // A newer sync has started: this one's body still counts, its stop does not.
           return apply(answer, false, seq !== syncSeq.current);
@@ -304,13 +343,21 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         const outcome = native.lastFlightOutcome();
         if (
           outcome &&
-          !appliedFlights.current.has(outcome.flightId) &&
-          (ownFlights.current.has(outcome.flightId) || seenFlights.current.has(outcome.flightId))
+          !appliedOutcomes.current.has(outcome.seq) &&
+          // A late outcome is recorded while this screen listens: it is new to it even
+          // when the screen was opened after the read that ended the flight.
+          (ownFlights.current.has(outcome.flightId) ||
+            seenFlights.current.has(outcome.flightId) ||
+            outcome.late)
         ) {
-          appliedFlights.current.add(outcome.flightId);
+          appliedOutcomes.current.add(outcome.seq);
+          // A late `done` brings a body and maybe a re-read, never a reason to take away
+          // the stop row the read left: it is applied body-only. Any other late outcome
+          // sets its row as usual.
           void apply(
             { credential: outcome.credential, result: outcome.result },
             !ownFlights.current.has(outcome.flightId),
+            outcome.late && outcome.result.kind === 'done',
           );
         }
       }
@@ -330,7 +377,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     const queued = held.current;
     held.current = [];
     void (async () => {
-      for (const { answer, observed } of queued) await apply(answer, observed);
+      for (const { answer, observed, bodyOnly } of queued) await apply(answer, observed, bodyOnly);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input.ready]);
@@ -364,7 +411,10 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
             ? { kind: 'purchasing', price: price.current?.value ?? null }
             : { kind: 'checking' };
     } else if (flight) {
-      state = { kind: 'purchaseUnknown', line: isLine(stop.current) ? stop.current : null };
+      state = {
+        kind: 'purchaseUnknown',
+        line: isLine(stop.current) ? stop.current : { kind: 'pendingStore' },
+      };
       // A screen opened while the store's answer is unknown still sends what the device holds.
       if (syncRunning.current?.token !== token && syncable(enabled)) wantSync = enabled;
     } else if (syncRunning.current?.token === token) {
@@ -383,7 +433,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
                 !refreshNeeded.current &&
                 !awaitingOwner.current &&
                 view !== null &&
-                view.sales === 'open',
+                view.purchasable,
             }
           : s;
     } else if (awaitingOwner.current) {
@@ -413,7 +463,8 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
           ? { kind: 'confirming', price: known.value }
           : { kind: 'ready', salesEnded: false, price: known.value };
       } else if (known !== null && known.forRead === passes) {
-        // The store gave no price for this pass state: no Buy until the owner's next action.
+        // The store gave no price for this pass state: no Buy until the owner's next action
+        // (Try again here, or a new pass state).
         state = { kind: 'storeUnavailable' };
       } else {
         state = { kind: 'ready', salesEnded: false, price: null };
@@ -509,11 +560,21 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         latest.current.onReread();
         return;
       }
+      // A failed price read is forgotten only here, on the owner's Try again; it is never
+      // repeated on its own.
+      const failedPrice = price.current !== null && price.current.value === null;
+      if (now.kind === 'storeUnavailable' && stop.current === null) {
+        // The store gave no price for this pass state: read the price once more, send nothing.
+        if (failedPrice) price.current = null;
+        rerender();
+        return;
+      }
       const line = now.kind === 'purchaseUnknown' ? now.line : isLine(now) ? now : null;
       const c = credential();
       const view = latestView.current;
       if (!line || !native || !c || !view) return;
       stop.current = null;
+      if (failedPrice) price.current = null;
       // Retry sends what the reopening would skip.
       startSync(native, c.ownerToken, view, false);
       rerender();

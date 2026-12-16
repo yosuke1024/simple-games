@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useState } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PRIVACY_URL, TERMS_URL } from '@simple-games/brand';
@@ -82,7 +82,6 @@ describe('each state draws its row', () => {
     ['loading', { kind: 'loading' }],
     ['web without a line', { kind: 'web', line: null }],
     ['ready while the price is read', { kind: 'ready', salesEnded: false, price: null }],
-    ['purchase outcome unknown, no line', { kind: 'purchaseUnknown', line: null }],
   ])('%s: nothing', (_case, state) => {
     const { container } = show(state);
     expect(container).toBeEmptyDOMElement();
@@ -130,7 +129,11 @@ describe('each state draws its row', () => {
       [en.clubPassPendingStore, `[${en.clubPassRetry}]`],
     ],
     ['not applied', { kind: 'notApplied' }, [en.clubPassNotApplied, `[${en.clubPassRetry}]`]],
-    ['store unavailable', { kind: 'storeUnavailable' }, [en.clubPassStoreUnavailable]],
+    [
+      'store unavailable',
+      { kind: 'storeUnavailable' },
+      [en.clubPassStoreUnavailable, `[${en.clubPassRetry}]`],
+    ],
     [
       'choice, may buy here',
       { kind: 'choice', canBuyHere: true },
@@ -163,6 +166,30 @@ describe('each state draws its row', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it.each<[string, PassSectionState, string]>([
+    [
+      'apply failed, applied as far as known',
+      { kind: 'applyFailed', code: 'internal_error', unapplied: false },
+      en.clubErr_generic,
+    ],
+    [
+      'apply failed, a purchase not confirmed',
+      { kind: 'applyFailed', code: 'unreachable', unapplied: true },
+      en.clubErr_unreachable,
+    ],
+    ['unsupported', { kind: 'unsupported', saved: false }, en.clubVersionMismatch],
+  ])('the error line of %s is an alert', (_case, state, text) => {
+    show(state);
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('Cancel on the choice calls the hook', async () => {
+    const { pass } = show({ kind: 'choice', canBuyHere: true });
+    await userEvent.setup().click(screen.getByRole('button', { name: core.cancel }));
+    expect(pass.cancelChoice).toHaveBeenCalledOnce();
+    expect(pass.buyHere).not.toHaveBeenCalled();
+  });
+
   it.each<[string, 'trial' | 'basic', boolean, string[]]>([
     ['a Trial', 'trial', false, [TITLE, `[${BUY}]`]],
     ['a stopped Trial', 'trial', true, [TITLE, `[${BUY}]`]],
@@ -177,6 +204,12 @@ describe('each state draws its row', () => {
     expect(screen.getByRole('button', { name: BUY })).toBeEnabled();
   });
 
+  it('the store line’s Try again calls the hook', async () => {
+    const { pass } = show({ kind: 'storeUnavailable' });
+    await userEvent.setup().click(screen.getByRole('button', { name: en.clubPassRetry }));
+    expect(pass.retry).toHaveBeenCalledOnce();
+  });
+
   it('purchasing with a price keeps the row with its button disabled', () => {
     const { container } = show({ kind: 'purchasing', price: '$9.99' });
     expect(drawn(container)).toEqual([TITLE, `[${BUY}]`]);
@@ -186,7 +219,11 @@ describe('each state draws its row', () => {
   it.each<[string, PassSectionState, string[]]>([
     ['pending', { kind: 'pendingStore' }, [en.clubPassPendingStore, `[${en.clubPassRetry}]`]],
     ['not applied', { kind: 'notApplied' }, [en.clubPassNotApplied, `[${en.clubPassRetry}]`]],
-    ['store unavailable', { kind: 'storeUnavailable' }, [en.clubPassStoreUnavailable]],
+    [
+      'store unavailable',
+      { kind: 'storeUnavailable' },
+      [en.clubPassStoreUnavailable, `[${en.clubPassRetry}]`],
+    ],
     [
       'apply failed',
       { kind: 'applyFailed', code: 'internal_error', unapplied: true },
@@ -288,6 +325,44 @@ describe('focus', () => {
     expect(screen.getByRole('status')).toHaveTextContent(en.clubLoading);
     expect(document.activeElement).toBe(container.firstElementChild);
   });
+
+  /** A section on the choice whose Buy here moves to the purchase's status line. */
+  function Choosing() {
+    const { t } = useSettings();
+    const [state, setState] = useState<PassSectionState>({ kind: 'choice', canBuyHere: true });
+    const pass = { ...makePass(state), buyHere: () => setState({ kind: 'checking' }) };
+    return <ManagedPassSection pass={pass} plan="trial" lapsedBasic={false} t={t} />;
+  }
+
+  it('Buy here moves focus to the section', async () => {
+    const { container } = render(
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+        <Choosing />
+      </SettingsProvider>,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: en.clubPassBuyHere }));
+    expect(screen.getByRole('status')).toHaveTextContent(en.clubLoading);
+    expect(document.activeElement).toBe(container.firstElementChild);
+  });
+
+  it('focus moves once, not again on a later render', async () => {
+    const tree = (
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+        <Moving />
+      </SettingsProvider>
+    );
+    const { rerender } = render(tree);
+    await userEvent.setup().click(screen.getByRole('button', { name: BUY }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: TITLE }));
+    const terms = screen.getByRole('button', { name: core.termsOfUse });
+    act(() => terms.focus());
+    rerender(
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+        <Moving />
+      </SettingsProvider>,
+    );
+    expect(document.activeElement).toBe(terms);
+  });
 });
 
 describe('every button waits while the section is busy', () => {
@@ -298,6 +373,8 @@ describe('every button waits while the section is busy', () => {
     ['applyFailed', { kind: 'applyFailed', code: 'internal_error', unapplied: true }],
     ['pending', { kind: 'pendingStore' }],
     ['not applied', { kind: 'notApplied' }],
+    ['store unavailable', { kind: 'storeUnavailable' }],
+    ['purchase outcome unknown', { kind: 'purchaseUnknown', line: { kind: 'pendingStore' } }],
     ['choice', { kind: 'choice', canBuyHere: true }],
   ])('%s', (_case, state) => {
     show(state, { busy: true });
