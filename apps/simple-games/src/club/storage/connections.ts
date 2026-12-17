@@ -371,6 +371,9 @@ export async function snapshotManagedOwner(
 /** The stored owner is not the one the request was sent for: nothing is written. */
 class OwnerNotReplaced extends Error {}
 
+/** The stored shape would not keep the new key: nothing is written. */
+class OwnerNotKept extends Error {}
+
 /** null and undefined are the same; adRemoval is not compared. */
 function sameStoredOwner(
   a: ManagedClubOwner | null | undefined,
@@ -395,6 +398,12 @@ function sameStoredOwner(
  * it would silently replace a key the owner chose, or bring back data they
  * deleted. The same key's ad-removal copy may be refreshed meanwhile without
  * stopping the write, since it names the same key.
+ *
+ * 'failed' with the generation unchanged means the device does not hold the
+ * new key: the record could not be read, the write did not read back, or the
+ * new key is one the stored shape would not keep (an origin that is not a
+ * Club origin, or a token outside 16..128 characters), in which case nothing
+ * is written and the old key stays.
  */
 export async function replaceManagedOwnerIfUnchanged(
   expected: ManagedClubOwner | null,
@@ -411,7 +420,16 @@ export async function replaceManagedOwnerIfUnchanged(
     const saved = await changeManagedOwner((record) => {
       if (!sameStoredOwner(record.managedOwner, expected)) throw new OwnerNotReplaced();
       // A fresh owner: no pendingTrial, and no benefit until the new key is verified.
-      return { ...record, managedOwner: { origin: next.origin, ownerToken: next.ownerToken } };
+      const replaced = {
+        ...record,
+        managedOwner: { origin: next.origin, ownerToken: next.ownerToken },
+      };
+      // The stored shape drops an owner it would not keep, which would erase
+      // the old key and still read back as saved: write nothing instead.
+      const kept = clubConnectionsSchema.validate(replaced)?.managedOwner;
+      if (kept?.origin !== next.origin || kept.ownerToken !== next.ownerToken)
+        throw new OwnerNotKept();
+      return replaced;
     }, kv);
     if (saved) return 'written';
   } catch (error) {

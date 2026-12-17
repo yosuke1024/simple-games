@@ -369,6 +369,45 @@ describe('replaceManagedOwnerIfUnchanged', () => {
     expect(await loadManagedOwner(memory)).toEqual(owner);
   });
 
+  it("'failed' for a key the stored shape would not keep; nothing is written and the old key stays", async () => {
+    // An origin the stored shape refuses, and tokens one step outside 16..128.
+    for (const [label, refused] of [
+      ['origin', { origin: 'http://example.com', ownerToken: next.ownerToken }],
+      ['short token', { origin: next.origin, ownerToken: 'a'.repeat(8) }],
+      ['long token', { origin: next.origin, ownerToken: 'a'.repeat(129) }],
+    ] as const) {
+      const memory = createMemoryKV(stored({ ...owner, adRemoval: benefit() }));
+      await initAdRemoval(memory);
+      const listener = vi.fn();
+      subscribeAdRemoval(listener);
+      const { kv, set } = spied(memory);
+      expect(await replaceManagedOwnerIfUnchanged(owner, clubVersion(), refused, kv), label).toBe(
+        'failed',
+      );
+      expect(set, label).not.toHaveBeenCalled();
+      expect(await loadManagedOwner(memory), label).toEqual({ ...owner, adRemoval: benefit() });
+      // The runtime copy of the stored key's benefit is untouched.
+      expect(listener, label).not.toHaveBeenCalled();
+      expect(isAdRemovalActive(), label).toBe(true);
+      resetAdRemovalForTesting();
+    }
+  });
+
+  it("'failed' for a refused key on a device with no owner; still no owner is stored", async () => {
+    const memory = createMemoryKV(stored());
+    const { kv, set } = spied(memory);
+    expect(
+      await replaceManagedOwnerIfUnchanged(
+        null,
+        clubVersion(),
+        { origin: 'http://example.com', ownerToken: next.ownerToken },
+        kv,
+      ),
+    ).toBe('failed');
+    expect(set).not.toHaveBeenCalled();
+    expect(await loadManagedOwner(memory)).toBeNull();
+  });
+
   it("'written' with no pendingTrial and no adRemoval in the new owner", async () => {
     for (const before of [
       { ...owner, adRemoval: benefit() },
