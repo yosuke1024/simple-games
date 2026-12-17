@@ -53,6 +53,8 @@ const storage = vi.hoisted(() => ({
   holdVerified: null as null | { reached: boolean; release: Promise<void> },
   /** Holds the screen's read of the stored key when it opens. */
   holdLoad: null as null | { reached: boolean; release: Promise<void> },
+  /** Holds the clear of a refused key's copy until the test releases it. */
+  holdClear: null as null | { reached: boolean; release: Promise<void> },
 }));
 vi.mock('../storage/connections', async (original) => {
   const actual = await original<typeof import('../storage/connections')>();
@@ -66,10 +68,17 @@ vi.mock('../storage/connections', async (original) => {
       }
       return actual.loadManagedOwner(...args);
     },
-    clearManagedOwnerAdRemoval: (...args: Parameters<typeof actual.clearManagedOwnerAdRemoval>) =>
-      storage.failClear
-        ? Promise.reject(new Error('storage write failed'))
-        : actual.clearManagedOwnerAdRemoval(...args),
+    clearManagedOwnerAdRemoval: async (
+      ...args: Parameters<typeof actual.clearManagedOwnerAdRemoval>
+    ) => {
+      const hold = storage.holdClear;
+      if (hold) {
+        hold.reached = true;
+        await hold.release;
+      }
+      if (storage.failClear) throw new Error('storage write failed');
+      return actual.clearManagedOwnerAdRemoval(...args);
+    },
     saveManagedOwner: async (...args: Parameters<typeof actual.saveManagedOwner>) => {
       const hold = storage.holdSave;
       if (hold) {
@@ -420,6 +429,19 @@ function holdLoad() {
   };
 }
 
+/** Holds the clear of a refused key's copy until `release` is called. */
+function holdClear() {
+  let release!: () => void;
+  storage.holdClear = { reached: false, release: new Promise((r) => (release = r)) };
+  return {
+    reached: () => storage.holdClear?.reached === true,
+    release: () => {
+      storage.holdClear = null;
+      release();
+    },
+  };
+}
+
 beforeEach(() => {
   native.reset();
   localStorage.clear();
@@ -431,6 +453,7 @@ beforeEach(() => {
   storage.holdSave = null;
   storage.holdVerified = null;
   storage.holdLoad = null;
+  storage.holdClear = null;
 });
 afterEach(() => {
   cleanup();
@@ -2005,6 +2028,149 @@ describe('the earlier purchase check on the owner screen', () => {
         `GET ${API}/managed/owner`,
         `GET ${API}/managed/passes`,
       ]);
+    },
+  );
+
+  it('reopened during a recover whose old key is refused, the switch landing while the refused copy is cleared: no key form, no alert, the new key’s read is used', async () => {
+    const mark = recovers();
+    mark.raise();
+    await saveCopy(TRIAL);
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const oldOwner = held();
+    const newOwner = held();
+    const fetcher = stubFetch({
+      owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? newOwner.route() : oldOwner.route()),
+      passes: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}`
+          ? reply(passesBody(newSpace))
+          : Promise.reject(new Error('the old key’s pass state is never read')),
+    });
+    const clear = holdClear();
+    renderOwner();
+    await waitFor(() => expect(oldOwner.count).toBe(1));
+    // The server already replaced the old key: its read is refused, and the screen
+    // starts clearing that key's copy.
+    oldOwner.answer(failure('unauthorized', 401));
+    await waitFor(() => expect(clear.reached()).toBe(true));
+    // While that clear runs, the recover saves its new key and its mark goes down.
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
+    await waitFor(() => expect(newOwner.count).toBe(1));
+    clear.release();
+    await settle();
+    await settle();
+    // The old key's refusal is not the new key's: the screen waits for the new read.
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    newOwner.answer(reply(newSpace));
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await settle();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(paths(fetcher)).toEqual([
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+    ]);
+    expect(auth(fetcher.mock.calls[1]![1] as RequestInit)).toBe(`Bearer ${NEW_KEY}`);
+    expect((await loadManagedOwner())?.ownerToken).toBe(NEW_KEY);
+  });
+
+  it('a send refuses the old key and the switch lands while the refused copy is cleared: no key form, no alert, the new key’s read is used', async () => {
+    const mark = recovers();
+    // The open send answers that the key the screen shows was refused.
+    native.fake.syncOnOpen.mockImplementationOnce((i: { credential: unknown }) =>
+      Promise.resolve({
+        credential: i.credential,
+        result: { kind: 'unauthorized', saved: false, refresh: false, space: null },
+      }),
+    );
+    await saveCopy(TRIAL);
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const newOwner = held();
+    const fetcher = stubFetch({
+      owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? newOwner.route() : reply(TRIAL)),
+      passes: (init) => reply(passesBody(auth(init) === `Bearer ${NEW_KEY}` ? newSpace : TRIAL)),
+    });
+    const clear = holdClear();
+    renderOwner();
+    await card();
+    await waitFor(() => expect(clear.reached()).toBe(true));
+    // While that clear runs, another screen's recover saves its new key and ends.
+    mark.raise();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
+    await waitFor(() => expect(newOwner.count).toBe(1));
+    clear.release();
+    await settle();
+    await settle();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    newOwner.answer(reply(newSpace));
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(paths(fetcher)).toEqual([
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+      `GET ${API}/managed/owner`,
+      `GET ${API}/managed/passes`,
+    ]);
+    expect(auth(fetcher.mock.calls[2]![1] as RequestInit)).toBe(`Bearer ${NEW_KEY}`);
+    expect((await loadManagedOwner())?.ownerToken).toBe(NEW_KEY);
+  });
+
+  it.each<[string, () => Response | Promise<Response>]>([
+    ['401', () => failure('unauthorized', 401)],
+    ['a network failure', () => Promise.reject(new TypeError('offline'))],
+  ])(
+    'a Reload of the old key still in flight when the switch lands, then failing (%s): the new key is read once, no alert, the screen waits only for that read',
+    async (_case, oldAnswer) => {
+      const mark = recovers();
+      await saveCopy(TRIAL);
+      const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+      const oldOwner = held();
+      const newOwner = held();
+      // The old key: the opening read answers, the Reload's read is held.
+      const oldRoute = seq(() => reply(TRIAL), oldOwner.route);
+      const fetcher = stubFetch({
+        owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? newOwner.route() : oldRoute(init)),
+        passes: (init) => reply(passesBody(auth(init) === `Bearer ${NEW_KEY}` ? newSpace : TRIAL)),
+      });
+      renderOwner();
+      await card();
+      await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+      await settle();
+      // The card's Reload reads the old key; its answer is held.
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Reload' }));
+      await waitFor(() => expect(oldOwner.count).toBe(1));
+      // Another screen's recover saves its new key and ends while that read runs.
+      mark.raise();
+      await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+      mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
+      await waitFor(() => expect(newOwner.count).toBe(1));
+      // The old read fails now: it is not the screen's any more.
+      oldOwner.answer(oldAnswer());
+      await settle();
+      await settle();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByLabelText('Owner key')).toBeNull();
+      // Still waiting for the new key's read.
+      expect(screen.getByText(en.clubLoading)).toHaveAttribute('role', 'status');
+      newOwner.answer(reply(newSpace));
+      await screen.findByText('1 of 3 Clubs · 50 members per Club');
+      await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+      await settle();
+      expect(screen.getByRole('button', { name: 'Reload' })).toBeEnabled();
+      expect(screen.queryByText(en.clubLoading)).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      const ownerAuths = fetcher.mock.calls
+        .filter(([url]) => String(url).endsWith('/managed/owner'))
+        .map(([, init]) => auth(init as RequestInit));
+      expect(ownerAuths).toEqual([`Bearer ${KEY}`, `Bearer ${KEY}`, `Bearer ${NEW_KEY}`]);
     },
   );
 });

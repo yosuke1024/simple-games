@@ -200,7 +200,9 @@ export function ManagedScreen({
       ) {
         await clearManagedOwnerAdRemoval({ origin, ownerToken: value });
         ownerSaved();
-        if (alive.current) {
+        // A recovered key may have replaced this one during the clear: the refusal is
+        // the older key's, so the newer key's screen is left as it is.
+        if (alive.current && gen === ownerGen.current) {
           setSpace(null);
           setRejected(true);
         }
@@ -280,16 +282,21 @@ export function ManagedScreen({
   }, [validUntil]);
   const run = async (work: () => Promise<void>) => {
     if (running.current) return;
+    // A recovered key that replaces the screen's takes the screen over from this run
+    // (`recovered`): from then on this run shows no error and leaves the busy flag alone.
+    const gen = ownerGen.current;
     running.current = true;
     setBusy(true);
     setError(null);
     try {
       await work();
     } catch (e) {
-      if (alive.current) setError(showError(e));
+      if (alive.current && gen === ownerGen.current) setError(showError(e));
     } finally {
-      running.current = false;
-      if (alive.current) setBusy(false);
+      if (gen === ownerGen.current) {
+        running.current = false;
+        if (alive.current) setBusy(false);
+      }
     }
   };
   const connectOwner = () =>
@@ -373,9 +380,11 @@ export function ManagedScreen({
   /** A send refused the key the screen shows: as a refused owner read does. */
   const refusedByPass = async (value: string, purchaseSaved: boolean) => {
     if (!alive.current || value !== token) return;
+    const gen = ownerGen.current;
     await clearManagedOwnerAdRemoval({ origin, ownerToken: value });
     ownerSaved();
-    if (alive.current) {
+    // A recovered key that replaced this one during the clear keeps its screen.
+    if (alive.current && gen === ownerGen.current) {
       setSpace(null);
       setRejected(true);
       setError(t('clubOwnerKeyInvalid'));
@@ -404,6 +413,9 @@ export function ManagedScreen({
     setError(null);
     setKey('');
     setToken(value);
+    // A run still in flight belongs to the older key and no longer owns the screen (it
+    // checks the generation): the new key's read starts now rather than being dropped.
+    running.current = false;
     void run(async () => {
       await readOwner(value);
     });
