@@ -137,7 +137,10 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   const syncedFor = useRef<string | null>(null);
   // The flight this key's open send was held back for. When that flight's outcome turns
   // unknown the send stays held: the redraw that shows the pending row follows the clock,
-  // not an owner action. It runs when the flight ends, or never once Try again has sent.
+  // not an owner action. It runs when the flight ends without leaving a row (a row's Try
+  // again sends instead; after the applied-elsewhere choice, Cancel lets it run), and never
+  // once Try again has sent. Try again pressed with no enabled view lets go of it: the send
+  // then follows the pass state that press reads.
   const heldOpen = useRef<{ token: string; flightId: number } | null>(null);
   // Try again with no enabled view known: the next send for this key skips nothing that
   // is remembered. Used by exactly that one send; dropped on a key change.
@@ -509,10 +512,11 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
 
   // The one redraw when the purchase's outcome turns unknown (managed-clubs.md §9): the
   // pending row and Try again then appear without any event. It sends and reads nothing,
-  // and goes with the flight and on unmount. The delay stays far below setTimeout's limit:
-  // the flow's backstop is minutes. The timer counts elapsed time while the flow compares
-  // the wall clock: when that clock stepped back, the same flight is still not unknown at
-  // the fire, and the timer is armed once more for the time left, so the row is not lost.
+  // and goes with the flight and on unmount. The delay is capped at setTimeout's limit, so
+  // a wall clock that stepped far back re-arms the timer at that limit instead of firing at
+  // once. The timer counts elapsed time while the flow compares the wall clock: when that
+  // clock stepped back, the same flight is still not unknown at the fire, and the timer is
+  // armed once more for the time left, so the row is not lost.
   // One timer is live at a time; its handle stays in a ref so the cleanup clears it.
   const purchasingFlight =
     state.kind === 'purchasing' && native !== null ? native.currentFlight() : null;
@@ -524,7 +528,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     const arm = () => {
       redrawTimer.current = setTimeout(
         fire,
-        Math.max(0, redrawAt - Date.now()) + UNKNOWN_REDRAW_MARGIN_MS,
+        Math.min(Math.max(0, redrawAt - Date.now()) + UNKNOWN_REDRAW_MARGIN_MS, 2_147_483_647),
       );
     };
     const fire = () => {
@@ -652,9 +656,12 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         // No enabled view to send with: the pass state is read once more, and the send it
         // leads to skips nothing remembered. Buy cannot come back before that send, which
         // runs before the ready row; a view without passes hides the section, a failed
-        // read shows its own row.
+        // read shows its own row. Try again is the owner's action, so the send that follows
+        // the re-read is the owner's, not the clock's: an open send held back for a flight
+        // does not wait for that flight's end, and it skips nothing remembered (noSkipFor).
         stop.current = null;
         syncedFor.current = null;
+        heldOpen.current = null;
         noSkipFor.current = c.ownerToken;
         latest.current.onReread();
         rerender();

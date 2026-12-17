@@ -137,12 +137,11 @@ type ChoiceState = {
   candidates: string[];
   snapshot: Set<string>;
   /**
-   * What the run before the choice owed: a re-read, and the last 200's body.
-   * Both are handed on to the continued procedure; the body lasts only until
-   * its sheet's call returns, the re-read past it.
+   * Whether the run before the choice owed a re-read; the continued procedure
+   * owes it too. The body that run earned was handed to the screen with the
+   * choice and is not kept here.
    */
   refresh: boolean;
-  space: OwnerSpace | null;
 };
 
 /** What one run has gathered from its 200s (every result carries them). */
@@ -824,7 +823,6 @@ async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
       candidates: candidates.concat(elsewhere),
       snapshot,
       refresh: p.refresh,
-      space: p.space,
     };
     return finish(p, { kind: 'choice', canBuyHere: p.view.purchasable });
   }
@@ -882,8 +880,10 @@ export function continueAfterChoice(input: BuyInput): Promise<FlowAnswer | null>
   if (choice === null || credKey(choice.credential) !== credKey(input.credential)) {
     return Promise.resolve(finish(p, { kind: 'credentialChanged' }));
   }
+  // The choice's body was applied when the choice was shown: this procedure
+  // carries only the owed re-read, so a result without a newer body leads to
+  // a read of the contract.
   p.refresh = choice.refresh;
-  p.space = choice.space;
   p.record.snapshot = choice.snapshot;
   return consumeAndBuy(p, choice.candidates, choice.snapshot);
 }

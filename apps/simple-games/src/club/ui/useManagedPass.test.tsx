@@ -1764,6 +1764,33 @@ describe('the purchase’s outcome turns unknown on time', () => {
     expect(counts(t)).toEqual(before);
   });
 
+  it('a wall clock far behind the timer: the delay stays within setTimeout’s limit, and nothing loops', async () => {
+    const LIMIT = 2_147_483_647;
+    vi.useFakeTimers();
+    const t = await openReady();
+    await startBuy(t);
+    const armed = vi.spyOn(globalThis, 'setTimeout');
+    act(() => {
+      native.store.flight!.phase = 'purchasing';
+      // The clock stepped back 40 days after the flow fixed its time.
+      native.store.flight!.unknownAt = Date.now() + 40 * 24 * 60 * 60_000;
+      native.notify();
+    });
+    expect(t.state).toEqual(PURCHASING);
+    expect(armed).toHaveBeenCalledOnce();
+    expect(armed.mock.calls[0]![1]).toBeLessThanOrEqual(LIMIT);
+    const others = () =>
+      Object.entries(native.fake)
+        .filter(([name]) => name !== 'currentFlight')
+        .map(([name, fn]) => [name, fn.mock.calls.length]);
+    const before = others();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(armed).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(1);
+    expect(others()).toEqual(before);
+    expect(t.state).toEqual(PURCHASING);
+  });
+
   it('the timer armed once more goes on unmount', async () => {
     const t = await sheetOpen();
     vi.setSystemTime(Date.now() - 1_000);
@@ -1843,6 +1870,27 @@ describe('the clock never starts a send', () => {
     expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
     expect(native.syncs[0]!.input.skipRemembered).toBe(true);
     expect(t.state).toEqual({ kind: 'syncing' });
+  });
+
+  it('with no enabled pass state yet, Try again on that row is followed by the send once the pass state comes', async () => {
+    vi.useFakeTimers();
+    native.raise('purchasing', false, Date.now() + UNKNOWN_IN);
+    const t = setup({ passes: failed('internal_error') });
+    await flush();
+    expect(t.state).toEqual({ kind: 'purchasing', price: null });
+    expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+    const before = storeCalls();
+    await turnUnknown(t);
+    // The timer's redraw starts nothing.
+    expect(storeCalls()).toEqual(before);
+    expect(t.calls.onReread).not.toHaveBeenCalled();
+    act(() => t.pass.retry());
+    expect(t.calls.onReread).toHaveBeenCalledOnce();
+    expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+    t.update({ passes: read(enabled()) });
+    await flush();
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    expect(native.fake.syncOnOpen.mock.calls[0]![0]).toMatchObject({ skipRemembered: false });
   });
 
   it('a screen opened when the outcome is already unknown sends at open, once', async () => {

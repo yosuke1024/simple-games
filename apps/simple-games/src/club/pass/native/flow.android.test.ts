@@ -1080,7 +1080,7 @@ describe('the choice', () => {
     expect(sent).toHaveLength(2);
   }
 
-  it('continuing consumes every earlier candidate, carries the earlier re-read but not its body past the sheet, and sends no listed purchase again', async () => {
+  it('continuing consumes every earlier candidate, carries the earlier re-read but not its body, and sends no listed purchase again', async () => {
     await choice();
     const p = continueAfterChoice({ credential: X, view: CURRENT }) as Promise<FlowAnswer>;
     await sheetOpened();
@@ -1091,13 +1091,43 @@ describe('the choice', () => {
     expect(r.result).toEqual({ kind: 'done', refresh: true, space: null });
   });
 
-  it('a consume that fails after the choice carries the earlier 200 with its body: no sheet opened', async () => {
-    await choice();
-    plugin.consumePurchase.mockRejectedValue(new Error('billing'));
-    const r = (await continueAfterChoice({ credential: X, view: CURRENT })) as FlowAnswer;
-    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
-    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
-    expect(r.result.space?.owner).toEqual(basicOwner);
+  describe('the body the choice was shown with is not carried past it', () => {
+    /** The choice itself carries the already-applied body: the screen applies it then. */
+    async function choiceWithBody(): Promise<void> {
+      list = [tx(T1), tx(T2)];
+      answer = (req) => (req.body.purchaseToken === T1 ? R.already : R.elsewhere(true));
+      const r = await buy();
+      expect(r.result).toMatchObject({ kind: 'choice', refresh: true });
+      expect(r.result.space?.owner).toEqual(basicOwner);
+    }
+
+    it('a consume that fails ends done with the owed re-read and no body', async () => {
+      await choiceWithBody();
+      plugin.consumePurchase.mockRejectedValue(new Error('billing'));
+      const r = (await continueAfterChoice({ credential: X, view: CURRENT })) as FlowAnswer;
+      expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+      expect(r.result).toEqual({ kind: 'done', refresh: true, space: null });
+    });
+
+    it('a consume that times out ends done with the owed re-read and no body', async () => {
+      await choiceWithBody();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      plugin.consumePurchase.mockReturnValue(new Promise(() => undefined));
+      const p = continueAfterChoice({ credential: X, view: CURRENT }) as Promise<FlowAnswer>;
+      await vi.waitFor(() => expect(plugin.consumePurchase).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect((await p).result).toEqual({ kind: 'done', refresh: true, space: null });
+      expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    });
+
+    it('a sheet the owner cancels after consuming ends done with the owed re-read and no body', async () => {
+      await choiceWithBody();
+      const p = continueAfterChoice({ credential: X, view: CURRENT }) as Promise<FlowAnswer>;
+      await sheetOpened();
+      sheets[0]!.reject(new Error('cancelled'));
+      list = [];
+      expect((await p).result).toEqual({ kind: 'done', refresh: true, space: null });
+    });
   });
 
   it('a choice is used once', async () => {
