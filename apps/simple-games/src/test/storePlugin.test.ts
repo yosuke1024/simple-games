@@ -467,24 +467,27 @@ describe('exportedNames (the list the gate pins for storeQueue.ts)', () => {
 });
 
 /**
- * The pass's product id (club_pass_12m) and its activation route
- * (/passes/activate) are written only under src/club/pass/native/
- * (docs/architecture/managed-clubs.md §9), the directory that is loaded only
- * in the native app. This checks where those two strings are written, as
- * plain text with comments included, so a mention cannot hide in one. It does
- * not check what other code does: the club screens drive the purchase through
- * the native module, and a string built from parts is not seen.
+ * The pass's product id (club_pass_12m) and its activation and recover routes
+ * (/passes/activate, /passes/recover) are written only under
+ * src/club/pass/native/ (docs/architecture/managed-clubs.md §9), the directory
+ * that is loaded only in the native app. This checks where those strings are
+ * written, as plain text with comments included, so a mention cannot hide in
+ * one. It does not check what other code does: the club screens drive the
+ * purchase through the native module, and a string built from parts is not
+ * seen.
  */
 function passNamedOutsideNative(path: string, text: string): boolean {
   return (
     !isSkipped(path) &&
     !relative(SRC, path).split(sep).join('/').startsWith('club/pass/native/') &&
-    (text.includes('club_pass_12m') || text.includes('/passes/activate'))
+    (text.includes('club_pass_12m') ||
+      text.includes('/passes/activate') ||
+      text.includes('/passes/recover'))
   );
 }
 
-describe('the pass product id and activation route are written only inside src/club/pass/native/', () => {
-  it('no non-test file outside src/club/pass/native/ holds club_pass_12m or /passes/activate', () => {
+describe('the pass product id and its routes are written only inside src/club/pass/native/', () => {
+  it('no non-test file outside src/club/pass/native/ holds club_pass_12m, /passes/activate or /passes/recover', () => {
     const offenders = listSourceFiles(SRC)
       .filter((path) => passNamedOutsideNative(path, readFileSync(path, 'utf8')))
       .map((path) => relative(SRC, path).split(sep).join('/'));
@@ -498,6 +501,7 @@ describe('the pass product id and activation route are written only inside src/c
       readFileSync(join(SRC, 'club', 'pass', 'native', ...parts), 'utf8');
     expect(native('storeCalls.ts')).toContain('club_pass_12m');
     expect(native('activateApi.ts')).toContain('/passes/activate');
+    expect(native('activateApi.ts')).toContain('/passes/recover');
   });
 
   it('flags a planted file outside club/pass/native/ and not tests or that directory', () => {
@@ -507,6 +511,9 @@ describe('the pass product id and activation route are written only inside src/c
     ).toBe(true);
     expect(passNamedOutsideNative(join(SRC, 'clubs', 'x.ts'), "'club_pass_12m'")).toBe(true);
     expect(passNamedOutsideNative(join(SRC, 'club', 'ui', 'x.tsx'), "'club_pass_12m'")).toBe(true);
+    expect(passNamedOutsideNative(join(SRC, 'club', 'ui', 'x.tsx'), "'/passes/recover'")).toBe(
+      true,
+    );
     expect(passNamedOutsideNative(join(SRC, 'club', 'pass', 'x.ts'), "'/passes/activate'")).toBe(
       true,
     );

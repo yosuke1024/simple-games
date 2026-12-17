@@ -9,13 +9,20 @@
  *   counted from the call so the wait in the queue is included (the same shape as
  *   readAdRemovalPurchaseProof in monetization/nativeStore.ts). The purchase sheet
  *   has none: the owner may take minutes, and its result must never be dropped.
+ * - The iOS restore carries the interactive limit (10 minutes), also counted
+ *   from the call: it reads nothing and charges nothing, so a restore that never
+ *   settles must not hold "Check earlier purchases" up for good.
  * - Purchase ids, proofs and bindings are kept in memory by the caller only:
  *   nothing here logs them, stores them or puts them in an error.
  * - This is the only file that names the pass product.
  */
 import type { Transaction } from '@capgo/native-purchases';
 import { Capacitor } from '@capacitor/core';
-import { enqueueStoreCall, PURCHASE_TYPE } from '../../../monetization/storeQueue';
+import {
+  enqueueStoreCall,
+  PURCHASE_TYPE,
+  STORE_BACKSTOP_MS,
+} from '../../../monetization/storeQueue';
 import type { PassProof } from './activateApi';
 
 export const CLUB_PASS_PRODUCT_ID = 'club_pass_12m';
@@ -269,4 +276,22 @@ export async function consumePass(token: string): Promise<StoreAction> {
   return actionResult(
     await limitedRead<unknown>((plugin) => plugin.consumePurchase({ purchaseToken: token })),
   );
+}
+
+/**
+ * iOS only: asks the store to sync this Apple account's purchases (it may show
+ * a sign-in prompt). An interactive call in the shared store queue, under a
+ * caller limit of STORE_BACKSTOP_MS.interactive counted from this call (the
+ * wait in the queue included); a settle after the limit is not read. 'failed'
+ * on Android, off a native platform, on a rejection or a synchronous throw.
+ */
+export function restoreStore(): Promise<TimeLimited<void>> {
+  if (passPlatform() !== 'ios') return Promise.resolve({ kind: 'failed' });
+  let call: Promise<void>;
+  try {
+    call = enqueueStoreCall('interactive', (plugin) => plugin.restorePurchases());
+  } catch {
+    return Promise.resolve({ kind: 'failed' });
+  }
+  return withTimeLimit(call, STORE_BACKSTOP_MS.interactive);
 }

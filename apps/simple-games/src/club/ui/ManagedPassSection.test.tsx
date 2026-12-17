@@ -424,11 +424,12 @@ describe('the earlier purchase check is not in this version', () => {
     }
   });
 
-  it('no Club House source names its keys or its store call (catalogs and the gate list aside)', () => {
+  it('no Club House source names its keys, and only src/club/pass/native/ names recoverFromStore (catalogs aside)', () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const src = resolve(here, '..', '..');
     const club = resolve(src, 'club');
     const catalogDir = resolve(club, 'i18n');
+    const nativeDir = resolve(club, 'pass', 'native');
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -442,14 +443,19 @@ describe('the earlier purchase check is not in this version', () => {
     expect(files).toContain(resolve(here, 'useManagedPass.ts'));
     const named = (text: string) =>
       [...EARLIER_PURCHASE_KEYS, 'recoverFromStore'].filter((word) => text.includes(word));
+    // The native code defines the store call; nothing outside it calls it yet.
+    const allowed = (path: string, word: string) =>
+      word === 'recoverFromStore' && path.startsWith(nativeDir + sep);
     const offenders = files
       .filter((path) => dirname(path) !== catalogDir)
       .flatMap((path) =>
-        named(readFileSync(path, 'utf8')).map(
-          (word) => `${relative(src, path).split(sep).join('/')}: ${word}`,
-        ),
+        named(readFileSync(path, 'utf8'))
+          .filter((word) => !allowed(path, word))
+          .map((word) => `${relative(src, path).split(sep).join('/')}: ${word}`),
       );
     expect(offenders).toEqual([]);
+    // Not blind: the store call is where the native code lives.
+    expect(readFileSync(resolve(nativeDir, 'recover.ts'), 'utf8')).toContain('recoverFromStore');
     // The check sees what it looks for: the English catalog names them all.
     expect(named(readFileSync(resolve(catalogDir, 'en.ts'), 'utf8'))).toHaveLength(
       EARLIER_PURCHASE_KEYS.length,

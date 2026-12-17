@@ -17,6 +17,7 @@ const { plugin, device } = vi.hoisted(() => ({
     purchaseProduct: vi.fn(),
     acknowledgePurchase: vi.fn(),
     consumePurchase: vi.fn(),
+    restorePurchases: vi.fn(),
   },
   device: { platform: 'android' },
 }));
@@ -47,6 +48,7 @@ import {
   continueAfterChoice,
   currentFlight,
   lastFlightOutcome,
+  lastRecoverOutcome,
   prepareAndBuy,
   resetPassFlowForTesting,
   subscribeFlight,
@@ -55,6 +57,7 @@ import {
   type FlowAnswer,
   type PassCredential,
 } from './flow';
+import { recoverFromStore, resetRecoverForTesting, type RecoverInput } from './recover';
 import { acknowledgePass } from './storeCalls';
 import {
   activateApplied,
@@ -85,7 +88,7 @@ function deferred<T>(): Deferred<T> {
 }
 
 type Reply = { status: number; body: unknown; api?: string };
-type Sent = { auth: string; body: Record<string, unknown> };
+type Sent = { url: string; auth: string; body: Record<string, unknown> };
 
 const X: PassCredential = { origin: ORIGIN, ownerToken: OWNER_TOKEN };
 const Y: PassCredential = { origin: ORIGIN, ownerToken: 'c'.repeat(64) };
@@ -124,9 +127,10 @@ const tx = (token: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-async function router(_url: string, init: RequestInit): Promise<Response> {
+async function router(url: string, init: RequestInit): Promise<Response> {
   const headers = init.headers as Record<string, string>;
   const req: Sent = {
+    url,
     auth: headers.Authorization ?? '',
     body: JSON.parse(init.body as string) as Record<string, unknown>,
   };
@@ -145,6 +149,14 @@ const open = (c: PassCredential = X, skipRemembered = true) =>
   syncOnOpen({ credential: c, view: VIEW, skipRemembered });
 const tick = (): Promise<unknown> =>
   vi.isFakeTimers() ? vi.advanceTimersByTimeAsync(20) : new Promise((r) => setTimeout(r, 20));
+/** A "Check earlier purchases" press on a device that holds X, the replace confirmed. */
+const RECOVER: RecoverInput = {
+  origin: ORIGIN,
+  excludeBinding: null,
+  replaceConfirmed: true,
+  resume: false,
+};
+const isRecover = (req: Sent) => req.url.endsWith('/managed/passes/recover');
 /** Fake clock and timers: the store queue's backstop and the 15 s limits run on them. */
 const fakeClock = () => vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
 
@@ -184,6 +196,7 @@ beforeEach(async () => {
 afterEach(() => {
   resetStoreQueueForTesting();
   resetPassFlowForTesting();
+  resetRecoverForTesting();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -218,7 +231,54 @@ describe('one purchase at a time', () => {
     expect(currentFlight()).toBeNull();
   });
 
-  it('outcomeUnknown is read from the clock alone: flow.ts registers no timer', async () => {
+  it('a recover and a purchase never run together (either order)', async () => {
+    // A purchase first: no recover starts while its mark is up.
+    const purchase = buy();
+    expect(currentFlight()).toMatchObject({ kind: 'purchase' });
+    expect(recoverFromStore(RECOVER)).toBeNull();
+    await sheetOpened();
+    expect(recoverFromStore(RECOVER)).toBeNull();
+    await tick();
+    expect(sent.filter(isRecover)).toHaveLength(0);
+    // Only the purchase's own read went to the store.
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
+    expect(lastRecoverOutcome()).toBeNull();
+    sheets[0]!.reject(new Error('cancelled'));
+    await purchase;
+    expect(currentFlight()).toBeNull();
+
+    // A recover first: no purchase starts while its mark is up.
+    list = [tx(T1)];
+    const held = deferred<Reply>();
+    answer = (req) => (isRecover(req) ? held.promise : R.applied);
+    const read = deferred<unknown>();
+    plugin.getPurchases.mockImplementationOnce(() => read.promise);
+    const recovering = recoverFromStore(RECOVER);
+    expect(recovering).not.toBeNull();
+    expect(currentFlight()).toMatchObject({ kind: 'recover', phase: 'recovering' });
+    await expect(prepareAndBuy({ credential: X, view: VIEW })).resolves.toBeNull();
+    await expect(continueAfterChoice({ credential: X, view: VIEW })).resolves.toBeNull();
+    expect(recoverFromStore(RECOVER)).toBeNull();
+    read.resolve({ purchases: [tx(T1)] });
+    // The recover's own request goes out while its mark is still up.
+    await vi.waitFor(() => expect(sent.filter(isRecover)).toHaveLength(1));
+    await expect(prepareAndBuy({ credential: X, view: VIEW })).resolves.toBeNull();
+    held.resolve(R.error('pass_not_found', 404));
+    expect(await recovering).toEqual({ kind: 'notFound' });
+    expect(plugin.purchaseProduct).toHaveBeenCalledTimes(1);
+    expect(sent.filter((req) => !isRecover(req))).toHaveLength(0);
+    expect(currentFlight()).toBeNull();
+
+    // Once it is over, a purchase starts again.
+    list = [];
+    const after = buy();
+    await sheetOpened(2);
+    sheets[1]!.reject(new Error('cancelled'));
+    await after;
+    expect(currentFlight()).toBeNull();
+  });
+
+  it('outcomeUnknown is read from the clock alone: flow.ts and recover.ts register no timer', async () => {
     // Only the clock is fake, and nothing moves it but the test (vi.waitFor would).
     vi.useFakeTimers({ toFake: ['Date'] });
     const p = buy();
@@ -227,11 +287,10 @@ describe('one purchase at a time', () => {
     expect(currentFlight()?.outcomeUnknown).toBe(false);
     vi.setSystemTime(Date.now() + 1);
     expect(currentFlight()?.outcomeUnknown).toBe(true);
-    const source = readFileSync(
-      resolve(dirname(fileURLToPath(import.meta.url)), 'flow.ts'),
-      'utf8',
-    );
-    expect(source).not.toMatch(/\bset(?:Timeout|Interval)\s*\(/);
+    for (const file of ['flow.ts', 'recover.ts']) {
+      const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), file), 'utf8');
+      expect(source, file).not.toMatch(/\bset(?:Timeout|Interval)\s*\(/);
+    }
     sheets[0]!.reject(new Error('cancelled'));
     await p;
   });
@@ -414,6 +473,85 @@ describe('Android: a read ends a flight whose outcome is unknown', () => {
     expect(sent).toHaveLength(1);
     expect(plugin.acknowledgePurchase).toHaveBeenCalledTimes(1);
     expect(lastFlightOutcome()).toEqual(ended);
+  });
+
+  it("flight ids are shared: a recover after a read ended the purchase flight takes the next id, and the purchase's late settle is still recorded (late: true) after the recover", async () => {
+    const { id, done } = await unknownOutcome();
+    list = [];
+    expect((await open()).flightId).toBe(id);
+    expect(currentFlight()).toBeNull();
+    const ended = lastFlightOutcome()!;
+    const recovering = recoverFromStore(RECOVER);
+    expect(recovering).not.toBeNull();
+    expect(currentFlight()).toEqual({
+      id: id + 1,
+      kind: 'recover',
+      phase: 'recovering',
+      outcomeUnknown: false,
+      unknownAt: null,
+    });
+    expect(await recovering).toEqual({ kind: 'notFound' });
+    const recovered = lastRecoverOutcome()!;
+    expect(recovered).toEqual({
+      flightId: id + 1,
+      seq: expect.any(Number),
+      stop: { kind: 'notFound' },
+    });
+    expect(recovered.seq).toBeGreaterThan(ended.seq);
+    // The recover's outcome is kept apart from the purchase's.
+    expect(lastFlightOutcome()).toEqual(ended);
+    expect(currentFlight()).toBeNull();
+    // The purchase settles late, after the recover: still recorded.
+    answer = () => R.applied;
+    sheets[0]!.resolve(tx(T1));
+    const r = await done;
+    expect(r.result).toMatchObject({ kind: 'done', refresh: true });
+    const late = lastFlightOutcome()!;
+    expect(late).toEqual({
+      flightId: id,
+      seq: expect.any(Number),
+      late: true,
+      credential: X,
+      result: r.result,
+    });
+    expect(late.seq).toBeGreaterThan(recovered.seq);
+    expect(lastRecoverOutcome()).toEqual(recovered);
+  });
+
+  it("the purchase's late settle during a recover is recorded once (late: true) while the recover mark is up, and currentFlight stays the recover's", async () => {
+    const { id, done } = await unknownOutcome();
+    list = [];
+    expect((await open()).flightId).toBe(id);
+    // The recover's read lists another purchase, and its request is held.
+    plugin.getPurchases.mockImplementationOnce(() => Promise.resolve({ purchases: [tx(T2)] }));
+    const held = deferred<Reply>();
+    answer = (req) => (isRecover(req) ? held.promise : R.applied);
+    const recovering = recoverFromStore(RECOVER)!;
+    const mark = currentFlight();
+    expect(mark).toMatchObject({ kind: 'recover', phase: 'recovering' });
+    expect(mark!.id).toBeGreaterThan(id);
+    await vi.waitFor(() => expect(sent.filter(isRecover)).toHaveLength(1));
+    const heard = vi.fn();
+    subscribeFlight(heard);
+    sheets[0]!.resolve(tx(T1));
+    const r = await done;
+    const late = lastFlightOutcome()!;
+    expect(late).toEqual({
+      flightId: id,
+      seq: expect.any(Number),
+      late: true,
+      credential: X,
+      result: r.result,
+    });
+    expect(currentFlight()).toEqual(mark);
+    expect(heard).toHaveBeenCalledTimes(1);
+    // The recover then ends: the purchase's outcome is not recorded again.
+    held.resolve(R.error('pass_not_found', 404));
+    expect(await recovering).toEqual({ kind: 'notFound' });
+    expect(currentFlight()).toBeNull();
+    expect(lastFlightOutcome()).toEqual(late);
+    expect(lastRecoverOutcome()).toMatchObject({ flightId: mark!.id, stop: { kind: 'notFound' } });
+    expect(lastRecoverOutcome()!.seq).toBeGreaterThan(late.seq);
   });
 });
 
