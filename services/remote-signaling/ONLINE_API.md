@@ -325,9 +325,11 @@ yet verified; this service's side is covered by tests with a stubbed Club.
 
 ## Deployment prerequisites
 
-`ONLINE_ENABLED=0` is the checked-in default. A deployment replaces the running value with
-the checked-in one; check `/health` before deploying an environment that runs with it enabled
-(see [PURCHASE_SETUP.md](PURCHASE_SETUP.md), "Deployment and verification"). The new
+`wrangler.toml` commits `ONLINE_ENABLED = "1"`, the value production runs with (it was `"0"`
+while the rollout was pending). A deployment replaces the running value with the checked-in
+one, so deploy only with `npm run deploy:beta`, which compares the two first (see
+[README.md](README.md), "Deployment and isolation"). An environment that does not serve online
+play sets `"0"` in its own configuration. The
 `OnlineLedger` SQLite Durable Object migration must be installed before opting in. `CLUB_VERIFICATION_SECRET` on this Worker
 must equal `CLUB_ONLINE_VERIFICATION_SECRET` on the allowlisted Club service (32+ random
 characters). The Club service exposes authenticated `GET /api/v1/online-membership` and

@@ -1,6 +1,10 @@
 # LOCAL ONLY. Replace when starting wrangler dev. Never deploy this example value.
 SIGNING_SECRET=local-development-only-replace-with-32-random-bytes
-# Enable only with a matching local/test Club and an isolated ONLINE_ENVIRONMENT=test Worker.
+# wrangler.toml [vars] hold production's values and apply to wrangler dev too. A value here
+# overrides wrangler.toml's locally; these two keep a local run to plain signaling.
+ONLINE_ENABLED=0
+PUSH_ENABLED=0
+# Set ONLINE_ENABLED=1 only with a matching local/test Club and ONLINE_ENVIRONMENT=test.
 # CLUB_VERIFICATION_SECRET=local-test-membership-only-replace-with-32-random-bytes
 # ADMOB_TEST_ANDROID_REWARDED_UNIT=ca-app-pub-3940256099942544/5224354917
 # ADMOB_TEST_IOS_REWARDED_UNIT=ca-app-pub-3940256099942544/1712485313

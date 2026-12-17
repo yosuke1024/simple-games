@@ -7,16 +7,22 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
 
-# A deploy replaces the running [vars] with these values; secrets are kept. Read /health
-# before deploying: ONLINE_ENABLED = "0" here turns online off where it runs as "1"
-# (PURCHASE_SETUP.md). PASS_VERIFICATION_ENABLED is deliberately not a var: it is provisioned
-# with PASS_VERIFICATION_SECRET by `wrangler secret put`, so deploys keep it.
+# These [vars] are what production runs with. A deployment replaces the running plain
+# variables with this table and deletes every one that is not in it (secrets are kept), so
+# each plain variable production needs is here, with production's value. Deploy with
+# `npm run deploy:beta`: it compares this table with the running version first and stops on
+# any difference (README.md, "Deployment and isolation"). test/deployConfig.test.ts pins the
+# table. For local development, override a value in .dev.vars, not here.
+# PASS_VERIFICATION_ENABLED is deliberately not a var: it is provisioned with
+# PASS_VERIFICATION_SECRET by `wrangler secret put`, so deploys keep it.
 [vars]
 SERVICE_ENABLED = "1"
-ONLINE_ENABLED = "0"
-PUSH_ENABLED = "0"
+ONLINE_ENABLED = "1"
+PUSH_ENABLED = "1"
 ONLINE_ENVIRONMENT = "production"
 ONLINE_CLUB_ORIGINS = "https://club.pixapps.ai"
+ALLOW_TEST_PURCHASES = "0"
+APPLE_IAP_APP_ID = "6802321137"
 
 [observability]
 enabled = false
