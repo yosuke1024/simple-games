@@ -47,8 +47,9 @@ own.
 
 ## 3. A purchase query that failed says so (Android)
 
-`getPurchases()` asks Google Play for the in-app purchases and the subscriptions with two
-queries. Unpatched, when Play answers a query with a result that is not OK (or with no list),
+`getPurchases()` asks Google Play with one query per product type: the in-app purchases, the
+subscriptions, or both when the caller names no type (the Club House pass asks for the in-app
+purchases only). Unpatched, when Play answers a query with a result that is not OK (or with no list),
 the plugin only logs it; when reading an answer throws, it only logs that too. Either way the
 call then resolves with the purchases it did gather, so a query that failed looks exactly like
 a list that is empty.
@@ -108,7 +109,10 @@ A new plugin version needs a new patch. Read again, in the new version:
 3. How `getPurchases()` ends when a query fails: an answer that is not OK, an answer with no
    list, an answer that throws while it is read, and a billing client that cannot connect.
    In 8.6.4 the first three resolve with what was gathered (the patch adds `queryFailed`) and
-   the last rejects the call.
+   the last rejects the call. A call can also never settle: a `RuntimeException` thrown after
+   the client connected is caught and logged without rejecting, and a query's callback may
+   never come. The pass's own time limit on the read is what ends that wait; check that it
+   is still there.
 4. Whether a purchase that cannot open its sheet still ends. In 8.6.4 the plugin only logs
    the result of `launchBillingFlow`. Play Billing 8.3.0 normally also posts a failed launch
    to the purchase listener, which rejects the call ("Purchase is not purchased"). It does
