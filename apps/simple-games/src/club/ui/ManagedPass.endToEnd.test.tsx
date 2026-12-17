@@ -1716,8 +1716,11 @@ describe('Check earlier purchases', () => {
     expect(checkButton()).toBeNull();
 
     log.push('press wait');
+    // The timers also move with real time, so the step before the limit stops well short
+    // of it: a slow run cannot carry the clock past the limit before the checks below.
+    const margin = 30_000;
     await act(async () => {
-      vi.advanceTimersByTime(STORE_BACKSTOP_MS.interactive - 1_000);
+      vi.advanceTimersByTime(STORE_BACKSTOP_MS.interactive - margin);
     });
     // Before the limit: still checking.
     expect(screen.getByText(en.clubLoading)).toBeInTheDocument();
@@ -1725,7 +1728,7 @@ describe('Check earlier purchases', () => {
     expect(screen.queryByRole('button', { name: en.clubPassRetry })).toBeNull();
 
     await act(async () => {
-      vi.advanceTimersByTime(1_000 + 200);
+      vi.advanceTimersByTime(margin + 200);
     });
     await settle();
     expect(screen.getByRole('alert')).toHaveTextContent(en.clubErr_generic);
@@ -1915,7 +1918,7 @@ describe('Check earlier purchases', () => {
     }
   });
 
-  it('a key typed and saved during the request: the recovered key is dropped and nothing is shown', async () => {
+  it('a key saved from outside this screen during the request (its own Connect waits): the recovered key is dropped and nothing is shown', async () => {
     const typed = { origin: ORIGIN, ownerToken: 'c'.repeat(64) };
     list = [iosTx('old')];
     recoverTo(basicSpace, passesAfterPurchase);

@@ -160,6 +160,14 @@ const isRecover = (req: Sent) => req.url.endsWith('/managed/passes/recover');
 /** Fake clock and timers: the store queue's backstop and the 15 s limits run on them. */
 const fakeClock = () => vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
 
+/** A source file next to this test, or under it by a relative path. */
+const source = (file: string): string =>
+  readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), file), 'utf8');
+/** A timer named at all: called, passed on or stored. */
+const TIMER_NAME = /\bset(?:Timeout|Interval)\b/;
+/** The time-limit helpers of storeCalls.ts: the one restoreStore uses and the read-limit one. */
+const TIME_LIMIT_HELPER = /\b(?:withTimeLimit|limitedRead)\b/;
+
 /**
  * A purchase whose sheet has been open past the interactive backstop: the
  * store queue lets the next call through then, and the outcome is unknown.
@@ -288,11 +296,35 @@ describe('one purchase at a time', () => {
     vi.setSystemTime(Date.now() + 1);
     expect(currentFlight()?.outcomeUnknown).toBe(true);
     for (const file of ['flow.ts', 'recover.ts']) {
-      const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), file), 'utf8');
-      expect(source, file).not.toMatch(/\bset(?:Timeout|Interval)\s*\(/);
+      expect(TIMER_NAME.test(source(file)), file).toBe(false);
+      expect(TIME_LIMIT_HELPER.test(source(file)), file).toBe(false);
     }
     sheets[0]!.reject(new Error('cancelled'));
     await p;
+  });
+
+  it('the pass screens keep to the one redraw timer of useManagedPass.ts', () => {
+    const hook = source('../../ui/useManagedPass.ts');
+    expect(hook.match(/\bsetTimeout\s*\(/g), 'useManagedPass.ts').toHaveLength(1);
+    expect(/\bsetInterval\b/.test(hook), 'useManagedPass.ts').toBe(false);
+    for (const file of ['../../ui/ManagedPassRecover.tsx', '../../ui/ManagedPassSection.tsx']) {
+      expect(TIMER_NAME.test(source(file)), file).toBe(false);
+    }
+  });
+
+  it('the timer gates see what they look for', () => {
+    // A timer named without a call (passed or stored) still counts.
+    for (const planted of ['setTimeout(f, 1)', 'setInterval (f, 1)', 'const later = setTimeout;'])
+      expect(TIMER_NAME.test(planted), planted).toBe(true);
+    expect(TIMER_NAME.test('resetTimeout(); offsetIntervals')).toBe(false);
+    // storeCalls.ts holds the time limits, so both patterns find something there.
+    expect(TIMER_NAME.test(source('storeCalls.ts'))).toBe(true);
+    expect(TIME_LIMIT_HELPER.test(source('storeCalls.ts'))).toBe(true);
+    expect(TIME_LIMIT_HELPER.test("import { withTimeLimit } from './storeCalls';")).toBe(true);
+    expect(TIME_LIMIT_HELPER.test('limitedRead(run)')).toBe(true);
+    // The files the gates read are the real ones.
+    expect(source('recover.ts')).toMatch(/export function recoverFromStore\(/);
+    expect(source('../../ui/useManagedPass.ts').length).toBeGreaterThan(0);
   });
 });
 
