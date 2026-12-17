@@ -60,7 +60,12 @@ export type RecoverInput = {
  */
 const MAX_PROOFS = 3;
 
-/** Where a press stopped on a temporary failure, so its Try again does not ask again. */
+/**
+ * Where a press stopped, so its Try again does not send again the proofs that
+ * were already answered: set by a temporary answer, by a 200 whose key the
+ * device did not keep, and by a restore after a stale answer that did not
+ * finish (rejected or past its limit).
+ */
 type ResumePoint = {
   origin: string;
   /** ownerPrint of the stored owner at that press. */
@@ -240,9 +245,20 @@ async function sendFrom(press: Press, start: Walk): Promise<RecoverStop> {
         // iOS: the store's copy of the purchase is older than the server's;
         // the press's one restore brings a fresh one, sent from the start.
         if (press.platform !== 'ios' || walk.restored) return { kind: 'proofStale' };
-        if ((await restoreStore()).kind !== 'ok') return failure();
+        if ((await restoreStore()).kind !== 'ok') {
+          // Try again starts from this proof and still has its one restore.
+          remember(press, walk, i);
+          return failure();
+        }
         const read = await readIos(press, true);
-        if ('stop' in read) return read.stop;
+        // Nothing left to send after the restore ends the walk as running out
+        // of proofs does: a revoked answer before it still counts. A read that
+        // failed stays a failure, and is not remembered: a fresh read then
+        // picks up the restored list.
+        if ('stop' in read) {
+          if (read.stop.kind === 'notFound' && walk.revokedSeen) return { kind: 'revoked' };
+          return read.stop;
+        }
         walk.candidates = read.walk.candidates;
         walk.restored = true;
         i = 0;
@@ -258,8 +274,8 @@ async function run(
   input: RecoverInput,
   snapshotRead: Promise<ManagedOwnerSnapshot | null>,
 ): Promise<RecoverStop> {
-  // Every press starts by dropping the resume point; only this press's
-  // temporary failure or failed save sets it again.
+  // Every press starts by dropping the resume point; only this press can set
+  // it again (see ResumePoint).
   const previous = input.resume ? resumePoint : null;
   resumePoint = null;
   const platform = passPlatform();

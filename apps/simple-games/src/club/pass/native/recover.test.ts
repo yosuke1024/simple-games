@@ -493,6 +493,107 @@ describe('iOS restore', () => {
     expect(recoverSent()).toEqual(['a']);
   });
 
+  describe('a revoked answer before a stale one still counts when the restore finds nothing', () => {
+    const REVOKED = R.pass('pass_revoked');
+
+    it('the list is empty after the restore: revoked', async () => {
+      list = newestFirst('a', 'b', 'c');
+      plugin.restorePurchases.mockImplementation(() => {
+        list = [];
+        return Promise.resolve();
+      });
+      answer = inOrder(REVOKED, STALE);
+      expect(await press()).toEqual({ kind: 'revoked' });
+      expect(recoverSent()).toEqual(['a', 'b']);
+      expect(plugin.restorePurchases).toHaveBeenCalledTimes(1);
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    });
+
+    it('the list after the restore holds only passes bound to the shown binding: revoked', async () => {
+      await saveManagedOwner(X);
+      list = newestFirst('a', 'b', 'c').map((t) => ({ ...t, appAccountToken: OTHER_BINDING }));
+      plugin.restorePurchases.mockImplementation(() => {
+        list = [ios('mine'), ios('mine-lower', { appAccountToken: BINDING.toLowerCase() })];
+        return Promise.resolve();
+      });
+      answer = inOrder(REVOKED, STALE);
+      expect(await press({ excludeBinding: BINDING, replaceConfirmed: true })).toEqual({
+        kind: 'revoked',
+      });
+      expect(recoverSent()).toEqual(['a', 'b']);
+      expect(plugin.restorePurchases).toHaveBeenCalledTimes(1);
+    });
+
+    it('without an earlier revoked answer the same press ends notFound', async () => {
+      list = newestFirst('a', 'b', 'c');
+      plugin.restorePurchases.mockImplementation(() => {
+        list = [];
+        return Promise.resolve();
+      });
+      answer = inOrder(NOT_FOUND, STALE);
+      expect(await press()).toEqual({ kind: 'notFound' });
+      expect(recoverSent()).toEqual(['a', 'b']);
+    });
+
+    it('a list that cannot be read after the restore stays a failure', async () => {
+      list = newestFirst('a', 'b', 'c');
+      plugin.restorePurchases.mockImplementation(() => {
+        plugin.getPurchases.mockRejectedValueOnce(new Error('store'));
+        return Promise.resolve();
+      });
+      answer = inOrder(REVOKED, STALE);
+      expect(await press()).toEqual(temporary());
+      expect(recoverSent()).toEqual(['a', 'b']);
+    });
+  });
+
+  it('a restore after a stale answer that does not finish: Try again sends the stale proof first, without reading the list', async () => {
+    list = newestFirst('a', 'b', 'c');
+    let restores = 0;
+    plugin.restorePurchases.mockImplementation(() => {
+      restores += 1;
+      if (restores === 1) return Promise.reject(new Error('cancelled'));
+      // The same transactions, signed again by the store.
+      list = newestFirst('a', 'b', 'c').map((t) => ({
+        ...t,
+        jwsRepresentation: jws(`${t.transactionId}2`),
+      }));
+      return Promise.resolve();
+    });
+    const replies = inOrder(NOT_FOUND, STALE, STALE, NOT_FOUND, NOT_FOUND, NOT_FOUND);
+    /** How many list reads had happened when each request was sent. */
+    const readsAtSend: number[] = [];
+    answer = (req) => {
+      readsAtSend.push(plugin.getPurchases.mock.calls.length);
+      return replies(req);
+    };
+    expect(await press()).toEqual(temporary());
+    expect(recoverSent()).toEqual(['a', 'b']);
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
+
+    expect(await press({ resume: true })).toEqual({ kind: 'notFound' });
+    // The proof answered stale goes first, with no list read before it; its
+    // second stale answer runs this press's one restore and a fresh read.
+    expect(recoverSent()).toEqual(['a', 'b', 'b', 'a2', 'b2', 'c2']);
+    expect(readsAtSend).toEqual([1, 1, 1, 2, 2, 2]);
+    expect(plugin.restorePurchases).toHaveBeenCalledTimes(2);
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+  });
+
+  it('a restore that finished before a list read that failed: Try again reads the list again', async () => {
+    list = newestFirst('a', 'b', 'c');
+    plugin.restorePurchases.mockImplementation(() => {
+      plugin.getPurchases.mockRejectedValueOnce(new Error('store'));
+      return Promise.resolve();
+    });
+    answer = inOrder(NOT_FOUND, STALE, NOT_FOUND, NOT_FOUND, NOT_FOUND);
+    expect(await press()).toEqual(temporary());
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    expect(await press({ resume: true })).toEqual({ kind: 'notFound' });
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(3);
+    expect(recoverSent()).toEqual(['a', 'b', 'a', 'b', 'c']);
+  });
+
   it('the restore waits in the store queue behind a read', async () => {
     const reads: Deferred<unknown>[] = [];
     plugin.getPurchases.mockImplementation(() => {
@@ -527,10 +628,12 @@ describe('iOS restore', () => {
       return stop;
     });
     await vi.waitFor(() => expect(plugin.restorePurchases).toHaveBeenCalledTimes(1));
-    await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.interactive - 100);
+    // vi.waitFor may itself move the fake clock a few polls on: the margin is
+    // wide, and the second step goes past the limit wherever the first ended.
+    await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.interactive - 30_000);
     expect(ended).toBe(false);
     expect(currentFlight()).toMatchObject({ kind: 'recover', phase: 'recovering' });
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(await p).toEqual(temporary());
     expect(currentFlight()).toBeNull();
     const recorded = lastRecoverOutcome();
@@ -583,9 +686,11 @@ describe('lists that cannot be read', () => {
       return stop;
     });
     await vi.waitFor(() => expect(plugin.getPurchases).toHaveBeenCalledTimes(3));
-    await vi.advanceTimersByTimeAsync(STORE_CALL_LIMIT_MS - 100);
+    // vi.waitFor may itself move the fake clock a few polls on: the margin is
+    // wide, and the second step goes past the limit wherever the first ended.
+    await vi.advanceTimersByTimeAsync(STORE_CALL_LIMIT_MS - 5_000);
     expect(ended).toBe(false);
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(await p).toEqual(temporary());
 
     expect(plugin.restorePurchases).not.toHaveBeenCalled();
@@ -797,6 +902,42 @@ describe('Try again', () => {
     expect(await press({ resume: true, replaceConfirmed: true })).toEqual(RECOVERED);
     expect(plugin.getPurchases).toHaveBeenCalledTimes(4);
     expect(recoverSent()).toEqual(['a', 'b', 'a']);
+  });
+
+  it('a Try again for another origin does not resume: the list is read again', async () => {
+    const elsewhere = 'https://elsewhere.example.com';
+    list = newestFirst('a', 'b', 'c');
+    answer = inOrder(NOT_FOUND, R.error('internal_error', 500), NOT_FOUND, NOT_FOUND, NOT_FOUND);
+    expect(await press()).toEqual(temporary());
+    expect(await press({ origin: elsewhere, resume: true })).toEqual({ kind: 'notFound' });
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    expect(recoverSent()).toEqual(['a', 'b', 'a', 'b', 'c']);
+    expect(sent.slice(2).every((s) => s.path === RECOVER)).toBe(true);
+  });
+
+  it('a Try again on another store does not resume: the list is read again', async () => {
+    list = newestFirst('a', 'b', 'c');
+    answer = inOrder(NOT_FOUND, R.error('internal_error', 500), NOT_FOUND, NOT_FOUND);
+    expect(await press()).toEqual(temporary());
+    device.platform = 'android';
+    list = [android('t1'), android('t2')];
+    expect(await press({ resume: true })).toEqual({ kind: 'notFound' });
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    expect(recoverSent()).toEqual(['a', 'b', 't1', 't2']);
+  });
+
+  it('a press off iOS and Android: temporary, no store read and no request, even as a Try again', async () => {
+    list = newestFirst('a', 'b', 'c');
+    answer = inOrder(NOT_FOUND, R.error('internal_error', 500));
+    expect(await press()).toEqual(temporary());
+    plugin.getPurchases.mockClear();
+    sent = [];
+    device.platform = 'web';
+    expect(await press({ resume: true })).toEqual(temporary());
+    expect(await press()).toEqual(temporary());
+    expect(plugin.getPurchases).not.toHaveBeenCalled();
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
   });
 
   it('a press with resume false drops the resume point', async () => {

@@ -74,7 +74,11 @@ import {
   resetAdRemovalForTesting,
   subscribeAdRemoval,
 } from '@/monetization/adRemoval';
+import { createBackup } from '@/backup/export';
+import { serializeBackup } from '@/backup/format';
+import { applyBackup, readBackup } from '@/backup/restore';
 import { resetStoreQueueForTesting } from '@/monetization/storeQueue';
+import { createMemoryKV } from '@/storage/kv';
 import { clearLocalData } from '@/storage/repo';
 import {
   STORAGE_KEYS,
@@ -161,6 +165,18 @@ function seed(managedOwner?: ManagedClubOwner, extra: Record<string, unknown> = 
 function storedRecord(): Record<string, unknown> | null {
   const raw = disk.map.get(CLUB);
   return raw === undefined ? null : (JSON.parse(raw) as Record<string, unknown>);
+}
+/** The club record the device would hold with this owner. */
+const clubRecord = (managedOwner: ManagedClubOwner): string =>
+  JSON.stringify({ schemaVersion: 1, connections: [conn(1)], managedOwner });
+/** A backup file written by the app's own export from a device holding these records. */
+async function backupText(records: Record<string, string>): Promise<string> {
+  return serializeBackup(
+    await createBackup(
+      { appVersion: 'test', platform: 'android', now: new Date('2026-12-01T00:00:00Z') },
+      createMemoryKV(records),
+    ),
+  );
 }
 /** Every payload ever handed to the store for the club record. */
 const clubWrites = () =>
@@ -409,6 +425,41 @@ describe('the save after a 200', () => {
     expect(sent[0]!.url).toBe(`${ORIGIN}/api/v1/managed/passes/recover`);
     expect(sent[0]!.auth).toBeUndefined();
     expect(sent[0]!.body).toEqual({ platform: 'android', purchaseToken: ANDROID_TOKEN });
+  });
+
+  it('a backup holding Club data restored during the request: not written, the backup owner stays', async () => {
+    // The backup's owner is the key stored at the press, then another one: the
+    // restore stops the save even when it puts back the very same owner.
+    for (const inBackup of [X, Y]) {
+      const label = inBackup === X ? 'same owner' : 'another owner';
+      disk.map.clear();
+      disk.log = [];
+      sent = [];
+      const file = await backupText({ [CLUB]: clubRecord(inBackup) });
+      seed(X);
+      const { held, done } = await heldPress();
+      const read = await readBackup(file);
+      expect(read.ok, label).toBe(true);
+      if (!read.ok) return;
+      expect(await applyBackup(read.prepared), label).toBe('restored');
+      held.resolve(R.recovered);
+      expect(await done, label).toEqual({ kind: 'notSaved', reason: 'changed' });
+      expect(await loadManagedOwner(), label).toEqual(inBackup);
+      for (const payload of clubWrites()) expect(payload, label).not.toContain(RECOVERED_TOKEN);
+    }
+  });
+
+  it('a backup without Club data restored during the request does not stop the save', async () => {
+    const file = await backupText({});
+    seed(X);
+    const { held, done } = await heldPress();
+    const read = await readBackup(file);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(await applyBackup(read.prepared)).toBe('restored');
+    held.resolve(R.recovered);
+    expect(await done).toEqual({ kind: 'recovered', ownerToken: RECOVERED_TOKEN });
+    expect(await loadManagedOwner()).toEqual(NEW);
   });
 
   it('the save finishes with no listener and no screen', async () => {
