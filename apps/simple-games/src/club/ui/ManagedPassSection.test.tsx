@@ -40,6 +40,12 @@ function makePass(state: PassSectionState, busy = false): ManagedPass {
     buyHere: vi.fn(),
     cancelChoice: vi.fn(),
     retry: vi.fn(),
+    recover: { kind: 'none' },
+    recoverBusy: false,
+    openRecover: vi.fn(),
+    cancelRecover: vi.fn(),
+    startRecover: vi.fn(),
+    retryRecover: vi.fn(),
   };
 }
 
@@ -424,7 +430,7 @@ describe('the earlier purchase check is not in this version', () => {
     }
   });
 
-  it('no Club House source names its keys, and only src/club/pass/native/ names recoverFromStore (catalogs aside)', () => {
+  it('no Club House source names its keys, and only useManagedPass.ts and src/club/pass/native/ name recoverFromStore (catalogs aside)', () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const src = resolve(here, '..', '..');
     const club = resolve(src, 'club');
@@ -443,9 +449,10 @@ describe('the earlier purchase check is not in this version', () => {
     expect(files).toContain(resolve(here, 'useManagedPass.ts'));
     const named = (text: string) =>
       [...EARLIER_PURCHASE_KEYS, 'recoverFromStore'].filter((word) => text.includes(word));
-    // The native code defines the store call; nothing outside it calls it yet.
+    // The native code defines the store call; the section's hook is its one caller.
+    const hookFile = resolve(here, 'useManagedPass.ts');
     const allowed = (path: string, word: string) =>
-      word === 'recoverFromStore' && path.startsWith(nativeDir + sep);
+      word === 'recoverFromStore' && (path === hookFile || path.startsWith(nativeDir + sep));
     const offenders = files
       .filter((path) => dirname(path) !== catalogDir)
       .flatMap((path) =>

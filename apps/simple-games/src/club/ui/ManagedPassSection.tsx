@@ -144,6 +144,7 @@ export function ManagedPassSection({
       case 'checking':
       case 'consuming':
       case 'applying':
+      case 'recovering':
         return (
           <p className="club-quiet" role="status">
             {t('clubLoading')}

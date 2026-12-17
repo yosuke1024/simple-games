@@ -88,6 +88,9 @@ export function ManagedScreen({
   const passAnswers = useRef(0);
   const running = useRef(false);
   const alive = useRef(true);
+  // Moves on when a recovered key replaces the screen's: an owner read of the older key
+  // still in flight then changes nothing (no refused key, no card, no error).
+  const ownerGen = useRef(0);
   /**
    * Tells ClubRoot to read the copy again after every write that ran, even when this
    * screen has gone meanwhile: the screens below still show the notice from the copy.
@@ -184,10 +187,16 @@ export function ManagedScreen({
     return true;
   };
   async function ownerRequest<T>(value: string, work: () => Promise<T>): Promise<T> {
+    const gen = ownerGen.current;
     try {
       return await work();
     } catch (e) {
-      if (alive.current && e instanceof ClubApiError && e.code === 'unauthorized') {
+      if (
+        alive.current &&
+        gen === ownerGen.current &&
+        e instanceof ClubApiError &&
+        e.code === 'unauthorized'
+      ) {
         await clearManagedOwnerAdRemoval({ origin, ownerToken: value });
         ownerSaved();
         if (alive.current) {
@@ -202,8 +211,11 @@ export function ManagedScreen({
     dropPasses();
     const answersBefore = passAnswers.current;
     const ownPassRead = passesRead.current;
+    const gen = ownerGen.current;
     return ownerRequest(value, async () => {
       const data = await createManagedClient(origin, value).owner();
+      // A recovered key replaced this one meanwhile: this answer is not the screen's.
+      if (gen !== ownerGen.current) return false;
       if (passAnswers.current !== answersBefore) {
         // A purchase's answer was accepted while this read was in flight: the card on
         // screen is as new as this data or newer, so this data is not used. The pass
@@ -225,19 +237,23 @@ export function ManagedScreen({
     // This run's own flag: `alive` is shared, so a development build's StrictMode rerun
     // would set it back and let the first run read the owner and the passes as well.
     let cancelled = false;
+    // A recovered key that replaced the screen's while this read ran wins over it.
+    const gen = ownerGen.current;
     void loadManagedOwner()
       .then(async (saved) => {
-        if (cancelled || !alive.current || saved?.origin !== origin) return;
+        if (cancelled || !alive.current || gen !== ownerGen.current || saved?.origin !== origin)
+          return;
         setToken(saved.ownerToken);
         setPendingTrial(saved.pendingTrial === true);
         // Resume an unfinished signup only when its owner presses Continue.
         if (!saved.pendingTrial) await readOwner(saved.ownerToken);
       })
       .catch((e: unknown) => {
-        if (!cancelled && alive.current) setError(showError(e));
+        if (!cancelled && alive.current && gen === ownerGen.current) setError(showError(e));
       })
       .finally(() => {
-        if (!cancelled && alive.current) setBusy(false);
+        // After a switch to a recovered key, the read of that key owns the busy flag.
+        if (!cancelled && alive.current && gen === ownerGen.current) setBusy(false);
       });
     return () => {
       cancelled = true;
@@ -367,6 +383,30 @@ export function ManagedScreen({
       setPassSaved((was) => was || purchaseSaved);
     }
   };
+  /**
+   * "Check earlier purchases" saved a new key (managed-clubs.md §9 「鍵をなくしたとき」):
+   * the screen switches to it and reads the owner once, as when a key is entered. The
+   * key is set before the read, so Reload uses it when that read fails.
+   */
+  const recovered = (value: string) => {
+    // Opened after the save: the screen already reads the new key on its own.
+    if (!alive.current || token === value) return;
+    ownerGen.current += 1;
+    // The old key's benefit is gone from the copy: ClubRoot reads it again.
+    ownerSaved();
+    dropPasses();
+    setPasses(null);
+    setSpace(null);
+    setRejected(false);
+    setPendingTrial(false);
+    setPassSaved(false);
+    setError(null);
+    setKey('');
+    setToken(value);
+    void run(async () => {
+      await readOwner(value);
+    });
+  };
   const pass = useManagedPass({
     origin,
     token,
@@ -376,6 +416,10 @@ export function ManagedScreen({
     onReread: rereadPasses,
     onReloadOwner: reloadOwner,
     onRefusedKey: (value, saved) => void refusedByPass(value, saved),
+    rejected,
+    clubCount: space?.clubs.length ?? null,
+    screenBusy: busy,
+    onRecovered: recovered,
   });
   const date = validUntil ? formatEndDate(validUntil, locale) : '';
   // Inside the notice window the notice takes the end-date line's place, from the
