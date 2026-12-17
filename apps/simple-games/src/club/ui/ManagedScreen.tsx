@@ -19,6 +19,7 @@ import {
 import { expiryNotice, formatEndDate, noticeKey } from '../pass/notice';
 import { fetchPasses } from '../pass/passesApi';
 import { errorText, NICKNAME_MAX, ScreenFrame } from './common';
+import { ManagedPassRecover } from './ManagedPassRecover';
 import { ManagedPassSection } from './ManagedPassSection';
 import { useManagedPass, type PassRead } from './useManagedPass';
 
@@ -421,6 +422,9 @@ export function ManagedScreen({
     screenBusy: busy,
     onRecovered: recovered,
   });
+  // While "Check earlier purchases" runs, the screen's own buttons wait too: each of them
+  // could change the key or the space the recover is replacing.
+  const locked = busy || pass.recover.kind === 'recovering';
   const date = validUntil ? formatEndDate(validUntil, locale) : '';
   // Inside the notice window the notice takes the end-date line's place, from the
   // owner answer just read, not the device copy (chapter 9 「期限のお知らせ」).
@@ -461,7 +465,7 @@ export function ManagedScreen({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={busy}
+            disabled={locked}
             onClick={() => void startTrial()}
           >
             {t(pendingTrial ? 'clubTrialRetry' : 'clubTrialStart')}
@@ -472,7 +476,7 @@ export function ManagedScreen({
         <button
           type="button"
           className="btn btn-ghost"
-          disabled={busy}
+          disabled={locked}
           onClick={() =>
             void run(async () => {
               await readOwner(token);
@@ -507,7 +511,7 @@ export function ManagedScreen({
             />
           </label>
           <p className="club-quiet">{t('clubOwnerKeyHelp')}</p>
-          <button className="btn btn-primary" disabled={busy || key.trim().length < 16}>
+          <button className="btn btn-primary" disabled={locked || key.trim().length < 16}>
             {t('clubOwnerConnect')}
           </button>
         </form>
@@ -541,7 +545,7 @@ export function ManagedScreen({
             <button
               type="button"
               className="btn btn-ghost"
-              disabled={busy}
+              disabled={locked}
               onClick={() =>
                 void run(async () => {
                   if (token) await readOwner(token);
@@ -589,7 +593,7 @@ export function ManagedScreen({
               key={club.id}
               type="button"
               className="settings-row club-line"
-              disabled={busy}
+              disabled={locked}
               onClick={() => void open(club.id)}
             >
               <span className="settings-row-label">{club.name}</span>
@@ -602,7 +606,7 @@ export function ManagedScreen({
             <button
               type="button"
               className="btn btn-ghost"
-              disabled={busy}
+              disabled={locked}
               onClick={() => {
                 if (token) onRecords(space, token);
               }}
@@ -645,7 +649,7 @@ export function ManagedScreen({
               </label>
               <button
                 className="btn btn-primary"
-                disabled={busy || !name.trim() || !nickname.trim()}
+                disabled={locked || !name.trim() || !nickname.trim()}
               >
                 {t('clubCreate')}
               </button>
@@ -653,6 +657,8 @@ export function ManagedScreen({
           ) : null}
         </>
       ) : null}
+      {/* With no space shown, "Check earlier purchases" sits below the key form. */}
+      {!space && (!token || rejected) ? <ManagedPassRecover pass={pass} t={t} /> : null}
     </ScreenFrame>
   );
 }

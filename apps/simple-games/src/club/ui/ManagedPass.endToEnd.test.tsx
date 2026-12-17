@@ -14,11 +14,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import { catalogs } from '../i18n';
 import { SettingsProvider } from '@/state/SettingsContext';
-import { settingsSchema } from '@/storage/schemas';
+import { clearLocalData, loadRaw } from '@/storage/repo';
+import { settingsSchema, STORAGE_KEYS } from '@/storage/schemas';
 import { resetStoreQueueForTesting, STORE_BACKSTOP_MS } from '../../monetization/storeQueue';
 import { resetPassFlowForTesting } from '../pass/native/flow';
+import { resetRecoverForTesting } from '../pass/native/recover';
 import { formatEndDate } from '../pass/notice';
-import { saveManagedOwner, saveVerifiedManagedOwner } from '../storage/connections';
+import {
+  loadManagedOwner,
+  saveManagedOwner,
+  saveVerifiedManagedOwner,
+} from '../storage/connections';
 import {
   activateApplied,
   basicOwner,
@@ -32,6 +38,8 @@ import {
   passesDisabled,
   passesOpenTrial,
   PRODUCT,
+  RECOVERED_TOKEN,
+  recovered,
 } from '../pass/native/__fixtures__/wire';
 import { ManagedScreen } from './ManagedScreen';
 
@@ -53,6 +61,7 @@ const plugin = vi.hoisted(() => ({
   purchaseProduct: vi.fn(),
   acknowledgePurchase: vi.fn(),
   consumePurchase: vi.fn(),
+  restorePurchases: vi.fn(),
 }));
 vi.mock('@capgo/native-purchases', () => ({
   NativePurchases: plugin,
@@ -77,7 +86,7 @@ function deferred<T>(): Deferred<T> {
 }
 
 type Reply = { status: number; body: unknown };
-type Kind = 'owner' | 'passes' | 'activate';
+type Kind = 'owner' | 'passes' | 'activate' | 'recover';
 
 const PRICE = '$9.99';
 const BUY = `Buy for ${PRICE}`;
@@ -118,13 +127,26 @@ let listFails = false;
 let listQueryFailed = false;
 /** While true, the store's acknowledge call fails. */
 let ackFails = false;
-/** The Club server's state and its answer to `activate`. */
+/** While true, the iOS restore call settles only when the test settles it. */
+let holdRestore = false;
+let restores: Deferred<void>[] = [];
+/** What the store lists from the moment a restore settles. */
+let restoreBrings: Record<string, unknown>[] = [];
+/** The Authorization header of each owner read and each `recover` request (null: none). */
+let ownerAuths: string[] = [];
+let recoverAuths: (string | null)[] = [];
+/** The Club server's state and its answers to `activate` and `recover`. */
 const server = {
   space: trialSpace as unknown,
   view: passesOpenTrial as unknown,
-  activate: (_body: Record<string, unknown>): Reply | Promise<Reply> => applyNew(basicSpace),
+  activate: (_body: Record<string, unknown>, _auth: string): Reply | Promise<Reply> =>
+    applyNew(basicSpace),
+  recover: (_body: Record<string, unknown>): Reply => ({
+    status: 404,
+    body: errorBody('pass_not_found'),
+  }),
 };
-const holds: Record<Kind, Deferred<void>[]> = { owner: [], passes: [], activate: [] };
+const holds: Record<Kind, Deferred<void>[]> = { owner: [], passes: [], activate: [], recover: [] };
 let observer: MutationObserver | null = null;
 
 /** The default `activate`: the purchase is applied and the server's state moves on. */
@@ -146,19 +168,23 @@ async function router(url: string, init: RequestInit): Promise<Response> {
   if (url.endsWith('/managed/owner')) kind = 'owner';
   else if (url.endsWith('/managed/passes')) kind = 'passes';
   else if (url.endsWith('/managed/passes/activate')) kind = 'activate';
+  else if (url.endsWith('/managed/passes/recover')) kind = 'recover';
   else throw new Error(`unexpected request ${method} ${url}`);
+  const auth = (init.headers as Record<string, string>).Authorization;
   let reply: Reply;
-  if (kind === 'activate') {
+  if (kind === 'activate' || kind === 'recover') {
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
-    auths.push((init.headers as Record<string, string>).Authorization ?? '');
+    if (kind === 'activate') auths.push(auth ?? '');
+    else recoverAuths.push(auth ?? null);
     const proof = body.platform === 'ios' ? body.signedTransaction : body.purchaseToken;
     log.push(
-      `POST activate ${String(body.platform)}:${String(proof)}${body.preconsume ? ' preconsume' : ''}`,
+      `POST ${kind} ${String(body.platform)}:${String(proof)}${body.preconsume ? ' preconsume' : ''}`,
     );
-    const gate = holds.activate.shift();
+    const gate = holds[kind].shift();
     if (gate) await gate.promise;
-    reply = await server.activate(body);
+    reply = kind === 'activate' ? await server.activate(body, auth ?? '') : server.recover(body);
   } else {
+    if (kind === 'owner') ownerAuths.push(auth ?? '');
     log.push(`GET ${kind}`);
     // The server answers with its state when the request arrives; a held reply is
     // only late on the way back.
@@ -312,9 +338,16 @@ beforeEach(() => {
   holds.owner = [];
   holds.passes = [];
   holds.activate = [];
+  holds.recover = [];
+  holdRestore = false;
+  restores = [];
+  restoreBrings = [];
+  ownerAuths = [];
+  recoverAuths = [];
   server.space = trialSpace;
   server.view = passesOpenTrial;
   server.activate = () => applyNew(basicSpace);
+  server.recover = () => ({ status: 404, body: errorBody('pass_not_found') });
   for (const fn of Object.values(plugin)) fn.mockReset();
   plugin.getPurchases.mockImplementation(() => {
     if (listFails) {
@@ -363,6 +396,19 @@ beforeEach(() => {
     list = list.filter((p) => p.purchaseToken !== purchaseToken);
     return Promise.resolve();
   });
+  plugin.restorePurchases.mockImplementation(() => {
+    log.push('store restorePurchases');
+    const bring = () => {
+      list.push(...restoreBrings.map((p) => ({ ...p })));
+    };
+    if (!holdRestore) {
+      bring();
+      return Promise.resolve();
+    }
+    const d = deferred<void>();
+    restores.push(d);
+    return d.promise.then(bring);
+  });
   vi.stubGlobal('fetch', vi.fn(router));
   watchBuy();
 });
@@ -372,6 +418,7 @@ afterEach(() => {
   observer = null;
   cleanup();
   resetPassFlowForTesting();
+  resetRecoverForTesting();
   resetStoreQueueForTesting();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -1478,6 +1525,460 @@ describe('Android', () => {
   });
 });
 
+// ---- Check earlier purchases ---------------------------------------------
+
+/** Another contract's binding: the space whose owner key was lost. */
+const LOST_BINDING = '7A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D';
+const iosTxFor = (id: string, binding: string) => ({ ...iosTx(id), appAccountToken: binding });
+const androidTxFor = (token: string, acknowledged: boolean, binding: string) => ({
+  ...androidTx(token, acknowledged),
+  appAccountToken: binding,
+});
+const checkButton = () => screen.queryByRole('button', { name: en.clubPassCheck });
+const anyBuy = () => screen.queryAllByRole('button', { name: /^Buy for / });
+/** The requests and plugin calls after the last time the test logged `mark`. */
+const since = (mark: string) =>
+  log
+    .slice(log.lastIndexOf(mark) + 1)
+    .filter((e) => !e.startsWith('UI ') && !e.startsWith('press '));
+/** Every line a finished check may leave. */
+const RECOVER_LINES = [
+  en.clubPassNotFound,
+  en.clubPassRevoked,
+  en.clubPassRecoverLimited,
+  en.clubPassProofStale,
+  en.clubPassRecoverUnavailable,
+  en.clubPassPendingStore,
+  en.clubErr_generic,
+  en.clubVersionMismatch,
+];
+
+/** `recover` answers 200 with a new key; the server shows the recovered space from then on. */
+function recoverTo(space: SpaceBody, view: unknown) {
+  server.recover = () => {
+    server.space = space;
+    server.view = view;
+    return { status: 200, body: recovered };
+  };
+}
+
+/** Watches what storage is asked to write, from now until `stop`. */
+function watchWrites() {
+  const spy = vi.spyOn(Storage.prototype, 'setItem');
+  return {
+    saw: (text: string) => spy.mock.calls.some(([, value]) => String(value).includes(text)),
+    stop: () => spy.mockRestore(),
+  };
+}
+
+/** Opens the owner screen with no key stored and waits for the entry. */
+async function openKeyless() {
+  const view = renderOwner();
+  await screen.findByRole('button', { name: en.clubPassCheck }, { timeout: 5_000 });
+  await settle();
+  return view;
+}
+
+/** Check, and wait for the confirmation. */
+async function pressCheck() {
+  log.push('press check');
+  fireEvent.click(await screen.findByRole('button', { name: en.clubPassCheck }));
+  await screen.findByText(en.clubPassRestoreConfirm);
+}
+
+function pressIssue() {
+  log.push('press issue');
+  fireEvent.click(screen.getByRole('button', { name: en.clubPassRestoreAction }));
+}
+
+/** Unmounts the screen and opens it again; waits for its own reads of the owner and the passes. */
+async function reopen(view: ReturnType<typeof renderOwner>) {
+  view.unmount();
+  log.push('press reopen');
+  const next = renderOwner();
+  await waitFor(() => expect(since('press reopen')).toEqual(['GET owner', 'GET passes']));
+  await settle();
+  return next;
+}
+
+/** A second round inside one test: what the test hooks clear between tests. */
+async function restart() {
+  await settle();
+  observer?.disconnect();
+  cleanup();
+  resetPassFlowForTesting();
+  resetRecoverForTesting();
+  resetStoreQueueForTesting();
+  localStorage.clear();
+  log = [];
+  auths = [];
+  ownerAuths = [];
+  recoverAuths = [];
+  list = [];
+  sheets = [];
+  restores = [];
+  restoreBrings = [];
+  holdRestore = false;
+  holds.owner = [];
+  holds.passes = [];
+  holds.activate = [];
+  holds.recover = [];
+  server.space = trialSpace;
+  server.view = passesOpenTrial;
+  server.activate = () => applyNew(basicSpace);
+  server.recover = () => ({ status: 404, body: errorBody('pass_not_found') });
+  watchBuy();
+}
+
+describe('Check earlier purchases', () => {
+  it('iOS key-less: Check → Issue a new key → recover → the key is saved → GET /owner with the new key → the space', async () => {
+    list = [iosTx('old')];
+    recoverTo(basicSpace, passesAfterPurchase);
+    server.activate = () => ({ status: 200, body: appliedBody(basicSpace, 'already-applied') });
+    await openKeyless();
+    expect(screen.getByLabelText(en.clubOwnerKey)).toBeInTheDocument();
+    expect(screen.getByText(en.clubPassRestoreNote)).toBeInTheDocument();
+    // Nothing is read or sent before the owner presses.
+    expect(wire()).toEqual([]);
+
+    await pressCheck();
+    // No key on the device: nothing to replace.
+    expect(screen.queryByText(en.clubPassRestoreReplace)).toBeNull();
+    expect(wire()).toEqual([]);
+
+    pressIssue();
+    expect(await screen.findByText(endLine(PASS_END), {}, { timeout: 5_000 })).toBeInTheDocument();
+    await screen.findByRole('button', { name: BUY });
+    await settle();
+    expect(wire()).toEqual([
+      'store getPurchases',
+      'POST recover ios:aaaa.bbbb.old',
+      'GET owner',
+      'GET passes',
+      // The recovered space is opened as when its key is entered: its open send runs.
+      'store getPurchases',
+      'POST activate ios:aaaa.bbbb.old',
+      'store getProduct',
+    ]);
+    // The proof is the credential: no Authorization header (and no preconsume, above).
+    expect(recoverAuths).toEqual([null]);
+    expect(ownerAuths).toEqual([`Bearer ${RECOVERED_TOKEN}`]);
+    expect(auths).toEqual([`Bearer ${RECOVERED_TOKEN}`]);
+    expect(await loadManagedOwner()).toMatchObject({ origin: ORIGIN, ownerToken: RECOVERED_TOKEN });
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText(en.clubOwnerKey)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('iOS: an empty list restores once; one restorePurchases call', async () => {
+    restoreBrings = [iosTx('old')];
+    recoverTo(basicSpace, passesAfterPurchase);
+    server.activate = () => ({ status: 200, body: appliedBody(basicSpace, 'already-applied') });
+    await openKeyless();
+    await pressCheck();
+    pressIssue();
+    expect(await screen.findByText(endLine(PASS_END), {}, { timeout: 5_000 })).toBeInTheDocument();
+    await screen.findByRole('button', { name: BUY });
+    await settle();
+    expect(wire()).toEqual([
+      'store getPurchases',
+      'store restorePurchases',
+      'store getPurchases',
+      'POST recover ios:aaaa.bbbb.old',
+      'GET owner',
+      'GET passes',
+      'store getPurchases',
+      'POST activate ios:aaaa.bbbb.old',
+      'store getProduct',
+    ]);
+    expect(plugin.restorePurchases).toHaveBeenCalledOnce();
+    expect(plugin.restorePurchases).toHaveBeenCalledWith();
+    expect(await loadManagedOwner()).toMatchObject({ ownerToken: RECOVERED_TOKEN });
+  });
+
+  it('iOS: a restore that never settles ends at the limit with the generic line and Try again; Check and Buy are possible again', async () => {
+    // Fake clock and timers that still move with real time, as in the purchase's 10 minutes.
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    holdRestore = true;
+    await openReady();
+    // A space with no club: the general entry under Buy.
+    expect(screen.getByText(en.clubPassRestoreNote)).toBeInTheDocument();
+    await pressCheck();
+    expect(screen.getByText(en.clubPassRestoreReplace)).toBeInTheDocument();
+    pressIssue();
+    await waitFor(() => expect(restores).toHaveLength(1));
+    await settle();
+    expect(screen.getByText(en.clubLoading)).toBeInTheDocument();
+    expect(anyBuy()).toHaveLength(0);
+    expect(checkButton()).toBeNull();
+
+    log.push('press wait');
+    await act(async () => {
+      vi.advanceTimersByTime(STORE_BACKSTOP_MS.interactive - 1_000);
+    });
+    // Before the limit: still checking.
+    expect(screen.getByText(en.clubLoading)).toBeInTheDocument();
+    expect(anyBuy()).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: en.clubPassRetry })).toBeNull();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1_000 + 200);
+    });
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent(en.clubErr_generic);
+    expect(screen.getByRole('button', { name: en.clubPassRetry })).toBeEnabled();
+    expect(screen.queryByText(en.clubLoading)).toBeNull();
+    expect(enabledBuy()).toHaveLength(1);
+    // The limit only ended the wait: nothing was read or sent, no recover at all.
+    expect(since('press wait')).toEqual([]);
+    expect(wire()).toEqual([
+      'GET owner',
+      'GET passes',
+      'store getPurchases',
+      'store getProduct',
+      'store getPurchases',
+      'store restorePurchases',
+    ]);
+
+    // The restore settles late: it is not read.
+    log.push('press late');
+    await act(async () => restores[0]!.resolve());
+    await settle();
+    expect(since('press late')).toEqual([]);
+    expect(screen.getByRole('alert')).toHaveTextContent(en.clubErr_generic);
+
+    // The check can run again: Try again reads the list again (and restores once).
+    holdRestore = false;
+    pressRetry();
+    expect(await screen.findByText(en.clubPassNotFound)).toBeInTheDocument();
+    await settle();
+    expect(since('press retry')).toEqual([
+      'store getPurchases',
+      'store restorePurchases',
+      'store getPurchases',
+    ]);
+    expect(screen.getByRole('button', { name: en.clubPassCheck })).toBeEnabled();
+
+    // And Buy opens the sheet.
+    await pressBuy();
+    await waitFor(() => expect(sheets).toHaveLength(1));
+    expect(since('press confirm')).toEqual(['store getPurchases', 'store purchaseProduct']);
+    expect(count('POST recover ios:aaaa.bbbb.old')).toBe(0);
+  });
+
+  it('Android: Y applied elsewhere → Check earlier purchases → X → opened in the same launch → P is sent and acknowledged', async () => {
+    device.platform = 'android';
+    // P was bought for space X, whose key is lost; the screen shows space Y.
+    list = [androidTxFor('tok-p', false, LOST_BINDING)];
+    server.activate = (_body, auth) =>
+      auth === `Bearer ${RECOVERED_TOKEN}`
+        ? { status: 200, body: appliedBody(basicSpace, 'already-applied') }
+        : { status: 409, body: boundElsewhereBody(true) };
+    recoverTo(basicSpace, { ...passesAfterPurchase, binding: LOST_BINDING });
+    await openReady();
+    expect(count('POST activate android:tok-p')).toBe(1);
+
+    await pressBuy();
+    expect(await screen.findByText(en.clubPassElsewhere)).toBeInTheDocument();
+    await settle();
+    expect(screen.getByText(en.clubPassElsewhereCheckNote)).toBeInTheDocument();
+    const choiceRow = screen.getByRole('button', { name: en.clubPassBuyHere }).parentElement!;
+    expect(
+      within(choiceRow)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual([en.clubPassCheck, en.clubPassBuyHere, 'Cancel']);
+    log.push('press check');
+    fireEvent.click(within(choiceRow).getByRole('button', { name: en.clubPassCheck }));
+    await screen.findByText(en.clubPassRestoreConfirm);
+    // Y's key is on the device: the confirmation says it will be replaced.
+    expect(screen.getByText(en.clubPassRestoreReplace)).toBeInTheDocument();
+
+    pressIssue();
+    expect(await screen.findByText(endLine(PASS_END), {}, { timeout: 5_000 })).toBeInTheDocument();
+    await screen.findByRole('button', { name: BUY });
+    await settle();
+    expect(since('press issue')).toEqual([
+      'store getPurchases',
+      'POST recover android:tok-p',
+      'GET owner',
+      'GET passes',
+      // A new key forgets the answers Y got: P is sent again, under X's key.
+      'store getPurchases',
+      'POST activate android:tok-p',
+      'store acknowledge tok-p',
+      // The price this screen read for Y is the product's: it is not read again.
+    ]);
+    expect(count('store getProduct')).toBe(1);
+    expect(recoverAuths).toEqual([null]);
+    expect(auths[auths.length - 1]).toBe(`Bearer ${RECOVERED_TOKEN}`);
+    expect(ownerAuths[ownerAuths.length - 1]).toBe(`Bearer ${RECOVERED_TOKEN}`);
+    expect(list[0]!.isAcknowledged).toBe(true);
+    expect(plugin.consumePurchase).not.toHaveBeenCalled();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    expect(screen.queryByText(en.clubPassElsewhere)).toBeNull();
+    expect(await loadManagedOwner()).toMatchObject({ origin: ORIGIN, ownerToken: RECOVERED_TOKEN });
+  });
+
+  it('mount → press → unmount → mount: recovering, no Check, no Buy; no second recover request (both OSes)', async () => {
+    for (const platform of ['ios', 'android'] as const) {
+      if (platform === 'android') await restart();
+      device.platform = platform;
+      list = [
+        platform === 'ios'
+          ? iosTxFor('lost', LOST_BINDING)
+          : androidTxFor('tok-lost', true, LOST_BINDING),
+      ];
+      // Android sends what Play lists on open; this purchase belongs to the lost space.
+      server.activate = () => ({ status: 409, body: boundElsewhereBody(true) });
+      const request =
+        platform === 'ios' ? 'POST recover ios:aaaa.bbbb.lost' : 'POST recover android:tok-lost';
+      const first = await openReady();
+      await pressCheck();
+      const release = holdNext('recover');
+      pressIssue();
+      await waitFor(() => expect(count(request)).toBe(1));
+
+      await reopen(first);
+      expect(screen.getByText(en.clubLoading)).toBeInTheDocument();
+      expect(checkButton()).toBeNull();
+      expect(anyBuy()).toHaveLength(0);
+
+      release();
+      expect(await screen.findByText(en.clubPassNotFound)).toBeInTheDocument();
+      await settle();
+      expect(log.filter((e) => e.startsWith('POST recover'))).toEqual([request]);
+      // The open send held back for the check stays held after a line: no Buy.
+      expect(since('press reopen')).toEqual(['GET owner', 'GET passes']);
+      expect(anyBuy()).toHaveLength(0);
+    }
+  });
+
+  it('unmount during the request, then the 200: the new key is in storage', async () => {
+    list = [iosTx('old')];
+    recoverTo(basicSpace, passesAfterPurchase);
+    const view = await openKeyless();
+    await pressCheck();
+    const release = holdNext('recover');
+    pressIssue();
+    await waitFor(() => expect(count('POST recover ios:aaaa.bbbb.old')).toBe(1));
+    view.unmount();
+    log.push('press unmount');
+    const writes = watchWrites();
+    try {
+      release();
+      await waitFor(async () =>
+        expect((await loadManagedOwner())?.ownerToken).toBe(RECOVERED_TOKEN),
+      );
+      await settle();
+      expect(writes.saw(RECOVERED_TOKEN)).toBe(true);
+    } finally {
+      writes.stop();
+    }
+    // Saved as a fresh owner: no Trial mark, no benefit until the new key is verified.
+    expect(await loadManagedOwner()).toEqual({ origin: ORIGIN, ownerToken: RECOVERED_TOKEN });
+    // No screen: nothing more is read or sent.
+    expect(since('press unmount')).toEqual([]);
+  });
+
+  it('Reset during the request with a stored key, and without one: the new key is not written', async () => {
+    for (const stored of [true, false]) {
+      if (!stored) await restart();
+      list = [stored ? iosTxFor('lost', LOST_BINDING) : iosTx('lost')];
+      recoverTo(basicSpace, passesAfterPurchase);
+      if (stored) await openReady();
+      else await openKeyless();
+      await pressCheck();
+      const release = holdNext('recover');
+      pressIssue();
+      await waitFor(() => expect(count('POST recover ios:aaaa.bbbb.lost')).toBe(1));
+      const writes = watchWrites();
+      try {
+        log.push('press reset');
+        await act(() => clearLocalData([STORAGE_KEYS.club]));
+        release();
+        await waitFor(() => expect(checkButton()).not.toBeNull());
+        await settle();
+        expect(writes.saw(RECOVERED_TOKEN)).toBe(false);
+      } finally {
+        writes.stop();
+      }
+      expect(await loadManagedOwner()).toBeNull();
+      expect(await loadRaw(STORAGE_KEYS.club)).toBeNull();
+      // Nothing is read with the new key, and the screen shows no line for it.
+      expect(since('press reset')).toEqual([]);
+      expect(ownerAuths).not.toContain(`Bearer ${RECOVERED_TOKEN}`);
+      for (const text of RECOVER_LINES) expect(screen.queryByText(text)).toBeNull();
+    }
+  });
+
+  it('a key typed and saved during the request: the recovered key is dropped and nothing is shown', async () => {
+    const typed = { origin: ORIGIN, ownerToken: 'c'.repeat(64) };
+    list = [iosTx('old')];
+    recoverTo(basicSpace, passesAfterPurchase);
+    await openKeyless();
+    await pressCheck();
+    const release = holdNext('recover');
+    pressIssue();
+    await waitFor(() => expect(count('POST recover ios:aaaa.bbbb.old')).toBe(1));
+    // This screen's key form waits while the check runs; the key is saved by another
+    // screen of the app meanwhile.
+    fireEvent.change(screen.getByLabelText(en.clubOwnerKey), {
+      target: { value: typed.ownerToken },
+    });
+    expect(screen.getByRole('button', { name: en.clubOwnerConnect })).toBeDisabled();
+    log.push('press save');
+    await act(() => saveManagedOwner(typed));
+    const writes = watchWrites();
+    try {
+      release();
+      await waitFor(() => expect(checkButton()).not.toBeNull());
+      await settle();
+      expect(writes.saw(RECOVERED_TOKEN)).toBe(false);
+    } finally {
+      writes.stop();
+    }
+    expect(await loadManagedOwner()).toEqual(typed);
+    expect(since('press save')).toEqual([]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    for (const text of RECOVER_LINES) expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('a purchase in progress: no Check on any screen; a recover in progress: no Buy', async () => {
+    list = [iosTxFor('lost', LOST_BINDING)];
+    const first = await openReady();
+    expect(checkButton()).not.toBeNull();
+
+    await pressBuy();
+    await waitFor(() => expect(sheets).toHaveLength(1));
+    await settle();
+    expect(checkButton()).toBeNull();
+    const second = await reopen(first);
+    expect(checkButton()).toBeNull();
+    // The owner closes the sheet: the purchase is over, Check comes back.
+    await act(async () => sheets[0]!.reject(new Error('cancelled')));
+    await screen.findByRole('button', { name: en.clubPassCheck }, { timeout: 5_000 });
+    await settle();
+
+    await pressCheck();
+    const release = holdNext('recover');
+    pressIssue();
+    await waitFor(() => expect(count('POST recover ios:aaaa.bbbb.lost')).toBe(1));
+    await settle();
+    expect(anyBuy()).toHaveLength(0);
+    await reopen(second);
+    expect(anyBuy()).toHaveLength(0);
+    expect(checkButton()).toBeNull();
+    release();
+    expect(await screen.findByText(en.clubPassNotFound)).toBeInTheDocument();
+    await settle();
+    expect(plugin.purchaseProduct).toHaveBeenCalledOnce();
+  });
+});
+
 describe('Web', () => {
   it('11. the Web build calls no plugin and shows no Buy', async () => {
     vi.stubEnv('MODE', 'web');
@@ -1489,5 +1990,30 @@ describe('Web', () => {
     expect(wire()).toEqual(['GET owner', 'GET passes']);
     expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
     for (const fn of Object.values(plugin)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('no Check, no restorePurchases, no recover request', async () => {
+    vi.stubEnv('MODE', 'web');
+    device.platform = 'ios';
+    // A key-less screen: the place the check is offered first in the app.
+    const keyless = renderOwner();
+    await screen.findByLabelText(en.clubOwnerKey);
+    await settle();
+    await settle();
+    expect(checkButton()).toBeNull();
+    expect(screen.queryByText(en.clubPassRestoreNote)).toBeNull();
+    keyless.unmount();
+
+    // A space with no club.
+    await saveCopy();
+    renderOwner();
+    expect(await screen.findByText(en.clubPassWebNote)).toBeInTheDocument();
+    await settle();
+    expect(checkButton()).toBeNull();
+    expect(screen.queryByText(en.clubPassRestoreNote)).toBeNull();
+    expect(wire()).toEqual(['GET owner', 'GET passes']);
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+    for (const fn of Object.values(plugin)) expect(fn).not.toHaveBeenCalled();
+    expect(recoverAuths).toEqual([]);
   });
 });
