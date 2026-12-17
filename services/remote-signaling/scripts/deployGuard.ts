@@ -8,10 +8,12 @@ export const WORKER_NAME = 'simple-games-remote-beta';
 export const HEALTH_FIELDS = ['enabled', 'onlineEnabled', 'passVerificationEnabled'] as const;
 export type HealthField = (typeof HEALTH_FIELDS)[number];
 export type Health = Record<HealthField, boolean>;
-// The plain variable behind a /health flag (the /health route in src/index.ts). A flag may
-// change in a deployment only when its own variable was acknowledged; passVerificationEnabled
-// follows Worker Secrets, which a deployment keeps, so nothing excuses a change in it.
-const HEALTH_SWITCH: Partial<Record<HealthField, string>> = {
+// The plain variable behind a /health flag: the flag is on exactly when the variable is "1"
+// (the /health route in src/index.ts; test/deployGuard.test.ts pins that). A flag may change in
+// a deployment only when its own variable was acknowledged, and it must then show the state
+// wrangler.toml asks for. passVerificationEnabled follows Worker Secrets, which a deployment
+// keeps, so nothing excuses a change in it.
+export const HEALTH_SWITCH: Partial<Record<HealthField, string>> = {
   enabled: 'SERVICE_ENABLED',
   onlineEnabled: 'ONLINE_ENABLED',
 };
@@ -305,19 +307,25 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
   }
 
   const acknowledged = args.allow.length > 0;
-  const excused = (field: HealthField) => {
+  // The flags whose own variable was acknowledged, with the state wrangler.toml asks for.
+  const requested = new Map<HealthField, boolean>();
+  for (const field of HEALTH_FIELDS) {
     const name = HEALTH_SWITCH[field];
-    return name !== undefined && allow.has(name);
-  };
+    if (name !== undefined && allow.has(name)) requested.set(field, file[name] === '1');
+  }
   let after: Health | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     await deps.sleep(attempt === 0 ? 3000 : 5000);
     const read = await deps.health();
     if (!read) continue;
     after = read;
-    if (!before) break;
+    if (!before) {
+      // Nothing to compare with: stop as soon as every requested state shows.
+      if ([...requested].every(([field, state]) => read[field] === state)) break;
+      continue;
+    }
     const changed = HEALTH_FIELDS.filter(
-      (field) => !excused(field) && read[field] !== before[field],
+      (field) => !requested.has(field) && read[field] !== before[field],
     );
     if (changed.length > 0) {
       out('/health CHANGED after the deployment:');
@@ -333,6 +341,20 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
   if (!after) {
     out('/health could not be read after the deployment. Check the service by hand now.');
     out('Result: deployed, but not confirmed.');
+    return 1;
+  }
+  // An early reading may still be the previous version, so the last one decides.
+  const missed = [...requested].filter(([field, state]) => after[field] !== state);
+  if (missed.length > 0) {
+    out('/health does not show the acknowledged change:');
+    for (const [field, state] of missed) {
+      const name = HEALTH_SWITCH[field] as string;
+      out(
+        `  ${field}: wrangler.toml ${name} = ${quote(file[name])} asks for ${state}, read ${after[field]}`,
+      );
+    }
+    out('Read /health again by hand. If it stays like this, the deployment did not take effect.');
+    out('Result: deployed, but the requested state was not observed.');
     return 1;
   }
   if (acknowledged) {

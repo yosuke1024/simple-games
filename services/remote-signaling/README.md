@@ -97,7 +97,7 @@ put the file's value back without saying so.
    variables. Otherwise it deploys and reads `/health` again, and fails loudly if `enabled`,
    `onlineEnabled` or `passVerificationEnabled` is not what it was. The only exception is
    a flag whose own variable (`SERVICE_ENABLED`, `ONLINE_ENABLED`) was acknowledged as
-   described next.
+   described next; that flag has to show the state the file asks for instead.
 
    When it stops on a difference, decide which side is right. If the running value is
    right, make `wrangler.toml` match it. If the file is right, because the change is

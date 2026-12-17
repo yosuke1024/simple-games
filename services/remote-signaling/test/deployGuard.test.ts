@@ -1,8 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
+  HEALTH_SWITCH,
   diffVars,
   fileVars,
   parseArgs,
@@ -231,7 +233,13 @@ describe('deploy guard: run', () => {
     assert.ok(output.includes(`npm run deploy:beta -- ${allowAll(INCIDENT_NAMES).join(' ')}`));
   });
   it('c. deploys the incident file when exactly its four differences are acknowledged', async () => {
-    const { deps, calls } = fake({ file: INCIDENT_FILE, running: [INCIDENT_RUNNING] });
+    // ONLINE_ENABLED "0" is among them, so /health has to show online off afterwards.
+    const off = { ...UP, onlineEnabled: false };
+    const { deps, calls } = fake({
+      file: INCIDENT_FILE,
+      running: [INCIDENT_RUNNING],
+      health: [UP, off, off, off],
+    });
     assert.equal(await run(allowAll(INCIDENT_NAMES), deps), 0);
     assert.equal(calls.deploy, 1);
   });
@@ -306,6 +314,44 @@ describe('deploy guard: run', () => {
     assert.equal(await run(allowAll(['ONLINE_ENABLED']), other.deps), 1);
     assert.match(other.text(), /passVerificationEnabled: true -> false/);
     assert.doesNotMatch(other.text(), /onlineEnabled: true -> false/);
+  });
+  it('g3. an acknowledged switch has to reach the state wrangler.toml asks for', async () => {
+    const file = { ...SAME, SERVICE_ENABLED: '0' };
+    const stopped = { ...UP, enabled: false };
+    // The kill switch: a first reading that is still the previous version is tolerated.
+    const done = fake({ file, running: [SAME], health: [UP, UP, stopped, stopped] });
+    assert.equal(await run(allowAll(['SERVICE_ENABLED']), done.deps), 0);
+    assert.match(done.text(), /enabled=false/);
+    // Never observed: the deployment is not reported as a success.
+    const stale = fake({ file, running: [SAME], health: [UP, UP, UP, UP] });
+    assert.equal(await run(allowAll(['SERVICE_ENABLED']), stale.deps), 1);
+    assert.equal(stale.calls.deploy, 1);
+    assert.match(
+      stale.text(),
+      /enabled: wrangler.toml SERVICE_ENABLED = "0" asks for false, read true/,
+    );
+    assert.doesNotMatch(stale.text(), /Result: deployed with the acknowledged/);
+    // Without a reading before, the requested state is still required.
+    const blind = fake({ file, running: [SAME], health: [null, UP, UP, UP] });
+    assert.equal(await run(allowAll(['SERVICE_ENABLED']), blind.deps), 1);
+    const blindDone = fake({ file, running: [SAME], health: [null, UP, stopped] });
+    assert.equal(await run(allowAll(['SERVICE_ENABLED']), blindDone.deps), 0);
+    assert.equal(blindDone.calls.health, 3);
+  });
+  it('the Worker implements the /health switches the guard assumes', () => {
+    const read = (path: string) =>
+      readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
+    assert.deepEqual(HEALTH_SWITCH, {
+      enabled: 'SERVICE_ENABLED',
+      onlineEnabled: 'ONLINE_ENABLED',
+    });
+    const hint = 'the /health route changed: update HEALTH_SWITCH in scripts/deployGuard.ts';
+    assert.ok(read('src/index.ts').includes("enabled: env.SERVICE_ENABLED === '1',"), hint);
+    assert.ok(read('src/index.ts').includes('onlineEnabled: onlineEnabled(env),'), hint);
+    assert.ok(
+      read('src/onlineRoutes.ts').includes("return env.ONLINE_ENABLED === '1' && !!env.ONLINE;"),
+      hint,
+    );
   });
   it('h. deploys without a before reading, but fails when /health never answers after', async () => {
     const noBefore = fake({ file: SAME, health: [null, UP] });
