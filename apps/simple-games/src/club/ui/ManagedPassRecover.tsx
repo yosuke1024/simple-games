@@ -143,24 +143,33 @@ export function RecoverLineRow({
   t,
   checkRef,
   onCheck,
+  onRetry,
 }: {
   pass: ManagedPass;
   view: Extract<RecoverView, { kind: 'line' }>;
   t: T;
   checkRef: RefObject<HTMLButtonElement | null>;
   onCheck: () => void;
+  /**
+   * Called before Try again: for a recover this screen only saw, it opens the
+   * confirmation, so the parent can move focus to it.
+   */
+  onRetry: () => void;
 }) {
   return (
     <>
       {lineText(view.line, t)}
       {view.retry ? (
         <div className="club-actions">
-          {/* Moves no focus, like the section's own Try again. */}
+          {/* When it starts the recover at once, no card is drawn and focus stays put. */}
           <button
             type="button"
             className="btn btn-ghost"
             disabled={pass.recoverBusy}
-            onClick={() => pass.retryRecover()}
+            onClick={() => {
+              onRetry();
+              pass.retryRecover();
+            }}
           >
             {t('clubPassRetry')}
           </button>
@@ -188,17 +197,22 @@ export function ManagedPassRecover({ pass, t }: { pass: ManagedPass; t: T }) {
 
   // Moves focus after the part it targets is drawn (not modal: no trap, no Escape).
   useEffect(() => {
+    const pending = focusNext.current;
     const target =
-      focusNext.current === 'recoverCard'
+      pending === 'recoverCard'
         ? card.current
-        : focusNext.current === 'check'
+        : pending === 'check'
           ? checkButton.current
-          : focusNext.current === 'root'
+          : pending === 'root'
             ? root.current
             : null;
     if (target) {
       focusNext.current = null;
       target.focus();
+    } else if (pending === 'recoverCard' || pending === 'check') {
+      // The press changed nothing that draws it (the screen was busy, say): a card or a
+      // Check drawn later for another reason must not take focus from where it is then.
+      focusNext.current = null;
     }
   });
 
@@ -236,7 +250,14 @@ export function ManagedPassRecover({ pass, t }: { pass: ManagedPass; t: T }) {
       break;
     case 'line':
       content = (
-        <RecoverLineRow pass={pass} view={recover} t={t} checkRef={checkButton} onCheck={toCard} />
+        <RecoverLineRow
+          pass={pass}
+          view={recover}
+          t={t}
+          checkRef={checkButton}
+          onCheck={toCard}
+          onRetry={toCard}
+        />
       );
       break;
     case 'none':

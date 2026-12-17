@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +19,7 @@ import { SettingsProvider, useSettings } from '@/state/SettingsContext';
 import { en as core } from '@/i18n/locales/en';
 import { settingsSchema } from '@/storage/schemas';
 import { openExternal } from '@/ui/openExternal';
+import { ManagedPassRecover } from './ManagedPassRecover';
 import { ManagedPassSection } from './ManagedPassSection';
 import type { ManagedPass, PassSectionState, RecoverLine, RecoverView } from './useManagedPass';
 
@@ -750,6 +751,131 @@ describe('the earlier purchase check is drawn only from pass.recover', () => {
     expect(screen.getByRole('button', { name: CHECK })).toBeDisabled();
     expect(screen.getByRole('button', { name: RETRY })).toBeEnabled();
   });
+});
+
+describe('focus around the earlier purchase check', () => {
+  type Action = 'openRecover' | 'cancelRecover' | 'startRecover' | 'retryRecover';
+  /**
+   * The pass section, or the part a screen with no owner space shows, whose recover view
+   * moves as each pressed action says; `drive` sets the view from outside, as the hook
+   * does when a flight ends. A field after the part holds focus elsewhere.
+   */
+  function Driven(props: {
+    keyLess: boolean;
+    recover: RecoverView;
+    on: Partial<Record<Action, RecoverView>>;
+    drive: RefObject<((next: RecoverView) => void) | null>;
+  }) {
+    const { t } = useSettings();
+    const [recover, setRecover] = useState(props.recover);
+    const { drive } = props;
+    useEffect(() => {
+      drive.current = setRecover;
+    }, [drive]);
+    const pass = makePass({ kind: 'ready', salesEnded: false, price: '$9.99' }, false, recover);
+    for (const action of Object.keys(props.on) as Action[]) {
+      const next = props.on[action]!;
+      pass[action] = () => setRecover(next);
+    }
+    return (
+      <>
+        {props.keyLess ? (
+          <ManagedPassRecover pass={pass} t={t} />
+        ) : (
+          <ManagedPassSection pass={pass} plan="trial" lapsedBasic={false} t={t} />
+        )}
+        <input aria-label="Elsewhere" />
+      </>
+    );
+  }
+  function renderDriven(
+    keyLess: boolean,
+    recover: RecoverView,
+    on: Partial<Record<Action, RecoverView>>,
+  ) {
+    const drive: RefObject<((next: RecoverView) => void) | null> = { current: null };
+    const view = render(
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+        <Driven keyLess={keyLess} recover={recover} on={on} drive={drive} />
+      </SettingsProvider>,
+    );
+    return { ...view, drive: (next: RecoverView) => act(() => drive.current!(next)) };
+  }
+  const confirmCard = () => screen.getByRole('region', { name: en.clubPassRestoreConfirm });
+  const where = [
+    ['the pass section', false],
+    ['a screen with no owner space', true],
+  ] as const;
+
+  it('a screen with no owner space: Check moves to the card, Cancel back to Check, Issue a new key to the part', async () => {
+    const { container } = renderDriven(
+      true,
+      { kind: 'entry' },
+      {
+        openRecover: { kind: 'confirming', replace: false },
+        cancelRecover: { kind: 'entry' },
+        startRecover: { kind: 'recovering' },
+      },
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: CHECK }));
+    expect(document.activeElement).toBe(confirmCard());
+    await user.click(screen.getByRole('button', { name: core.cancel }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: CHECK }));
+    await user.click(screen.getByRole('button', { name: CHECK }));
+    await user.click(screen.getByRole('button', { name: ISSUE }));
+    expect(screen.getByRole('status')).toHaveTextContent(en.clubLoading);
+    expect(document.activeElement).toBe(container.firstElementChild);
+  });
+
+  it.each(where)(
+    'Try again on a line that opens the confirmation moves focus to the card: %s',
+    async (_case, keyLess) => {
+      renderDriven(keyLess, lineView({ kind: 'temporary', code: 'internal_error' }), {
+        retryRecover: { kind: 'confirming', replace: true },
+      });
+      await userEvent.setup().click(screen.getByRole('button', { name: RETRY }));
+      expect(document.activeElement).toBe(confirmCard());
+    },
+  );
+
+  it.each(where)(
+    'Try again that starts a recover at once moves no focus, and leaves none pending for a card drawn later: %s',
+    async (_case, keyLess) => {
+      const { drive } = renderDriven(
+        keyLess,
+        lineView({ kind: 'temporary', code: 'internal_error' }),
+        { retryRecover: { kind: 'recovering' } },
+      );
+      await userEvent.setup().click(screen.getByRole('button', { name: RETRY }));
+      expect(screen.queryByRole('button', { name: RETRY })).toBeNull();
+      expect(document.activeElement).toBe(document.body);
+      // The recover then stops for a confirmation the owner did not press here.
+      drive({ kind: 'confirming', replace: true });
+      expect(confirmCard()).toBeInTheDocument();
+      expect(document.activeElement).toBe(document.body);
+    },
+  );
+
+  it.each(where)(
+    'Cancel that leaves no Check drawn does not pull focus to Check when it comes back later: %s',
+    async (_case, keyLess) => {
+      const { drive } = renderDriven(
+        keyLess,
+        { kind: 'confirming', replace: false },
+        // The screen is busy: no entry is drawn after Cancel.
+        { cancelRecover: { kind: 'none' } },
+      );
+      await userEvent.setup().click(screen.getByRole('button', { name: core.cancel }));
+      expect(screen.queryByRole('button', { name: CHECK })).toBeNull();
+      const elsewhere = screen.getByLabelText('Elsewhere');
+      act(() => elsewhere.focus());
+      // The screen is free again: the entry comes back.
+      drive({ kind: 'entry' });
+      expect(screen.getByRole('button', { name: CHECK })).toBeInTheDocument();
+      expect(document.activeElement).toBe(elsewhere);
+    },
+  );
 });
 
 describe('who names the earlier purchase check', () => {

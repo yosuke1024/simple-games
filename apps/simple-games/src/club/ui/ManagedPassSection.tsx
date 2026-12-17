@@ -49,21 +49,26 @@ export function ManagedPassSection({
 
   // Moves focus after the row it targets is drawn (not modal: no trap, no Escape).
   useEffect(() => {
+    const pending = focusNext.current;
     const target =
-      focusNext.current === 'heading'
+      pending === 'heading'
         ? heading.current
-        : focusNext.current === 'buy'
+        : pending === 'buy'
           ? buyButton.current
-          : focusNext.current === 'root'
+          : pending === 'root'
             ? root.current
-            : focusNext.current === 'recoverCard'
+            : pending === 'recoverCard'
               ? recoverCard.current
-              : focusNext.current === 'check'
+              : pending === 'check'
                 ? checkButton.current
                 : null;
     if (target) {
       focusNext.current = null;
       target.focus();
+    } else if (pending === 'recoverCard' || pending === 'check') {
+      // The press changed nothing that draws it (the screen was busy, say): a card or a
+      // Check drawn later for another reason must not take focus from where it is then.
+      focusNext.current = null;
     }
   });
 
@@ -335,6 +340,7 @@ export function ManagedPassSection({
           t={t}
           checkRef={checkButton}
           onCheck={toRecoverCard}
+          onRetry={toRecoverCard}
         />
       ) : null;
     const main = body(state);
