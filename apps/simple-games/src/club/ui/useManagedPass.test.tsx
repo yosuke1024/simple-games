@@ -8,11 +8,17 @@
  * and everything released on unmount.
  */
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trackResources } from '@/test/lifecycle';
 import type { OwnerSpace } from '../api/managed';
 import type { PassesView } from '../pass/passesApi';
-import { useManagedPass, type ManagedPassInput, type PassRead } from './useManagedPass';
+import {
+  useManagedPass,
+  type ManagedPass,
+  type ManagedPassInput,
+  type PassRead,
+} from './useManagedPass';
 
 type View = Extract<PassesView, { kind: 'enabled' }>;
 type Credential = { origin: string; ownerToken: string };
@@ -289,7 +295,16 @@ const flush = () =>
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
   });
 
-function setup(initial: Partial<ManagedPassInput> = {}, reactStrictMode = false) {
+/**
+ * `useAlongside`, when given, runs inside the test component's render right after the
+ * hook, with what the hook returned in that render: a probe of each render, or a hook of
+ * the test's own.
+ */
+function setup(
+  initial: Partial<ManagedPassInput> = {},
+  reactStrictMode = false,
+  useAlongside?: (pass: ManagedPass) => void,
+) {
   const calls = {
     onOwnerAnswer: vi.fn<ManagedPassInput['onOwnerAnswer']>(() => Promise.resolve(true)),
     onReread: vi.fn<ManagedPassInput['onReread']>(),
@@ -313,10 +328,17 @@ function setup(initial: Partial<ManagedPassInput> = {}, reactStrictMode = false)
     onRecovered: (v) => calls.onRecovered(v),
     ...initial,
   };
-  const hook = renderHook((p: ManagedPassInput) => useManagedPass(p), {
-    initialProps: props,
-    reactStrictMode,
-  });
+  const hook = renderHook(
+    (p: ManagedPassInput) => {
+      const pass = useManagedPass(p);
+      useAlongside?.(pass);
+      return pass;
+    },
+    {
+      initialProps: props,
+      reactStrictMode,
+    },
+  );
   const update = (patch: Partial<ManagedPassInput>) => {
     props = { ...props, ...patch };
     act(() => hook.rerender(props));
@@ -2453,6 +2475,21 @@ describe('where it is not offered', () => {
     expect(t.pass.recover).toEqual(ENTRY);
   });
 
+  it('not even in the render where the pass state first lands, before the open send has started', async () => {
+    // Each render's section state and entry, read inside that render: a look after the
+    // effects ran would miss a render whose send had not started yet.
+    const renders: { state: string; recover: string }[] = [];
+    native.withRecover();
+    setup({ ready: true, clubCount: 0, passes: read(enabled()) }, false, (pass) => {
+      renders.push({ state: pass.state.kind, recover: pass.recover.kind });
+    });
+    await flush();
+    await answerSync({ result: result('done') });
+    expect(renders.some((r) => r.state === 'syncing')).toBe(true);
+    expect(renders.filter((r) => r.state === 'syncing' && r.recover === 'entry')).toEqual([]);
+    expect(renders[renders.length - 1]!.recover).toBe('entry');
+  });
+
   it('while a purchase flight is up, and while a recover flight is up', async () => {
     const t = await recoverScreen(KEYLESS);
     act(() => {
@@ -2734,6 +2771,22 @@ describe('the confirmation and the press', () => {
     expect(u.pass.recover).toEqual(lineOf({ kind: 'notFound' }, false, true));
     expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
     expect(native.fake.getPassPrice).not.toHaveBeenCalled();
+  });
+
+  it('Try again on a recover line closes the purchase confirmation opened under it: it does not come back when that recover ends', async () => {
+    const t = await emptySpace();
+    await press(t);
+    await endRecover({ kind: 'temporary', code: 'unreachable' });
+    expect(t.pass.recover).toEqual(lineOf({ kind: 'temporary', code: 'unreachable' }, true, false));
+    act(() => t.pass.openConfirm());
+    expect(t.state).toEqual({ kind: 'confirming', price: '$9.99' });
+    act(() => t.pass.retryRecover());
+    await flush();
+    expect(recoverCalls()).toBe(2);
+    expect(t.state).toEqual(RECOVERING);
+    await endRecover({ kind: 'notFound' });
+    expect(t.state).toEqual({ kind: 'ready', salesEnded: false, price: '$9.99' });
+    expect(native.fake.prepareAndBuy).not.toHaveBeenCalled();
   });
 
   it('no entry under the purchase confirmation; a purchase flight drops the recover line and confirmation', async () => {
@@ -3088,7 +3141,7 @@ describe('the held open send', () => {
     expect(native.fake.getPassPrice).not.toHaveBeenCalled();
   });
 
-  it('the same with a line that has Try again (the 35 s, 15 s and 10 min endings included)', async () => {
+  it('the same with a line that has Try again, for each stop a recover can end with (the stops its time limits end with included; no time limit runs here)', async () => {
     const stops: Stop[] = [
       { kind: 'temporary', code: 'unreachable' },
       { kind: 'temporary', code: 'internal_error' },
@@ -3176,6 +3229,58 @@ describe('the held open send', () => {
     t.update({});
     await flush();
     expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+  });
+
+  /**
+   * A space with no club opened while another screen's recover runs, that recover ending
+   * in the render where the native code first arrives: the test component's layout effect
+   * (which runs before the hook's passive effects) ends it with `stop` and tells no
+   * listener, so the hook finds no flight when it subscribes.
+   */
+  async function recoverEndsBeforeTheListener(stop: Stop) {
+    recoverElsewhere();
+    let ended = false;
+    const t = setup({ ready: true, clubCount: 0, passes: read(enabled()) }, false, (pass) => {
+      useLayoutEffect(() => {
+        if (ended || pass.state.kind !== 'recovering') return;
+        ended = true;
+        const flightId = native.store.flight!.id;
+        native.store.flight = null;
+        native.store.recoverOutcome = { flightId, seq: ++native.store.outcomes, stop };
+      });
+    });
+    await flush();
+    expect(ended).toBe(true);
+    return t;
+  }
+
+  it('a recover that ends before the screen listens, with a line: the open send stays held and the line shows', async () => {
+    for (const stop of [
+      { kind: 'temporary', code: 'unreachable' },
+      { kind: 'notFound' },
+    ] as Stop[]) {
+      fresh();
+      const t = await recoverEndsBeforeTheListener(stop);
+      expect(t.pass.recover.kind).toBe('line');
+      expect(t.state).toEqual({ kind: 'hidden' });
+      t.update({});
+      await flush();
+      expect(native.fake.syncOnOpen).not.toHaveBeenCalled();
+      expect(native.fake.getPassPrice).not.toHaveBeenCalled();
+    }
+    fresh();
+    const t = await recoverEndsBeforeTheListener({ kind: 'temporary', code: 'rate_limited' });
+    expect(t.pass.recover).toEqual(
+      lineOf({ kind: 'temporary', code: 'rate_limited' }, true, false),
+    );
+  });
+
+  it('a recover that ends before the screen listens, without a line: the held send runs as when the ending was heard', async () => {
+    const t = await recoverEndsBeforeTheListener({ kind: 'notSaved', reason: 'changed' });
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    expect(t.state).toEqual({ kind: 'syncing' });
+    await answerSync({ result: result('done') });
+    expect(t.pass.recover).toEqual(ENTRY);
   });
 
   it('the screen’s own first pass read landing after the recover ended with a line lets the held send run', async () => {

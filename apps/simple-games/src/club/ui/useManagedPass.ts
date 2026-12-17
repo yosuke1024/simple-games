@@ -468,6 +468,9 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       // The key is saved already: the screen switches to it whatever it showed.
       recoverLine.current = null;
       recoverConfirm.current = null;
+      // The outcome carries no origin: it is taken as this screen's. That holds while one
+      // managed origin mounts this screen (ClubRoot mounts ManagedScreen for that origin
+      // only); a second one would need the outcome to name its origin.
       now.onRecovered(ending.ownerToken);
       return;
     }
@@ -554,6 +557,29 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     if (present) {
       seenFlights.current.add(present.id);
       noteFlightToken(present.id, latest.current);
+    } else {
+      // The render saw a recover's mark and held this key's open send back for it, but
+      // the recover ended before this listener was added, so no notify reaches it. Its
+      // ending is applied here, as the listener would have, so the held send follows how
+      // it ended (it stays held after a row, which a time limit may have left) and the
+      // section is redrawn. The render recorded that flight's key already. Purchase
+      // outcomes are not applied here.
+      const heldBack = heldOpen.current;
+      const ended =
+        heldBack !== null && typeof native.lastRecoverOutcome === 'function'
+          ? native.lastRecoverOutcome()
+          : null;
+      if (
+        heldBack !== null &&
+        ended &&
+        ended.flightId === heldBack.flightId &&
+        !appliedOutcomes.current.has(ended.seq)
+      ) {
+        seenFlights.current.add(ended.flightId);
+        appliedOutcomes.current.add(ended.seq);
+        applyRecover(ended.stop, ended.flightId, false);
+        rerender();
+      }
     }
     const unsubscribe = native.subscribeFlight(onFlight);
     return unsubscribe;
@@ -728,8 +754,14 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       recoverLine.current = null;
       recoverConfirm.current = null;
     }
+    // An open send this render asks for (wantSync) starts only in an effect after it:
+    // that render is busy already, so the entry does not show for one frame and go.
     const idle =
-      live === null && syncRunning.current === null && !busyRef.current && !input.screenBusy;
+      live === null &&
+      wantSync === null &&
+      syncRunning.current === null &&
+      !busyRef.current &&
+      !input.screenBusy;
     // No entry under the purchase confirmation.
     const entryHere = placeOf(input) && idle && state.kind !== 'confirming';
     const confirmNow = recoverConfirm.current;
@@ -845,6 +877,9 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       resume,
     });
     if (started === null) return false;
+    // A purchase confirmation opened under a recover line goes: the recover is the later
+    // action, and the confirmation must not come back by itself when it ends.
+    confirmOpen.current = false;
     const flight = n.currentFlight();
     if (flight !== null) {
       ownFlights.current.add(flight.id);
