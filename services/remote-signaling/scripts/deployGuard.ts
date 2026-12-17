@@ -8,6 +8,13 @@ export const WORKER_NAME = 'simple-games-remote-beta';
 export const HEALTH_FIELDS = ['enabled', 'onlineEnabled', 'passVerificationEnabled'] as const;
 export type HealthField = (typeof HEALTH_FIELDS)[number];
 export type Health = Record<HealthField, boolean>;
+// The plain variable behind a /health flag (the /health route in src/index.ts). A flag may
+// change in a deployment only when its own variable was acknowledged; passVerificationEnabled
+// follows Worker Secrets, which a deployment keeps, so nothing excuses a change in it.
+const HEALTH_SWITCH: Partial<Record<HealthField, string>> = {
+  enabled: 'SERVICE_ENABLED',
+  onlineEnabled: 'ONLINE_ENABLED',
+};
 
 export interface Args {
   check: boolean;
@@ -298,18 +305,25 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
   }
 
   const acknowledged = args.allow.length > 0;
+  const excused = (field: HealthField) => {
+    const name = HEALTH_SWITCH[field];
+    return name !== undefined && allow.has(name);
+  };
   let after: Health | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     await deps.sleep(attempt === 0 ? 3000 : 5000);
     const read = await deps.health();
     if (!read) continue;
     after = read;
-    if (acknowledged || !before) break;
-    const changed = HEALTH_FIELDS.filter((field) => read[field] !== before[field]);
+    if (!before) break;
+    const changed = HEALTH_FIELDS.filter(
+      (field) => !excused(field) && read[field] !== before[field],
+    );
     if (changed.length > 0) {
       out('/health CHANGED after the deployment:');
       for (const field of changed) out(`  ${field}: ${before[field]} -> ${read[field]}`);
-      out('A deployment without acknowledged changes must not change /health.');
+      out('No acknowledged change explains this: a /health flag may change only when its own');
+      out('variable (SERVICE_ENABLED, ONLINE_ENABLED) was acknowledged.');
       out('Restore the previous version with `npx wrangler rollback`, or correct wrangler.toml');
       out('and deploy again.');
       out('Result: deployed, but the service changed - investigate now.');
@@ -324,7 +338,10 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
   if (acknowledged) {
     out(`/health before: ${before ? formatHealth(before) : 'not read'}`);
     out(`/health after:  ${formatHealth(after)}`);
-    out(`Result: deployed with the acknowledged change(s): ${args.allow.join(', ')}.`);
+    out(
+      `Result: deployed with the acknowledged change(s): ${args.allow.join(', ')}.` +
+        (before ? ' No other /health flag changed.' : ' /health could not be compared.'),
+    );
   } else if (!before) {
     out(`/health after: ${formatHealth(after)}`);
     out('Result: deployed; the variables matched, /health could not be compared.');

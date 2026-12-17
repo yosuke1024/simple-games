@@ -94,9 +94,10 @@ put the file's value back without saying so.
    comparison first and stops without deploying on any difference: a value that would
    change, a variable that exists only in the running version (a deployment would delete
    it), or one that exists only in the file. It also stops if it cannot read the running
-   variables. Otherwise it deploys and reads `/health` again; when no change was
-   acknowledged, it fails loudly if `enabled`, `onlineEnabled` or `passVerificationEnabled`
-   is not what it was.
+   variables. Otherwise it deploys and reads `/health` again, and fails loudly if `enabled`,
+   `onlineEnabled` or `passVerificationEnabled` is not what it was. The only exception is
+   a flag whose own variable (`SERVICE_ENABLED`, `ONLINE_ENABLED`) was acknowledged as
+   described next.
 
    When it stops on a difference, decide which side is right. If the running value is
    right, make `wrangler.toml` match it. If the file is right, because the change is

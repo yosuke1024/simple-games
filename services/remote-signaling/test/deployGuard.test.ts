@@ -280,6 +280,33 @@ describe('deploy guard: run', () => {
     assert.match(text(), /onlineEnabled: true -> false/);
     assert.match(text(), /wrangler rollback/);
   });
+  it('g2. keeps the /health check when a change was acknowledged', async () => {
+    const file = { ...SAME, APPLE_IAP_APP_ID: '1' };
+    const running = [{ ...SAME, APPLE_IAP_APP_ID: '2' }];
+    // An acknowledged variable that is not a /health switch excuses nothing.
+    const unrelated = fake({ file, running, health: [UP, { ...UP, onlineEnabled: false }] });
+    assert.equal(await run(allowAll(['APPLE_IAP_APP_ID']), unrelated.deps), 1);
+    assert.equal(unrelated.calls.deploy, 1);
+    assert.match(unrelated.text(), /onlineEnabled: true -> false/);
+    // A late change is still caught: every read after the deployment is compared.
+    const late = fake({ file, running, health: [UP, UP, UP, { ...UP, enabled: false }] });
+    assert.equal(await run(allowAll(['APPLE_IAP_APP_ID']), late.deps), 1);
+    assert.match(late.text(), /enabled: true -> false/);
+    // Acknowledging a switch excuses its own flag and no other.
+    const off = { ...SAME, ONLINE_ENABLED: '0' };
+    const down = { ...UP, onlineEnabled: false };
+    const own = fake({ file: off, running: [SAME], health: [UP, down, down, down] });
+    assert.equal(await run(allowAll(['ONLINE_ENABLED']), own.deps), 0);
+    assert.match(own.text(), /No other \/health flag changed/);
+    const other = fake({
+      file: off,
+      running: [SAME],
+      health: [UP, { ...down, passVerificationEnabled: false }],
+    });
+    assert.equal(await run(allowAll(['ONLINE_ENABLED']), other.deps), 1);
+    assert.match(other.text(), /passVerificationEnabled: true -> false/);
+    assert.doesNotMatch(other.text(), /onlineEnabled: true -> false/);
+  });
   it('h. deploys without a before reading, but fails when /health never answers after', async () => {
     const noBefore = fake({ file: SAME, health: [null, UP] });
     assert.equal(await run([], noBefore.deps), 0);
