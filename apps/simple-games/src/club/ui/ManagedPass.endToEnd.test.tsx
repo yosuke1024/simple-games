@@ -96,7 +96,7 @@ const endLine = (iso: string) => en.clubOwnerExpires.replace('{date}', formatEnd
 
 const trialSpace = {
   owner: passesOpenTrial.owner,
-  limits: { maxClubs: 1, maxMembersPerClub: 5 },
+  limits: { maxClubs: 1, maxMembersPerClub: 10 },
   clubs: [],
   benefits: {
     adRemoval: { requiredMembers: 50, memberCount: 0, active: false, validUntil: null },

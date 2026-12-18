@@ -1,11 +1,11 @@
 import type { ClubMessages } from './en';
 
 export const ptBR: ClubMessages = {
-  clubTrialPlan: 'Teste',
-  clubTrialStart: 'Começar teste gratuito',
-  clubTrialHelp: 'Grátis, sem limite de tempo. Crie 1 Clube para até 5 membros, incluindo você.',
+  clubTrialPlan: 'Grátis',
+  clubTrialStart: 'Começar grátis',
+  clubTrialHelp: 'Grátis, sem limite de tempo. Crie 1 Clube para até 10 membros, incluindo você.',
   clubTrialNoExpiry: 'Sem limite de tempo',
-  clubTrialRetry: 'Continuar a configuração do teste',
+  clubTrialRetry: 'Continuar configuração',
   clubOwnerAdRemovalTitle: 'Benefício sem anúncios do proprietário',
   clubOwnerMemberProgress: '{n} / {required} membros',
   clubOwnerAdRemovalActive: 'Os anúncios estão ocultos neste dispositivo.',
@@ -85,6 +85,13 @@ export const ptBR: ClubMessages = {
   clubOwnerExpires: 'Data de término: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubShortTitle: 'Passe de 30 dias',
+  clubShortOnce: 'Uma compra cobre 30 dias. Sem renovação ou cobrança automática.',
+  clubShortAdds: 'Adiciona 30 dias ao vencimento atual.',
+  clubGraceInfo:
+    'Os membros atuais podem jogar e registrar resultados por {days} dias após o vencimento. Novos membros e clubes seguem os limites gratuitos. A renovação nesse período conta a partir do vencimento original.',
+  clubGraceUntil:
+    'Período de carência até {date}. Os membros atuais podem jogar e registrar resultados. A renovação conta desde o vencimento original.',
   clubPassTitle: 'Passe de {months} meses',
   clubPassAdds: 'Os {months} meses são somados depois da sua data de término atual.',
   clubPassBuy: 'Comprar por {price}',
@@ -94,7 +101,7 @@ export const ptBR: ClubMessages = {
   clubPassMembers:
     'Os membros não precisam de passe. Para os membros, o número diário de partidas e os anúncios não dependem de um passe.',
   clubPassAfter:
-    'Depois da data de término, seus Clubes e registros continuam. Seu Clube mais antigo continua funcionando como em um teste gratuito enquanto tiver {members} membros ou menos. Nos seus outros Clubes, nada novo pode ser iniciado.',
+    'Após a carência, os clubes e registros são mantidos. O clube mais antigo continua grátis com até {members} membros. Nos demais, novas partidas e resultados ficam suspensos.',
   clubPassTermsNote: 'Os Termos de uso explicam os reembolsos e o cancelamento de uma compra.',
   clubPassEndsSoon: 'O período do seu plano termina em {date}.',
   clubPassEnded: 'O período do seu plano terminou em {date}.',

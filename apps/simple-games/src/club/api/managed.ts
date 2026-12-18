@@ -22,6 +22,7 @@ export interface OwnerSpace {
   owner: {
     id: string;
     plan: 'trial' | 'basic';
+    graceUntil?: string;
     validUntil: string | null;
     status: 'active' | 'expired';
   };
@@ -30,6 +31,7 @@ export interface OwnerSpace {
   benefits: {
     adRemoval: {
       requiredMembers: 50;
+      graceUntil?: string;
       memberCount: number;
       active: boolean;
       validUntil: string | null;
@@ -101,6 +103,12 @@ export function validateOwner(raw: unknown): OwnerSpace['owner'] | null {
   return {
     id: raw.id,
     plan: raw.plan,
+    ...(raw.plan === 'basic' &&
+    typeof expires === 'string' &&
+    typeof raw.graceUntil === 'string' &&
+    [7, 30].includes((Date.parse(raw.graceUntil) - Date.parse(expires)) / 86400000)
+      ? { graceUntil: raw.graceUntil }
+      : {}),
     validUntil: expires as string | null,
     status: raw.status,
   };
@@ -111,8 +119,8 @@ export interface PlanCapacity {
   readonly clubs: number;
   readonly members: number;
 }
-/** Trial: 1 Club of 5 members. Also the free floor after a Basic ends (chapter 9 「期限が過ぎたあと」). */
-export const TRIAL_CAPACITY: PlanCapacity = { clubs: 1, members: 5 };
+/** Trial: 1 Club of 10 members. Also the free floor after a Basic ends (chapter 9 「期限が過ぎたあと」). */
+export const TRIAL_CAPACITY: PlanCapacity = { clubs: 1, members: 10 };
 /** Basic, bought or granted: 3 Clubs of 50 members. */
 export const BASIC_CAPACITY: PlanCapacity = { clubs: 3, members: 50 };
 
@@ -158,6 +166,7 @@ export function ownerSpaceValidator(origin: string): (raw: unknown) => OwnerSpac
           requiredMembers: 50,
           memberCount: benefit.memberCount,
           active: benefit.active,
+          ...(owner.graceUntil ? { graceUntil: owner.graceUntil } : {}),
           validUntil: expires,
         },
       },

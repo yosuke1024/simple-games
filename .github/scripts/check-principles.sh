@@ -998,7 +998,7 @@ printf '%s\n' '        // capTextZoom(getResources().getConfiguration());' | gre
 #    承認・消費・購入一覧の呼び出しは拾わない。2 ファイルの中でどの ID を渡すかは見ない。
 # c. 自動更新(サブスクリプション)の購入形の語がない: 単語の SUBS、引用符で囲んだ subs、
 #    billingPlanType。これ以外の書き方の自動更新は見えない。
-id_literal="['\"\`](remove_ads|club_pass_12m)['\"\`]"
+id_literal="['\"\`](remove_ads|club_pass_12m|club_pass_30d)['\"\`]"
 ads_allowed="^apps/simple-games/src/monetization/adRemoval\\.ts:[0-9]+:.*['\"\`]remove_ads['\"\`]"
 pass_allowed="^apps/simple-games/src/club/pass/native/storeCalls\\.ts:[0-9]+:.*['\"\`]club_pass_12m['\"\`]"
 store_call_pattern='purchaseProduct\(|getProducts\(|getProduct\(|productIdentifier'
@@ -1012,8 +1012,8 @@ billing_filter() { grep -vE "$billing_excluded" || true; }
 billing_id_offenders() {
   local lines allowed
   lines="$(grep -E "$id_literal" || true)"
-  allowed="$(printf '%s\n' "$lines" | grep -E "$ads_allowed" | grep -vF club_pass_12m || true)"
-  allowed="${allowed}${allowed:+$'\n'}$(printf '%s\n' "$lines" | grep -E "$pass_allowed" | grep -vF remove_ads || true)"
+  allowed="$(printf '%s\n' "$lines" | grep -E "$ads_allowed" | grep -vE "club_pass_(12m|30d)" || true)"
+  allowed="${allowed}${allowed:+$'\n'}$(printf '%s\n' "$lines" | grep -E "$pass_allowed|${pass_allowed/club_pass_12m/club_pass_30d}" | grep -vF remove_ads || true)"
   printf '%s\n' "$lines" | grep -vxF "$allowed" | grep -v '^$' || true
 }
 # 標準入力の行のうち、許された 2 ファイルの外にあるストア呼び出し。
@@ -1023,9 +1023,12 @@ store_call_offenders() {
 billing_lines="$(grep -rnE --include='*.ts' --include='*.tsx' "${id_literal}|${store_call_pattern}|${subs_pattern}" "${src_dirs[@]}" 2>/dev/null | billing_filter)"
 id_hits="$(printf '%s\n' "$billing_lines" | billing_id_offenders)"
 # 許された 2 ファイルにそれぞれちょうど 1 行。0 行なら探す場所が外れている(空振りにしない)。
-ads_count="$(printf '%s\n' "$billing_lines" | grep -E "$ads_allowed" | grep -cvF club_pass_12m || true)"
+ads_count="$(printf '%s\n' "$billing_lines" | grep -E "$ads_allowed" | grep -cvE "club_pass_(12m|30d)" || true)"
+short_allowed="${pass_allowed/club_pass_12m/club_pass_30d}"
 pass_count="$(printf '%s\n' "$billing_lines" | grep -E "$pass_allowed" | grep -cvF remove_ads || true)"
 [ "$ads_count" = 1 ] || id_hits="${id_hits}${id_hits:+$'\n'}adRemoval.ts の 'remove_ads' が ${ads_count} 行です(1 行のはず)"
+short_count="$(printf '%s\n' "$billing_lines" | grep -E "$short_allowed" | grep -cvF remove_ads || true)"
+[ "$short_count" = 1 ] || id_hits="${id_hits} club_pass_30d: expected one constant"
 [ "$pass_count" = 1 ] || id_hits="${id_hits}${id_hits:+$'\n'}club/pass/native/storeCalls.ts の 'club_pass_12m' が ${pass_count} 行です(1 行のはず)"
 [ -n "$id_hits" ] && report "商品 ID の文字列が定められた 2 行の外にあります(§10 a)" "$id_hits"
 store_hits="$(printf '%s\n' "$billing_lines" | store_call_offenders)"

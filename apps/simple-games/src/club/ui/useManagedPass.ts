@@ -45,9 +45,9 @@ export type PassSectionState =
   | { kind: 'consuming' }
   | { kind: 'applying' }
   /** `price` null: no Buy button. */
-  | { kind: 'ready'; salesEnded: boolean; price: string | null }
-  | { kind: 'confirming'; price: string }
-  | { kind: 'purchasing'; price: string | null }
+  | { kind: 'ready'; shortPrice?: string | null; salesEnded: boolean; price: string | null }
+  | { kind: 'confirming'; short?: boolean; price: string }
+  | { kind: 'purchasing'; short?: boolean; price: string | null }
   /** Never a Buy button, never a loading line; with no stop, the pending row. */
   | { kind: 'purchaseUnknown'; line: PassLine }
   | { kind: 'choice'; canBuyHere: boolean }
@@ -109,7 +109,7 @@ export type ManagedPass = {
   recover: RecoverView;
   /** Disables the recover buttons: the section or the screen is running something. */
   recoverBusy: boolean;
-  openConfirm(): void;
+  openConfirm(short?: boolean): void;
   cancelConfirm(): void;
   buy(): void;
   buyHere(): void;
@@ -243,8 +243,11 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   // A 404 from a send: nothing shows until the screen's next pass state.
   const hiddenUntilView = useRef(false);
   const confirmOpen = useRef(false);
+  const selectedShort = useRef(false);
   const latestView = useRef<EnabledView | null>(null);
-  const price = useRef<{ value: string | null; forRead: object } | null>(null);
+  const price = useRef<{ value: string | null; short?: string | null; forRead: object } | null>(
+    null,
+  );
   const priceReading = useRef(false);
   const held = useRef<Held[]>([]);
   const seenPasses = useRef<ManagedPassInput['passes']>(null);
@@ -638,7 +641,12 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
           : flight.phase === 'consuming'
             ? { kind: 'consuming' }
             : flight.phase === 'purchasing'
-              ? { kind: 'purchasing', price: price.current?.value ?? null }
+              ? {
+                  kind: 'purchasing',
+                  price:
+                    (selectedShort.current ? price.current?.short : price.current?.value) ?? null,
+                  ...(selectedShort.current ? { short: true } : {}),
+                }
               : { kind: 'checking' };
     } else if (flight) {
       state = {
@@ -697,10 +705,23 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       state = { kind: 'ready', salesEnded: false, price: null };
     } else {
       const known = price.current;
-      if (known !== null && known.value !== null) {
-        state = confirmOpen.current
-          ? { kind: 'confirming', price: known.value }
-          : { kind: 'ready', salesEnded: false, price: known.value };
+      const shortPrice =
+        enabled.shortProducts && native.shortProductMatches(enabled) ? known?.short : null;
+      if (known && (known.value !== null || shortPrice)) {
+        const selected = selectedShort.current ? shortPrice : known.value;
+        state =
+          confirmOpen.current && selected
+            ? {
+                kind: 'confirming',
+                price: selected,
+                ...(selectedShort.current ? { short: true } : {}),
+              }
+            : {
+                kind: 'ready',
+                salesEnded: false,
+                price: known.value,
+                ...(shortPrice ? { shortPrice } : {}),
+              };
       } else if (known !== null && known.forRead === passes) {
         // The store gave no price for this pass state: no Buy until the owner's next action
         // (Try again here, or a new pass state).
@@ -855,10 +876,12 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     if (!wantPrice || !native || priceReading.current || !passes) return;
     priceReading.current = true;
     const forRead = passes;
-    native.getPassPrice().then(
-      (value) => {
+    const view = latestView.current;
+    const hasShort = view?.shortProducts && native.shortProductMatches(view);
+    Promise.all([native.getPassPrice(), hasShort ? native.getPassPrice('short') : null]).then(
+      ([value, short]) => {
         priceReading.current = false;
-        if (price.current?.value == null) price.current = { value, forRead };
+        if (price.current?.value == null) price.current = { value, short, forRead };
         rerender();
       },
       () => {
@@ -911,8 +934,10 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     busy,
     recover,
     recoverBusy: busy || input.screenBusy,
-    openConfirm() {
-      if (stateRef.current.kind !== 'ready' || stateRef.current.price === null) return;
+    openConfirm(short = false) {
+      const ready = stateRef.current;
+      if (ready.kind !== 'ready' || !(short ? ready.shortPrice : ready.price)) return;
+      selectedShort.current = short;
       confirmOpen.current = true;
       rerender();
     },
@@ -928,7 +953,13 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       if (native.currentFlight()) return;
       confirmOpen.current = false;
       // The results come only through the flight's outcome, once per flight.
-      void native.prepareAndBuy({ credential: c, view }).catch(() => undefined);
+      void native
+        .prepareAndBuy({
+          credential: c,
+          view,
+          ...(selectedShort.current ? { term: 'short' as const } : {}),
+        })
+        .catch(() => undefined);
       const started = native.currentFlight();
       if (started) ownFlights.current.add(started.id);
       rerender();

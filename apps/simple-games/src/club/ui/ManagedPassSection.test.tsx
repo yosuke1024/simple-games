@@ -267,6 +267,23 @@ describe('each state draws its row', () => {
 });
 
 describe('the confirmation card', () => {
+  it('shows the two store prices, and only seven days of grace on the short card', async () => {
+    const shortBuy = fill(en.clubPassBuy, { price: '€0.99' });
+    const choices = show({ kind: 'ready', salesEnded: false, shortPrice: '€0.99', price: '$9.99' });
+    expect(drawn(choices.container)).toEqual([
+      en.clubShortTitle,
+      `[${shortBuy}]`,
+      TITLE,
+      `[${BUY}]`,
+    ]);
+    await userEvent.setup().click(screen.getByRole('button', { name: shortBuy }));
+    expect(choices.pass.openConfirm).toHaveBeenCalledWith(true);
+    choices.unmount();
+    const selected = show({ kind: 'confirming', price: '€0.99', short: true });
+    expect(drawn(selected.container)).toContain(fill(en.clubGraceInfo, { days: 7 }));
+    expect(drawn(selected.container)).toContain(en.clubShortOnce);
+    expect(drawn(selected.container)).not.toContain(TITLE);
+  });
   const card = (plan: 'trial' | 'basic', lapsedBasic: boolean) =>
     show({ kind: 'confirming', price: '$9.99' }, { plan, lapsedBasic });
 
@@ -281,8 +298,9 @@ describe('the confirmation card', () => {
       fill(en.clubPassWhat, { clubs: 3, members: 50 }),
       fill(en.clubPassOnce, { months: 12 }),
       ...(adds ? [ADDS] : []),
+      fill(en.clubGraceInfo, { days: 30 }),
       en.clubPassMembers,
-      fill(en.clubPassAfter, { members: 5 }),
+      fill(en.clubPassAfter, { members: 10 }),
       en.clubPassTermsNote,
       `[${core.termsOfUse}]`,
       `[${core.privacyPolicy}]`,

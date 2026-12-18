@@ -225,12 +225,6 @@
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:4c790fb2b64dbe7c958ec65559862dc333e1061cd6effca0afb5ca0841c0e281",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
       "clubOwnerAdRemovalHelp": {
         "source": "sha256:23e15c6e63be10133def2b51751dda996f4c8a9a24d813d973c5f70bd491a3e0",
         "target": "sha256:5af3475c299271cded35ce3c2d1ef48619ccd3a24fad22cb22a1e2ed40f6f4f8",
@@ -596,12 +590,6 @@
       "clubDeleteAlbumBody": {
         "source": "sha256:d3953a7963603fede8091c5468ca88498c5e09b41497381fcdee419525f32e4c",
         "target": "sha256:8ec23693acd0f1b801b6b71dda8b8f5726bff39a0a949d3becd1ba5023387cd9",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:208fc116953ed4ce5954a814fd652d0cd548064fc3da406fd541da0c327b3b41",
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
@@ -973,12 +961,6 @@
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:87783bf22fccfadaa5402d2882d0b468e3f08d3310753f11da7cc97b757083d6",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
       "clubOwnerAdRemovalHelp": {
         "source": "sha256:23e15c6e63be10133def2b51751dda996f4c8a9a24d813d973c5f70bd491a3e0",
         "target": "sha256:99def67587cfa30c4c4345eac4a14c7220ee79f3b735ff4a64bb473509fa8824",
@@ -1344,12 +1326,6 @@
       "clubDeleteAlbumBody": {
         "source": "sha256:d3953a7963603fede8091c5468ca88498c5e09b41497381fcdee419525f32e4c",
         "target": "sha256:d196c3ae9953922361b9c8d3be5f76a68e09d9c5507562af33ba1a1f6f1cb10d",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:d907512859e18c2128eb4622f62d9e70caae96f1b34510642619eda37d81f0fd",
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
@@ -1721,12 +1697,6 @@
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:e546136ec205fa34aae47b291a57a1f699d888abb05e8852afe37dc9cc5e621e",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
       "clubOwnerAdRemovalHelp": {
         "source": "sha256:23e15c6e63be10133def2b51751dda996f4c8a9a24d813d973c5f70bd491a3e0",
         "target": "sha256:9b5840feda2aaa6eb985ca6d24c6a5a516a7161785dac086022e0d834da6ff3b",
@@ -2092,12 +2062,6 @@
       "clubDeleteAlbumBody": {
         "source": "sha256:d3953a7963603fede8091c5468ca88498c5e09b41497381fcdee419525f32e4c",
         "target": "sha256:eb5b902cd760a9d9133f33fb1e07c06806756306998b646e9ce1da702429eedf",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:bf43f646c5781c97c2cbd3a14cc96af70b0ae0e110d9c6b4180a79a781258020",
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
@@ -2469,12 +2433,6 @@
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:d5e19ef0e44b1702526dd195ee64115417ea8358300dcc3b0316813cc83c7b8a",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
       "clubOwnerAdRemovalHelp": {
         "source": "sha256:23e15c6e63be10133def2b51751dda996f4c8a9a24d813d973c5f70bd491a3e0",
         "target": "sha256:4d7db98e995cf70c89b7f942d1ba435cda42950681a5e675eedfc7d0e5e4140e",
@@ -2840,12 +2798,6 @@
       "clubDeleteAlbumBody": {
         "source": "sha256:d3953a7963603fede8091c5468ca88498c5e09b41497381fcdee419525f32e4c",
         "target": "sha256:9b30306635cff5864db3a9dfb3dda71ae12613c5914fc4575f87816c645d854f",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:5496fa2ff187ae3e82b780d350116820406d45293ade7a692e5638088e9ae09d",
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
@@ -3217,12 +3169,6 @@
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:b2f4c5a5fc278df9d549932e1a6017268f9709d4edae9021a2dc2f220863d351",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
       "clubOwnerAdRemovalHelp": {
         "source": "sha256:23e15c6e63be10133def2b51751dda996f4c8a9a24d813d973c5f70bd491a3e0",
         "target": "sha256:6b91fe8744d8e6adbc8e41ac9c9407638ab0f199b87600a5cdb7bb14df3431fd",
@@ -3588,12 +3534,6 @@
       "clubDeleteAlbumBody": {
         "source": "sha256:d3953a7963603fede8091c5468ca88498c5e09b41497381fcdee419525f32e4c",
         "target": "sha256:d47894492de9a3941f322750c0e5d4a5bea28bc12ce77f3b53d91777f24fb27a",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:4eb5b28506eb571fb29aacaf532ac3a53411c6e0a6b364f1816a551d0da32b5c",
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
@@ -3965,12 +3905,6 @@
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:34879ca97b33ee4b3241ee3df051543ac3ae2f2fa66b42773f227865ffe9acb6",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
       "clubOwnerAdRemovalHelp": {
         "source": "sha256:23e15c6e63be10133def2b51751dda996f4c8a9a24d813d973c5f70bd491a3e0",
         "target": "sha256:c781df1f67dc49b5e063a3084fe45ef58d6d6d9a0db9cbdefdb6bc2421d91fc1",
@@ -4336,12 +4270,6 @@
       "clubDeleteAlbumBody": {
         "source": "sha256:d3953a7963603fede8091c5468ca88498c5e09b41497381fcdee419525f32e4c",
         "target": "sha256:e05f5d9262944db2c0a95c34dde92f10e49b418e9fb2119c750cc216a9bba877",
-        "reviewedOn": "2026-10-24",
-        "by": "claude-blind-agent"
-      },
-      "clubTrialHelp": {
-        "source": "sha256:cab6c4313b33280a131f74ea5a664fc10a6aa90917ce3f9d58e9a1c35004047b",
-        "target": "sha256:7a02d9a8dbe6ad0f698bfbb22865ff16538b528247e4004700cdba2a218bf237",
         "reviewedOn": "2026-10-24",
         "by": "claude-blind-agent"
       },

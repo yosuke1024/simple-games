@@ -1,29 +1,32 @@
 /**
  * The owner's expiry notice (managed-clubs.md chapter 9 「期限のお知らせ」): one line
- * from 30 days before a dated plan's end date, and for 30 days after it. Pure and
+ * from 7 or 30 days before a dated plan's end date, and for the same duration after it. Pure and
  * meant for both builds: no timer, no request, no storage of its own. The Club
  * House screens read the end date from the device copy of the owner state; the
  * owner screen reads it from the owner answer it has just fetched.
  */
 import type { ManagedClubOwner } from '@/storage/schemas';
 
-/** 30 days, the length of the window on either side of the end date. */
+/** Default for annual and legacy contracts. Short passes use a seven-day window. */
 export const NOTICE_WINDOW_MS = 30 * 86_400_000;
 
 export type ExpiryNotice = { kind: 'endsOn' | 'endedOn'; validUntil: string };
 
 /**
- * [end − 30 d, end) → endsOn, [end, end + 30 d) → endedOn, anything else → null.
+ * [end − window, end) → endsOn, [end, end + window) → endedOn, anything else → null.
  * A missing or unreadable date has no window: a Trial without an end never shows it.
  */
 export function expiryNotice(
   validUntil: string | null | undefined,
   now: number,
+  graceUntil?: string,
 ): ExpiryNotice | null {
   if (typeof validUntil !== 'string') return null;
   const end = Date.parse(validUntil);
   if (Number.isNaN(end)) return null;
-  if (now < end - NOTICE_WINDOW_MS || now >= end + NOTICE_WINDOW_MS) return null;
+  const windowMs =
+    graceUntil && Date.parse(graceUntil) - end === 7 * 86400000 ? 7 * 86400000 : NOTICE_WINDOW_MS;
+  if (now < end - windowMs || now >= end + windowMs) return null;
   return { kind: now < end ? 'endsOn' : 'endedOn', validUntil };
 }
 

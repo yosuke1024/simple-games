@@ -26,7 +26,7 @@ const HOSTING_EXPIRED =
   'Hosting access has expired. Existing records can still be viewed or deleted.';
 // clubPassAfter with {members} = TRIAL_CAPACITY.members (the free floor).
 const PASS_AFTER =
-  'After the end date, your Clubs and records stay. Your oldest Club keeps working as on a free Trial while it has 5 or fewer members. Nothing new can be started in your other Clubs.';
+  'Clubs and records stay after the grace period. Your oldest Club remains free if it has at most 10 members. New matches and results pause in all other Clubs.';
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -65,7 +65,7 @@ function ownerSpace(plan: 'trial' | 'basic', counts: number[] = []): OwnerSpace 
   const memberCount = counts.reduce((sum, count) => sum + count, 0);
   return {
     owner: { id: 'o_one', plan, validUntil, status: 'active' },
-    limits: { maxClubs: plan === 'trial' ? 1 : 3, maxMembersPerClub: plan === 'trial' ? 5 : 50 },
+    limits: { maxClubs: plan === 'trial' ? 1 : 3, maxMembersPerClub: plan === 'trial' ? 10 : 50 },
     clubs: counts.map((count, index) => ({
       id: `c_${index}`,
       name: `Club ${index}`,
@@ -127,9 +127,9 @@ describe('free Trial and owner benefit screen', () => {
     renderOwner();
     const user = userEvent.setup();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Start free Trial' })).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
     );
-    await user.click(screen.getByRole('button', { name: 'Start free Trial' }));
+    await user.click(screen.getByRole('button', { name: 'Get started for free' }));
     await screen.findByRole('alert');
     expect(write).toHaveBeenCalled();
     expect(fetcher).not.toHaveBeenCalled();
@@ -163,11 +163,11 @@ describe('free Trial and owner benefit screen', () => {
     vi.stubGlobal('fetch', fetcher);
     const view = renderOwner();
     const user = userEvent.setup();
-    const start = await screen.findByRole('button', { name: 'Start free Trial' });
+    const start = await screen.findByRole('button', { name: 'Get started for free' });
     await waitFor(() => expect(start).not.toBeDisabled());
     expect(fetcher).not.toHaveBeenCalled();
     await user.click(start);
-    await screen.findByText('0 of 1 Clubs · 5 members per Club');
+    await screen.findByText('0 of 1 Clubs · 10 members per Club');
     expect(screen.getByText('No time limit')).toBeInTheDocument();
     expect(await loadManagedOwner()).toMatchObject({ ownerToken: bootstrapKey });
     expect((await loadManagedOwner())?.pendingTrial).toBeUndefined();
@@ -187,7 +187,7 @@ describe('free Trial and owner benefit screen', () => {
       memberToken: 'member-secret',
     });
     expect(view.onOpen.mock.calls[0]?.[0].autoSend).toBeUndefined();
-    expect(screen.getByText('1 of 1 Clubs · 5 members per Club')).toBeInTheDocument();
+    expect(screen.getByText('1 of 1 Clubs · 10 members per Club')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create a Club' })).toBeNull();
     expect(fetcher.mock.calls.every(([url]) => !String(url).includes(bootstrapKey))).toBe(true);
   });
@@ -203,20 +203,20 @@ describe('free Trial and owner benefit screen', () => {
     const first = renderOwner();
     const user = userEvent.setup();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Start free Trial' })).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
     );
-    await user.click(screen.getByRole('button', { name: 'Start free Trial' }));
+    await user.click(screen.getByRole('button', { name: 'Get started for free' }));
     await screen.findByText('Could not reach the Club');
     const pending = await loadManagedOwner();
     expect(pending?.pendingTrial).toBe(true);
     expect(pending?.adRemoval).toBeUndefined();
     first.unmount();
     renderOwner();
-    const resume = await screen.findByRole('button', { name: 'Continue Trial setup' });
+    const resume = await screen.findByRole('button', { name: 'Continue setup' });
     await waitFor(() => expect(resume).not.toBeDisabled());
     expect(fetcher).toHaveBeenCalledOnce();
     await user.click(resume);
-    await screen.findByText('0 of 1 Clubs · 5 members per Club');
+    await screen.findByText('0 of 1 Clubs · 10 members per Club');
     // Two Trial signups with the same key, then the one pass read the accepted answer starts.
     await waitFor(() =>
       expect(fetcher.mock.calls.map(([url]) => String(url).slice(ORIGIN.length))).toEqual([
@@ -240,9 +240,9 @@ describe('free Trial and owner benefit screen', () => {
     const view = renderOwner();
     const user = userEvent.setup();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Start free Trial' })).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
     );
-    await user.click(screen.getByRole('button', { name: 'Start free Trial' }));
+    await user.click(screen.getByRole('button', { name: 'Get started for free' }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
     expect((await loadManagedOwner())?.pendingTrial).toBe(true);
     view.unmount();
@@ -404,11 +404,11 @@ describe('free Trial and owner benefit screen', () => {
     vi.stubGlobal('fetch', fetcher);
     renderOwner();
     const user = userEvent.setup();
-    const resume = await screen.findByRole('button', { name: 'Continue Trial setup' });
+    const resume = await screen.findByRole('button', { name: 'Continue setup' });
     await user.click(resume);
     await screen.findByText('This owner key is not valid.');
     expect((await loadManagedOwner())?.ownerToken).toBe(key);
-    expect(screen.queryByRole('button', { name: 'Start free Trial' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Get started for free' })).toBeNull();
     expect(fetcher).toHaveBeenCalledOnce();
   });
 });
@@ -446,21 +446,21 @@ describe('the owner card: plan name, an ended term and the free floor (managed-c
     [
       'a Trial without an end',
       () => ownerSpace('trial'),
-      '0 of 1 Clubs · 5 members per Club',
+      '0 of 1 Clubs · 10 members per Club',
       null,
       'No time limit',
     ],
     [
       'a dated active Trial',
       () => withTerm(ownerSpace('trial'), EXPIRY, 'active'),
-      '0 of 1 Clubs · 5 members per Club',
+      '0 of 1 Clubs · 10 members per Club',
       null,
       endDate(EXPIRY),
     ],
     [
       'a dated Trial stopped by the operator',
       () => withTerm(ownerSpace('trial'), PAST, 'expired'),
-      '0 of 1 Clubs · 5 members per Club',
+      '0 of 1 Clubs · 10 members per Club',
       HOSTING_EXPIRED,
       endDate(PAST),
     ],
@@ -487,7 +487,7 @@ describe('the owner card: plan name, an ended term and the free floor (managed-c
     ],
   ])('shows %s as the R2 table says', async (_case, space, capacity, note, date) => {
     await showOwner(space());
-    for (const line of ['0 of 1 Clubs · 5 members per Club', '1 of 3 Clubs · 50 members per Club'])
+    for (const line of ['0 of 1 Clubs · 10 members per Club', '1 of 3 Clubs · 50 members per Club'])
       expect(screen.queryByText(line) !== null).toBe(line === capacity);
     for (const line of [HOSTING_EXPIRED, PASS_AFTER])
       expect(screen.queryByText(line) !== null).toBe(line === note);

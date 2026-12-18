@@ -1,12 +1,12 @@
 import type { ClubMessages } from './en';
 
 export const ko: ClubMessages = {
-  clubTrialPlan: '체험',
-  clubTrialStart: '무료 체험 시작',
+  clubTrialPlan: '무료',
+  clubTrialStart: '무료로 시작',
   clubTrialHelp:
-    '기간 제한 없이 무료로 이용할 수 있습니다. 본인을 포함해 최대 5명이 참여하는 클럽 1개를 만들 수 있습니다.',
+    '기간 제한 없이 무료로 이용할 수 있습니다. 본인을 포함해 최대 10명이 참여하는 클럽 1개를 만들 수 있습니다.',
   clubTrialNoExpiry: '기간 제한 없음',
-  clubTrialRetry: '체험 설정 계속하기',
+  clubTrialRetry: '설정 계속하기',
   clubOwnerAdRemovalTitle: '소유자 광고 숨김 혜택',
   clubOwnerMemberProgress: '총 {n}명 / {required}명',
   clubOwnerAdRemovalActive: '이 기기의 광고가 숨겨져 있습니다.',
@@ -84,6 +84,13 @@ export const ko: ClubMessages = {
   clubOwnerExpires: '종료일: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubShortTitle: '30일 패스',
+  clubShortOnce: '한 번 구매하면 30일간 이용할 수 있습니다. 자동 갱신이나 자동 결제는 없습니다.',
+  clubShortAdds: '기존 만료일부터 30일 연장됩니다.',
+  clubGraceInfo:
+    '만료 후 {days}일간 기존 회원은 대전과 기록 등록을 계속할 수 있습니다. 신규 가입과 클럽 개설은 무료 한도 내에서만 가능합니다. 이 기간에 갱신하면 기존 만료일부터 연장됩니다.',
+  clubGraceUntil:
+    '유예 기간은 {date}까지입니다. 기존 회원은 대전과 기록 등록이 가능합니다. 갱신은 기존 만료일부터 적용됩니다.',
   clubPassTitle: '{months}개월 패스',
   clubPassAdds: '{months}개월은 현재 종료일 이후에 더해집니다.',
   clubPassBuy: '{price}에 구매',
@@ -94,7 +101,7 @@ export const ko: ClubMessages = {
   clubPassMembers:
     '멤버에게는 패스가 필요 없습니다. 멤버의 하루 대전 횟수와 광고는 패스와 관계없습니다.',
   clubPassAfter:
-    '종료일이 지나도 클럽과 기록은 남습니다. 가장 오래된 클럽은 멤버가 {members}명 이하인 동안 무료 체험과 같은 조건으로 계속 이용할 수 있습니다. 다른 클럽에서는 새로 아무것도 시작할 수 없습니다.',
+    '유예 기간이 끝나도 클럽과 기록은 남습니다. 가장 오래된 클럽의 인원이 {members}명 이하면 무료로 계속 이용할 수 있습니다. 그 외에는 새 대전과 기록 등록이 중단됩니다.',
   clubPassTermsNote: '구매 취소와 환불에 관한 내용은 이용약관에 나와 있습니다.',
   clubPassEndsSoon: '플랜 기간은 {date}에 끝납니다.',
   clubPassEnded: '플랜 기간은 {date}에 끝났습니다.',

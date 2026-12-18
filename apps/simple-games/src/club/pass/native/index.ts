@@ -1,6 +1,7 @@
 export { getPassPrice } from './storeCalls';
 export {
   productMatches,
+  shortProductMatches,
   syncOnOpen,
   prepareAndBuy,
   continueAfterChoice,

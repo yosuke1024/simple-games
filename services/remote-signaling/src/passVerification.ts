@@ -22,6 +22,9 @@ export const CLUB_PASS = {
   appleType: 'Non-Renewing Subscription',
   testPurchases: () => true,
 } as const satisfies ProductDescriptor;
+export const SHORT_PASS = { ...CLUB_PASS, productId: 'club_pass_30d' } as const;
+const passProduct = (id: unknown) =>
+  id === CLUB_PASS.productId ? CLUB_PASS : id === SHORT_PASS.productId ? SHORT_PASS : invalid();
 export const PASS_PATH = '/v1/store/pass-verifications';
 export type PassCallKind = 'activate' | 'recover' | 'recheck' | 'preconsume';
 export type PassState = 'purchased' | 'refunded' | 'pending';
@@ -29,7 +32,7 @@ export interface PassVerification {
   id: string;
   platform: 'ios' | 'android';
   environment: 'production' | 'test';
-  productId: typeof CLUB_PASS.productId;
+  productId: typeof CLUB_PASS.productId | typeof SHORT_PASS.productId;
   reference: string;
   /** Android: the Play order id when the store gives a plain one. iOS: always null. */
   orderId: string | null;
@@ -130,7 +133,8 @@ const plainOrderId = (value: unknown): string | null =>
   value !== '..'
     ? value
     : null;
-const passId = async (lookup: PurchaseLookup) => (await result(lookup, true, CLUB_PASS)).id;
+const passId = async (lookup: PurchaseLookup, product: ProductDescriptor) =>
+  (await result(lookup, true, product)).id;
 
 async function android(
   reference: string,
@@ -153,10 +157,10 @@ async function android(
     !Array.isArray(items) ||
     items.length !== 1 ||
     !object(items[0]) ||
-    items[0].productId !== CLUB_PASS.productId ||
     !object(value.purchaseStateContext)
   )
     return invalid();
+  const product = passProduct(items[0].productId);
   const purchaseState = value.purchaseStateContext.purchaseState;
   if (!['PURCHASED', 'CANCELLED', 'PENDING'].includes(String(purchaseState))) return unavailable();
   const offer = items[0].productOfferDetails;
@@ -164,10 +168,10 @@ async function android(
   const completed = value.purchaseCompletionTime;
   const orderId = plainOrderId(value.orderId);
   const answer = async (state: PassState): Promise<PassVerification> => ({
-    id: await passId({ platform: 'android', environment, reference }),
+    id: await passId({ platform: 'android', environment, reference }, product),
     platform: 'android',
     environment,
-    productId: CLUB_PASS.productId,
+    productId: product.productId,
     reference,
     orderId,
     binding: binding(value.obfuscatedExternalAccountId),
@@ -208,9 +212,11 @@ async function apple(
   let environment: PurchaseLookup['environment'];
   let reference: string;
   let original: string | undefined;
+  let clientProduct: ProductDescriptor | undefined;
   if ('signedTransaction' in input) {
     const client = await decode(input.signedTransaction, env, CLUB_PASS);
-    const base = appleIdentity(client, env, CLUB_PASS);
+    clientProduct = passProduct(client.productId);
+    const base = appleIdentity(client, env, clientProduct);
     if (!TRANSACTION.test(client.transactionId ?? '')) return invalid();
     environment = base.environment;
     reference = client.transactionId!;
@@ -230,7 +236,9 @@ async function apple(
   if (typeof value.signedTransactionInfo !== 'string' || value.signedTransactionInfo.length > 32768)
     return unavailable();
   const current = await decode(value.signedTransactionInfo, env, CLUB_PASS);
-  const currentBase = appleIdentity(current, env, CLUB_PASS);
+  const product = passProduct(current.productId);
+  if (clientProduct && product.productId !== clientProduct.productId) return invalid();
+  const currentBase = appleIdentity(current, env, product);
   if (
     currentBase.environment !== environment ||
     current.transactionId !== reference ||
@@ -238,10 +246,10 @@ async function apple(
   )
     return invalid();
   return {
-    id: await passId(currentBase),
+    id: await passId(currentBase, product),
     platform: 'ios',
     environment,
-    productId: CLUB_PASS.productId,
+    productId: product.productId,
     reference,
     orderId: null,
     binding: binding(current.appAccountToken),

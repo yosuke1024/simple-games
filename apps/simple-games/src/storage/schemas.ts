@@ -368,6 +368,7 @@ export interface PendingClubJoin {
 
 /** Server-verified owner benefit. This is not a store purchase. */
 export interface ManagedAdRemovalBenefit {
+  graceUntil?: string;
   requiredMembers: 50;
   memberCount: number;
   active: boolean;
@@ -540,6 +541,11 @@ export function asManagedAdRemovalBenefit(raw: unknown): ManagedAdRemovalBenefit
     memberCount: raw.memberCount,
     active: raw.active,
     validUntil: raw.validUntil as string | null,
+    ...(typeof raw.validUntil === 'string' &&
+    typeof raw.graceUntil === 'string' &&
+    [7, 30].includes((Date.parse(raw.graceUntil) - Date.parse(raw.validUntil)) / 86400000)
+      ? { graceUntil: raw.graceUntil }
+      : {}),
   };
 }
 

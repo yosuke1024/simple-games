@@ -2,7 +2,7 @@
 
 This is the contract the Club House server is to be written against; its side is a later change
 and does not exist yet. The club asks whether a store purchase of the Club pass
-(`club_pass_12m`) is genuine and what state the store reports for it.
+(`club_pass_12m` or `club_pass_30d`) is genuine and what state the store reports for it.
 It is a lookup-only window: the answer carries the purchase's identity and current store state.
 This service holds no pass contract, no expiry and no ledger of passes, and it stores nothing
 about a pass except one anonymous counter per UTC day and call kind (see "Budget").
@@ -70,7 +70,7 @@ The kind selects the budget only. The verification is the same for every kind.
 | `id`           | Hash of platform, environment, app, product and the purchase reference (Apple `originalTransactionId`, Android token). One purchase always yields the same `id`; it differs from any `remove_ads` identity.                                                                                                                                   |
 | `platform`     | `ios` or `android`.                                                                                                                                                                                                                                                                                                                           |
 | `environment`  | `production`, or `test` for Apple Sandbox/TestFlight and Play test purchases (`testPurchaseContext` present).                                                                                                                                                                                                                                 |
-| `productId`    | Always `club_pass_12m`.                                                                                                                                                                                                                                                                                                                       |
+| `productId`    | Store-verified `club_pass_12m` or `club_pass_30d`.                                                                                                                                                                                                                                                                                            |
 | `reference`    | iOS: the purchase's `transactionId`. Android: the purchase token. Send it back in a `recheck` lookup.                                                                                                                                                                                                                                         |
 | `orderId`      | Android: the Play order id of the purchase as the store returns it, or `null` when the store gives none (a pending purchase, a promo-code purchase) or when it is not a plain id (1–256 characters of `A-Z a-z 0-9 . _ -`, not `.` or `..`). iOS: always `null`. The caller needs it to find a purchase from the order number a buyer quotes. |
 | `binding`      | Apple `appAccountToken` or Play `obfuscatedExternalAccountId`, upper-cased, when it is a UUID; otherwise `null`.                                                                                                                                                                                                                              |
@@ -80,7 +80,7 @@ The kind selects the budget only. The verification is the same for every kind.
 
 | `state`     | Meaning                                                                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `purchased` | The store reports a completed purchase of `club_pass_12m` and none of the refund rules below match.                                                                |
+| `purchased` | The store reports a completed purchase of either allowed product and none of the refund rules below match.                                                         |
 | `refunded`  | Apple: `revocationDate` or `revocationReason` is present. Android: purchase state `CANCELLED`, or a consumed `PURCHASED` purchase whose order state is `REFUNDED`. |
 | `pending`   | Android only: purchase state `PENDING`, payment not complete. The order is not read.                                                                               |
 
@@ -108,7 +108,7 @@ the `error` code, not on the status.
 
 The service reads `purchases.productsv2` for the token. For the pass:
 
-- The purchase must have exactly one line item, for `club_pass_12m`. Otherwise `purchase-invalid`.
+- The purchase must have exactly one line item, for `club_pass_12m` or `club_pass_30d`. Otherwise `purchase-invalid`.
 - `quantity` must be 1; an absent quantity counts as 1. Any other quantity is
   `purchase-unavailable`. Multi-quantity purchases are not supported for the pass.
 - `CANCELLED` → `refunded`. `PENDING` → `pending`. Neither reads the order.
@@ -133,7 +133,7 @@ The proof's JWS is verified against Apple's pinned roots, trying Production and 
 The service then reads the App Store Server API transaction (`inApps/v1/transactions`) in the
 proof's environment, or in the lookup's environment for `recheck`.
 
-- Bundle `com.pixapps.simplegames`, product `club_pass_12m`, type `Non-Renewing Subscription`,
+- Bundle `com.pixapps.simplegames`, product `club_pass_12m` or `club_pass_30d` (same on both signed copies), type `Non-Renewing Subscription`,
   ownership `PURCHASED`. Anything else → `purchase-invalid`.
 - The re-read transaction must have the same environment and `transactionId`, and, for a proof,
   the same `originalTransactionId`. Otherwise `purchase-invalid`.

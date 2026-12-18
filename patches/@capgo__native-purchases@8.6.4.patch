@@ -15,7 +15,7 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..bda6f1692cea25635a9824d9320f5726
 +    private static final String EXPLICIT_ACK_PRODUCT_ID = "club_pass_12m";
 +
 +    private static boolean requiresExplicitAck(Purchase purchase) {
-+        return purchase.getProducts().contains(EXPLICIT_ACK_PRODUCT_ID);
++        return purchase.getProducts().contains(EXPLICIT_ACK_PRODUCT_ID) || purchase.getProducts().contains("club_pass_30d");
 +    }
 +
      private void handlePurchase(Purchase purchase, PluginCall purchaseCall) {

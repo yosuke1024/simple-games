@@ -357,7 +357,7 @@ describe('GET /managed/owner validation through the public client (characterizat
       owner: { id: 'o_one', plan, validUntil, status: 'active' },
       limits: {
         maxClubs: plan === 'trial' ? 1 : 3,
-        maxMembersPerClub: plan === 'trial' ? 5 : 50,
+        maxMembersPerClub: plan === 'trial' ? 10 : 50,
       },
       clubs: counts.map((count, index) => club(index, count)),
       benefits: {
@@ -538,11 +538,11 @@ describe('GET /managed/owner validation through the public client (characterizat
 });
 
 describe('plan capacities (managed-clubs.md §1)', () => {
-  it('pins Trial at 1 Club of 5 members and Basic at 3 Clubs of 50', () => {
+  it('pins Free at 1 Club of 10 members and Basic at 3 Clubs of 50', () => {
     // The Trial capacity is also the free floor after a Basic ends (chapter 9 「期限が過ぎたあと」):
     // the simple-games-club server takes its floor from the same numbers
     // (src/managed/floor.ts: FLOOR_CLUBS = TRIAL_PLAN.maxClubs, FLOOR_MEMBERS = TRIAL_PLAN.maxMembersPerClub).
-    expect(TRIAL_CAPACITY).toEqual({ clubs: 1, members: 5 });
+    expect(TRIAL_CAPACITY).toEqual({ clubs: 1, members: 10 });
     expect(BASIC_CAPACITY).toEqual({ clubs: 3, members: 50 });
   });
 

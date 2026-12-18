@@ -1,11 +1,11 @@
 import type { ClubMessages } from './en';
 
 export const zhHant: ClubMessages = {
-  clubTrialPlan: '試用',
-  clubTrialStart: '開始免費試用',
-  clubTrialHelp: '免費使用，無時間限制。可建立1個俱樂部，最多5名成員，包含你自己。',
+  clubTrialPlan: '免費',
+  clubTrialStart: '免費開始',
+  clubTrialHelp: '免費使用，無時間限制。可建立1個俱樂部，最多10名成員，包含你自己。',
   clubTrialNoExpiry: '無時間限制',
-  clubTrialRetry: '繼續設定試用',
+  clubTrialRetry: '繼續設定',
   clubOwnerAdRemovalTitle: '擁有者免廣告權益',
   clubOwnerMemberProgress: '共{n}名 / {required}名成員',
   clubOwnerAdRemovalActive: '此裝置上的廣告已隱藏。',
@@ -79,6 +79,12 @@ export const zhHant: ClubMessages = {
   clubOwnerExpires: '結束日期：{date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubShortTitle: '30天通行證',
+  clubShortOnce: '購買一次可使用30天。不會自動續期或扣款。',
+  clubShortAdds: '從目前到期日延長30天。',
+  clubGraceInfo:
+    '到期後，現有成員仍可對戰和提交成績{days}天。新成員和新俱樂部不得超過免費額度。寬限期內續期從原到期日算起。',
+  clubGraceUntil: '寬限期至{date}。現有成員仍可對戰和提交成績。續期從原到期日算起。',
   clubPassTitle: '{months}個月通行證',
   clubPassAdds: '這{months}個月會加在目前的結束日期之後。',
   clubPassBuy: '以{price}購買',
@@ -86,7 +92,7 @@ export const zhHant: ClubMessages = {
   clubPassOnce: '購買一次即可使用{months}個月。不會自動續訂，也不會自動扣款。',
   clubPassMembers: '成員不需要通行證。成員的廣告和每天的對戰次數，都不會因通行證而改變。',
   clubPassAfter:
-    '結束日期過後，你的俱樂部和記錄都會保留。你現有俱樂部中最早建立的那個，在成員不超過{members}名時，可以和免費試用方案一樣繼續使用。在其他俱樂部中，無法開始任何新的活動。',
+    '寬限期結束後仍保留俱樂部和紀錄。最早建立的俱樂部不超過{members}人時可繼續免費使用。其他俱樂部暫停新對戰和成績提交。',
   clubPassTermsNote: '關於退款和取消購買，請參閱使用條款中的說明。',
   clubPassEndsSoon: '你的方案期間將於{date}結束。',
   clubPassEnded: '你的方案期間已於{date}結束。',

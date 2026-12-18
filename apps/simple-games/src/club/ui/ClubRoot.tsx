@@ -718,7 +718,7 @@ function ClubPages({
   // the device copy. Read at render: a boundary crossed while a screen is open shows
   // on the next render, with no timer of its own.
   const noticeDate = noticeDateFromCopy(ownerCopy, MANAGED_CLUB_ORIGIN);
-  const notice = expiryNotice(noticeDate, Date.now());
+  const notice = expiryNotice(noticeDate, Date.now(), ownerCopy?.adRemoval?.graceUntil);
   const noticeLine =
     notice && noticeDate ? (
       <OwnerExpiryLine

@@ -193,7 +193,7 @@ function ownerSpace(
 ): OwnerSpace {
   return {
     owner: { id: 'o_one', plan, validUntil, status },
-    limits: { maxClubs: plan === 'trial' ? 1 : 3, maxMembersPerClub: plan === 'trial' ? 5 : 50 },
+    limits: { maxClubs: plan === 'trial' ? 1 : 3, maxMembersPerClub: plan === 'trial' ? 10 : 50 },
     clubs: Array.from({ length: clubs }, (_, index) => ({
       id: `c_${index}`,
       name: `Club ${index}`,
@@ -529,7 +529,7 @@ describe('the Web build', () => {
     const fetcher = stubFetch({});
     const keyLess = renderOwner();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Start free Trial' })).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
     );
     await settle();
     expect(check()).toBeNull();
@@ -1165,7 +1165,7 @@ describe('when the pass state is read', () => {
     });
     renderOwner();
     const user = userEvent.setup();
-    const start = await screen.findByRole('button', { name: 'Start free Trial' });
+    const start = await screen.findByRole('button', { name: 'Get started for free' });
     await waitFor(() => expect(start).not.toBeDisabled());
     await user.click(start);
     await screen.findByText(WEB_NOTE);
@@ -1228,14 +1228,14 @@ describe('when the pass state is read', () => {
     const fetcher = stubFetch({});
     const first = renderOwner();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Start free Trial' })).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
     );
     await settle();
     first.unmount();
     await saveManagedOwner({ origin: ORIGIN, ownerToken: 'b'.repeat(64), pendingTrial: true });
     renderOwner();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Continue Trial setup' })).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Continue setup' })).not.toBeDisabled(),
     );
     await settle();
     expect(fetcher).not.toHaveBeenCalled();
@@ -1472,7 +1472,7 @@ describe('a new key or a new Trial is not disturbed by the old key', () => {
     stubFetch({ trial: () => Promise.reject(new TypeError('offline')) });
     const view = renderOwner();
     const user = userEvent.setup();
-    const start = await screen.findByRole('button', { name: 'Start free Trial' });
+    const start = await screen.findByRole('button', { name: 'Get started for free' });
     await waitFor(() => expect(start).not.toBeDisabled());
     await user.click(start);
     await screen.findByRole('alert');
@@ -1714,7 +1714,7 @@ describe('the earlier purchase check on the owner screen', () => {
   const CHECK = { name: en.clubPassCheck };
   const ISSUE = { name: en.clubPassRestoreAction };
   const SAVE = { name: 'Open owner space' };
-  const TRIAL_START = { name: 'Start free Trial' };
+  const TRIAL_START = { name: 'Get started for free' };
   /** Every line and button on the screen, in order. */
   const drawn = (container: HTMLElement) =>
     Array.from(container.querySelectorAll('p, button, h2')).map((e) =>
@@ -1745,8 +1745,8 @@ describe('the earlier purchase check on the owner screen', () => {
     const shown = drawn(container);
     const at = (text: string) => shown.indexOf(text);
     expect(at(en.clubTrialPlan)).toBeGreaterThanOrEqual(0);
-    expect(at(en.clubTrialPlan)).toBeLessThan(at('[Start free Trial]'));
-    expect(at('[Start free Trial]')).toBeLessThan(at('[Open owner space]'));
+    expect(at(en.clubTrialPlan)).toBeLessThan(at('[Get started for free]'));
+    expect(at('[Get started for free]')).toBeLessThan(at('[Open owner space]'));
     // The note and Check come last, right under the key form.
     expect(shown.slice(-4)).toEqual([
       en.clubOwnerKeyHelp,
@@ -1785,7 +1785,7 @@ describe('the earlier purchase check on the owner screen', () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: 'b'.repeat(64), pendingTrial: true });
     renderOwner();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Continue Trial setup' })).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Continue setup' })).not.toBeDisabled(),
     );
     await settle();
     expect(screen.queryByRole('button', CHECK)).toBeNull();
@@ -2330,7 +2330,7 @@ describe('the earlier purchase check on the owner screen', () => {
     expect(passesCalls(fetcher)).toHaveLength(1);
   });
 
-  it('Start free Trial in flight when the switch lands, its signup then answering: the recovered key stays stored and shown, no alert', async () => {
+  it('Get started for free in flight when the switch lands, its signup then answering: the recovered key stays stored and shown, no alert', async () => {
     const mark = recovers();
     const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
     const trial = held();

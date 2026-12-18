@@ -24,11 +24,13 @@ export function ManagedPassSection({
   pass,
   plan,
   lapsedBasic,
+  inGrace = false,
   t,
 }: {
   pass: ManagedPass;
   plan: 'trial' | 'basic';
   lapsedBasic: boolean;
+  inGrace?: boolean;
   t: T;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -39,7 +41,9 @@ export function ManagedPassSection({
   const focusNext = useRef<Focus>(null);
   const headingId = useId();
   const { state, busy, recover } = pass;
-  const activeBasic = plan === 'basic' && !lapsedBasic;
+  const activeBasic = plan === 'basic' && (!lapsedBasic || inGrace);
+  const shortButton = useRef<HTMLButtonElement>(null);
+  const lastShort = useRef(false);
   // "Check earlier purchases" is drawn in one place only: inside the choice or the
   // notApplied row when one is shown, else under its result line, else after the body
   // (below Buy).
@@ -54,7 +58,9 @@ export function ManagedPassSection({
       pending === 'heading'
         ? heading.current
         : pending === 'buy'
-          ? buyButton.current
+          ? lastShort.current
+            ? shortButton.current
+            : buyButton.current
           : pending === 'root'
             ? root.current
             : pending === 'recoverCard'
@@ -151,21 +157,27 @@ export function ManagedPassSection({
     }
   };
 
-  const buyRow = (price: string, disabled: boolean) => (
+  const buyRow = (price: string, disabled: boolean, short = false, both = false) => (
     <>
-      {plan === 'trial' ? (
+      {short ? (
+        <p>{t('clubShortTitle')}</p>
+      ) : both ? (
+        <p>{t('clubPassTitle', { months: PASS_MONTHS })}</p>
+      ) : plan === 'trial' ? (
         <p>{t('clubPassTitle', { months: PASS_MONTHS })}</p>
       ) : activeBasic ? (
         <p>{t('clubPassAdds', { months: PASS_MONTHS })}</p>
       ) : null}
       <button
-        ref={buyButton}
+        ref={short ? shortButton : buyButton}
         type="button"
         className="btn btn-primary"
         disabled={busy || disabled}
         onClick={() => {
           focusNext.current = 'heading';
-          pass.openConfirm();
+          lastShort.current = short;
+          if (short) pass.openConfirm(true);
+          else pass.openConfirm();
         }}
       >
         {t('clubPassBuy', { price })}
@@ -197,7 +209,7 @@ export function ManagedPassSection({
             {t('clubLoading')}
           </p>
         ) : (
-          buyRow(s.price, true)
+          buyRow(s.price, true, s.short)
         );
       case 'loadFailed':
         return (
@@ -210,7 +222,13 @@ export function ManagedPassSection({
         );
       case 'ready':
         if (s.salesEnded) return <p className="club-quiet">{t('clubPassSalesEnded')}</p>;
-        return s.price === null ? null : buyRow(s.price, false);
+        if (!s.shortPrice && !s.price) return null;
+        return (
+          <>
+            {s.shortPrice ? buyRow(s.shortPrice, false, true) : null}
+            {s.price ? buyRow(s.price, false, false, !!s.shortPrice) : null}
+          </>
+        );
       case 'purchaseUnknown':
         return lineRow(s.line);
       case 'choice':
@@ -249,7 +267,7 @@ export function ManagedPassSection({
         return (
           <section className="club-managed-card" aria-labelledby={headingId}>
             <h2 id={headingId} tabIndex={-1} ref={heading}>
-              {t('clubPassTitle', { months: PASS_MONTHS })}
+              {s.short ? t('clubShortTitle') : t('clubPassTitle', { months: PASS_MONTHS })}
             </h2>
             <p>
               {t('clubPassWhat', {
@@ -257,8 +275,11 @@ export function ManagedPassSection({
                 members: BASIC_CAPACITY.members,
               })}
             </p>
-            <p>{t('clubPassOnce', { months: PASS_MONTHS })}</p>
-            {activeBasic ? <p>{t('clubPassAdds', { months: PASS_MONTHS })}</p> : null}
+            <p>{s.short ? t('clubShortOnce') : t('clubPassOnce', { months: PASS_MONTHS })}</p>
+            {activeBasic ? (
+              <p>{s.short ? t('clubShortAdds') : t('clubPassAdds', { months: PASS_MONTHS })}</p>
+            ) : null}
+            <p>{t('clubGraceInfo', { days: s.short ? 7 : 30 })}</p>
             <p>{t('clubPassMembers')}</p>
             <p>{t('clubPassAfter', { members: TRIAL_CAPACITY.members })}</p>
             {/* This card opens only while the server offers the pass, and the server

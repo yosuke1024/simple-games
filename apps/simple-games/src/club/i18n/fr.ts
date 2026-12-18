@@ -1,12 +1,12 @@
 import type { ClubMessages } from './en';
 
 export const fr: ClubMessages = {
-  clubTrialPlan: 'Essai',
-  clubTrialStart: 'Commencer l’essai gratuit',
+  clubTrialPlan: 'Gratuit',
+  clubTrialStart: 'Commencer gratuitement',
   clubTrialHelp:
-    'Gratuit, sans limite de durée. Créez 1 Club pour 5 membres maximum, vous compris.',
+    'Gratuit, sans limite de durée. Créez 1 Club pour 10 membres maximum, vous compris.',
   clubTrialNoExpiry: 'Sans limite de durée',
-  clubTrialRetry: 'Continuer la configuration de l’essai',
+  clubTrialRetry: 'Continuer la configuration',
   clubOwnerAdRemovalTitle: 'Avantage sans publicité du propriétaire',
   clubOwnerMemberProgress: '{n} / {required} membres',
   clubOwnerAdRemovalActive: 'Les publicités sont masquées sur cet appareil.',
@@ -86,6 +86,13 @@ export const fr: ClubMessages = {
   clubOwnerExpires: 'Date de fin : {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubShortTitle: 'Pass de 30 jours',
+  clubShortOnce: 'Un achat couvre 30 jours. Aucun renouvellement ni débit automatique.',
+  clubShortAdds: 'Ajoute 30 jours à la date de fin actuelle.',
+  clubGraceInfo:
+    'Les membres actuels peuvent jouer et enregistrer des résultats pendant {days} jours après expiration. Les nouveaux membres et clubs sont limités au forfait gratuit. Tout renouvellement pendant ce délai part de la date de fin initiale.',
+  clubGraceUntil:
+    'Délai de grâce jusqu’au {date}. Les membres actuels peuvent jouer et enregistrer des résultats. Le renouvellement part de la date de fin initiale.',
   clubPassTitle: 'Pass de {months} mois',
   clubPassAdds: 'Les {months} mois s’ajoutent après votre date de fin actuelle.',
   clubPassBuy: 'Acheter pour {price}',
@@ -95,7 +102,7 @@ export const fr: ClubMessages = {
   clubPassMembers:
     'Les membres n’ont pas besoin de pass. Leur nombre de parties par jour et les publicités qu’ils voient ne dépendent pas d’un pass.',
   clubPassAfter:
-    'Après la date de fin, vos Clubs et vos résultats restent. Votre Club le plus ancien continue de fonctionner comme avec un essai gratuit tant qu’il compte {members} membres ou moins. Rien de nouveau ne peut être lancé dans vos autres Clubs.',
+    'Les clubs et résultats sont conservés après le délai de grâce. Le club le plus ancien reste gratuit avec au plus {members} membres. Les nouvelles parties et les nouveaux résultats sont suspendus dans les autres clubs.',
   clubPassTermsNote:
     "Les Conditions d'utilisation expliquent le remboursement et l’annulation d’un achat déjà effectué.",
   clubPassEndsSoon: 'La période de votre formule prend fin le {date}.',

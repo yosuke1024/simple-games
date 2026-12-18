@@ -5,11 +5,11 @@
  * collide (src/i18n/i18n.test.ts).
  */
 export const en = {
-  clubTrialPlan: 'Trial',
-  clubTrialStart: 'Start free Trial',
-  clubTrialHelp: 'Free, with no time limit. Create 1 Club for up to 5 members, including you.',
+  clubTrialPlan: 'Free',
+  clubTrialStart: 'Get started for free',
+  clubTrialHelp: 'Free, with no time limit. Create 1 Club for up to 10 members, including you.',
   clubTrialNoExpiry: 'No time limit',
-  clubTrialRetry: 'Continue Trial setup',
+  clubTrialRetry: 'Continue setup',
   clubOwnerAdRemovalTitle: 'Owner ad removal',
   clubOwnerMemberProgress: '{n} / {required} members',
   clubOwnerAdRemovalActive: 'Ads are hidden on this device.',
@@ -88,6 +88,13 @@ export const en = {
   clubOwnerExpires: 'End date: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubShortTitle: '30-day pass',
+  clubShortOnce: 'One purchase covers 30 days. No automatic renewal or recurring charges.',
+  clubShortAdds: 'Adds 30 days to the current end date.',
+  clubGraceInfo:
+    'Existing members can play and post results for {days} days after expiry. New members and Clubs must fit the free limits. Renewals during this period start from the original end date.',
+  clubGraceUntil:
+    'Grace period until {date}. Existing members can play and post results. Renewal starts from the original end date.',
   clubPassTitle: '{months}-month pass',
   clubPassAdds: 'The {months} months are added after your current end date.',
   clubPassBuy: 'Buy for {price}',
@@ -97,7 +104,7 @@ export const en = {
   clubPassMembers:
     'Members do not need a pass. Their daily number of matches and their ads do not depend on a pass.',
   clubPassAfter:
-    'After the end date, your Clubs and records stay. Your oldest Club keeps working as on a free Trial while it has {members} or fewer members. Nothing new can be started in your other Clubs.',
+    'Clubs and records stay after the grace period. Your oldest Club remains free if it has at most {members} members. New matches and results pause in all other Clubs.',
   clubPassTermsNote: 'The Terms of Use explain refunds and cancelling a purchase.',
   clubPassEndsSoon: 'Your plan’s term ends on {date}.',
   clubPassEnded: 'Your plan’s term ended on {date}.',

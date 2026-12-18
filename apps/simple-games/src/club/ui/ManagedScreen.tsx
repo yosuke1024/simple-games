@@ -471,7 +471,9 @@ export function ManagedScreen({
   const date = validUntil ? formatEndDate(validUntil, locale) : '';
   // Inside the notice window the notice takes the end-date line's place, from the
   // owner answer just read, not the device copy (chapter 9 「期限のお知らせ」).
-  const notice = expiryNotice(validUntil, Date.now());
+  const graceUntil = space?.owner.graceUntil;
+  const inGrace = !!graceUntil && Date.parse(graceUntil) > Date.now();
+  const notice = expiryNotice(validUntil, Date.now(), graceUntil);
   const expired = expiryPassed || (validUntil !== null && Date.parse(validUntil) <= Date.now());
   // Either signal stops the plan: the server's status, or the device clock past the end date.
   const stopped = space?.owner.status === 'expired' || expired;
@@ -580,7 +582,11 @@ export function ManagedScreen({
                   ? t(noticeLineKey, { date })
                   : t('clubOwnerExpires', { date })}
             </p>
-            {lapsedBasic ? (
+            {lapsedBasic && inGrace && graceUntil ? (
+              <p className="club-note">
+                {t('clubGraceUntil', { date: formatEndDate(graceUntil, locale) })}
+              </p>
+            ) : lapsedBasic ? (
               <p className="club-note">{t('clubPassAfter', { members: TRIAL_CAPACITY.members })}</p>
             ) : stopped ? (
               <p className="club-note">{t('clubSubscriptionExpired')}</p>
@@ -598,7 +604,13 @@ export function ManagedScreen({
               {t('clubReload')}
             </button>
           </section>
-          <ManagedPassSection pass={pass} plan={space.owner.plan} lapsedBasic={lapsedBasic} t={t} />
+          <ManagedPassSection
+            pass={pass}
+            plan={space.owner.plan}
+            lapsedBasic={lapsedBasic}
+            inGrace={lapsedBasic && inGrace}
+            t={t}
+          />
           {benefit ? (
             <section className="club-managed-card">
               <h2>{t('clubOwnerAdRemovalTitle')}</h2>

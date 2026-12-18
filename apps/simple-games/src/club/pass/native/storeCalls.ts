@@ -26,11 +26,15 @@ import {
 import type { PassProof } from './activateApi';
 
 export const CLUB_PASS_PRODUCT_ID = 'club_pass_12m';
+export const SHORT_PASS_PRODUCT_ID = 'club_pass_30d';
+export type PassTerm = 'annual' | 'short';
+const sku = (term: PassTerm) => (term === 'short' ? SHORT_PASS_PRODUCT_ID : CLUB_PASS_PRODUCT_ID);
 export const STORE_CALL_LIMIT_MS = 15_000;
 
 export type PassPlatform = 'ios' | 'android';
 export type TimeLimited<T> = { kind: 'ok'; value: T } | { kind: 'failed' } | { kind: 'timeout' };
 export type PassPurchase = {
+  short?: true;
   /** iOS: transactionId. Android: purchaseToken. Memory only, never logged. */
   id: string;
   /** Null when the value fails the form check: such a purchase is never sent. */
@@ -114,7 +118,11 @@ const nonEmpty = (value: unknown): value is string => typeof value === 'string' 
 function readPurchase(platform: PassPlatform, value: unknown): PassPurchase | null {
   if (!isRecord(value)) return null;
   const item = value as { [K in keyof Transaction]?: unknown };
-  if (item.productIdentifier !== CLUB_PASS_PRODUCT_ID) return null;
+  if (
+    item.productIdentifier !== CLUB_PASS_PRODUCT_ID &&
+    item.productIdentifier !== SHORT_PASS_PRODUCT_ID
+  )
+    return null;
   const binding = typeof item.appAccountToken === 'string' ? item.appAccountToken : null;
   if (platform === 'ios') {
     if (item.revocationDate !== undefined && item.revocationDate !== null) return null;
@@ -126,6 +134,7 @@ function readPurchase(platform: PassPlatform, value: unknown): PassPurchase | nu
         : null;
     return {
       id: item.transactionId,
+      ...(item.productIdentifier === SHORT_PASS_PRODUCT_ID ? { short: true as const } : {}),
       proof,
       binding,
       state: 'purchased',
@@ -145,6 +154,7 @@ function readPurchase(platform: PassPlatform, value: unknown): PassPurchase | nu
       : null;
   return {
     id: token,
+    ...(item.productIdentifier === SHORT_PASS_PRODUCT_ID ? { short: true as const } : {}),
     proof,
     binding,
     state,
@@ -185,16 +195,20 @@ export async function readPassPurchases(): Promise<PurchaseList> {
 }
 
 /** The store's price text for the pass, or null when it cannot be read now. */
-export async function getPassPrice(): Promise<string | null> {
+export async function getPassPrice(term: PassTerm = 'annual'): Promise<string | null> {
   const result = await limitedRead((plugin) =>
     plugin.getProduct({
-      productIdentifier: CLUB_PASS_PRODUCT_ID,
+      productIdentifier: sku(term),
       productType: PURCHASE_TYPE.INAPP,
     }),
   );
   if (result.kind !== 'ok') return null;
   const product: unknown = isRecord(result.value) ? result.value.product : undefined;
-  return isRecord(product) && nonEmpty(product.priceString) ? product.priceString : null;
+  return isRecord(product) &&
+    (product.identifier === undefined || product.identifier === sku(term)) &&
+    nonEmpty(product.priceString)
+    ? product.priceString
+    : null;
 }
 
 function rejectionText(reason: unknown): string | null {
@@ -211,7 +225,11 @@ function rejectionText(reason: unknown): string | null {
  * (managed-clubs.md §9). Not one-time-consumable: consuming is the caller's
  * explicit step.
  */
-export async function buyPass(binding: string, onStarted: () => void): Promise<BuyResult> {
+export async function buyPass(
+  binding: string,
+  onStarted: () => void,
+  term: PassTerm = 'annual',
+): Promise<BuyResult> {
   const platform = passPlatform();
   if (platform === null || !BINDING.test(binding)) return { kind: 'refused' };
   let value: unknown;
@@ -221,12 +239,12 @@ export async function buyPass(binding: string, onStarted: () => void): Promise<B
       return plugin.purchaseProduct(
         platform === 'ios'
           ? {
-              productIdentifier: CLUB_PASS_PRODUCT_ID,
+              productIdentifier: sku(term),
               productType: PURCHASE_TYPE.INAPP,
               appAccountToken: binding,
             }
           : {
-              productIdentifier: CLUB_PASS_PRODUCT_ID,
+              productIdentifier: sku(term),
               productType: PURCHASE_TYPE.INAPP,
               appAccountToken: binding,
               autoAcknowledgePurchases: false,
@@ -243,6 +261,7 @@ export async function buyPass(binding: string, onStarted: () => void): Promise<B
   }
   // On Android a purchase call can settle with whatever purchase the billing
   // client saw first, so the product and state are checked, not assumed.
+  if (!isRecord(value) || value.productIdentifier !== sku(term)) return { kind: 'unknown' };
   const purchase = readPurchase(platform, value);
   return purchase && purchase.state === 'purchased'
     ? { kind: 'bought', purchase }

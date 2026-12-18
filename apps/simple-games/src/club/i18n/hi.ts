@@ -1,11 +1,11 @@
 import type { ClubMessages } from './en';
 
 export const hi: ClubMessages = {
-  clubTrialPlan: 'ट्रायल',
-  clubTrialStart: 'मुफ़्त ट्रायल शुरू करें',
-  clubTrialHelp: 'बिना समय सीमा के मुफ़्त। अपने सहित अधिकतम 5 सदस्यों के लिए 1 क्लब बनाएँ।',
+  clubTrialPlan: 'मुफ़्त',
+  clubTrialStart: 'मुफ़्त शुरू करें',
+  clubTrialHelp: 'बिना समय सीमा के मुफ़्त। अपने सहित अधिकतम 10 सदस्यों के लिए 1 क्लब बनाएँ।',
   clubTrialNoExpiry: 'कोई समय सीमा नहीं',
-  clubTrialRetry: 'ट्रायल सेटअप जारी रखें',
+  clubTrialRetry: 'सेटअप जारी रखें',
   clubOwnerAdRemovalTitle: 'मालिक के लिए विज्ञापन-मुक्त सुविधा',
   clubOwnerMemberProgress: '{n} / {required} सदस्य',
   clubOwnerAdRemovalActive: 'इस डिवाइस पर विज्ञापन छिपे हैं।',
@@ -84,6 +84,13 @@ export const hi: ClubMessages = {
   clubOwnerExpires: 'अंतिम तिथि: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubShortTitle: '30 दिन का पास',
+  clubShortOnce: 'एक बार खरीदने पर 30 दिन तक इस्तेमाल करें। अपने आप नवीनीकरण या शुल्क नहीं लगता।',
+  clubShortAdds: 'मौजूदा समाप्ति तारीख से 30 दिन जुड़ते हैं।',
+  clubGraceInfo:
+    'समाप्ति के बाद मौजूदा सदस्य {days} दिन तक खेल और परिणाम दर्ज कर सकते हैं। नए सदस्य और क्लब मुफ़्त सीमा के अंदर ही जोड़े जा सकते हैं। इस दौरान नवीनीकरण मूल समाप्ति तारीख से गिना जाता है।',
+  clubGraceUntil:
+    'छूट की अवधि {date} तक है। मौजूदा सदस्य खेल और परिणाम दर्ज कर सकते हैं। नवीनीकरण मूल समाप्ति तारीख से गिना जाता है।',
   clubPassTitle: '{months} महीने का पास',
   clubPassAdds: '{months} महीने आपकी मौजूदा अंतिम तिथि के बाद जोड़े जाते हैं।',
   clubPassBuy: '{price} में खरीदें',
@@ -93,7 +100,7 @@ export const hi: ClubMessages = {
   clubPassMembers:
     'सदस्यों को पास की ज़रूरत नहीं है। उनके रोज़ के मुकाबलों की संख्या और उनके विज्ञापन पास पर निर्भर नहीं करते।',
   clubPassAfter:
-    'अंतिम तिथि के बाद भी आपके क्लब और रिकॉर्ड बने रहते हैं। जब तक आपके सबसे पुराने क्लब में {members} या उससे कम सदस्य हैं, वह मुफ़्त ट्रायल की तरह काम करता रहता है। आपके बाकी क्लबों में कुछ भी नया शुरू नहीं किया जा सकता।',
+    'छूट की अवधि के बाद क्लब और रिकॉर्ड बने रहते हैं। सबसे पुराना क्लब अधिकतम {members} सदस्यों के साथ मुफ़्त चलता है। बाकी में नए मैच और परिणाम दर्ज करना रुक जाता है।',
   clubPassTermsNote: 'खरीद रद्द करने और रिफ़ंड की जानकारी “उपयोग की शर्तें” में दी गई है।',
   clubPassEndsSoon: 'आपकी योजना की अवधि {date} को समाप्त होगी।',
   clubPassEnded: 'आपकी योजना की अवधि {date} को समाप्त हो गई।',

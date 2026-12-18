@@ -13,7 +13,7 @@ acknowledgment status remain useful.
 
 ## 2. The Club House pass is acknowledged only when the app asks (Android)
 
-A purchase that contains the product `club_pass_12m` is never acknowledged or consumed by the
+A purchase that contains the product `club_pass_12m` or `club_pass_30d` is never acknowledged or consumed by the
 plugin on its own. The app acknowledges it with an explicit `acknowledgePurchase()` once the
 Club House server has applied it (`docs/architecture/managed-clubs.md` §9: on Android the
 purchase is acknowledged only after that answer). Google Play refunds a purchase that is never

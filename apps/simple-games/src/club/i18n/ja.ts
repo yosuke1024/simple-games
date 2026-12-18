@@ -1,11 +1,11 @@
 import type { ClubMessages } from './en';
 
 export const ja: ClubMessages = {
-  clubTrialPlan: 'トライアル',
-  clubTrialStart: '無料でトライアルを始める',
-  clubTrialHelp: '期限なしで無料で使えます。オーナーを含む5名までのクラブを1つ作れます。',
+  clubTrialPlan: '無料',
+  clubTrialStart: '無料で始める',
+  clubTrialHelp: '期限なしで無料で使えます。オーナーを含む10名までのクラブを1つ作れます。',
   clubTrialNoExpiry: '利用期限なし',
-  clubTrialRetry: 'トライアルの作成を続ける',
+  clubTrialRetry: '作成を続ける',
   clubOwnerAdRemovalTitle: 'オーナーの広告非表示特典',
   clubOwnerMemberProgress: '合計{n}名 / {required}名',
   clubOwnerAdRemovalActive: 'この端末の広告を非表示にしています。',
@@ -84,6 +84,13 @@ export const ja: ClubMessages = {
   clubOwnerExpires: '期限：{date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubShortTitle: '30日パス',
+  clubShortOnce: '30日間使えます。自動更新・自動請求はありません。',
+  clubShortAdds: '今の期限から30日間延長されます。',
+  clubGraceInfo:
+    '期限後も{days}日間は既存メンバーが対戦・記録できます。無料枠を超える新規参加やクラブ作成はできません。猶予中の購入は元の期限から延長されます。',
+  clubGraceUntil:
+    '{date}まで猶予期間です。既存メンバーは対戦・記録できます。更新は元の期限からです。',
   clubPassTitle: '{months}か月パス',
   clubPassAdds: '{months}か月は、今の期限のあとに足されます。',
   clubPassBuy: '{price}で購入',
@@ -92,7 +99,7 @@ export const ja: ClubMessages = {
   clubPassMembers:
     'メンバーにパスは要りません。メンバーの1日の対戦回数と広告は、パスの有無で変わりません。',
   clubPassAfter:
-    '期限が過ぎても、クラブと記録は残ります。いちばん古いクラブは、メンバーが{members}名以下なら、無料のトライアルと同じように使えます。ほかのクラブでは、新しいことを始められません。',
+    '猶予期間の終了後も、クラブと記録は残ります。最も古いクラブが{members}名以下なら無料で使えます。それ以外のクラブでは新しい対戦や記録が止まります。',
   clubPassTermsNote: '購入の取り消しと返金の条件は、利用規約に書かれています。',
   clubPassEndsSoon: 'プランの期間は {date} に終わります。',
   clubPassEnded: 'プランの期間は {date} に終わりました。',

@@ -1,12 +1,12 @@
 import type { ClubMessages } from './en';
 
 export const de: ClubMessages = {
-  clubTrialPlan: 'Testphase',
-  clubTrialStart: 'Kostenlose Testphase starten',
+  clubTrialPlan: 'Kostenlos',
+  clubTrialStart: 'Kostenlos starten',
   clubTrialHelp:
-    'Kostenlos und zeitlich unbegrenzt. Erstelle 1 Club für bis zu 5 Mitglieder, dich eingeschlossen.',
+    'Kostenlos und zeitlich unbegrenzt. Erstelle 1 Club für bis zu 10 Mitglieder, dich eingeschlossen.',
   clubTrialNoExpiry: 'Zeitlich unbegrenzt',
-  clubTrialRetry: 'Einrichtung der Testphase fortsetzen',
+  clubTrialRetry: 'Einrichtung fortsetzen',
   clubOwnerAdRemovalTitle: 'Werbefreiheit für Inhaber',
   clubOwnerMemberProgress: '{n} / {required} Mitglieder',
   clubOwnerAdRemovalActive: 'Werbung ist auf diesem Gerät ausgeblendet.',
@@ -86,6 +86,13 @@ export const de: ClubMessages = {
   clubOwnerExpires: 'Enddatum: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubShortTitle: '30-Tage-Pass',
+  clubShortOnce: 'Ein Kauf gilt 30 Tage. Keine automatische Verlängerung oder Abbuchung.',
+  clubShortAdds: 'Verlängert die Laufzeit ab dem bisherigen Enddatum um 30 Tage.',
+  clubGraceInfo:
+    'Bestehende Mitglieder können nach Ablauf noch {days} Tage spielen und Ergebnisse eintragen. Neue Mitglieder und Clubs nur im kostenlosen Rahmen. Verlängerungen in dieser Zeit gelten ab dem bisherigen Enddatum.',
+  clubGraceUntil:
+    'Schonfrist bis {date}. Bestehende Mitglieder können spielen und Ergebnisse eintragen. Verlängerung ab dem bisherigen Enddatum.',
   clubPassTitle: '{months}-Monats-Pass',
   clubPassAdds: 'Die {months} Monate werden im Anschluss an dein aktuelles Enddatum hinzugefügt.',
   clubPassBuy: 'Für {price} kaufen',
@@ -96,7 +103,7 @@ export const de: ClubMessages = {
   clubPassMembers:
     'Mitglieder brauchen keinen Pass. Ihre tägliche Anzahl an Partien und ihre Werbung hängen nicht von einem Pass ab.',
   clubPassAfter:
-    'Nach dem Enddatum bleiben deine Clubs und Aufzeichnungen erhalten. Dein ältester Club funktioniert weiter wie in einer kostenlosen Testphase, solange er höchstens {members} Mitglieder hat. In deinen anderen Clubs kann nichts Neues begonnen werden.',
+    'Clubs und Ergebnisse bleiben nach der Schonfrist erhalten. Der älteste Club bleibt mit bis zu {members} Mitgliedern kostenlos nutzbar. In allen anderen pausieren neue Spiele und Einträge.',
   clubPassTermsNote:
     'Die Nutzungsbedingungen erläutern Rückerstattungen und die Stornierung eines Kaufs.',
   clubPassEndsSoon: 'Die Laufzeit deines Plans endet am {date}.',

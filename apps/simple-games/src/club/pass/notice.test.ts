@@ -14,6 +14,13 @@ const DAY = 86_400_000;
 const ORIGIN = 'https://managed.example.com';
 
 describe('the expiry notice window (managed-clubs.md chapter 9 「期限のお知らせ」)', () => {
+  it('uses seven days on both sides of a short pass, ending at the grace cutoff', () => {
+    const until = new Date(END + 7 * DAY).toISOString();
+    expect(expiryNotice(END_ISO, END - 7 * DAY - 1, until)).toBeNull();
+    expect(expiryNotice(END_ISO, END - 7 * DAY, until)?.kind).toBe('endsOn');
+    expect(expiryNotice(END_ISO, END + 7 * DAY - 1, until)?.kind).toBe('endedOn');
+    expect(expiryNotice(END_ISO, END + 7 * DAY, until)).toBeNull();
+  });
   it('is 30 days on either side of the end date', () => {
     expect(NOTICE_WINDOW_MS).toBe(30 * DAY);
   });

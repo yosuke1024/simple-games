@@ -149,6 +149,19 @@ const code = (name: string) => (error: unknown) =>
   error instanceof Error && (error as { code?: string }).code === name;
 
 describe('pass verification: Android', () => {
+  it('accepts the short pass from Play, and binds its digest to the exact product', async () => {
+    const productId = 'club_pass_30d';
+    const s = store({
+      purchase: () =>
+        Response.json(purchase({ productLineItem: [{ productId, productOfferDetails: offer() }] })),
+    });
+    const actual = await verifyPass(androidRequest(), env, { charge: s.charge, now });
+    assert.equal(actual.productId, productId);
+    assert.equal(
+      actual.id,
+      await digestId(`sg-purchase-v1|android|production|${PURCHASE.app}|${productId}|${TOKEN}`),
+    );
+  });
   it('answers an unconsumed purchase as purchased without reading the order', async () => {
     const s = store({ purchase: () => Response.json(purchase()) });
     const answer = await verifyPass(androidRequest(), env, { charge: s.charge, now });
@@ -624,6 +637,28 @@ describe('pass verification: Apple', () => {
       assert.deepEqual(s.log, ['apple-transaction', 'apple']);
       assert.deepEqual(d.products, [CLUB_PASS, CLUB_PASS]);
     }
+  });
+  it('accepts a short pass only when both signed Apple copies agree', async () => {
+    const productId = 'club_pass_30d';
+    const s = store({ apple: appleServer });
+    const actual = await verifyPass(iosRequest, env, {
+      charge: s.charge,
+      now,
+      decode: decoder(transaction({ productId })).decode,
+    });
+    assert.equal(actual.productId, productId);
+    assert.equal(
+      actual.id,
+      await digestId(`sg-purchase-v1|ios|production|${PURCHASE.app}|${productId}|${TRANSACTION}`),
+    );
+    await assert.rejects(
+      verifyPass(iosRequest, env, {
+        charge: s.charge,
+        now,
+        decode: decoder(transaction({ productId }), transaction()).decode,
+      }),
+      code('purchase-invalid'),
+    );
   });
   it('answers a production pass from the server copy', async () => {
     const s = store({ apple: appleServer });

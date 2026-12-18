@@ -194,6 +194,28 @@ afterEach(() => {
 // ---- purchase ------------------------------------------------------------
 
 describe('the purchase on Android', () => {
+  it('buys and acknowledges a short pass without consuming the annual recovery token', async () => {
+    const productIdentifier = 'club_pass_30d';
+    list = [tx(T1)];
+    const next = prepareAndBuy({
+      credential: X,
+      view: { ...CURRENT, shortProducts: { ios: productIdentifier, android: productIdentifier } },
+      term: 'short',
+    });
+    await sheetOpened();
+    expect(plugin.purchaseProduct).toHaveBeenCalledWith(
+      expect.objectContaining({
+        productIdentifier,
+        autoAcknowledgePurchases: false,
+        appAccountToken: BINDING,
+      }),
+    );
+    sheets[0]!.resolve(tx(T2, { productIdentifier }));
+    await next;
+    expect(ackedTokens()).toEqual([T2]);
+    expect(tokensSent()).toEqual([T2]);
+    expect(consumedTokens()).toEqual([]);
+  });
   it('buys with the binding and no auto-acknowledge, sends it, acknowledges before answering', async () => {
     const ack = deferred<unknown>();
     plugin.acknowledgePurchase.mockReturnValue(ack.promise);
