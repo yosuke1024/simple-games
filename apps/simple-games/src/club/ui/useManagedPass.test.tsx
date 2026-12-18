@@ -3296,3 +3296,171 @@ describe('the held open send', () => {
     expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
   });
 });
+
+describe('a flight that ends after the render that saw it and before the screen listens', () => {
+  const UNKNOWN_IN = 10 * 60_000;
+
+  /**
+   * Mounts with `initial`; in the render where the native code first arrives and `sees`
+   * holds, the test component's layout effect (which runs before the hook's passive
+   * effects) calls `end`, which ends the flight without telling any listener. The hook
+   * then finds no flight when it subscribes. Renders are counted.
+   */
+  async function endsUnheard(
+    initial: Partial<ManagedPassInput>,
+    sees: (pass: ManagedPass) => boolean,
+    end: () => void,
+    reactStrictMode = false,
+  ) {
+    let ended = false;
+    let renders = 0;
+    const t = setup(initial, reactStrictMode, (pass) => {
+      renders += 1;
+      useLayoutEffect(() => {
+        if (ended || !sees(pass)) return;
+        ended = true;
+        end();
+      });
+    });
+    await flush();
+    expect(ended).toBe(true);
+    return { t, renders: () => renders };
+  }
+  /** Ends the recover mark with `stop` and records it, as the flow does, but tells no one. */
+  const recoverEnds = (stop: Stop) => () => {
+    const flightId = native.store.flight!.id;
+    native.store.flight = null;
+    native.store.recoverOutcome = { flightId, seq: ++native.store.outcomes, stop };
+  };
+  const recovering = (pass: ManagedPass) => pass.recover.kind === 'recovering';
+
+  it('a key-less or refused screen: a recover ending with the saved key calls onRecovered once, and the check is no longer shown running', async () => {
+    for (const [initial, strict] of [
+      [KEYLESS, false],
+      [REFUSED, false],
+      [KEYLESS, true],
+    ] as [Partial<ManagedPassInput>, boolean][]) {
+      fresh();
+      recoverElsewhere();
+      const { t } = await endsUnheard(
+        initial,
+        recovering,
+        recoverEnds({ kind: 'recovered', ownerToken: RECOVERED_KEY }),
+        strict,
+      );
+      expect(t.calls.onRecovered).toHaveBeenCalledOnce();
+      expect(t.calls.onRecovered).toHaveBeenCalledWith(RECOVERED_KEY);
+      expect(t.pass.recover).not.toEqual(RECOVERING);
+      // A later notify finds the outcome applied already.
+      act(() => native.notify());
+      await flush();
+      expect(t.calls.onRecovered).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('a key-less screen: a recover ending with a line shows what the heard ending shows', async () => {
+    for (const stop of [
+      { kind: 'notFound' },
+      { kind: 'temporary', code: 'unreachable' },
+      { kind: 'pendingStore' },
+    ] as Stop[]) {
+      fresh();
+      recoverElsewhere();
+      const heard = setup(KEYLESS);
+      await flush();
+      expect(heard.pass.recover).toEqual(RECOVERING);
+      await endRecover(stop);
+      const shown = heard.pass.recover;
+      expect(shown.kind).toBe('line');
+
+      fresh();
+      recoverElsewhere();
+      const { t } = await endsUnheard(KEYLESS, recovering, recoverEnds(stop));
+      expect(t.pass.recover).toEqual(shown);
+      expect(t.calls.onRecovered).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a space opened while a purchase runs: its outcome is applied as when the ending was heard, and the redraw timer starts no send later', async () => {
+    vi.useFakeTimers();
+    const ending = () => result('done', { space: SPACE });
+    const snapshot = (t: ReturnType<typeof setup>) => ({
+      state: t.state,
+      syncs: native.fake.syncOnOpen.mock.calls.length,
+      answers: t.calls.onOwnerAnswer.mock.calls,
+      reloads: t.calls.onReloadOwner.mock.calls.length,
+      rereads: t.calls.onReread.mock.calls.length,
+      buys: native.fake.prepareAndBuy.mock.calls.length,
+      timers: vi.getTimerCount(),
+    });
+
+    native.raise('purchasing', false, Date.now() + UNKNOWN_IN);
+    const heard = setup({ passes: read(enabled()) });
+    await flush();
+    expect(heard.state).toEqual({ kind: 'purchasing', price: null });
+    act(() => {
+      native.finish(cred(), ending());
+    });
+    await flush();
+    const expected = snapshot(heard);
+    expect(expected.syncs).toBe(1);
+
+    fresh();
+    native.raise('purchasing', false, Date.now() + UNKNOWN_IN);
+    const { t } = await endsUnheard(
+      { passes: read(enabled()) },
+      (pass) => pass.state.kind === 'purchasing',
+      () => {
+        const flightId = native.store.flight!.id;
+        native.store.flight = null;
+        native.record(flightId, cred(), ending());
+      },
+    );
+    expect(t.state).not.toEqual({ kind: 'purchasing', price: null });
+    expect(snapshot(t)).toEqual(expected);
+    act(() => vi.advanceTimersByTime(UNKNOWN_IN + 60_000));
+    await flush();
+    expect(snapshot(t)).toEqual(expected);
+    act(() => native.notify());
+    await flush();
+    expect(t.calls.onOwnerAnswer).toHaveBeenCalledOnce();
+  });
+
+  it('a mount that saw no flight applies nothing at subscription and draws no extra render', async () => {
+    /** Outcomes recorded before this mount: a purchase's late settle and a recover's ending. */
+    const recordedBefore = () => {
+      native.withRecover();
+      native.record(5, cred(), result('done', { refresh: true, space: SPACE }), true);
+      native.store.recoverOutcome = {
+        flightId: 6,
+        seq: ++native.store.outcomes,
+        stop: { kind: 'recovered', ownerToken: RECOVERED_KEY },
+      };
+    };
+    recordedBefore();
+    const space = setup({ ready: true, clubCount: 0, passes: read(enabled()) });
+    await flush();
+    expect(space.calls.onOwnerAnswer).not.toHaveBeenCalled();
+    expect(space.calls.onReloadOwner).not.toHaveBeenCalled();
+    expect(space.calls.onRecovered).not.toHaveBeenCalled();
+
+    // A key-less screen sends and reads nothing on open: any render after the
+    // subscription would be one the subscription drew.
+    fresh();
+    recordedBefore();
+    let renders = 0;
+    let rendersAtSubscription: number | null = null;
+    const subscribe = native.fake.subscribeFlight.getMockImplementation()!;
+    native.fake.subscribeFlight.mockImplementation((listener: () => void) => {
+      rendersAtSubscription = renders;
+      return subscribe(listener);
+    });
+    const keyless = setup(KEYLESS, false, () => {
+      renders += 1;
+    });
+    await flush();
+    expect(rendersAtSubscription).not.toBeNull();
+    expect(renders).toBe(rendersAtSubscription);
+    expect(keyless.calls.onRecovered).not.toHaveBeenCalled();
+  });
+});

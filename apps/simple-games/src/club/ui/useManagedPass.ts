@@ -230,6 +230,9 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   const awaitingOwner = useRef(false);
   const ownFlights = useRef(new Set<number>());
   const seenFlights = useRef(new Set<number>());
+  // Flights a render saw before the flight listener was added: the listener's subscription
+  // takes them as seen, so an ending that came before it is applied as it would have been.
+  const renderFlights = useRef(new Set<number>());
   // Each recorded flight outcome has its own number: a flight ended by a read may report
   // once more when its purchase call settles late, and each report is applied once.
   const appliedOutcomes = useRef(new Set<number>());
@@ -553,33 +556,21 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       }
       rerender();
     };
+    // Flights the render saw are this mount's to apply, as if it had listened then.
+    const sawFlight = renderFlights.current.size > 0;
+    renderFlights.current.forEach((id) => seenFlights.current.add(id));
+    renderFlights.current.clear();
     const present = native.currentFlight();
     if (present) {
       seenFlights.current.add(present.id);
       noteFlightToken(present.id, latest.current);
-    } else {
-      // The render saw a recover's mark and held this key's open send back for it, but
-      // the recover ended before this listener was added, so no notify reaches it. Its
-      // ending is applied here, as the listener would have, so the held send follows how
-      // it ended (it stays held after a row, which a time limit may have left) and the
-      // section is redrawn. The render recorded that flight's key already. Purchase
-      // outcomes are not applied here.
-      const heldBack = heldOpen.current;
-      const ended =
-        heldBack !== null && typeof native.lastRecoverOutcome === 'function'
-          ? native.lastRecoverOutcome()
-          : null;
-      if (
-        heldBack !== null &&
-        ended &&
-        ended.flightId === heldBack.flightId &&
-        !appliedOutcomes.current.has(ended.seq)
-      ) {
-        seenFlights.current.add(ended.flightId);
-        appliedOutcomes.current.add(ended.seq);
-        applyRecover(ended.stop, ended.flightId, false);
-        rerender();
-      }
+    } else if (sawFlight) {
+      // A flight the render saw ended before this listener was added, so no notify reaches
+      // it: the listener runs once now, and applies that ending (a purchase's or a
+      // recover's) under its own conditions and redraws, as it would have when the ending
+      // was heard. The render recorded that flight's key already. A mount whose render saw
+      // no flight does nothing here.
+      onFlight();
     }
     const unsubscribe = native.subscribeFlight(onFlight);
     return unsubscribe;
@@ -736,7 +727,11 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     placeBaseOf(now) && native !== null && !native.versionRefused(now.origin);
 
   const live = native !== null ? native.currentFlight() : null;
-  if (live !== null) noteFlightToken(live.id, input);
+  if (live !== null) {
+    noteFlightToken(live.id, input);
+    // Taken as seen when the flight listener is added (idempotent on a rerender).
+    renderFlights.current.add(live.id);
+  }
   let recover: RecoverView = { kind: 'none' };
   if (capable(native)) {
     // Dropped for good once their place is gone, so no later render brings them back
