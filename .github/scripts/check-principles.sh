@@ -240,7 +240,7 @@ fi
 # 拾わない)。
 #
 # 依存も同じ節で見る(WebRTC の SDK・第三者の通信 SDK・native の WebRTC を足さない)。§3 / §3b は
-# トラッキングの語彙で、見出しと例外(§3b の facebook-core)が違うので混ぜない。
+# トラッキングの語彙は別に検査する。
 #   - package.json: git 管理下のすべて(ルート、apps/*、packages/*、prototypes/ の下も。node_modules
 #     は管理外なので入らない)のキーに、WebRTC / P2P のライブラリ名が無いこと。照合の形は §3 と同じ
 #     (行頭の "名前": を見る)。
@@ -530,21 +530,10 @@ fi
 # package.json だけを見ていると、Gradle / Swift Package Manager に足した SDK は
 # 素通りする(issue #204 が名指しした穴)。ネイティブの依存宣言も同じ語彙で見る。
 #
-# 例外は場所と形まで固定して宣言する(2026-09-27、issue #204):
-# Android の Meta インストール計測 —— `apps/simple-games/android/app/build.gradle`
-# の `if (sgMetaEnabled) {` の直後の行に置いた
-#   releaseImplementation "com.facebook.android:facebook-core:$sgMetaSdkVersion"
-# だけで、版は同じファイルの `def sgMetaSdkVersion = "X.Y.Z"` に固定値で書く
-# (`+` / `latest.*` / 範囲指定は不可)。debug・iOS・Web には入らない。
-# 他の Facebook / Meta モジュール(login / share / messenger / Audience Network …)、
-# 他の analytics・MMP・クラッシュレポートはどこにも書けない。
-# 方針: docs/PRODUCT_PRINCIPLES.md「Android の獲得計測」、手順と送信内容:
-# docs/META_ANDROID_ACQUISITION.md。
 # 2026-12-02: 任意の参加希望通知用firebase-messagingの固定依存1行だけを追加。
 # auto-init=false / Analyticsなし / native通知ディレクトリの外での利用禁止は§3cで検査。
 native_tracking='facebook|fbsdk|audience-?network|firebase|crashlytics|appsflyer|adjust\.sdk|com\.adjust|branch\.io|io\.branch|kochava|singular\.net|tenjin|amplitude|mixpanel|segment\.(io|analytics)|posthog|sentry|bugsnag|datadog|newrelic|flurry|onesignal'
-meta_gradle='apps/simple-games/android/app/build.gradle'
-meta_dep_line='^[[:space:]]*releaseImplementation "com\.facebook\.android:facebook-core:\$sgMetaSdkVersion"[[:space:]]*$'
+android_gradle='apps/simple-games/android/app/build.gradle'
 match_push_dep_line="^[[:space:]]*implementation 'com\\.google\\.firebase:firebase-messaging:26\\.0\\.2'[[:space:]]*$"
 native_dep_files=()
 while IFS= read -r f; do native_dep_files+=("$f"); done < <(
@@ -559,15 +548,7 @@ for f in "${native_dep_files[@]}"; do
     [ -n "$line" ] || continue
     n="${line%%:*}"
     text="${line#*:}"
-    if [ "$f" = "$meta_gradle" ] && printf '%s' "$text" | grep -qE "$match_push_dep_line"; then
-      continue
-    fi
-    if [ "$f" = "$meta_gradle" ] && printf '%s' "$text" | grep -qE "$meta_dep_line"; then
-      prev="$(sed -n "$((n - 1))p" "$f")"
-      if printf '%s' "$prev" | grep -qE '^[[:space:]]*if \(sgMetaEnabled\) \{[[:space:]]*$'; then
-        continue
-      fi
-      hits="${hits}${f}:${n}: Meta の依存が if (sgMetaEnabled) { の直下にありません:${text}"$'\n'
+    if [ "$f" = "$android_gradle" ] && printf '%s' "$text" | grep -qE "$match_push_dep_line"; then
       continue
     fi
     # Gradle のコメント行は依存宣言ではない(説明文で SDK 名を書くことはある)。
@@ -575,15 +556,10 @@ for f in "${native_dep_files[@]}"; do
     hits="${hits}${f}:${n}:${text}"$'\n'
   done < <(grep -niE "$native_tracking" "$f" || true)
 done
-# 版は固定値で、同じファイルに 1 回だけ。
-meta_version_lines="$(grep -cE '^def sgMetaSdkVersion = "[0-9]+\.[0-9]+\.[0-9]+"$' "$meta_gradle" || true)"
-if grep -qE 'facebook-core' "$meta_gradle" && [ "$meta_version_lines" != "1" ]; then
-  hits="${hits}${meta_gradle}: sgMetaSdkVersion が固定の X.Y.Z で 1 回だけ定義されていません"$'\n'
-fi
 if [ -n "$hits" ]; then
-  report "ネイティブに未許可の依存があります(例外は限定facebook-coreと固定firebase-messagingのみ)" "$hits"
+  report "ネイティブに未許可の依存があります(例外は固定firebase-messagingのみ)" "$hits"
 else
-  ok "ネイティブの未許可依存なし(限定facebook-coreと任意通知のfirebase-messagingのみ)"
+  ok "ネイティブの未許可依存なし(任意通知のfirebase-messagingのみ)"
 fi
 
 # 自己検査: 例外の形が崩れた行と、他の SDK の行を、どちらも拾えること。
@@ -602,13 +578,10 @@ dead=""
 for probe in "${probe_native_bad[@]}"; do
   if ! printf '%s' "$probe" | grep -qiE "$native_tracking"; then
     dead="${dead}検出できません: ${probe}"$'\n'
-  elif printf '%s' "$probe" | grep -qE "$meta_dep_line|$match_push_dep_line"; then
+  elif printf '%s' "$probe" | grep -qE "$match_push_dep_line"; then
     dead="${dead}例外の形に誤って一致しています: ${probe}"$'\n'
   fi
 done
-if ! printf '%s' '        releaseImplementation "com.facebook.android:facebook-core:$sgMetaSdkVersion"' | grep -qE "$meta_dep_line"; then
-  dead="${dead}例外の正しい形に一致しません"$'\n'
-fi
 if ! printf '%s' "    implementation 'com.google.firebase:firebase-messaging:26.0.2'" | grep -qE "$match_push_dep_line"; then
   dead="${dead}参加希望通知の固定依存が例外の形に一致しません"$'\n'
 fi
@@ -672,9 +645,7 @@ else
   report "Android 権限の許可リスト / Nearby 制約に違反しています" "$hits"
 fi
 
-# 4b. Meta の manifest overlay(issue #204)は権限を「足す」場所ではない。
-# `src/metaOn/AndroidManifest.xml` は Meta SDK の自動動作を止めるためだけにあり、
-# そこに書ける uses-permission は依存が持ち込む権限を外す `tools:node="remove"` だけ。
+# 4b. manifest overlay に権限や他のアプリへの照会を足さない。
 # ビルド後の merged manifest(依存由来の権限を含む)は
 # .github/scripts/check-android-artifact.sh がリリースビルドで検査する。
 hits=""
@@ -690,12 +661,6 @@ else
   ok "main 以外の manifest は権限を足していない"
 fi
 
-# <queries>(他のアプリが見えるようになる宣言)も同じ考え方で、main 以外の manifest に
-# 書けるのは Meta の overlay の 1 行 —— Facebook アプリの AttributionIdProvider(SDK が
-# 広告計測用 ID を読む先。docs/META_ANDROID_ACQUISITION.md §4)—— だけ。<package> や
-# 別の authority を足すと、端末に入っているアプリを見る範囲が広がる。
-meta_overlay='apps/simple-games/android/app/src/metaOn/AndroidManifest.xml'
-meta_query='<provider android:authorities="com.facebook.katana.provider.AttributionIdProvider" />'
 # 標準入力の manifest から、<queries> の中の要素(開始タグ)を 1 行ずつ出す。コメントは除く。
 queries_entries() {
   tr '\n' ' ' | sed -E 's/<!--([^-]|-[^-])*-->//g' | grep -oE '<queries>.*</queries>' \
@@ -707,24 +672,21 @@ for m in apps/*/android/app/src/*/AndroidManifest.xml; do
   case "$m" in */src/main/AndroidManifest.xml) continue ;; esac
   while IFS= read -r e; do
     [ -n "$e" ] || continue
-    [ "$m" = "$meta_overlay" ] && [ "$e" = "$meta_query" ] && continue
     hits="${hits}${m}: ${e}"$'\n'
   done < <(queries_entries < "$m")
 done
-# 自己検査: 抽出が空振りしていないこと(許可外の 2 要素を拾い、許可した 1 行だけを残す)。
 probe="<manifest><!-- <queries><package android:name=\"x\" /></queries> --><queries>
-    ${meta_query}
+    <provider android:authorities=\"example.provider\" />
     <package android:name=\"com.facebook.katana\" />
     <intent><action android:name=\"android.intent.action.VIEW\" /></intent>
   </queries></manifest>"
-probe_hits="$(printf '%s' "$probe" | queries_entries | grep -vxF "$meta_query" | wc -l | tr -d ' ')"
-probe_kept="$(printf '%s' "$probe" | queries_entries | grep -cxF "$meta_query" || true)"
-if [ "$probe_hits" -ne 3 ] || [ "$probe_kept" -ne 1 ]; then
-  report "§4b の <queries> 抽出が壊れています(ガードが no-op です)" "許可外の要素: ${probe_hits} 件(期待 3)、許可した行: ${probe_kept} 件(期待 1)"
+probe_hits="$(printf '%s' "$probe" | queries_entries | wc -l | tr -d ' ')"
+if [ "$probe_hits" -ne 4 ]; then
+  report "§4b の <queries> 抽出が壊れています" "要素: ${probe_hits} 件(期待 4)"
 elif [ -n "$hits" ]; then
-  report "main 以外の manifest が <queries> で他のアプリを見ようとしています(Meta の AttributionIdProvider 1 行だけが書けます)" "$hits"
+  report "main 以外の manifest に <queries> があります" "$hits"
 else
-  ok "main 以外の manifest の <queries> は Meta の AttributionIdProvider 1 行だけ(自己検査つき)"
+  ok "main 以外の manifest に追加の照会なし"
 fi
 
 # 5. 本番広告 ID ---------------------------------------------------------------
@@ -926,67 +888,12 @@ else
   ok "効能パターンの自己検査(${#probe_en[@]} + ${#probe_ja[@]} 本の既知違反文を検出できる)"
 fi
 
-# 8. Android の獲得計測(Meta)の形 --------------------------------------------
-# issue #204 で認めた例外は「新しいインストールを 1 回だけ Meta に知らせる」ことだけで、
-# 分析基盤ではない(docs/PRODUCT_PRINCIPLES.md「Android の獲得計測」)。2026-09-29 の
-# オーナー判断で、同意の質問をやめ、同意が要る地域(EU 等)を除いて自動で送り、
-# 広告 ID を含める形になった(docs/META_ANDROID_ACQUISITION.md §5・§6)。
-# その形を grep で判定できる範囲で固定する:
-#
-# (a) Meta SDK に触れてよいのは android/app/src/metaOn/ だけ。main・debug・metaOff、
-#     そして JS のソースは com.facebook を参照しない。
-# (b) metaOn は任意のイベントを送る API・自動収集を戻す API・識別子を足す API を
-#     呼ばない。広告 ID の収集だけは、報告の 1 回のためにコードで有効にする
-#     (docs/META_ANDROID_ACQUISITION.md §5。manifest では off のまま — (c))。
-# (c) metaOn の manifest overlay は SDK の自動初期化・自動ログ・広告 ID 収集を
-#     false で宣言し、起動時に SDK を初期化する ContentProvider を外す。
-# (d) JS には Meta への窓口が無い。metaOn のプラグインは @PluginMethod を持たず
-#     (起動時に自分で判断して動く)、JS のソースは MetaInstall を参照しない。
-meta_on='apps/simple-games/android/app/src/metaOn'
-hits="$(grep -rn 'com\.facebook' apps/simple-games/android/app/src "${src_dirs[@]}" 2>/dev/null \
-  | grep -v "^${meta_on}/" || true)"
-[ -n "$hits" ] && report "Meta SDK を metaOn 以外が参照しています(§8 a)" "$hits"
-
-meta_forbidden='\.logEvent\(|\.logPurchase\(|activateApp\(|logPushNotificationOpen\(|logProductItem\(|augmentWebView\(|setUserData\(|setUserID\(|setPushNotificationsRegistrationId\(|setDataProcessingOptions\(|setAutoLogAppEventsEnabled\(true|setAutoInitEnabled\(true|setCodelessDebugLogEnabled\(true|setMonitorEnabled\(true|setIsDebugEnabled\(true|addLoggingBehavior\('
-if [ -d "$meta_on" ]; then
-  hits="$(grep -rnE "$meta_forbidden" "$meta_on" || true)"
-  [ -n "$hits" ] && report "Meta アダプタが許可外の SDK API を呼んでいます(§8 b)" "$hits"
-  overlay="$meta_on/AndroidManifest.xml"
-  missing=""
-  for flag in AutoInitEnabled AutoLogAppEventsEnabled AdvertiserIDCollectionEnabled; do
-    tr '\n' ' ' < "$overlay" 2>/dev/null \
-      | grep -qE "android:name=\"com\.facebook\.sdk\.${flag}\"[[:space:]]+android:value=\"false\"" \
-      || missing="${missing}com.facebook.sdk.${flag}=false がありません"$'\n'
-  done
-  tr '\n' ' ' < "$overlay" 2>/dev/null \
-    | grep -qE 'android:name="com\.facebook\.internal\.FacebookInitProvider"[^>]*tools:node="remove"' \
-    || missing="${missing}FacebookInitProvider を tools:node=\"remove\" で外していません"$'\n'
-  [ -n "$missing" ] && report "Meta の manifest overlay が SDK の自動動作を止めていません(§8 c)" "$missing"
-fi
-hits="$(grep -rn '@PluginMethod' "$meta_on" 2>/dev/null || true)"
-hits="${hits}$(grep -rn 'MetaInstall' "${src_dirs[@]}" 2>/dev/null || true)"
-[ -n "$hits" ] && report "JS から Meta 計測に届く口があります(§8 d)" "$hits"
-
-# 自己検査: 禁止 API のパターンが生きていること。
-probe_meta_bad=(
-  'AppEventsLogger.newLogger(ctx).logEvent("fb_mobile_level_achieved");'
-  'AppEventsLogger.activateApp(getActivity().getApplication());'
-  'FacebookSdk.setAutoLogAppEventsEnabled(true);'
-  'FacebookSdk.setAutoInitEnabled(true);'
-  'AppEventsLogger.setUserData(email, null, null, null, null, null, null, null, null, null);'
-)
-dead=""
-for probe in "${probe_meta_bad[@]}"; do
-  printf '%s' "$probe" | grep -qE "$meta_forbidden" || dead="${dead}検出できません: ${probe}"$'\n'
-done
-printf '%s' 'FacebookSdk.setAutoLogAppEventsEnabled(false);' | grep -qE "$meta_forbidden" \
-  && dead="${dead}許可された呼び出しを誤って拾っています: setAutoLogAppEventsEnabled(false)"$'\n'
-if [ -n "$dead" ]; then
-  report "§8 の検査パターンが壊れています(ガードが no-op です)" "$dead"
-elif [ -d "$meta_on" ]; then
-  ok "Meta 計測の形(metaOn 限定・禁止 API なし・自動動作の停止・JS からの口なし、自己検査 ${#probe_meta_bad[@]} 本)"
+# 8. Meta の獲得計測は終了。SDK も送信の窓口も禁止。
+hits="$(grep -rnE 'com\.facebook|MetaInstall|graph\.facebook\.com' apps/simple-games/android/app/src "${src_dirs[@]}" 2>/dev/null || true)"
+if [ -n "$hits" ]; then
+  report "Meta 計測の参照があります" "$hits"
 else
-  ok "Meta 計測のアダプタは未導入(JS からの口なし、自己検査 ${#probe_meta_bad[@]} 本)"
+  ok "Meta 計測の参照なし"
 fi
 
 # 9. Android の文字の倍率の上限 ------------------------------------------------

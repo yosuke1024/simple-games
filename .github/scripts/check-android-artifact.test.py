@@ -60,7 +60,7 @@ def permission(root, name):
 
 
 class AndroidArtifactTest(unittest.TestCase):
-    def audit(self, root, descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE), mode="off", mapping=KEPT_MAPPING):
+    def audit(self, root, descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE), mapping=KEPT_MAPPING):
         with tempfile.TemporaryDirectory(prefix="nearby-artifact-test-") as directory:
             app = Path(directory)
             merged = app / "build/intermediates/merged_manifests/release/fixture/AndroidManifest.xml"
@@ -74,7 +74,7 @@ class AndroidArtifactTest(unittest.TestCase):
                 path = app / "build/outputs/mapping/release/mapping.txt"
                 path.parent.mkdir(parents=True)
                 path.write_text(mapping, encoding="utf-8")
-            return subprocess.run(["bash", str(SCRIPT), mode, str(app)], text=True, capture_output=True)
+            return subprocess.run(["bash", str(SCRIPT), str(app)], text=True, capture_output=True)
 
     def accepted(self, root, **options):
         result = self.audit(root, **options)
@@ -192,16 +192,14 @@ class AndroidArtifactTest(unittest.TestCase):
     def test_meta_off_still_excludes_meta_classes(self):
         self.rejected(manifest(), "com/facebook", descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE, "Lcom/facebook/core/Core;"))
 
-    def test_meta_on_still_requires_explicit_opt_out_flags(self):
+    def test_rejects_meta_manifest_even_with_auto_logging_disabled(self):
         root = manifest()
         app = root.find("application")
         for name in ("AutoInitEnabled", "AutoLogAppEventsEnabled", "AdvertiserIDCollectionEnabled"):
             ET.SubElement(app, "meta-data", {A + "name": "com.facebook.sdk." + name, A + "value": "false"})
         query = ET.SubElement(root, "queries")
         ET.SubElement(query, "provider", {A + "authorities": "com.facebook.katana.provider.AttributionIdProvider"})
-        self.accepted(root, mode="on", descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE, "Lcom/facebook/core/Core;"))
-        next(el for el in app.findall("meta-data") if el.get(A + "name") == "com.facebook.sdk.AutoInitEnabled").set(A + "value", "true")
-        self.rejected(root, "false", mode="on", descriptors=(PLUGIN, NOTIFICATION_PLUGIN, MESSAGE_SERVICE, "Lcom/facebook/core/Core;"))
+        self.rejected(root, "com.facebook")
 
 
 class AndroidSourcePermissionTest(unittest.TestCase):

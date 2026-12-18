@@ -594,12 +594,7 @@ North Star は **「通知・ストリーク等で強制せず、それでも繰
 滞在時間最大化だけを成功としない。
 
 - App: 個人追跡のための Analytics を入れない。ストア / 広告プラットフォームが提供する集計値を使う。
-  例外は **Android の獲得計測(Meta)** だけで、EEA/UK/CH 等の同意が要る地域を除く新規
-  インストールについて、利用者の操作なしにインストールと広告 ID を 1 回だけ Meta に自動で
-  知らせる期限つきの仕組み(1,000+ installs で撤去を判断。ゲームのデータは送らない。
-  2026-09-27 導入・2026-09-29 に同意方式から自動送信へ変更、issue #204 —
-  `docs/PRODUCT_PRINCIPLES.md`「Android の獲得計測(Meta)」、運用は
-  `docs/META_ANDROID_ACQUISITION.md`)。
+  2026-12-19 に Meta 広告向けの Android 獲得計測の例外を終了。
 - Web: サイト側の集計計測として GA4 を利用し、`page_view`, `game_open`, `game_close` 等を見る。
 - 計測を理由にゲームデータを外部送信しない。
 - 数字は「何を改善するか」を判断する材料であり、ブランド原則を破る理由にはしない。
@@ -634,7 +629,6 @@ Canonical: `docs/ARCHITECTURE.md`, 各 game rules, tests
 | Web role / differences / web measurement                                                   | `docs/WEB_VERSION.md`                               |
 | Analytics interpretation                                                                   | `docs/GROWTH_MEASUREMENT.md`                        |
 | Puzzle practice set (5 titles vs. their comparison games, dedicated web entry, promises)   | `docs/PUZZLE_PRACTICE_SET.md`                       |
-| Android acquisition measurement (Meta) — operation, data inventory, removal                | `docs/META_ANDROID_ACQUISITION.md`                  |
 | i18n                                                                                       | `docs/I18N_POLICY.md`                               |
 | Release gates                                                                              | `docs/RELEASE_CHECKLIST.md`                         |
 | Review prompt                                                                              | `docs/REVIEW_PROMPT_POLICY.md`                      |
@@ -676,7 +670,6 @@ Canonical: `docs/ARCHITECTURE.md`, 各 game rules, tests
 - nearby(`src/nearby/`、隔離実験の `prototypes/nearby/`): `PRODUCT_PRINCIPLES.md`「Nearby Play」+ `OFFLINE_POLICY.md` + `architecture/nearby-multiplayer.md`。各ゲーム変更では対応する `*_RULES.md` も読む。遠隔対戦(置き場所は `src/nearby/remote/`。WebRTC の語を書けるのはそこだけ — `.github/scripts/check-principles.sh` §1c)では、これに加えて `architecture/club-online-play.md` と `PRODUCT_PRINCIPLES.md`「遠隔対戦」。
 - club house(`src/club/`、Public / Private、対応ゲームの `challenge/`): `PRODUCT_PRINCIPLES.md`「Club House」+ `architecture/club.md` + `architecture/club-online-play.md`。オンライン回数・広告では `ADS_POLICY.md` と `services/remote-signaling/ONLINE_API.md` も読む。
 - ads / purchase: `ADS_POLICY.md`
-- Android acquisition measurement (Meta, `android/app/src/metaOn` / `metaOff`, `.github/scripts/check-principles.sh` §8): `PRODUCT_PRINCIPLES.md`「Android の獲得計測(Meta)」+ `META_ANDROID_ACQUISITION.md`
 - Android の文字の倍率(`MainActivity` の `TEXT_ZOOM_CAP_PERCENT`、`.github/scripts/check-principles.sh` §9)と、盤を画面の高さから決めるゲームの上部バー・操作バーの見積もり(`--*-chrome` など): `PRODUCT_PRINCIPLES.md`「Android の文字の倍率」+ `ARCHITECTURE.md`「広告と課金」
 - web only: `WEB_VERSION.md`
 - 賭け・チップ・掛け金・倍賭けを持つゲームの追加や、registry の `unavailableOn`: `PRODUCT_PRINCIPLES.md`「iOS で出さないタイトル」
