@@ -220,7 +220,8 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
 報告が来たとき最優先で見る場所であり、新しい言語で最初に確認する場所でもある。
 
 1. **課金**: `removeAdsTitle` / `adSupportBody` / `removeAdsAction` /
-   `restorePurchase` / `purchaseThanks` / `backupPurchaseNote` / `adRemovalClubBenefit`。
+   `restorePurchase` / `purchaseThanks` / `backupPurchaseNote` / `adRemovalClubBenefit` /
+   `adRemovalConfirm` / `adRemovalBuy` / `adRemovalOwned` / `adRemovalUnavailable` / `adRemovalRestoreFailed`。
    「一度だけの購入」「永久に」がぼやけていないか。サブスクと読めないか。
    `adSupportBody` は、ポリシー本文を外に出したあともアプリ内に残る
    「広告と課金がある」という事実の説明であり、オフラインでも読める(下記 3)。
@@ -230,6 +231,7 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
    ストアからの復元であり、`restorePurchase` と矛盾しないことまで含めて見る。
    **12 か月パス**(2026-12-03 承認)の購入・復元・期限・期限後の扱いに
    触れる文言も、すべて高リスクキーにする(`highRiskKeys.ts`):
+   `clubPassEntry` / `clubPassRemaining` / `clubPassEstimate` / `clubPassLater` / `clubPassMissingPrice` /
    `clubOwnerExpires` / `clubOwnerLimit` / `clubSubscriptionExpired` / `clubPassTitle` /
    `clubPassAdds` / `clubPassBuy` / `clubPassWhat` / `clubPassOnce` /
    `clubPassMembers` / `clubPassAfter` / `clubPassTermsNote` / `clubPassEndsSoon` /
@@ -239,6 +241,8 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
    `clubPassPendingStore` / `clubPassSaved` / `clubPassNotApplied` / `clubPassStoreUnavailable` /
    `clubPassSalesEnded` / `clubPassWebNote` / `clubMatchPaused` / `clubPassCheck` /
    `clubPassRestoreAction` / `clubPassBuyHere`。
+   2026-12-19 に追加した購入確認・復元の案内 5 キーとパスの案内・残り期間 5 キーは
+   14 言語とも AI による草案。人による文言確認は未実施。
    見る点: 自動更新と読めないか。「12 か月」「1 回の支払い」がぼやけていないか。期限後に止まるものと
    残るものが逆になっていないか。復元すると他の端末の鍵が使えなくなることが落ちていないか。
    文中に引用したボタン名がボタンの訳と同じか。

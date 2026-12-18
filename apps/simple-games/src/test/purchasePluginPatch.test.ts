@@ -381,6 +381,9 @@ function filesNaming(files: Record<string, string>, word: string): string[] {
 // The pass's product id as the app declares it. The patch must name this
 // same id, so the id the app buys is the one the plugin leaves unacknowledged.
 const CLUB_PASS_PRODUCT_ID = clubPassIdOf(read(STORE_CALLS));
+const SHORT_PASS_PRODUCT_ID = clubPassIdOf(read(STORE_CALLS), 'SHORT_PASS_PRODUCT_ID');
+const WEEK_PASS_PRODUCT_ID = clubPassIdOf(read(STORE_CALLS), 'WEEK_PASS_PRODUCT_ID');
+const ACK_RULE = `return purchase.getProducts().contains(EXPLICIT_ACK_PRODUCT_ID) || purchase.getProducts().contains("${SHORT_PASS_PRODUCT_ID}") || purchase.getProducts().contains("${WEEK_PASS_PRODUCT_ID}");`;
 
 function patchHash(): string {
   return createHash('sha256').update(readFileSync(PATCH)).digest('hex');
@@ -519,15 +522,21 @@ function adRemovalIdOf(text: string): string {
 }
 
 /** The product id that `text` (storeCalls.ts) declares as a plain literal, once. */
-function clubPassIdOf(text: string): string {
-  const declaration = 'export const CLUB_PASS_PRODUCT_ID = ';
+function clubPassIdOf(
+  text: string,
+  constant:
+    | 'CLUB_PASS_PRODUCT_ID'
+    | 'SHORT_PASS_PRODUCT_ID'
+    | 'WEEK_PASS_PRODUCT_ID' = 'CLUB_PASS_PRODUCT_ID',
+): string {
+  const declaration = `export const ${constant} = `;
   const wrong = (what: string) =>
     new Error(
-      `src/club/pass/native/storeCalls.ts: CLUB_PASS_PRODUCT_ID ${what}. This gate expects ` +
+      `src/club/pass/native/storeCalls.ts: ${constant} ${what}. This gate expects ` +
         `one line "${declaration}'<id>';" — if the declaration was only reformatted, ` +
         'update clubPassIdOf in this gate',
     );
-  const lines = linesMentioning(text, 'CLUB_PASS_PRODUCT_ID =');
+  const lines = linesMentioning(text, `${constant} =`);
   if (lines.length !== 1) throw wrong('is not declared exactly once');
   const id = between(lines[0] ?? '', `${declaration}'`, "';");
   if (id === null || id === '') throw wrong('is not a plain literal');
@@ -632,7 +641,7 @@ describe('C. the patch changes purchase behaviour only for the Club House pass',
       // The pass waits for the app's explicit acknowledge (section D).
       `private static final String EXPLICIT_ACK_PRODUCT_ID = "${CLUB_PASS_PRODUCT_ID}";`,
       'private static boolean requiresExplicitAck(Purchase purchase) {',
-      'return purchase.getProducts().contains(EXPLICIT_ACK_PRODUCT_ID);',
+      ACK_RULE,
       '}',
       'if (requiresExplicitAck(purchase)) {',
       'action = PurchaseAction.NONE;',
@@ -656,9 +665,17 @@ describe('C. the patch changes purchase behaviour only for the Club House pass',
   // The canon mentions the ad removal's id too, so the id is held to the
   // sentence that names what the Club House sells ("商品 ID" = product id), and
   // kept apart from the ad removal, which must go on being acknowledged.
-  it('the product id in the patch is the pass the canon sells, not the ad removal', () => {
-    expect(read(CANON), CANON_PHRASE).toContain(`商品 ID \`${CLUB_PASS_PRODUCT_ID}\``);
-    expect(adRemovalProductId()).not.toBe(CLUB_PASS_PRODUCT_ID);
+  it('pins all three distinct pass ids to their documented terms and excludes banner removal', () => {
+    const terms = [
+      ['7 日パス', WEEK_PASS_PRODUCT_ID],
+      ['30 日パス', SHORT_PASS_PRODUCT_ID],
+      ['年間パス', CLUB_PASS_PRODUCT_ID],
+    ] as const;
+    expect(new Set(terms.map(([, id]) => id)).size).toBe(3);
+    for (const [term, id] of terms) {
+      expect(read(CANON), CANON_PHRASE).toContain('**' + term + '**（`' + id + '`）');
+      expect(adRemovalProductId()).not.toBe(id);
+    }
   });
 
   it('in Swift, it only rewrites three print messages', () => {
@@ -676,7 +693,7 @@ describe('C. the patch changes purchase behaviour only for the Club House pass',
 });
 
 describe('D. the installed plugin has the rule where it decides and acts', () => {
-  // The rule: one id, and a helper that looks for it among the purchase's
+  // The rule: three ids, and a helper that looks for it among the purchase's
   // products and does nothing else.
   it('declares the pass product id and the helper as written', () => {
     const java = installedJava();
@@ -684,7 +701,7 @@ describe('D. the installed plugin has the rule where it decides and acts', () =>
       hasRun(java, [
         `private static final String EXPLICIT_ACK_PRODUCT_ID = "${CLUB_PASS_PRODUCT_ID}";`,
         'private static boolean requiresExplicitAck(Purchase purchase) {',
-        'return purchase.getProducts().contains(EXPLICIT_ACK_PRODUCT_ID);',
+        ACK_RULE,
         '}',
         'private void handlePurchase(Purchase purchase, PluginCall purchaseCall) {',
       ]),

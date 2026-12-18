@@ -81,6 +81,12 @@ export const ko: ClubMessages = {
     '호스팅 이용 기간이 만료되었습니다. 기존 기록은 계속 보거나 삭제할 수 있습니다.',
   clubOwnerLimit: '플랜의 클럽 수 한도에 도달했습니다.',
   clubOwnerKeyInvalid: '유효하지 않은 오너 키입니다.',
+  clubPassEntry:
+    '무료로 시작하거나 소유자 키로 공간을 열면 7일, 30일 또는 연간 패스를 구매할 수 있습니다. 클럽을 만들 필요는 없습니다.',
+  clubPassRemaining: '남은 기간 {duration}',
+  clubPassEstimate: '구매 후 예상 잔여 기간은 {duration}입니다({date}까지).',
+  clubPassLater: '남은 기간이 12개월 이하일 때 패스를 추가로 구매할 수 있습니다.',
+  clubPassMissingPrice: '일부 패스 가격을 불러오지 못했습니다.',
   clubOwnerExpires: '종료일: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

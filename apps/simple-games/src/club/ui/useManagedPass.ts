@@ -50,6 +50,8 @@ export type PassSectionState =
       shortPrice?: string | null;
       weekPrice?: string | null;
       salesEnded: boolean;
+      topUpLater?: boolean;
+      partialPrices?: boolean;
       price: string | null;
     }
   | { kind: 'confirming'; term?: 'short' | 'week'; price: string }
@@ -713,14 +715,28 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     } else if (enabled.sales === 'ended') {
       state = { kind: 'ready', salesEnded: true, price: null };
     } else if (!enabled.purchasable) {
-      state = { kind: 'ready', salesEnded: false, price: null };
+      state = {
+        kind: 'ready',
+        salesEnded: false,
+        price: null,
+        ...(enabled.owner.plan === 'basic' &&
+        enabled.owner.validUntil &&
+        enabled.owner.status === 'active'
+          ? { topUpLater: true }
+          : {}),
+      };
     } else {
       const known = price.current;
-      const weekPrice =
-        enabled.weekProducts && native.weekProductMatches(enabled) ? known?.week : null;
-      const shortPrice =
-        enabled.shortProducts && native.shortProductMatches(enabled) ? known?.short : null;
-      if (known && (known.value !== null || shortPrice || weekPrice)) {
+      const hasWeek = enabled.weekProducts && native.weekProductMatches(enabled);
+      const hasShort = enabled.shortProducts && native.shortProductMatches(enabled);
+      const weekPrice = hasWeek ? known?.week : null;
+      const shortPrice = hasShort ? known?.short : null;
+      const partial = !known?.value || (hasWeek && !weekPrice) || (hasShort && !shortPrice);
+      if (
+        known &&
+        (known.forRead === passes || !partial) &&
+        (known.value !== null || shortPrice || weekPrice)
+      ) {
         const selected =
           selectedTerm.current === 'week'
             ? weekPrice
@@ -738,6 +754,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
                 kind: 'ready',
                 salesEnded: false,
                 price: known.value,
+                ...(partial ? { partialPrices: true } : {}),
                 ...(shortPrice ? { shortPrice } : {}),
                 ...(weekPrice ? { weekPrice } : {}),
               };
@@ -905,12 +922,12 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     ]).then(
       ([value, short, week]) => {
         priceReading.current = false;
-        if (price.current?.value == null) price.current = { value, short, week, forRead };
+        if (latest.current.passes === forRead) price.current = { value, short, week, forRead };
         rerender();
       },
       () => {
         priceReading.current = false;
-        if (price.current?.value == null) price.current = { value: null, forRead };
+        if (latest.current.passes === forRead) price.current = { value: null, forRead };
         rerender();
       },
     );
@@ -1024,6 +1041,11 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       // A failed price read is forgotten only here, on the owner's Try again; it is never
       // repeated on its own.
       const failedPrice = price.current !== null && price.current.value === null;
+      if (now.kind === 'ready' && now.partialPrices) {
+        price.current = null;
+        rerender();
+        return;
+      }
       if (now.kind === 'storeUnavailable' && stop.current === null) {
         // The store gave no price for this pass state: read the price once more, send nothing.
         if (failedPrice) price.current = null;

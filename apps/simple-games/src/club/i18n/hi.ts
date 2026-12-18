@@ -81,6 +81,12 @@ export const hi: ClubMessages = {
     'होस्टिंग की अवधि समाप्त हो गई है। मौजूदा रिकॉर्ड अब भी देखे या मिटाए जा सकते हैं।',
   clubOwnerLimit: 'आपकी योजना की क्लब सीमा पूरी हो गई है।',
   clubOwnerKeyInvalid: 'यह मालिक कुंजी मान्य नहीं है।',
+  clubPassEntry:
+    '7 दिन, 30 दिन या एक साल का पास खरीदने के लिए मुफ़्त में शुरू करें या मालिक की कुंजी से अपना स्पेस खोलें। क्लब बनाने की ज़रूरत नहीं है।',
+  clubPassRemaining: '{duration} शेष',
+  clubPassEstimate: 'खरीदने के बाद लगभग {duration} शेष रहेगा, {date} तक।',
+  clubPassLater: '12 महीने या उससे कम समय बचने पर आप और पास खरीद सकते हैं।',
+  clubPassMissingPrice: 'कुछ पास की कीमतें नहीं मिल सकीं।',
   clubOwnerExpires: 'अंतिम तिथि: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

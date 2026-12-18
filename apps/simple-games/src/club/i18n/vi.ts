@@ -82,6 +82,12 @@ export const vi: ClubMessages = {
     'Quyền sử dụng dịch vụ hosting đã hết hạn. Vẫn có thể xem hoặc xóa thành tích hiện có.',
   clubOwnerLimit: 'Đã đạt giới hạn câu lạc bộ của gói.',
   clubOwnerKeyInvalid: 'Khóa chủ câu lạc bộ không hợp lệ.',
+  clubPassEntry:
+    'Bắt đầu miễn phí hoặc mở không gian bằng khóa chủ sở hữu để mua vé 7 ngày, 30 ngày hoặc một năm. Không cần tạo câu lạc bộ.',
+  clubPassRemaining: 'Còn {duration}',
+  clubPassEstimate: 'Sau khi mua, dự kiến còn {duration}, đến {date}.',
+  clubPassLater: 'Bạn có thể mua thêm vé khi còn tối đa 12 tháng.',
+  clubPassMissingPrice: 'Không tải được giá của một số vé.',
   clubOwnerExpires: 'Ngày kết thúc: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

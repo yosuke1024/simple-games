@@ -147,6 +147,12 @@ export const hi: Messages = {
 
   // Ads & support
   removeAdsTitle: 'खरीद के लाभ',
+  adRemovalConfirm: '{price} का एक बार भुगतान करके बैनर विज्ञापन हमेशा के लिए हटाएँ।',
+  adRemovalBuy: '{price} में खरीदें',
+  adRemovalOwned:
+    'इस स्टोर खाते से यह खरीदारी पहले ही हो चुकी है। बैनर छिपाने के लिए खरीदारी बहाल करें।',
+  adRemovalUnavailable: 'स्टोर से खरीदारी की जानकारी की पुष्टि नहीं हो सकी।',
+  adRemovalRestoreFailed: 'पिछली खरीदारी बहाल नहीं हो सकी। अपना स्टोर खाता जाँचें।',
   adSupportBody: 'बैनर विज्ञापन हमेशा के लिए हट जाते हैं।',
   removeAdsAction: 'SimpleGames को समर्थन दें',
   adRemovalClubBenefit:

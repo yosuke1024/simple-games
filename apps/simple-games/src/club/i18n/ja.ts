@@ -81,6 +81,12 @@ export const ja: ClubMessages = {
     'ホスティングの利用期限が切れています。既存の記録は引き続き閲覧・削除できます。',
   clubOwnerLimit: 'プランのクラブ数の上限に達しています。',
   clubOwnerKeyInvalid: 'このオーナーキーは有効ではありません。',
+  clubPassEntry:
+    '7日・30日・年間パスは、無料で始めるか、オーナーキーでスペースを開くと購入できます。クラブの作成は不要です。',
+  clubPassRemaining: '残り{duration}',
+  clubPassEstimate: '購入後の見込みは残り{duration}（{date}まで）です。',
+  clubPassLater: '残りが12か月以下になると、パスを買い足せます。',
+  clubPassMissingPrice: '一部のパスの価格を取得できませんでした。',
   clubOwnerExpires: '期限：{date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

@@ -165,6 +165,13 @@ function holdNext(kind: Kind): () => void {
 async function router(url: string, init: RequestInit): Promise<Response> {
   const method = init.method ?? 'GET';
   let kind: Kind;
+  if (url.endsWith('/managed/trial') && method === 'POST') {
+    log.push('POST trial');
+    return new Response(JSON.stringify(trialSpace), {
+      status: 201,
+      headers: { 'X-Club-Api': '1', 'Content-Type': 'application/json' },
+    });
+  }
   if (url.endsWith('/managed/owner')) kind = 'owner';
   else if (url.endsWith('/managed/passes')) kind = 'passes';
   else if (url.endsWith('/managed/passes/activate')) kind = 'activate';
@@ -426,6 +433,120 @@ afterEach(() => {
 });
 
 // ---- scenarios -----------------------------------------------------------
+
+it('iOS explains the free step and shows purchases without creating a Club', async () => {
+  device.platform = 'ios';
+  renderOwner();
+  expect(await screen.findByText(en.clubPassEntry)).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: en.clubTrialStart })).toBeEnabled(),
+  );
+  expect(plugin.getProduct).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: en.clubTrialStart }));
+  expect(await screen.findByRole('button', { name: BUY })).toBeEnabled();
+  expect(wire()).toEqual(['POST trial', 'GET passes', 'store getPurchases', 'store getProduct']);
+  expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+});
+
+it('shows only the paid balance and explains the 12-month limit', async () => {
+  device.platform = 'android';
+  const end = Date.now() + 402 * 86400000;
+  const validUntil = new Date(end).toISOString();
+  const owner = {
+    ...basicOwner,
+    validUntil,
+    graceUntil: new Date(end + 30 * 86400000).toISOString(),
+  };
+  server.space = {
+    ...basicSpace,
+    owner,
+    benefits: { adRemoval: { ...basicSpace.benefits.adRemoval, validUntil } },
+  };
+  server.view = { ...passesAfterPurchase, owner, purchasable: false };
+  await saveCopy();
+  renderOwner();
+  expect(await screen.findByText('402 days left')).toBeVisible();
+  expect(await screen.findByText(en.clubPassLater)).toBeVisible();
+  expect(plugin.getProduct).not.toHaveBeenCalled();
+  expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+});
+
+it('keeps available terms and can retry an incomplete store price list without paying', async () => {
+  device.platform = 'ios';
+  server.view = {
+    ...passesOpenTrial,
+    weekProducts: { ios: 'club_pass_7d', android: 'club_pass_7d' },
+  };
+  let missing = true;
+  plugin.getProduct.mockImplementation(
+    async ({ productIdentifier: id }: { productIdentifier: string }) => {
+      if (missing && id === 'club_pass_7d') throw Error('offline');
+      return { product: { identifier: id, priceString: id === PRODUCT ? PRICE : '¥150' } };
+    },
+  );
+  await openReady();
+  expect(await screen.findByText(en.clubPassMissingPrice)).toBeVisible();
+  missing = false;
+  fireEvent.click(screen.getByRole('button', { name: en.clubPassRetry }));
+  expect(await screen.findByRole('button', { name: 'Buy for ¥150' })).toBeEnabled();
+  expect(screen.queryByText(en.clubPassMissingPrice)).toBeNull();
+  expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+});
+
+it('shows 37 days in the preview and after a weekly top-up of a 30-day pass, including a live expiry update', async () => {
+  device.platform = 'ios';
+  const now = Date.now();
+  const space = (days: number) => {
+    const validUntil = new Date(now + days * 86400000).toISOString();
+    const owner = {
+      ...basicOwner,
+      validUntil,
+      graceUntil: new Date(now + (days + 7) * 86400000).toISOString(),
+    };
+    return {
+      ...basicSpace,
+      owner,
+      benefits: { adRemoval: { ...basicSpace.benefits.adRemoval, validUntil } },
+    };
+  };
+  server.space = space(30);
+  server.view = {
+    ...passesAfterPurchase,
+    owner: space(30).owner,
+    weekProducts: { ios: 'club_pass_7d', android: 'club_pass_7d' },
+  };
+  server.activate = () => applyNew(space(37));
+  plugin.getProduct.mockImplementation(
+    async ({ productIdentifier: id }: { productIdentifier: string }) => ({
+      product: { identifier: id, priceString: id === PRODUCT ? PRICE : '¥150' },
+    }),
+  );
+  await openReady();
+  expect(screen.getByText('30 days left')).toBeVisible();
+  const clickWeek = () => fireEvent.click(screen.getByRole('button', { name: 'Buy for ¥150' }));
+  clickWeek();
+  expect(await screen.findByText(/Estimated time left after purchase is 37 days/)).toBeVisible();
+  expect(screen.getByText(en.clubGraceInfo.replace('{days}', '7'))).toBeVisible();
+  clickWeek();
+  await waitFor(() => expect(sheets.length).toBe(1));
+  await act(async () => completeSheet({ ...iosTx('week'), productIdentifier: 'club_pass_7d' }));
+  expect(await screen.findByText('37 days left')).toBeVisible();
+  await settle();
+  const previous = wire();
+  const clock = vi.spyOn(Date, 'now');
+  try {
+    clock.mockReturnValue(now + 37 * 86400000);
+    fireEvent(document, new Event('visibilitychange'));
+    expect(screen.queryByText('37 days left')).toBeNull();
+    expect(screen.getByText(/Grace period until/)).toBeVisible();
+    clock.mockReturnValue(now + 44 * 86400000);
+    fireEvent(document, new Event('visibilitychange'));
+    expect(screen.queryByText(/Grace period until/)).toBeNull();
+    expect(wire()).toEqual(previous);
+  } finally {
+    clock.mockRestore();
+  }
+});
 
 describe.each(['weekly', 'monthly'] as const)(
   'choosing %s with all three terms available',

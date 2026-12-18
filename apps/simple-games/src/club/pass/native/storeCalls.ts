@@ -220,8 +220,9 @@ export async function getPassPrice(term: PassTerm = 'annual'): Promise<string | 
   if (result.kind !== 'ok') return null;
   const product: unknown = isRecord(result.value) ? result.value.product : undefined;
   return isRecord(product) &&
-    (product.identifier === undefined || product.identifier === sku(term)) &&
-    nonEmpty(product.priceString)
+    product.identifier === sku(term) &&
+    nonEmpty(product.priceString) &&
+    product.priceString.trim().length > 0
     ? product.priceString
     : null;
 }

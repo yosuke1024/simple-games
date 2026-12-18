@@ -81,6 +81,12 @@ export const id: ClubMessages = {
     'Akses hosting telah kedaluwarsa. Catatan yang ada masih dapat dilihat atau dihapus.',
   clubOwnerLimit: 'Batas Klub pada paket Anda telah tercapai.',
   clubOwnerKeyInvalid: 'Kunci pemilik ini tidak valid.',
+  clubPassEntry:
+    'Mulai gratis atau buka ruang Anda dengan kunci pemilik untuk membeli pas 7 hari, 30 hari, atau setahun. Tidak perlu membuat Klub.',
+  clubPassRemaining: 'Tersisa {duration}',
+  clubPassEstimate: 'Perkiraan sisa waktu setelah pembelian adalah {duration}, hingga {date}.',
+  clubPassLater: 'Anda dapat membeli pas tambahan saat sisa waktu 12 bulan atau kurang.',
+  clubPassMissingPrice: 'Beberapa harga pas tidak dapat dimuat.',
   clubOwnerExpires: 'Tanggal berakhir: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

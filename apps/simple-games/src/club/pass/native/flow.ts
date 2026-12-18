@@ -402,6 +402,7 @@ export function weekProductMatches(view: EnabledView): boolean {
   return platform !== null && view.weekProducts?.[platform] === WEEK_PASS_PRODUCT_ID;
 }
 function termMatches(view: EnabledView, term: PassTerm = 'annual') {
+  if (!productMatches(view)) return false;
   return term === 'week'
     ? weekProductMatches(view)
     : term === 'short'
@@ -703,6 +704,7 @@ function raise(c: PassCredential, view: EnabledView, term: PassTerm = 'annual'):
  * unknown.
  */
 async function openSheet(p: Procedure): Promise<BuyResult> {
+  if (!p.view.purchasable || p.view.sales !== 'open') return { kind: 'refused' };
   setPhase(p, 'purchasing');
   p.record.buyPending = true;
   try {
@@ -813,7 +815,11 @@ async function buyIos(p: Procedure): Promise<FlowAnswer> {
   const after = await readPassPurchases();
   if (after.kind !== 'ok')
     return finish(p, { kind: pendingText ? 'pendingStore' : 'storeUnavailable' });
-  const fresh = iosOrder(after.value, binding).filter((i) => !snapshot.has(i.id));
+  // A delayed approval of a different pass is reconciled on the next sync.
+  // It is not the outcome of this sheet.
+  const fresh = iosOrder(after.value, binding).filter(
+    (i) => !snapshot.has(i.id) && (i.term ?? 'annual') === p.term,
+  );
   const sendable = fresh.find((i) => i.proof !== null);
   if (sendable) return sendJustBought(p, sendable);
   // A new purchase of this contract that cannot be sent may have been paid
@@ -917,6 +923,8 @@ async function consumeAndBuy(
   snapshot: Set<string>,
 ): Promise<FlowAnswer> {
   const c = p.credential;
+  // Do not spend a saved recovery token if the current view forbids a new purchase.
+  if (!p.view.purchasable || p.view.sales !== 'open') return finish(p, { kind: 'done' });
   if (candidates.length > 0) {
     setPhase(p, 'consuming');
     if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
@@ -937,7 +945,7 @@ async function consumeAndBuy(
   if (after.kind !== 'ok') return finish(p, { kind: 'storeUnavailable' });
   // An id listed before the sheet is never new, consumed or not: a stale list
   // must not hide the real new purchase behind a consumed one.
-  const fresh = after.value.filter((i) => !snapshot.has(i.id));
+  const fresh = after.value.filter((i) => !snapshot.has(i.id) && (i.term ?? 'annual') === p.term);
   const purchased = fresh.find((i) => i.state === 'purchased');
   if (purchased) return sendJustBought(p, purchased);
   if (fresh.some((i) => i.state === 'pending')) return finish(p, { kind: 'pendingStore' });
@@ -967,6 +975,7 @@ export function continueAfterChoice(input: BuyInput): Promise<FlowAnswer | null>
   if (
     choice === null ||
     !termMatches(input.view, choice.term) ||
+    choice.binding !== input.view.binding ||
     credKey(choice.credential) !== credKey(input.credential)
   ) {
     return Promise.resolve(finish(p, { kind: 'credentialChanged' }));

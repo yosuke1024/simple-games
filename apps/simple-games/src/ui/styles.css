@@ -2212,8 +2212,7 @@ button:disabled {
   margin-top: 14px;
 }
 
-/* Wrap long translations inside each target so the action row stays
-   level when folding a single category adds the third button. */
+/* Category navigation stays above the two disclosure controls. */
 .category-actions {
   display: flex;
   justify-content: flex-end;
@@ -2221,6 +2220,7 @@ button:disabled {
   border-bottom: 1px solid var(--line);
 }
 
+.category-index-toggle,
 .category-actions button {
   min-width: 44px;
   overflow-wrap: anywhere;
@@ -2235,7 +2235,13 @@ button:disabled {
   cursor: pointer;
 }
 
-.category-actions .category-index-toggle {
+.category-actions button:disabled {
+  color: var(--ink-soft);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.category-index-toggle {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2306,13 +2312,15 @@ button:disabled {
 
 .collection-top:hover,
 .category-toggle:hover,
-.category-actions button:hover {
+.category-index-toggle:hover,
+.category-actions button:enabled:hover {
   color: var(--ink);
 }
 
 #category-index button:focus-visible,
 .collection-top:focus-visible,
 .category-toggle:focus-visible,
+.category-index-toggle:focus-visible,
 .category-actions button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;

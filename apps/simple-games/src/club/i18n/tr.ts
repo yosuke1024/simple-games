@@ -81,6 +81,12 @@ export const tr: ClubMessages = {
     'Barındırma erişiminin süresi doldu. Mevcut kayıtlar hâlâ görüntülenebilir veya silinebilir.',
   clubOwnerLimit: 'Planınızın Kulüp sınırına ulaşıldı.',
   clubOwnerKeyInvalid: 'Bu sahip anahtarı geçerli değil.',
+  clubPassEntry:
+    '7 günlük, 30 günlük veya yıllık geçiş satın almak için ücretsiz başlayın ya da sahip anahtarıyla alanınızı açın. Kulüp oluşturmanız gerekmez.',
+  clubPassRemaining: 'Kalan süre {duration}',
+  clubPassEstimate: 'Satın aldıktan sonra {date} tarihine kadar yaklaşık {duration} kalır.',
+  clubPassLater: 'Kalan süre 12 ay veya daha az olduğunda ek geçiş satın alabilirsiniz.',
+  clubPassMissingPrice: 'Bazı geçiş fiyatları yüklenemedi.',
   clubOwnerExpires: 'Bitiş tarihi: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

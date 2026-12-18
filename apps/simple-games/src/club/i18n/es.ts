@@ -82,6 +82,12 @@ export const es: ClubMessages = {
     'El acceso al alojamiento ha caducado. Los registros existentes aún pueden verse o borrarse.',
   clubOwnerLimit: 'Has alcanzado el límite de Clubes del plan.',
   clubOwnerKeyInvalid: 'Esta clave de propietario no es válida.',
+  clubPassEntry:
+    'Empieza gratis o abre tu espacio con la clave de propietario para comprar un pase de 7 días, 30 días o un año. No hace falta crear un club.',
+  clubPassRemaining: 'Tiempo restante de {duration}',
+  clubPassEstimate: 'Tras la compra tendrás aproximadamente {duration}, hasta el {date}.',
+  clubPassLater: 'Podrás añadir otro pase cuando queden 12 meses o menos.',
+  clubPassMissingPrice: 'No se pudieron obtener algunos precios de los pases.',
   clubOwnerExpires: 'Fecha de fin: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

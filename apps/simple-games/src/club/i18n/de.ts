@@ -83,6 +83,13 @@ export const de: ClubMessages = {
     'Der Hosting-Zugang ist abgelaufen. Vorhandene Aufzeichnungen können weiterhin angesehen oder gelöscht werden.',
   clubOwnerLimit: 'Die Clubgrenze deines Plans ist erreicht.',
   clubOwnerKeyInvalid: 'Dieser Besitzerschlüssel ist ungültig.',
+  clubPassEntry:
+    'Starte kostenlos oder öffne deinen Bereich mit dem Inhaberschlüssel, um einen Pass für 7 Tage, 30 Tage oder ein Jahr zu kaufen. Du musst keinen Club erstellen.',
+  clubPassRemaining: 'Noch {duration}',
+  clubPassEstimate: 'Nach dem Kauf bleiben voraussichtlich {duration} bis zum {date}.',
+  clubPassLater:
+    'Bei einer Restlaufzeit von höchstens 12 Monaten kannst du einen weiteren Pass kaufen.',
+  clubPassMissingPrice: 'Einige Passpreise konnten nicht geladen werden.',
   clubOwnerExpires: 'Enddatum: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

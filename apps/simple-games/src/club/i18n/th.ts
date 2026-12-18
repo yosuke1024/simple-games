@@ -79,6 +79,12 @@ export const th: ClubMessages = {
   clubSubscriptionExpired: 'สิทธิ์โฮสติ้งหมดอายุแล้ว ยังสามารถดูหรือลบบันทึกเดิมได้',
   clubOwnerLimit: 'ถึงจำนวนคลับสูงสุดของแผนแล้ว',
   clubOwnerKeyInvalid: 'คีย์เจ้าของนี้ไม่ถูกต้อง',
+  clubPassEntry:
+    'เริ่มใช้งานฟรีหรือเปิดพื้นที่ด้วยคีย์เจ้าของเพื่อซื้อพาส 7 วัน 30 วัน หรือรายปี โดยไม่ต้องสร้างคลับ',
+  clubPassRemaining: 'เหลือ {duration}',
+  clubPassEstimate: 'หลังซื้อคาดว่าจะเหลือ {duration} จนถึง {date}',
+  clubPassLater: 'ซื้อพาสเพิ่มได้เมื่อเหลือเวลาไม่เกิน 12 เดือน',
+  clubPassMissingPrice: 'โหลดราคาพาสบางรายการไม่ได้',
   clubOwnerExpires: 'วันสิ้นสุด: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

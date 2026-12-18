@@ -567,3 +567,20 @@ describe('iOS: what the device holds is sent before the sheet opens', () => {
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
   });
 });
+
+it('does not open a sheet when sales are closed, the time limit is reached, or the product changed', async () => {
+  await buy({ ...VIEW, sales: 'ended', purchasable: false });
+  await buy({ ...VIEW, purchasable: false });
+  expect(await buy({ ...VIEW, products: { ios: 'other', android: 'other' } })).toBeNull();
+  expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  expect(plugin.consumePurchase).not.toHaveBeenCalled();
+});
+it('does not confuse another term arriving during cancellation with the selected product', async () => {
+  const p = buy();
+  await sheetOpened();
+  list = [tx('other', { productIdentifier: 'club_pass_7d' })];
+  sheets[0]!.reject(new Error('cancelled'));
+  await p;
+  expect(sent).toEqual([]);
+  expect(plugin.acknowledgePurchase).not.toHaveBeenCalled();
+});

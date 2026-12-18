@@ -76,6 +76,12 @@ export const zhHans: ClubMessages = {
   clubSubscriptionExpired: '托管服务使用权已到期。仍可查看或删除现有记录。',
   clubOwnerLimit: '已达到套餐的俱乐部数量上限。',
   clubOwnerKeyInvalid: '此创建者密钥无效。',
+  clubPassEntry:
+    '免费开始或使用所有者密钥打开空间后，即可购买7天、30天或年度通行证，无需先创建俱乐部。',
+  clubPassRemaining: '剩余{duration}',
+  clubPassEstimate: '购买后预计剩余{duration}，可用至{date}。',
+  clubPassLater: '剩余时间不超过12个月时可加购通行证。',
+  clubPassMissingPrice: '未能获取部分通行证的价格。',
   clubOwnerExpires: '结束日期：{date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

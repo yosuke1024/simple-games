@@ -76,6 +76,12 @@ export const zhHant: ClubMessages = {
   clubSubscriptionExpired: '託管的使用期限已過。仍可查看或刪除現有記錄。',
   clubOwnerLimit: '已達到方案的俱樂部數量上限。',
   clubOwnerKeyInvalid: '此建立者金鑰無效。',
+  clubPassEntry:
+    '免費開始或使用擁有者金鑰開啟空間後，即可購買7天、30天或年度通行證，無需先建立俱樂部。',
+  clubPassRemaining: '剩餘{duration}',
+  clubPassEstimate: '購買後預計剩餘{duration}，可用至{date}。',
+  clubPassLater: '剩餘期間不超過12個月時即可加購通行證。',
+  clubPassMissingPrice: '無法取得部分通行證的價格。',
   clubOwnerExpires: '結束日期：{date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

@@ -16,7 +16,14 @@ import {
   saveManagedOwner,
   saveVerifiedManagedOwner,
 } from '../storage/connections';
-import { expiryNotice, formatEndDate, noticeKey } from '../pass/notice';
+import {
+  DAY_MS,
+  estimatedEnd,
+  expiryNotice,
+  formatEndDate,
+  noticeKey,
+  remainingTerm,
+} from '../pass/notice';
 import { fetchPasses } from '../pass/passesApi';
 import { errorText, NICKNAME_MAX, ScreenFrame } from './common';
 import { ManagedPassRecover } from './ManagedPassRecover';
@@ -74,7 +81,7 @@ export function ManagedScreen({
   const [space, setSpace] = useState<OwnerSpace | null>(null);
   // The saved key was refused (reissued by the operator, say): offer the key form again.
   const [rejected, setRejected] = useState(false);
-  const [expiryPassed, setExpiryPassed] = useState(false);
+  const [, redrawTerm] = useState(0);
   const [name, setName] = useState('');
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(true);
@@ -270,20 +277,32 @@ export function ManagedScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [origin]);
   const validUntil = space?.owner.validUntil ?? null;
+  const graceUntil = space?.owner.graceUntil;
+  // Refresh the local label at its next boundary, including the end of grace.
+  // No polling of the store or server. A resumed WebView may have slept past it.
   useEffect(() => {
-    if (validUntil === null) {
-      setExpiryPassed(false);
-      return;
-    }
+    if (!validUntil) return;
     let timer: ReturnType<typeof setTimeout>;
-    const checkExpiry = () => {
-      const remaining = Date.parse(validUntil) - Date.now();
-      setExpiryPassed(remaining <= 0);
-      if (remaining > 0) timer = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
+    const refresh = () => {
+      clearTimeout(timer);
+      redrawTerm((n) => n + 1);
+      schedule();
     };
-    checkExpiry();
-    return () => clearTimeout(timer);
-  }, [validUntil]);
+    const schedule = () => {
+      const now = Date.now();
+      const paid = Date.parse(validUntil) - now;
+      const left = paid > 0 ? paid : graceUntil ? Date.parse(graceUntil) - now : 0;
+      if (left <= 0 || !Number.isFinite(left)) return;
+      const step = left > DAY_MS || paid <= 0 ? DAY_MS : left > 3600000 ? 3600000 : 60000;
+      timer = setTimeout(refresh, left % step || step);
+    };
+    schedule();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [validUntil, graceUntil]);
   const run = async (work: () => Promise<void>) => {
     if (running.current) return;
     // A recovered key that replaces the screen's takes the screen over from this run
@@ -475,19 +494,34 @@ export function ManagedScreen({
   const date = validUntil ? formatEndDate(validUntil, locale) : '';
   // Inside the notice window the notice takes the end-date line's place, from the
   // owner answer just read, not the device copy (chapter 9 「期限のお知らせ」).
-  const graceUntil = space?.owner.graceUntil;
+  const now = Date.now();
   const paidEnd = validUntil ? Date.parse(validUntil) : 0;
-  const priorGraceDays = graceUntil && paidEnd ? (Date.parse(graceUntil) - paidEnd) / 86400000 : 0;
-  const inGrace = !!graceUntil && Date.parse(graceUntil) > Date.now();
-  const notice = expiryNotice(validUntil, Date.now(), graceUntil);
-  const expired = expiryPassed || (validUntil !== null && Date.parse(validUntil) <= Date.now());
+  const priorGraceDays = graceUntil && paidEnd ? (Date.parse(graceUntil) - paidEnd) / DAY_MS : 0;
+  const inGrace = !!graceUntil && Date.parse(graceUntil) > now;
+  const notice = expiryNotice(validUntil, now, graceUntil);
+  const expired = validUntil !== null && Date.parse(validUntil) <= now;
   // Either signal stops the plan: the server's status, or the device clock past the end date.
   const stopped = space?.owner.status === 'expired' || expired;
   // An ended Basic keeps the free floor (chapter 9 「期限が過ぎたあと」); a stopped Trial does not.
   const lapsedBasic = space?.owner.plan === 'basic' && stopped;
   // The floor's first Club: the server's status alone is enough, so a device clock running
   // behind still offers it. The server refuses it for a stopped Trial, so the form never shows.
-  const lateWeek = lapsedBasic && inGrace && Date.now() >= paidEnd + 7 * 86400000;
+  const lateWeek = lapsedBasic && inGrace && now >= paidEnd + 7 * DAY_MS;
+  const remaining =
+    !stopped && space?.owner.plan === 'basic' ? remainingTerm(paidEnd, now, locale) : null;
+  const confirmation = pass.state.kind === 'confirming' ? pass.state : null;
+  let preview: string | undefined;
+  if (confirmation) {
+    const extendsPlan = space?.owner.plan === 'basic' && paidEnd && (!stopped || inGrace);
+    const base = extendsPlan && !(lateWeek && confirmation.term === 'week') ? paidEnd : now;
+    const end = estimatedEnd(confirmation.term, base);
+    const duration = remainingTerm(end, now, locale);
+    if (duration)
+      preview = t('clubPassEstimate', {
+        duration,
+        date: formatEndDate(new Date(end).toISOString(), locale),
+      });
+  }
   const floorCreate = lapsedBasic && space.clubs.length === 0;
   const canCreate =
     (space?.owner.status === 'active' && !expired && space.clubs.length < space.limits.maxClubs) ||
@@ -514,6 +548,7 @@ export function ManagedScreen({
         <section className="club-managed-card">
           <h2>{t('clubTrialPlan')}</h2>
           <p>{t('clubTrialHelp')}</p>
+          <p className="club-quiet">{t('clubPassEntry')}</p>
           <button
             type="button"
             className="btn btn-primary"
@@ -582,6 +617,11 @@ export function ManagedScreen({
                 })}
               </p>
             )}
+            {remaining ? (
+              <p role="status">
+                <strong>{t('clubPassRemaining', { duration: remaining })}</strong>
+              </p>
+            ) : null}
             <p className="club-quiet">
               {validUntil === null
                 ? t('clubTrialNoExpiry')
@@ -615,6 +655,7 @@ export function ManagedScreen({
           {appBuild ? (
             <ManagedPassSection
               pass={pass}
+              preview={preview}
               plan={space.owner.plan}
               lapsedBasic={lapsedBasic}
               inGrace={lapsedBasic && inGrace}

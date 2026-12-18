@@ -82,6 +82,12 @@ export const ptBR: ClubMessages = {
     'O acesso à hospedagem expirou. Os registros existentes ainda podem ser vistos ou apagados.',
   clubOwnerLimit: 'O limite de Clubes do seu plano foi atingido.',
   clubOwnerKeyInvalid: 'Esta chave de proprietário não é válida.',
+  clubPassEntry:
+    'Comece grátis ou abra seu espaço com a chave de proprietário para comprar um passe de 7 dias, 30 dias ou um ano. Não é preciso criar um clube.',
+  clubPassRemaining: 'Tempo restante de {duration}',
+  clubPassEstimate: 'Após a compra, você terá aproximadamente {duration}, até {date}.',
+  clubPassLater: 'Você poderá adicionar outro passe quando faltarem 12 meses ou menos.',
+  clubPassMissingPrice: 'Não foi possível carregar alguns preços dos passes.',
   clubOwnerExpires: 'Data de término: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

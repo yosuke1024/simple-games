@@ -22,6 +22,7 @@ type Focus = 'heading' | 'buy' | 'root' | 'recoverCard' | 'check' | null;
 
 export function ManagedPassSection({
   pass,
+  preview,
   plan,
   lapsedBasic,
   inGrace = false,
@@ -30,6 +31,7 @@ export function ManagedPassSection({
   t,
 }: {
   pass: ManagedPass;
+  preview?: string;
   plan: 'trial' | 'basic';
   lapsedBasic: boolean;
   inGrace?: boolean;
@@ -236,12 +238,19 @@ export function ManagedPassSection({
         );
       case 'ready':
         if (s.salesEnded) return <p className="club-quiet">{t('clubPassSalesEnded')}</p>;
+        if (s.topUpLater) return <p className="club-quiet">{t('clubPassLater')}</p>;
         if (!s.weekPrice && !s.shortPrice && !s.price) return null;
         return (
           <>
             {s.weekPrice ? buyRow(s.weekPrice, false, 'week') : null}
             {s.shortPrice ? buyRow(s.shortPrice, false, 'short') : null}
             {s.price ? buyRow(s.price, false, undefined, !!(s.shortPrice || s.weekPrice)) : null}
+            {s.partialPrices ? (
+              <>
+                <p className="club-quiet">{t('clubPassMissingPrice')}</p>
+                {retry}
+              </>
+            ) : null}
           </>
         );
       case 'purchaseUnknown':
@@ -308,6 +317,11 @@ export function ManagedPassSection({
                   : s.term === 'short'
                     ? t('clubShortAdds')
                     : t('clubPassAdds', { months: PASS_MONTHS })}
+              </p>
+            ) : null}
+            {preview ? (
+              <p>
+                <strong>{preview}</strong>
               </p>
             ) : null}
             {retainedDays > 0 ? <p>{t('clubGraceStack')}</p> : null}

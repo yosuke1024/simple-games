@@ -23,6 +23,11 @@ import type { MessageKey } from './index';
 export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   // 課金(広告削除)— 「一度だけの購入」がサブスクに読めないこと。12 か月パスは下の節
   'removeAdsTitle',
+  'adRemovalConfirm',
+  'adRemovalBuy',
+  'adRemovalOwned',
+  'adRemovalUnavailable',
+  'adRemovalRestoreFailed',
   'adSupportBody',
   'adRemovalClubBenefit',
   'adRemovalRewardedExclusion',
@@ -156,6 +161,11 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   // purchase stay exact; what stops and what stays after the end date are not swapped; a new key
   // stops the keys on other devices and in earlier backups, and the same store account can take the
   // owner space over; no refund conditions; no urgency. Unapproved until the release gate approves them.
+  'clubPassEntry',
+  'clubPassRemaining',
+  'clubPassEstimate',
+  'clubPassLater',
+  'clubPassMissingPrice',
   'clubOwnerExpires',
   'clubOwnerLimit',
   'clubSubscriptionExpired',

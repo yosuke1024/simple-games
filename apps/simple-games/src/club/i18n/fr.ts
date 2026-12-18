@@ -83,6 +83,12 @@ export const fr: ClubMessages = {
     'L’accès à l’hébergement a expiré. Les résultats existants restent consultables et supprimables.',
   clubOwnerLimit: 'La limite de Clubs de votre formule est atteinte.',
   clubOwnerKeyInvalid: 'Cette clé propriétaire n’est pas valide.',
+  clubPassEntry:
+    'Commencez gratuitement ou ouvrez votre espace avec votre clé de propriétaire pour acheter un pass de 7 jours, de 30 jours ou d’un an. Aucun club à créer.',
+  clubPassRemaining: 'Il vous reste {duration}',
+  clubPassEstimate: 'Après l’achat, il vous restera environ {duration}, jusqu’au {date}.',
+  clubPassLater: 'Vous pourrez ajouter un pass lorsqu’il restera 12 mois ou moins.',
+  clubPassMissingPrice: 'Certains prix des pass sont indisponibles.',
   clubOwnerExpires: 'Date de fin : {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

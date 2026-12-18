@@ -85,6 +85,12 @@ export const en = {
     'Hosting access has expired. Existing records can still be viewed or deleted.',
   clubOwnerLimit: 'Your plan’s Club limit has been reached.',
   clubOwnerKeyInvalid: 'This owner key is not valid.',
+  clubPassEntry:
+    'Start for free or open your space with an owner key to buy a 7-day, 30-day or annual pass. No Club is required.',
+  clubPassRemaining: '{duration} left',
+  clubPassEstimate: 'Estimated time left after purchase is {duration}, until {date}.',
+  clubPassLater: 'You can add a pass when 12 months or less remain.',
+  clubPassMissingPrice: 'Some pass prices could not be loaded.',
   clubOwnerExpires: 'End date: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',

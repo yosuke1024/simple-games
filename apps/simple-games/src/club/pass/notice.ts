@@ -65,3 +65,31 @@ export function formatEndDate(validUntil: string, locale: string): string {
     return new Date(time).toDateString();
   }
 }
+
+export const DAY_MS = 86_400_000;
+
+/** Whole periods started, excluding grace. Switch to hours for the final day. */
+export function remainingTerm(end: number, now: number, locale: string) {
+  const left = end - now;
+  if (!Number.isFinite(left) || left <= 0) return null;
+  const [unit, step] =
+    left >= DAY_MS
+      ? (['day', DAY_MS] as const)
+      : left >= 3600000
+        ? (['hour', 3600000] as const)
+        : (['minute', 60000] as const);
+  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(
+    Math.ceil(left / step),
+  );
+}
+
+/** Preview only. The server grants the actual end after verification. A year
+ * is twelve UTC calendar months, with Feb 29 clamped to the last day of February. */
+export function estimatedEnd(term: 'short' | 'week' | undefined, base: number): number {
+  if (term) return base + (term === 'week' ? 7 : 30) * DAY_MS;
+  const next = new Date(base);
+  const month = next.getUTCMonth();
+  next.setUTCFullYear(next.getUTCFullYear() + 1);
+  if (next.getUTCMonth() !== month) next.setUTCDate(0);
+  return next.getTime();
+}

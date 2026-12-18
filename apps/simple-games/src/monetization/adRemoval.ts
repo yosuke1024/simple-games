@@ -1,7 +1,6 @@
 /**
- * The collection's ONLY in-app product: a one-time "Remove Ads" purchase
- * (docs/ADS_POLICY.md). No subscriptions, no game-feature purchases — the
- * absence of any other product in this folder is part of the brand promise.
+ * The one-time banner removal purchase (docs/ADS_POLICY.md).
+ * Club House passes are independent and never set this entitlement.
  *
  * Design:
  * - `AdRemovalStore` is the seam for a real billing implementation (Google
@@ -37,6 +36,8 @@ export interface AdRemovalStore {
   isAvailable(): boolean;
   /** Localized price string ("¥580") or null when unknown. */
   getPrice(): Promise<string | null>;
+  /** Optional read-only preflight. Never opens a purchase or sign-in sheet. */
+  ownership?(): Promise<'owned' | 'unowned' | 'unknown'>;
   /** Resolves true when the purchase completed (false on cancel). Throws never. */
   purchase(): Promise<boolean>;
   /** Resolves true when a previous purchase was found and restored. */
@@ -240,6 +241,34 @@ export function getAdRemovalPrice(): Promise<string | null> {
   return store.getPrice();
 }
 
+export type AdRemovalOffer =
+  { kind: 'owned' } | { kind: 'unavailable' } | { kind: 'buy'; price: string };
+
+/** A failed check never becomes a purchase invitation. No writes until the player acts. */
+export async function getAdRemovalOffer(): Promise<AdRemovalOffer> {
+  const selected = store;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const read = async (): Promise<AdRemovalOffer> => {
+      const ownership = await selected.ownership?.();
+      if (ownership === 'owned') return { kind: 'owned' };
+      if (ownership === 'unknown') return { kind: 'unavailable' };
+      const price = await selected.getPrice();
+      return price?.trim() ? { kind: 'buy', price } : { kind: 'unavailable' };
+    };
+    return await Promise.race([
+      read(),
+      new Promise<AdRemovalOffer>((resolve) => {
+        timer = setTimeout(() => resolve({ kind: 'unavailable' }), 15000);
+      }),
+    ]);
+  } catch {
+    return { kind: 'unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function markPurchased(): void {
   state = { schemaVersion: 1, adRemovalPurchased: true, purchasedAt: Date.now() };
   // The store just answered, so a launch that started without a readable
@@ -250,31 +279,30 @@ function markPurchased(): void {
   for (const listener of purchaseListeners) listener();
 }
 
-/** Runs the store purchase flow. Returns true when the entitlement is active. */
-export async function purchaseAdRemoval(): Promise<boolean> {
-  if (state.adRemovalPurchased) return true;
+// Survives leaving and re-opening Settings while the native sheet is up.
+// Never queue a second payment behind a still outstanding purchase or restore.
+let storeBusy = false;
+async function runStoreAction(action: 'purchase' | 'restore'): Promise<boolean> {
+  if (storeBusy) return false;
+  if (action === 'purchase' && state.adRemovalPurchased) return true;
+  storeBusy = true;
   try {
-    if (await store.purchase()) {
-      markPurchased();
-      return true;
-    }
+    if (!(await store[action]())) return false;
+    markPurchased();
+    return true;
   } catch {
-    // Store errors are the store UI's problem; ours is to never break.
+    return false;
+  } finally {
+    storeBusy = false;
   }
-  return false;
 }
 
-/** Restores a previous purchase (device change, reinstall, lost cache). */
-export async function restoreAdRemoval(): Promise<boolean> {
-  try {
-    if (await store.restore()) {
-      markPurchased();
-      return true;
-    }
-  } catch {
-    // Ignore; the player can retry.
-  }
-  return false;
+export function purchaseAdRemoval(): Promise<boolean> {
+  return runStoreAction('purchase');
+}
+
+export function restoreAdRemoval(): Promise<boolean> {
+  return runStoreAction('restore');
 }
 
 /** Subscribe for React (useSyncExternalStore). Returns the unsubscriber. */
@@ -296,6 +324,7 @@ export function subscribeAdRemovalPurchase(listener: () => void): () => void {
 /** Test hook. */
 export function resetAdRemovalForTesting(): void {
   store = unavailableStore;
+  storeBusy = false;
   state = iapSchema.defaultValue();
   entitlementKnown = true;
   kvStore = preferencesKVWithReadStatus;

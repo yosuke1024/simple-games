@@ -261,15 +261,10 @@ export function useSettingsData({ displayVersion, onResetNearby, onBeforeRestore
     confirm,
     exportBackup,
     chooseBackup,
-    store: (opener: HTMLButtonElement, action: () => Promise<boolean>) =>
-      void run(
-        'store',
-        opener,
-        async () => {
-          await action();
-          return null;
-        },
-        null,
-      ),
+    store: (
+      opener: HTMLButtonElement,
+      action: () => Promise<boolean>,
+      failure: MessageKey | null = null,
+    ) => void run('store', opener, async () => ((await action()) ? null : failure), failure),
   };
 }
