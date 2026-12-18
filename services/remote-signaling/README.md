@@ -55,6 +55,11 @@ For the local UI, create an ignored `.dev.vars` with a fresh development-only
 page never opens the API, has no remote resources, and moves the URL fragment only
 when the user explicitly opens the app or copies the link.
 
+`wrangler.toml` `[vars]` hold production's values (see "Deployment and isolation") and
+apply to `wrangler dev` as well. A value in `.dev.vars` overrides the file's locally;
+`.dev.vars.example` turns Club House online and push off that way. Do not edit
+`wrangler.toml` for a local run.
+
 ## Deployment and isolation
 
 Deployment must be coordinated with the release owner. The checked-in account ID
@@ -63,16 +68,58 @@ must remain `simple-games-remote-beta`. Do not point this config at the Club Wor
 edit its migrations, add a zone route, or copy its secrets. No DNS/site change is
 needed for this workers.dev beta. The namespace ID for edge rate limits is dedicated.
 
-1. Run the checks above. `npm run build` is dry-run only.
+`wrangler.toml` is the record of what production runs with. A deployment replaces the
+running plain variables with the file's `[vars]` and deletes every plain variable that is
+not in the file; Worker Secrets are kept. So the file lists every plain variable production
+needs, each with production's value, and a setting is changed there, in a reviewed commit.
+Never change one with `--var`, `--keep-vars` or the dashboard: the next deployment would
+put the file's value back without saying so.
+
+1. Run the checks above. `npm run build` is dry-run only; it prints the variables a
+   deployment would upload.
 2. Read `wrangler whoami` and check the account ID against `wrangler.toml`.
-3. Read `/health` of the running Worker first and note `onlineEnabled` and
-   `passVerificationEnabled`. `wrangler.toml` commits `ONLINE_ENABLED = "0"`, and a
-   deployment replaces the running `[vars]` with the file's; read "Deployment and
-   verification" in [PURCHASE_SETUP.md](PURCHASE_SETUP.md) before deploying an environment
-   whose `/health` shows `onlineEnabled: true`. Then deploy this package with
-   `WRANGLER_SEND_METRICS=false npm run deploy:beta` and read `/health` again; both values
-   must be what they were. Without `SIGNING_SECRET`, mutation/connection API requests fail
-   closed with 503.
+3. Compare, then deploy:
+
+   ```sh
+   npm run deploy:check
+   ```
+
+   ```sh
+   npm run deploy:beta
+   ```
+
+   `deploy:check` deploys nothing. It reads the plain variables of the running version
+   (`wrangler deployments status` and `wrangler versions view`, both read-only), compares
+   them with `wrangler.toml` name by name, and prints `/health`. `deploy:beta` makes the same
+   comparison first and stops without deploying on any difference: a value that would
+   change, a variable that exists only in the running version (a deployment would delete
+   it), or one that exists only in the file. It also stops if it cannot read the running
+   variables. Otherwise it deploys and reads `/health` again, and fails loudly if `enabled`,
+   `onlineEnabled` or `passVerificationEnabled` is not what it was. The only exception is
+   a flag whose own variable (`SERVICE_ENABLED`, `ONLINE_ENABLED`) was acknowledged as
+   described next; that flag has to show the state the file asks for instead.
+
+   When it stops on a difference, decide which side is right. If the running value is
+   right, make `wrangler.toml` match it. If the file is right, because the change is
+   intended and committed, acknowledge each changed name, for example
+   `npm run deploy:beta -- --allow-change SERVICE_ENABLED`; the script prints the exact
+   command. It refuses a name that does not differ, so the flag cannot be left in a
+   copied command.
+
+   Do not run `wrangler deploy` directly. It uploads the file's values without comparing
+   them with anything. A Worker that has never been deployed has nothing to compare with;
+   that first deployment is the only one made directly. Without `SIGNING_SECRET`,
+   mutation/connection API requests fail closed with 503.
+
+   Why this is strict: on 2026-12-18 `deploy:beta` was still a plain `wrangler deploy`,
+   and `wrangler.toml` still held the pre-launch values `ONLINE_ENABLED = "0"` and
+   `PUSH_ENABLED = "0"`, without `ALLOW_TEST_PURCHASES` and `APPLE_IAP_APP_ID`, which had
+   been set on the Worker only. One deployment turned Club online play off (503 for about
+   3 minutes 40 seconds) and match notifications and Apple purchase verification off for
+   longer, until the Worker was redeployed with each value passed by hand. The warning
+   that stood in this step did not prevent it; the comparison is there so that reading a
+   warning is not what production depends on.
+
 4. **First deployment only:** provision a new random signing secret directly through stdin; never print it,
    put it in a command argument, commit it, or reuse an app/invitation/Club secret:
 
@@ -117,8 +164,10 @@ and expect pass activations and checks to fail for the time between the two upda
 
 ## Shutdown, expiry and resource bounds
 
-The operational kill switch is `SERVICE_ENABLED = "0"` followed by a deployment of
-this package. This denies new signaling, online and public-room requests. Existing setup
+The operational kill switch is `SERVICE_ENABLED = "0"` in `wrangler.toml`, deployed with
+`npm run deploy:beta -- --allow-change SERVICE_ENABLED` (the deployment reads the local
+file; restore `"1"` the same way). This denies new signaling, online and public-room
+requests. Existing setup
 sockets still expire within their current deadline; direct matches are independent.
 There is no live game relay to turn off. To stop an individual room, the host sends the
 authenticated DELETE. `SERVICE_ENABLED` does not stop the Club pass lookup route: stop it
@@ -146,7 +195,8 @@ No active timers prevent hibernation: waiting uses DO socket attachments and ala
 
 Club House v2 adds an opt-in account/credit/result ledger. Its exact routes, token lifetimes,
 retention, membership verification and deployment gates are in [ONLINE_API.md](ONLINE_API.md).
-`ONLINE_ENABLED=0` remains the default. The metadata-only retention below describes the
+Production runs with `ONLINE_ENABLED=1`, the value `wrangler.toml` commits (it was `0`
+while the rollout was pending). The metadata-only retention below describes the
 legacy signaling records, not the persistent Club balance and rating ledger. AdMob SSV is
 the one signed server callback that necessarily carries Google callback fields in its URL;
 application account/member credentials never go in URLs and request logging stays disabled.

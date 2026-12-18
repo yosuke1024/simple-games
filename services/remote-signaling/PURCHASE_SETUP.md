@@ -23,6 +23,10 @@ directly in this Worker's Secrets, never in Git, shell arguments, logs or a brow
 | `APPLE_IAP_PRIVATE_KEY` | Secret   | Complete downloaded PKCS#8 `.p8` content                                         |
 | `APPLE_IAP_APP_ID`      | variable | Simple Games' numeric Apple app ID, verified against its App Store Connect entry |
 
+`APPLE_IAP_APP_ID` is not a secret (it is the number in the app's App Store address), and it is
+committed in `wrangler.toml` `[vars]` with the other plain variables: a plain variable that is
+set on the Worker but missing from the file is deleted by the next deployment.
+
 The bundle ID and products are fixed in code: `com.pixapps.simplegames`, with `remove_ads`
 (type `Non-Consumable`) for the Remove Ads benefit and `club_pass_12m` (type `Non-Renewing
 Subscription`) for the pass route. JWTs
@@ -78,7 +82,8 @@ Sources: [Google Play API setup](https://developers.google.com/android-publisher
 ## Deployment and verification
 
 1. Run service typecheck, build and full tests; inspect source and bundle. Preserve all deployed
-   ONLINE/PUSH flags, bindings and Secrets. The public release uses a 500ms Worker CPU limit
+   ONLINE/PUSH flags, bindings and Secrets: deploy only as step 8 describes, which compares the
+   running variables with `wrangler.toml` first. The public release uses a 500ms Worker CPU limit
    to allow official certificate-verifier initialization; this is a ceiling, not reserved CPU.
    Keep the six/account/hour and 3,000/service/day verification budgets and 24-hour cache for
    Remove Ads. Verify an uncached genuine proof within that ceiling; cached reads do not prove
@@ -89,9 +94,13 @@ Sources: [Google Play API setup](https://developers.google.com/android-publisher
    Production CPU time of a cold pass verification has not been measured.
 2. Provision the four Apple values and separate Google credential only after setup approval.
    Verify the app IDs and least-privilege access without printing keys, proof bodies or tokens.
-3. The default `ALLOW_TEST_PURCHASES` is absent/off. For this dedicated internal beta only,
-   explicitly set `ALLOW_TEST_PURCHASES=1` after approval to test actual TestFlight and Play test
-   purchases. Environment-scoped identities prevent collisions with real purchases. No client
+3. `ALLOW_TEST_PURCHASES` is off: `wrangler.toml` commits `"0"`, the value production runs with,
+   and an absent value is off as well. For this dedicated internal beta only, explicitly set
+   `ALLOW_TEST_PURCHASES=1` after approval to test actual TestFlight and Play test
+   purchases. Like every plain variable, it is changed in `wrangler.toml` (with its pin in
+   `test/deployConfig.test.ts`) and deployed as step 8 describes, with
+   `--allow-change ALLOW_TEST_PURCHASES`; never with `--var`. Environment-scoped identities
+   prevent collisions with real purchases. No client
    flag can enable this behavior. `ALLOW_TEST_PURCHASES` affects Remove Ads only.
 4. Test a successful existing purchase and a fresh purchase/restore on both native stores.
    Check balance below five → five, spent balance → repeated verification unchanged, floor rollover,
@@ -100,10 +109,12 @@ Sources: [Google Play API setup](https://developers.google.com/android-publisher
    a substitute for a successful genuine Apple signed-proof check in Workers.
 5. Test outage/freshness and a store-confirmed revocation using isolated test purchases, with no
    purchase token in logs. Verify provider timeout does not stall another account's matchmaking.
-6. Remove Ads: before public **1.9.x**, disable/remove `ALLOW_TEST_PURCHASES` and check both new
+6. Remove Ads: before public **1.9.x**, set `ALLOW_TEST_PURCHASES` to `"0"` (the committed
+   value) and check both new
    test proof and stored test binding no longer qualify (`dailyFloor:3`, earned balance retained).
    While the allowance is off, Remove Ads keeps refusing test purchases. Confirm real production
-   purchases still qualify. Record the audited deployment variables with secret values redacted.
+   purchases still qualify. Record the audited deployment variables with secret values redacted
+   (`npm run deploy:check` prints the plain variables of the running version next to the file's).
    Never carry this beta allowance into a public release silently.
 
    Pass route: intentionally different, and not the beta allowance carried into a release. It
@@ -140,15 +151,22 @@ Sources: [Google Play API setup](https://developers.google.com/android-publisher
    The club's call over a service binding has not been made yet; check it when the Club
    service side is deployed.
 
-8. **Do not overwrite a running `ONLINE_ENABLED`.** `wrangler.toml` commits `ONLINE_ENABLED = "0"`.
-   `wrangler deploy --help` says that without `--keep-vars` "Wrangler will delete all vars before
-   setting those found in the Wrangler configuration", so a plain `npm run deploy:beta` turns
-   online play off (503 `disabled` on `/v2/online/*`) wherever the running value is `1`. Before
-   every deployment, read the running `/health`; if it shows `onlineEnabled: true`, the deployment
-   must keep `ONLINE_ENABLED` at `1`.
+8. **Deploy with `npm run deploy:check`, then `npm run deploy:beta`, and nothing else.** Both are
+   described in [README.md](README.md), "Deployment and isolation". `wrangler.toml` `[vars]` hold
+   the values production runs with, `ONLINE_ENABLED = "1"` and `PUSH_ENABLED = "1"` among them.
+   `deploy:beta` reads the plain variables of the running version and refuses to deploy when
+   they differ from the file in any name or value. After deploying it reads `/health` again
+   and compares `enabled`, `onlineEnabled` and `passVerificationEnabled` with the values before.
 
-   `npm run build` is a dry run and prints the variables a deployment would upload. Dry runs
-   with Wrangler 4.169.1 on 2026-12-05 printed:
+   The reason: `wrangler deploy --help` says that without `--keep-vars` "Wrangler will delete
+   all vars before setting those found in the Wrangler configuration". On 2026-12-18 the file
+   still committed `ONLINE_ENABLED = "0"` and `PUSH_ENABLED = "0"`, and `ALLOW_TEST_PURCHASES`
+   and `APPLE_IAP_APP_ID` were set on the Worker only. A plain deployment that day turned online
+   play off (503 `disabled` on `/v2/online/*`), stopped match notifications and deleted the two
+   variables, which stopped Apple purchase verification. This step only warned about it then.
+
+   Do not carry a setting with `--var` or `--keep-vars`. Dry runs with Wrangler 4.169.1 on
+   2026-12-05, when the file still held `ONLINE_ENABLED = "0"`, printed:
 
    | Command                                   | Printed for `ONLINE_ENABLED`      |
    | ----------------------------------------- | --------------------------------- |
@@ -156,18 +174,16 @@ Sources: [Google Play API setup](https://developers.google.com/android-publisher
    | `npm run build -- --keep-vars`            | `env.ONLINE_ENABLED ("0")`        |
    | `npm run build -- --var ONLINE_ENABLED:1` | `env.ONLINE_ENABLED ("(hidden)")` |
 
-   So with `--keep-vars` alone the dry run still uploads the file's `"0"`, and
-   `--var ONLINE_ENABLED:1` replaces the file's value (the dry run hides a value given on the
-   command line, so it shows that the file's `"0"` is replaced, not what replaces it). To deploy
-   over an environment that runs with online enabled, repeat the dry run with the Wrangler
-   version in use and, if it prints the same, deploy with the same flag:
-   `WRANGLER_SEND_METRICS=false npm run deploy:beta -- --var ONLINE_ENABLED:1`. No deployment
-   with this flag has been made yet. After deploying, read `/health` again and compare
-   `onlineEnabled` and `passVerificationEnabled` with the values before.
+   So `--keep-vars` alone still uploads the file's value, and a value given with `--var` is
+   hidden in the dry run: nobody can read from it what would run, and the next deployment
+   without the flag puts the file's value back. With production's values in the file,
+   `npm run build` prints exactly what a deployment uploads. Wrangler's own `--strict` is not a
+   substitute: in 4.169.1 it compares the remote configuration only when the Worker was last
+   deployed from the dashboard (read in its source on 2026-12-18).
 
-   The same holds for every other `[vars]` entry whose running value differs from the file
-   (`PUSH_ENABLED`, for one), and `/health` reports only `enabled`, `onlineEnabled` and
-   `passVerificationEnabled`. Compare the Worker's variables with the file before deploying.
+   `/health` reports only `enabled`, `onlineEnabled` and `passVerificationEnabled`. The other
+   variables (`PUSH_ENABLED`, `ALLOW_TEST_PURCHASES`, `APPLE_IAP_APP_ID` and the rest) are
+   covered by the comparison of variables, not by `/health`.
 
 Current code/unit/local Worker checks do not establish credential readiness or actual store
 purchase success. Both real-provider gates and native purchase/restore checks remain pending
@@ -178,5 +194,6 @@ and order) with the dedicated Google account; Google's HTTP status for an unknow
 410 are treated as "does not exist" by assumption, Google does not document it); real order
 states other than processed and refunded; Apple's real error bodies for an unknown transaction;
 an Apple refund of a pass, which has not been observed on a device; a genuine production and a
-Sandbox pass proof under the 500ms CPU limit; the deployment keeping `onlineEnabled`; and the
-club's call over a service binding.
+Sandbox pass proof under the 500ms CPU limit; a deployment through `npm run deploy:beta` (its
+comparison of variables has run against fixtures only, not yet against the running Worker); and
+the club's call over a service binding.
