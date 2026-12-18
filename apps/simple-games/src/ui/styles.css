@@ -2147,22 +2147,9 @@ button:disabled {
   background: var(--line);
 }
 
-.category-heading-row,
+.game-category > .category-heading,
 .home-club > .category-heading {
   margin-bottom: 4px;
-}
-
-.category-heading-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 8px;
-}
-
-.category-heading-row .category-heading {
-  margin: 0;
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .category-toggle {
@@ -2217,20 +2204,26 @@ button:disabled {
   display: none;
 }
 
-.game-category.is-collapsed:not(:last-child) {
-  margin-bottom: -16px;
+.game-category + .game-category {
+  margin-top: 30px;
 }
 
+.game-category.is-collapsed + .game-category {
+  margin-top: 14px;
+}
+
+/* Wrap long translations inside each target so the action row stays
+   level when folding a single category adds the third button. */
 .category-actions {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 4px 8px;
-  margin-inline-start: auto;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
 }
 
 .category-actions button {
   min-width: 44px;
+  overflow-wrap: anywhere;
   min-height: 44px;
   padding: 6px 0;
   border: 0;
@@ -2238,22 +2231,30 @@ button:disabled {
   color: var(--ink-soft);
   font: inherit;
   font-size: 12px;
+  line-height: 1.3;
   cursor: pointer;
 }
 
 .category-actions .category-index-toggle {
-  display: grid;
-  place-items: center;
-  font-size: 19px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-end: auto;
+  font-weight: 600;
+  color: var(--accent);
 }
 
-/* The index is part of the page only on request. No permanent bar above
-   the games and no floating control over a tile, banner or safe area. */
+.category-index-toggle svg {
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
+/* The index opens in flow above every category, including the first. */
 #category-index:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 6px;
-  margin-bottom: 12px;
+  margin: 8px 0 4px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
@@ -2467,7 +2468,6 @@ button:disabled {
 .game-sections {
   display: flex;
   flex-direction: column;
-  gap: 30px;
   flex: 1;
 }
 
@@ -2943,9 +2943,7 @@ button:disabled {
     padding: 6px 8px;
   }
 
-  .category-toggle,
-  .category-heading-row,
-  .category-actions {
+  .category-toggle {
     gap: 4px;
   }
 }
