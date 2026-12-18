@@ -67,7 +67,55 @@ export const tr: ClubMessages = {
     'Barındırma erişiminin süresi doldu. Mevcut kayıtlar hâlâ görüntülenebilir veya silinebilir.',
   clubOwnerLimit: 'Planınızın Kulüp sınırına ulaşıldı.',
   clubOwnerKeyInvalid: 'Bu sahip anahtarı geçerli değil.',
-  clubOwnerExpires: 'Erişim bitişi: {date}',
+  clubOwnerExpires: 'Bitiş tarihi: {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: '{months} aylık kullanım hakkı',
+  clubPassAdds: '{months} ay, mevcut bitiş tarihinizin sonrasına eklenir.',
+  clubPassBuy: '{price} karşılığında satın al',
+  clubPassWhat: 'En fazla {clubs} Kulüp; her Kulüpte siz dahil en fazla {members} üye.',
+  clubPassOnce:
+    'Tek bir satın alma {months} ay geçerlidir. Otomatik yenileme ve otomatik ödeme yoktur.',
+  clubPassMembers:
+    'Üyelerin kullanım hakkına ihtiyacı yoktur. Üyelerin günlük maç sayısı ve reklamları, bir kullanım hakkı olup olmamasına bağlı değildir.',
+  clubPassAfter:
+    'Bitiş tarihinden sonra Kulüpleriniz ve kayıtlarınız kalır. En eski Kulübünüz, {members} veya daha az üyesi olduğu sürece ücretsiz Denemedeki gibi çalışmaya devam eder. Diğer Kulüplerinizde yeni bir şey başlatılamaz.',
+  clubPassTermsNote: 'Satın almanın iptali ve iadeler Kullanım Koşulları’nda açıklanır.',
+  clubPassEndsSoon: 'Planınızın süresi {date} tarihinde sona erecek.',
+  clubPassEnded: 'Planınızın süresi {date} tarihinde sona erdi.',
+  clubPassRestoreNote:
+    'Kullanım hakkı satın aldıysanız, aynı mağaza hesabıyla “Önceki satın almaları kontrol et” seçeneğini kullanarak sahip alanınıza geri dönmeniz mümkün olabilir.',
+  clubPassRestoreConfirm:
+    'Yeni bir sahip anahtarı oluşturulacak. Diğer cihazlardaki ve önceki yedek dosyalarındaki anahtarlar çalışmayı bırakacak. Aynı mağaza hesabını kullanabilen herkes de bu yolla sahip alanını devralabilir.',
+  clubPassRestoreReplace: 'Bu cihazdaki mevcut sahip anahtarının yerini yenisi alacak.',
+  clubPassNotFound: 'Önceki satın almalarla burada bir sahip alanı geri getirilemedi.',
+  clubPassRevoked: 'İade edilmiş veya geri alınmış bir satın alma, sahip alanını geri getiremez.',
+  clubPassRecoverLimited:
+    'Yeni anahtar oluşturmak için günlük sınıra ulaşıldı. 24 saat sonra tekrar deneyin.',
+  clubPassProofStale:
+    'Mağaza, satın almanın güncel bir kanıtını sağlamadı. Daha sonra tekrar deneyin.',
+  clubPassRecoverUnavailable: 'Bu sunucuda önceki satın almalarla sahip alanı geri getirilemez.',
+  clubPassElsewhere:
+    'Daha önce satın alınan bir kullanım hakkı zaten başka bir sahip alanına uygulandı.',
+  clubPassElsewhereCheckNote:
+    '“Önceki satın almaları kontrol et” ile o sahip alanına geri dönmeniz mümkün olabilir.',
+  clubPassElsewhereBuyNote:
+    'Bu alan için de kullanım hakkı satın alabilirsiniz. Bunu yaparsanız, önceki satın alma artık diğer alanı geri getiremeyecek.',
+  clubPassPendingStore: 'Mağazanın ödemeyi veya onayı tamamlaması bekleniyor.',
+  clubPassSaved:
+    'Kullanım hakkını satın alma işleminiz mağazada tamamlandı. Uygulandığı henüz doğrulanmadı.',
+  clubPassNotApplied:
+    'Bu satın alma bu sahip alanına uygulanmadı. Satın alma şimdilik mağazada duruyor.',
+  clubPassStoreUnavailable:
+    'Mağaza şu anda kullanılamıyor, bu yüzden kullanım hakkı burada satın alınamaz.',
+  clubPassSalesEnded:
+    'Kullanım hakkı artık satışta değil. Satın aldığınız bir kullanım hakkı, bitiş tarihine kadar geçerlidir.',
+  clubPassWebNote:
+    'Kullanım hakkı, bu sahip alanı açıkken iOS veya Android uygulamasının en son sürümünden satın alınabilir.',
+  clubPassCheck: 'Önceki satın almaları kontrol et',
+  clubPassRestoreAction: 'Yeni anahtar oluştur',
+  clubPassBuyHere: 'Bu alan için satın al',
+  clubPassRetry: 'Tekrar dene',
   clubNoGames: 'Oyun seçilmedi.',
   clubMoreRecords: 'Daha fazla kayıt',
 

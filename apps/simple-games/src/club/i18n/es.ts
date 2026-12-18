@@ -68,7 +68,58 @@ export const es: ClubMessages = {
     'El acceso al alojamiento ha caducado. Los registros existentes aún pueden verse o borrarse.',
   clubOwnerLimit: 'Has alcanzado el límite de Clubes del plan.',
   clubOwnerKeyInvalid: 'Esta clave de propietario no es válida.',
-  clubOwnerExpires: 'Acceso hasta {date}',
+  clubOwnerExpires: 'Fecha de fin: {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: 'Pase de {months} meses',
+  clubPassAdds: 'Los {months} meses se suman después de tu fecha de fin actual.',
+  clubPassBuy: 'Comprar por {price}',
+  clubPassWhat: 'Hasta {clubs} Clubes, cada uno para hasta {members} miembros, incluyéndote.',
+  clubPassOnce:
+    'Una compra cubre {months} meses. No hay renovación automática ni cargos automáticos.',
+  clubPassMembers:
+    'Los miembros no necesitan un pase. Para los miembros, ni el número diario de partidas ni los anuncios dependen de un pase.',
+  clubPassAfter:
+    'Después de la fecha de fin, tus Clubes y registros se conservan. Tu Club más antiguo sigue funcionando como en una prueba gratuita mientras tenga {members} miembros o menos. En tus otros Clubes no se puede empezar nada nuevo.',
+  clubPassTermsNote: 'Los Términos de uso explican los reembolsos y la cancelación de una compra.',
+  clubPassEndsSoon: 'El periodo de tu plan termina el {date}.',
+  clubPassEnded: 'El periodo de tu plan terminó el {date}.',
+  clubPassRestoreNote:
+    'Si compraste un pase, al usar “Comprobar compras anteriores” con la misma cuenta de la tienda, es posible que recuperes tu espacio de propietario.',
+  clubPassRestoreConfirm:
+    'Se generará una clave de propietario nueva. Dejarán de funcionar las claves de otros dispositivos y también las de archivos de copia de seguridad anteriores. Cualquier persona que pueda usar la misma cuenta de la tienda también puede tomar el control del espacio de propietario de esta forma.',
+  clubPassRestoreReplace:
+    'Se reemplazará la clave de propietario que hay ahora en este dispositivo.',
+  clubPassNotFound:
+    'No se pudo recuperar aquí un espacio de propietario a partir de compras anteriores.',
+  clubPassRevoked:
+    'Una compra reembolsada o revertida no puede recuperar un espacio de propietario.',
+  clubPassRecoverLimited:
+    'Se ha alcanzado el límite diario para generar una clave nueva. Inténtalo de nuevo cuando hayan pasado 24 horas.',
+  clubPassProofStale:
+    'La tienda no proporcionó un comprobante reciente de la compra. Inténtalo de nuevo más tarde.',
+  clubPassRecoverUnavailable:
+    'En este servidor no se puede recuperar un espacio de propietario a partir de compras anteriores.',
+  clubPassElsewhere: 'Una compra anterior de un pase ya se aplicó a otro espacio de propietario.',
+  clubPassElsewhereCheckNote:
+    'Es posible que “Comprobar compras anteriores” te devuelva a ese espacio de propietario.',
+  clubPassElsewhereBuyNote:
+    'También puedes comprar un pase para este espacio. En ese caso, la compra anterior ya no podrá recuperar el otro espacio.',
+  clubPassPendingStore: 'Esperando a que la tienda complete el pago o la aprobación.',
+  clubPassSaved:
+    'La compra de tu pase se completó en la tienda. Aún no se ha confirmado que se haya aplicado.',
+  clubPassNotApplied:
+    'Esta compra no se aplicó a este espacio de propietario. Por ahora, la compra sigue en la tienda.',
+  clubPassStoreUnavailable:
+    'La tienda no está disponible en este momento, así que aquí no se puede comprar el pase.',
+  clubPassSalesEnded:
+    'El pase ya no está a la venta. Un pase que ya compraste funciona hasta su fecha de fin.',
+  clubPassWebNote:
+    'El pase se puede comprar en la versión más reciente de la aplicación para iOS o Android, con este espacio de propietario abierto.',
+  clubPassCheck: 'Comprobar compras anteriores',
+  clubPassRestoreAction: 'Generar una clave nueva',
+  clubPassBuyHere: 'Comprar para este espacio',
+  clubPassRetry: 'Reintentar',
   clubNoGames: 'No hay juegos seleccionados.',
   clubMoreRecords: 'Más registros',
 

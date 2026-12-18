@@ -67,7 +67,56 @@ export const id: ClubMessages = {
     'Akses hosting telah kedaluwarsa. Catatan yang ada masih dapat dilihat atau dihapus.',
   clubOwnerLimit: 'Batas Klub pada paket Anda telah tercapai.',
   clubOwnerKeyInvalid: 'Kunci pemilik ini tidak valid.',
-  clubOwnerExpires: 'Akses hingga {date}',
+  clubOwnerExpires: 'Tanggal berakhir: {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: 'Pass {months} bulan',
+  clubPassAdds: '{months} bulan ditambahkan setelah tanggal berakhir Anda saat ini.',
+  clubPassBuy: 'Beli seharga {price}',
+  clubPassWhat:
+    'Hingga {clubs} Klub. Setiap Klub dapat berisi maksimal {members} anggota, termasuk Anda.',
+  clubPassOnce:
+    'Satu kali pembelian berlaku untuk {months} bulan. Tidak ada perpanjangan otomatis dan tidak ada tagihan otomatis.',
+  clubPassMembers:
+    'Anggota tidak memerlukan pass. Bagi anggota, jumlah pertandingan per hari dan iklan tidak bergantung pada pass.',
+  clubPassAfter:
+    'Setelah tanggal berakhir, Klub dan catatan Anda tetap ada. Klub tertua Anda tetap berfungsi seperti pada uji coba gratis selama anggotanya {members} orang atau kurang. Tidak ada hal baru yang dapat dimulai di Klub Anda yang lain.',
+  clubPassTermsNote: 'Ketentuan Penggunaan menjelaskan pengembalian dana dan pembatalan pembelian.',
+  clubPassEndsSoon: 'Jangka waktu paket layanan Anda berakhir pada {date}.',
+  clubPassEnded: 'Jangka waktu paket layanan Anda telah berakhir pada {date}.',
+  clubPassRestoreNote:
+    'Jika Anda pernah membeli pass, “Periksa pembelian sebelumnya” mungkin dapat memulihkan ruang pemilik Anda dengan akun toko aplikasi yang sama.',
+  clubPassRestoreConfirm:
+    'Kunci pemilik baru akan diterbitkan. Kunci di perangkat lain dan di file cadangan sebelumnya tidak akan berfungsi lagi. Siapa pun yang dapat menggunakan akun toko aplikasi yang sama juga dapat mengambil alih ruang pemilik dengan cara ini.',
+  clubPassRestoreReplace: 'Kunci pemilik yang saat ini ada di perangkat ini akan diganti.',
+  clubPassNotFound: 'Pembelian sebelumnya tidak berhasil memulihkan ruang pemilik di sini.',
+  clubPassRevoked:
+    'Pembelian yang dananya sudah dikembalikan atau yang sudah ditarik kembali tidak dapat memulihkan ruang pemilik.',
+  clubPassRecoverLimited:
+    'Batas harian untuk menerbitkan kunci baru telah tercapai. Coba lagi setelah 24 jam.',
+  clubPassProofStale: 'Toko aplikasi tidak memberikan bukti pembelian terbaru. Coba lagi nanti.',
+  clubPassRecoverUnavailable:
+    'Pembelian sebelumnya tidak dapat memulihkan ruang pemilik di server ini.',
+  clubPassElsewhere: 'Pembelian pass sebelumnya sudah diterapkan ke ruang pemilik yang lain.',
+  clubPassElsewhereCheckNote:
+    '“Periksa pembelian sebelumnya” mungkin dapat membawa Anda kembali ke ruang pemilik itu.',
+  clubPassElsewhereBuyNote:
+    'Anda juga dapat membeli pass untuk ruang ini. Setelah itu, pembelian sebelumnya tidak akan dapat memulihkan ruang yang lain.',
+  clubPassPendingStore: 'Menunggu toko aplikasi menyelesaikan pembayaran atau persetujuan.',
+  clubPassSaved:
+    'Pembelian pass Anda sudah selesai di toko aplikasi. Belum dipastikan apakah pembelian ini sudah diterapkan.',
+  clubPassNotApplied:
+    'Pembelian ini tidak diterapkan ke ruang pemilik ini. Untuk saat ini, pembelian masih ada di toko aplikasi.',
+  clubPassStoreUnavailable:
+    'Toko aplikasi sedang tidak tersedia, jadi pass tidak dapat dibeli di sini.',
+  clubPassSalesEnded:
+    'Pass sudah tidak dijual lagi. Pass yang sudah Anda beli tetap berlaku hingga tanggal berakhirnya.',
+  clubPassWebNote:
+    'Pass dapat dibeli di versi terbaru aplikasi untuk iOS atau Android, dengan ruang pemilik ini dibuka di aplikasi tersebut.',
+  clubPassCheck: 'Periksa pembelian sebelumnya',
+  clubPassRestoreAction: 'Terbitkan kunci baru',
+  clubPassBuyHere: 'Beli untuk ruang ini',
+  clubPassRetry: 'Coba lagi',
   clubNoGames: 'Tidak ada game yang dipilih.',
   clubMoreRecords: 'Catatan lainnya',
 

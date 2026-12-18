@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SUPPORT_EMAIL } from '@simple-games/brand';
@@ -252,6 +252,7 @@ export function OnlineClubScreen({
   onSwitch,
   onLaunch,
   read,
+  expiryNotice,
 }: {
   connection: ClubConnection;
   model: OnlineModel;
@@ -263,6 +264,8 @@ export function OnlineClubScreen({
   onPublic: () => void;
   onSwitch: () => void;
   onLaunch: (launch: OnlineLaunchContext) => void;
+  /** The owner's expiry notice on an owned Managed Club (managed-clubs.md chapter 9 「期限のお知らせ」). */
+  expiryNotice?: ReactNode;
 }) {
   const { t } = useSettings();
   const [session, setSession] = useState<OnlineSession | null>(null);
@@ -675,6 +678,7 @@ export function OnlineClubScreen({
   return (
     <ScreenFrame title={connection.clubName} onBack={onBack} t={t}>
       <OnlineTabs selected={tab} onSelect={onTab} />
+      {expiryNotice}
       <div className="club-online-context">
         <span className="club-quiet">{t('clubOnlineBeta')}</span>
         <button className="club-text-btn" type="button" onClick={onSwitch}>

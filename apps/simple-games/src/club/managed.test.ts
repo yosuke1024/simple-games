@@ -8,7 +8,13 @@ import {
   type PendingClubJoin,
 } from '@/storage/schemas';
 import { createClient } from './api/client';
-import { assertManagedOrigin, createManagedClient, validateOwner } from './api/managed';
+import {
+  assertManagedOrigin,
+  BASIC_CAPACITY,
+  createManagedClient,
+  TRIAL_CAPACITY,
+  validateOwner,
+} from './api/managed';
 import { ClubApiError } from './api/errors';
 import { createBridge } from './bridge';
 import { inviteFromHref } from './invite';
@@ -511,6 +517,51 @@ describe('GET /managed/owner validation through the public client (characterizat
       expect(() => createManagedClient(origin, 'owner-token', vi.fn())).not.toThrow();
     },
   );
+});
+
+describe('plan capacities (managed-clubs.md §1)', () => {
+  it('pins Trial at 1 Club of 5 members and Basic at 3 Clubs of 50', () => {
+    // The Trial capacity is also the free floor after a Basic ends (chapter 9 「期限が過ぎたあと」):
+    // the simple-games-club server takes its floor from the same numbers
+    // (src/managed/floor.ts: FLOOR_CLUBS = TRIAL_PLAN.maxClubs, FLOOR_MEMBERS = TRIAL_PLAN.maxMembersPerClub).
+    expect(TRIAL_CAPACITY).toEqual({ clubs: 1, members: 5 });
+    expect(BASIC_CAPACITY).toEqual({ clubs: 3, members: 50 });
+  });
+
+  it('are the limits the owner validator requires and returns', async () => {
+    const read = (body: unknown) =>
+      createManagedClient(ORIGIN, 'owner-token', vi.fn().mockResolvedValue(json(body))).owner();
+    const body = (plan: 'trial' | 'basic', validUntil: string | null) => ({
+      owner: { id: 'o_one', plan, validUntil, status: 'active' },
+      limits:
+        plan === 'trial'
+          ? { maxClubs: TRIAL_CAPACITY.clubs, maxMembersPerClub: TRIAL_CAPACITY.members }
+          : { maxClubs: BASIC_CAPACITY.clubs, maxMembersPerClub: BASIC_CAPACITY.members },
+      clubs: [],
+      benefits: { adRemoval: { requiredMembers: 50, memberCount: 0, active: false, validUntil } },
+    });
+    expect((await read(body('trial', null))).limits).toEqual({
+      maxClubs: TRIAL_CAPACITY.clubs,
+      maxMembersPerClub: TRIAL_CAPACITY.members,
+    });
+    expect((await read(body('basic', '2099-11-23T00:00:00.000Z'))).limits).toEqual({
+      maxClubs: BASIC_CAPACITY.clubs,
+      maxMembersPerClub: BASIC_CAPACITY.members,
+    });
+    // The other plan's limits are refused, so these are required, not merely passed through.
+    const swapped = (plan: 'trial' | 'basic', validUntil: string | null) => ({
+      ...body(plan, validUntil),
+      limits: body(plan === 'trial' ? 'basic' : 'trial', validUntil).limits,
+    });
+    await expect(read(swapped('trial', null))).rejects.toMatchObject({
+      code: 'malformed_response',
+      status: 0,
+    });
+    await expect(read(swapped('basic', '2099-11-23T00:00:00.000Z'))).rejects.toMatchObject({
+      code: 'malformed_response',
+      status: 0,
+    });
+  });
 });
 
 describe('validateOwner (the owner object of GET /owner and GET /passes)', () => {

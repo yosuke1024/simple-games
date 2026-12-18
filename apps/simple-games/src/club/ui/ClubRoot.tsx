@@ -22,7 +22,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { useSettings } from '@/state/SettingsContext';
-import type { ClubConnection, PendingClubJoin } from '@/storage/schemas';
+import type { ClubConnection, ManagedClubOwner, PendingClubJoin } from '@/storage/schemas';
 import type { ClubInvite, ClubRootProps } from '@/ui/clubBridge';
 import { IconChevronRight } from '@/ui/components/icons';
 import { OnlineBetaMark, ONLINE_BETA_LABEL } from '@/ui/components/OnlineBetaMark';
@@ -34,6 +34,7 @@ import {
   departClubConnection,
   forgetPendingJoin,
   loadClubConnections,
+  loadManagedOwner,
   summarize,
   updateClubName,
   updateNickname,
@@ -43,6 +44,8 @@ import {
 import type { OwnerSpace } from '../api/managed';
 import { DirectoryScreen } from './DirectoryScreen';
 import { ManagedScreen } from './ManagedScreen';
+import { OwnerExpiryLine } from './OwnerExpiryLine';
+import { expiryNotice, formatEndDate, noticeDateFromCopy, noticeKey } from '../pass/notice';
 import { PendingRequestsScreen } from './PendingRequestsScreen';
 import { ClubManagementScreen } from './ClubManagementScreen';
 import { RecordBookScreen } from './RecordBookScreen';
@@ -184,12 +187,14 @@ export function ClubRoot({
   onPlayChallenge,
   onConnectionsChanged,
 }: ClubRootProps) {
-  const { t } = useSettings();
+  const { t, locale } = useSettings();
   const onlineEnabled = onlineAvailable() && onPlayOnline !== undefined;
   const online = useOnline(onlineEnabled, onlineSessionActive);
   const [connections, setConnections] = useState<ClubConnection[] | null>(null);
   const [pending, setPending] = useState<PendingClubJoin[]>([]);
   const [stack, setStack] = useState<Screen[]>([]);
+  /** The device copy of the owner state: where the expiry notice reads its date (storage only). */
+  const [ownerCopy, setOwnerCopy] = useState<ManagedClubOwner | null>(null);
   const alive = useRef(true);
 
   /** The door that opened the Club decides the first screen (club.md §9「入口」). */
@@ -305,12 +310,16 @@ export function ClubRoot({
       loadClubConnections(),
       loadPendingJoins(),
       onlineEnabled && onlineGame ? readOnlineIdentity().catch(() => undefined) : undefined,
+      loadManagedOwner().catch(() => null),
     ])
-      .catch(() => [[], [], undefined] as [ClubConnection[], PendingClubJoin[], undefined])
-      .then(([loaded, requests, identity]) => {
+      .catch(
+        () => [[], [], undefined, null] as [ClubConnection[], PendingClubJoin[], undefined, null],
+      )
+      .then(([loaded, requests, identity, owner]) => {
         if (!alive.current) return;
         setConnections(loaded);
         setPending(requests);
+        setOwnerCopy(owner);
         const first = firstScreens(loaded, requests, identity?.lastClubEndpoint);
         setStack(first);
         // Opening the Club House is the person's own action, so it is also when a
@@ -575,6 +584,47 @@ export function ClubRoot({
 
   const push = (screen: Screen) => setStack((current) => [...current, screen]);
 
+  /**
+   * The owner screen or the Record Book wrote or cleared the device copy: read it
+   * again, so a later end date or a refused key takes the notice away on the way
+   * back. A local read only, never a request.
+   */
+  const refreshOwnerCopy = () =>
+    void loadManagedOwner()
+      .then((copy) => {
+        if (alive.current) setOwnerCopy(copy);
+      })
+      .catch(() => undefined);
+
+  // The owner's expiry notice (managed-clubs.md chapter 9 「期限のお知らせ」), dated by
+  // the device copy. Read at render: a boundary crossed while a screen is open shows
+  // on the next render, with no timer of its own.
+  const noticeDate = noticeDateFromCopy(ownerCopy, MANAGED_CLUB_ORIGIN);
+  const notice = expiryNotice(noticeDate, Date.now());
+  const noticeLine =
+    notice && noticeDate ? (
+      <OwnerExpiryLine
+        text={t(noticeKey(notice), { date: formatEndDate(noticeDate, locale) })}
+        onOpen={() => push({ kind: 'managed' })}
+      />
+    ) : null;
+  // The first screen is the only step of the stack, and only the one rootFor gives:
+  // a door that opens on a pushed step (a Club, a match, joining, the owner screen)
+  // shows nothing on that step, unless it is a Club this device owns (below); after
+  // Back from it the first screen is the only step again and shows the notice. An
+  // invite to a Club already joined opens that Club alone, which is the first screen
+  // only when it is the only Club.
+  const atRoot = stack.length === 1 && (stack[0]!.kind !== 'club' || connections?.length === 1);
+  /**
+   * A Club this device owns on the official Managed service shows the notice at its
+   * top at any depth. The copy records no Club, so an owner connection left from an
+   * earlier key shows the current key's date (the canon's accepted limit).
+   */
+  const ownedManaged = (connection: ClubConnection) =>
+    connection.role === 'owner' &&
+    MANAGED_CLUB_ORIGIN !== null &&
+    connection.endpoint.startsWith(`${MANAGED_CLUB_ORIGIN}/clubs/`);
+
   if (connections === null || top === undefined) {
     return (
       <ScreenFrame title="" onBack={onBack} t={t}>
@@ -594,6 +644,7 @@ export function ClubRoot({
           onBack={stack.length > 1 ? stepBack : onBack}
           t={t}
         >
+          {atRoot ? noticeLine : null}
           <p className="club-quiet">
             {t(PRIVATE_CLUBS_ENABLED ? 'clubDiscoverBody' : 'clubDiscoverBodyPublic')}
           </p>
@@ -643,6 +694,7 @@ export function ClubRoot({
           onBack={stepBack}
           t={t}
         >
+          {atRoot ? noticeLine : null}
           {onlineEnabled ? (
             <>
               <p className="club-quiet">{t('clubOnlineLead')}</p>
@@ -756,6 +808,7 @@ export function ClubRoot({
         <ManagedScreen
           origin={MANAGED_CLUB_ORIGIN}
           onBack={stepBack}
+          onOwnerSaved={refreshOwnerCopy}
           onOpen={openManagedClub}
           onRecords={(owner, token) =>
             push({ kind: 'records', managed: { origin: MANAGED_CLUB_ORIGIN!, owner, token } })
@@ -792,6 +845,7 @@ export function ClubRoot({
           connection={top.connection}
           managed={top.managed}
           onBack={stepBack}
+          onOwnerSaved={refreshOwnerCopy}
           onAlbums={(connection) => push({ kind: 'albums', connection })}
         />
       );
@@ -825,6 +879,7 @@ export function ClubRoot({
               else push({ kind: 'join', invite: null, publicClub: true });
             }}
             onLaunch={onPlayOnline}
+            expiryNotice={ownedManaged(connection) ? noticeLine : null}
           />
         );
       return (
@@ -834,6 +889,7 @@ export function ClubRoot({
           }
           key={connection.endpoint}
           connection={connection}
+          expiryNotice={atRoot || ownedManaged(connection) ? noticeLine : null}
           panel={top.panel}
           cached={top.data}
           refresh={top.stale === true}

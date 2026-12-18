@@ -106,6 +106,16 @@ export function validateOwner(raw: unknown): OwnerSpace['owner'] | null {
   };
 }
 
+/** A plan's capacity (managed-clubs.md §1). The wire must carry exactly these limits. */
+export interface PlanCapacity {
+  readonly clubs: number;
+  readonly members: number;
+}
+/** Trial: 1 Club of 5 members. Also the free floor after a Basic ends (chapter 9 「期限が過ぎたあと」). */
+export const TRIAL_CAPACITY: PlanCapacity = { clubs: 1, members: 5 };
+/** Basic, bought or granted: 3 Clubs of 50 members. */
+export const BASIC_CAPACITY: PlanCapacity = { clubs: 3, members: 50 };
+
 /** The whole `GET /owner` body for one origin; throws `malformed_response` (status 0). */
 export function ownerSpaceValidator(origin: string): (raw: unknown) => OwnerSpace {
   const validateClub = clubValidator(origin);
@@ -123,7 +133,7 @@ export function ownerSpaceValidator(origin: string): (raw: unknown) => OwnerSpac
     const clubs = check(validateList(raw.clubs, validateClub));
     const owner = check(validateOwner(raw.owner));
     const expires = owner.validUntil;
-    const capacity = owner.plan === 'trial' ? { clubs: 1, members: 5 } : { clubs: 3, members: 50 };
+    const capacity = owner.plan === 'trial' ? TRIAL_CAPACITY : BASIC_CAPACITY;
     if (
       limits.maxClubs !== capacity.clubs ||
       limits.maxMembersPerClub !== capacity.members ||

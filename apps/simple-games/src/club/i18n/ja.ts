@@ -67,7 +67,50 @@ export const ja: ClubMessages = {
     'ホスティングの利用期限が切れています。既存の記録は引き続き閲覧・削除できます。',
   clubOwnerLimit: 'プランのクラブ数の上限に達しています。',
   clubOwnerKeyInvalid: 'このオーナーキーは有効ではありません。',
-  clubOwnerExpires: '利用期限：{date}',
+  clubOwnerExpires: '期限：{date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: '{months}か月パス',
+  clubPassAdds: '{months}か月は、今の期限のあとに足されます。',
+  clubPassBuy: '{price}で購入',
+  clubPassWhat: 'オーナーを含む{members}名までのクラブを{clubs}つまで持てます。',
+  clubPassOnce: '1回の購入で{months}か月使えます。自動で更新・請求されることはありません。',
+  clubPassMembers:
+    'メンバーにパスは要りません。メンバーの1日の対戦回数と広告は、パスの有無で変わりません。',
+  clubPassAfter:
+    '期限が過ぎても、クラブと記録は残ります。いちばん古いクラブは、メンバーが{members}名以下なら、無料のトライアルと同じように使えます。ほかのクラブでは、新しいことを始められません。',
+  clubPassTermsNote: '購入の取り消しと返金の条件は、利用規約に書かれています。',
+  clubPassEndsSoon: 'プランの期間は {date} に終わります。',
+  clubPassEnded: 'プランの期間は {date} に終わりました。',
+  clubPassRestoreNote:
+    'パスを購入していた場合は、同じストアアカウントで「以前の購入を確認」を押すと、オーナースペースに戻れることがあります。',
+  clubPassRestoreConfirm:
+    '新しいオーナーキーが発行されます。ほかの端末や以前のバックアップファイルのキーは使えなくなります。同じストアアカウントを使える人も、この操作でオーナースペースを引き取れます。',
+  clubPassRestoreReplace: 'この端末に今あるオーナーキーは置き換えられます。',
+  clubPassNotFound: 'ここでは、以前の購入からオーナースペースを戻せませんでした。',
+  clubPassRevoked: '返金または取り消し済みの購入では、オーナースペースを戻せません。',
+  clubPassRecoverLimited:
+    '新しいキーを発行できる1日の回数に達しました。24時間たってからもう一度お試しください。',
+  clubPassProofStale:
+    'ストアから新しい購入の証明を受け取れませんでした。時間をおいてもう一度お試しください。',
+  clubPassRecoverUnavailable: 'このサーバーでは、以前の購入からオーナースペースを戻せません。',
+  clubPassElsewhere: '以前のパスの購入が、すでに別のオーナースペースに反映されています。',
+  clubPassElsewhereCheckNote:
+    '「以前の購入を確認」で、そのオーナースペースに戻れることがあります。',
+  clubPassElsewhereBuyNote:
+    'このスペース用に購入することもできます。その場合、以前の購入で元のスペースに戻ることはできません。',
+  clubPassPendingStore: 'ストアでの支払いまたは承認の完了を待っています。',
+  clubPassSaved: 'パスの購入はストアで済んでいます。反映はまだ確かめられていません。',
+  clubPassNotApplied:
+    'この購入は、このオーナースペースに反映されませんでした。購入は、今はストアに残っています。',
+  clubPassStoreUnavailable: '今はストアを使えないため、ここではパスを購入できません。',
+  clubPassSalesEnded: 'パスの販売は終了しました。購入済みのパスは、期限まで使えます。',
+  clubPassWebNote:
+    'パスは、最新版の iOS / Android アプリでこのオーナースペースを開くと購入できます。',
+  clubPassCheck: '以前の購入を確認',
+  clubPassRestoreAction: '新しいキーを発行',
+  clubPassBuyHere: 'このスペース用に購入',
+  clubPassRetry: 'もう一度試す',
   clubNoGames: 'ゲームが選ばれていません。',
   clubMoreRecords: '記録をさらに表示',
 

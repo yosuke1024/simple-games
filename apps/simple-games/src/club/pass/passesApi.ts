@@ -82,9 +82,13 @@ export function validatePasses(raw: unknown): PassesView | null {
  * Reads the pass state of the owner's contract. The three answers the canon
  * gives for "no pass here" — `enabled: false`, 404 `not_found` (a service
  * without the route) and 404 `passes_disabled` — all resolve `unavailable`;
- * every other error is the caller's, unchanged: 401 to its owner-key handling,
- * `unsupported_server` to the version line with nothing more sent (club.md
- * §10), the rest to a retry.
+ * every other error is thrown unchanged for the caller to handle. The owner
+ * screen treats a 401 as a refused owner key and shows nothing for any other
+ * error (the canon's rule for the Web build: managed-clubs.md chapter 9
+ * 「販売を終えるとき」), never retrying on any build (chapter 7
+ * 「ビルドでの有効化と読み取りのきっかけ」); a
+ * caller may instead show the version line for `unsupported_server` (club.md
+ * §10) or offer a retry.
  */
 export async function fetchPasses(
   origin: string,

@@ -5,6 +5,7 @@ import {
   createManagedClient,
   newOwnerKey,
   operationId,
+  TRIAL_CAPACITY,
   type ManagedMembership,
   type OwnerSpace,
 } from '../api/managed';
@@ -15,7 +16,21 @@ import {
   saveManagedOwner,
   saveVerifiedManagedOwner,
 } from '../storage/connections';
+import { expiryNotice, formatEndDate, noticeKey } from '../pass/notice';
+import { passLineKey, passPurchaseInThisBuild } from '../pass/passLine';
+import { fetchPasses, type PassesView } from '../pass/passesApi';
 import { errorText, NICKNAME_MAX, ScreenFrame } from './common';
+
+/**
+ * Counts the owner answers saved to the device copy, across every mount of the owner
+ * screen: a pass read's late 401 compares it to tell whether a newer answer has saved
+ * the copy since the read started. It assumes one owner screen mounted at a time, as
+ * ClubRoot renders it, and counts an answer only once its save has finished. The
+ * writes to the copy run one after another, so a 401 landing while a newer answer's
+ * save is queued clears the copy after that save, and the copy stays cleared until
+ * the next owner read (an accepted limit).
+ */
+let ownerAnswersAccepted = 0;
 
 export function membershipConnection(joined: ManagedMembership): ClubConnection {
   return {
@@ -36,11 +51,17 @@ export function ManagedScreen({
   onOpen,
   onRecords,
   onBack,
+  onOwnerSaved,
 }: {
   origin: string;
   onOpen: (c: ClubConnection) => Promise<void>;
   onRecords: (owner: OwnerSpace, ownerToken: string) => void;
   onBack: () => void;
+  /**
+   * The device copy of the owner state was written or cleared: the screens below
+   * read their expiry notice from it (managed-clubs.md chapter 9 「期限のお知らせ」).
+   */
+  onOwnerSaved?: () => void;
 }) {
   const { t, locale } = useSettings();
   const [key, setKey] = useState('');
@@ -54,19 +75,81 @@ export function ManagedScreen({
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The pass state read with this key (chapter 9 「パスの API」); shown only for the key it was read with.
+  const [passes, setPasses] = useState<{ token: string; view: PassesView } | null>(null);
   const createId = useRef<string | null>(null);
+  // Numbers the pass reads: only the newest one may change the screen.
+  const passesRead = useRef(0);
   const running = useRef(false);
   const alive = useRef(true);
+  /**
+   * Tells ClubRoot to read the copy again after every write that ran, even when this
+   * screen has gone meanwhile: the screens below still show the notice from the copy.
+   */
+  const ownerSaved = () => onOwnerSaved?.();
   const showError = (e: unknown) =>
     e instanceof ClubApiError && e.code === 'unauthorized'
       ? t('clubOwnerKeyInvalid')
       : errorText(e, t);
-  const acceptOwner = async (value: string, data: OwnerSpace) => {
+  /** Any pass read still in flight belongs to an older owner read: drop its answer. */
+  const dropPasses = () => {
+    passesRead.current += 1;
+  };
+  /**
+   * One read of the pass state after an owner answer was accepted, never retried and
+   * on no timer (docs/OFFLINE_POLICY.md: the owner opened or reloaded the space). Not
+   * through `ownerRequest`: its 401 handling guards only on `alive`, and a late 401
+   * for an older key must not take away the space a newer key has just opened.
+   */
+  const readPasses = (value: string) => {
+    const id = ++passesRead.current;
+    const accepted = ownerAnswersAccepted;
+    const current = () => alive.current && passesRead.current === id;
+    void fetchPasses(origin, value)
+      .then(
+        (view) => {
+          if (current()) setPasses({ token: value, view });
+        },
+        async (e: unknown) => {
+          // A failed read shows no line, and no error but for a refused key, which is
+          // handled below (chapter 9 「販売を終えるとき」).
+          if (current()) setPasses(null);
+          if (!(e instanceof ClubApiError && e.code === 'unauthorized')) return;
+          try {
+            // The server refused this key: clear its copy as a refused owner read does. The
+            // clear is per credential, so it never touches another key's copy. An owner
+            // answer accepted since this read started is newer than the refusal and saved
+            // the copy again: it wins, as the newest answer does on the screen. Accepted
+            // limit: when the 401 lands after a Reload was pressed but before its answer is
+            // saved, the copy is cleared while the screen, no longer current, keeps the old
+            // card; if that Reload then fails, the card shows the benefit the copy no longer
+            // holds until the next read.
+            if (
+              accepted === ownerAnswersAccepted &&
+              (await clearManagedOwnerAdRemoval({ origin, ownerToken: value }))
+            ) {
+              ownerSaved();
+            }
+          } finally {
+            // The key form follows even when the storage write failed.
+            if (current()) {
+              setSpace(null);
+              setRejected(true);
+              setError(t('clubOwnerKeyInvalid'));
+            }
+          }
+        },
+      )
+      .catch(() => undefined);
+  };
+  const acceptOwner = async (value: string, data: OwnerSpace, readPassState = true) => {
     if (!alive.current) return false;
     const saved = await saveVerifiedManagedOwner(
       { origin, ownerToken: value },
       data.benefits.adRemoval,
     );
+    if (saved) ownerAnswersAccepted += 1;
+    ownerSaved();
     // A Reset, a forgotten key or a different owner must win over a delayed reply.
     if (!alive.current) return false;
     if (!saved) throw new Error('owner_state_not_saved');
@@ -74,6 +157,13 @@ export function ManagedScreen({
     setPendingTrial(false);
     setRejected(false);
     setSpace(data);
+    // The card and the pass line come from the same answer: an earlier line goes with
+    // the earlier card when a new read follows. The re-read after creating a Club reads
+    // no pass state, so it keeps the line it has rather than leave the screen without one.
+    if (readPassState) {
+      setPasses(null);
+      readPasses(value);
+    }
     return true;
   };
   async function ownerRequest<T>(value: string, work: () => Promise<T>): Promise<T> {
@@ -82,6 +172,7 @@ export function ManagedScreen({
     } catch (e) {
       if (alive.current && e instanceof ClubApiError && e.code === 'unauthorized') {
         await clearManagedOwnerAdRemoval({ origin, ownerToken: value });
+        ownerSaved();
         if (alive.current) {
           setSpace(null);
           setRejected(true);
@@ -90,28 +181,34 @@ export function ManagedScreen({
       throw e;
     }
   }
-  const readOwner = (value: string) =>
-    ownerRequest(value, async () => {
+  const readOwner = (value: string, readPassState = true) => {
+    dropPasses();
+    return ownerRequest(value, async () => {
       const data = await createManagedClient(origin, value).owner();
-      return acceptOwner(value, data);
+      return acceptOwner(value, data, readPassState);
     });
+  };
   useEffect(() => {
     alive.current = true;
+    // This run's own flag: `alive` is shared, so a development build's StrictMode rerun
+    // would set it back and let the first run read the owner and the passes as well.
+    let cancelled = false;
     void loadManagedOwner()
       .then(async (saved) => {
-        if (!alive.current || saved?.origin !== origin) return;
+        if (cancelled || !alive.current || saved?.origin !== origin) return;
         setToken(saved.ownerToken);
         setPendingTrial(saved.pendingTrial === true);
         // Resume an unfinished signup only when its owner presses Continue.
         if (!saved.pendingTrial) await readOwner(saved.ownerToken);
       })
       .catch((e: unknown) => {
-        if (alive.current) setError(showError(e));
+        if (!cancelled && alive.current) setError(showError(e));
       })
       .finally(() => {
-        if (alive.current) setBusy(false);
+        if (!cancelled && alive.current) setBusy(false);
       });
     return () => {
+      cancelled = true;
       alive.current = false;
     };
     // The owner asked to open this space; no background refresh.
@@ -149,9 +246,11 @@ export function ManagedScreen({
   const connectOwner = () =>
     run(async () => {
       const value = key.trim();
+      dropPasses();
       const data = await createManagedClient(origin, value).owner();
       if (!alive.current) return;
       await saveManagedOwner({ origin, ownerToken: value });
+      ownerSaved();
       if (!alive.current) return;
       setToken(value);
       if (await acceptOwner(value, data)) setKey('');
@@ -160,8 +259,12 @@ export function ManagedScreen({
     run(async () => {
       const value = pendingTrial && token ? token : newOwnerKey();
       if (!alive.current) return;
+      // A safeguard only: the Trial card shows only before any pass read has started on
+      // this mount (a read sets the key and ends the pending signup), so none is in flight.
+      dropPasses();
       if (!pendingTrial) {
         await saveManagedOwner({ origin, ownerToken: value, pendingTrial: true });
+        ownerSaved();
         if (!alive.current) return;
         setToken(value);
         setPendingTrial(true);
@@ -186,7 +289,9 @@ export function ManagedScreen({
         setName('');
         setNickname('');
       }
-      if (await readOwner(token)) await onOpen(membershipConnection(joined));
+      // No pass read: opening the new Club replaces this screen at once, so nobody
+      // would see its answer.
+      if (await readOwner(token, false)) await onOpen(membershipConnection(joined));
     });
   const open = (id: string) =>
     run(async () => {
@@ -196,11 +301,29 @@ export function ManagedScreen({
       );
       if (alive.current) await onOpen(membershipConnection(joined));
     });
-  const date = validUntil ? new Date(validUntil).toLocaleDateString(locale) : '';
+  const date = validUntil ? formatEndDate(validUntil, locale) : '';
+  // Inside the notice window the notice takes the end-date line's place, from the
+  // owner answer just read, not the device copy (chapter 9 「期限のお知らせ」).
+  const notice = expiryNotice(validUntil, Date.now());
   const expired = expiryPassed || (validUntil !== null && Date.parse(validUntil) <= Date.now());
+  // Either signal stops the plan: the server's status, or the device clock past the end date.
+  const stopped = space?.owner.status === 'expired' || expired;
+  // An ended Basic keeps the free floor (chapter 9 「期限が過ぎたあと」); a stopped Trial does not.
+  const lapsedBasic = space?.owner.plan === 'basic' && stopped;
+  // The floor's first Club: the server's status alone is enough, so a device clock running
+  // behind still offers it. The server refuses it for a stopped Trial, so the form never shows.
+  const floorCreate = lapsedBasic && space.clubs.length === 0;
   const canCreate =
-    space?.owner.status === 'active' && !expired && space.clubs.length < space.limits.maxClubs;
+    (space?.owner.status === 'active' && !expired && space.clubs.length < space.limits.maxClubs) ||
+    floorCreate;
   const benefit = space?.benefits.adRemoval;
+  // The note below says the plan stopped whenever the server does, so the date line
+  // says "ended" then too, even when the device clock is still before the end date.
+  // The rows outside this screen read only the device copy's date, so in that case
+  // they still say "ends on" the same date (an accepted difference).
+  const noticeLineKey = notice ? (stopped ? 'clubPassEnded' : noticeKey(notice)) : null;
+  const passLine =
+    passes && passes.token === token ? passLineKey(passes.view, passPurchaseInThisBuild()) : null;
   return (
     <ScreenFrame title={t('clubOwnerSpace')} onBack={onBack} t={t}>
       {busy ? (
@@ -270,18 +393,28 @@ export function ManagedScreen({
       ) : space ? (
         <>
           <section className="club-managed-card">
-            <h2>{space.owner.plan === 'trial' ? t('clubTrialPlan') : 'Basic'}</h2>
-            <p>
-              {t('clubOwnerUsage', {
-                used: space.clubs.length,
-                max: space.limits.maxClubs,
-                members: space.limits.maxMembersPerClub,
-              })}
-            </p>
+            <h2>{space.owner.plan === 'trial' ? t('clubTrialPlan') : t('clubBasicPlan')}</h2>
+            {/* The wire still carries 3 × 50 for an ended Basic; the card does not show it,
+                because only the floor works now (chapter 9 「期限が過ぎたあと」). */}
+            {lapsedBasic ? null : (
+              <p>
+                {t('clubOwnerUsage', {
+                  used: space.clubs.length,
+                  max: space.limits.maxClubs,
+                  members: space.limits.maxMembersPerClub,
+                })}
+              </p>
+            )}
             <p className="club-quiet">
-              {validUntil === null ? t('clubTrialNoExpiry') : t('clubOwnerExpires', { date })}
+              {validUntil === null
+                ? t('clubTrialNoExpiry')
+                : noticeLineKey
+                  ? t(noticeLineKey, { date })
+                  : t('clubOwnerExpires', { date })}
             </p>
-            {space.owner.status === 'expired' || expired ? (
+            {lapsedBasic ? (
+              <p className="club-note">{t('clubPassAfter', { members: TRIAL_CAPACITY.members })}</p>
+            ) : stopped ? (
               <p className="club-note">{t('clubSubscriptionExpired')}</p>
             ) : null}
             <button
@@ -297,6 +430,7 @@ export function ManagedScreen({
               {t('clubReload')}
             </button>
           </section>
+          {passLine ? <p className="club-quiet">{t(passLine)}</p> : null}
           {benefit ? (
             <section className="club-managed-card">
               <h2>{t('clubOwnerAdRemovalTitle')}</h2>

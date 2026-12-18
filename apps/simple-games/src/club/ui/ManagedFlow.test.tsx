@@ -50,11 +50,23 @@ const reply = (body: unknown, status = 200) =>
     status,
     headers: { 'X-Club-Api': '1', 'Content-Type': 'application/json' },
   });
+// The owner screen reads the pass state after each owner answer it accepts; a fresh
+// Response each time, since a body can be read once.
+const passesUnavailable = () => reply({ error: { code: 'not_found', message: 'missing' } }, 404);
+/** Answers `/managed/passes` as missing and every other request with `rest`. */
+const routed = (rest: (url: string) => Response | Promise<Response>): ReturnType<typeof vi.fn> =>
+  vi.fn((url: string) =>
+    url.endsWith('/managed/passes')
+      ? Promise.resolve(passesUnavailable())
+      : Promise.resolve().then(() => rest(url)),
+  );
 // A plan that is still running whenever the suite runs. This was the fixed
 // date 2026-11-23, and from that day the owner space read the plan as expired
 // (ManagedScreen compares `validUntil` with the real clock) and hid the
 // create form, so the create-a-Club test below failed on every branch.
-const VALID_UNTIL = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+// 90 days, not 30: 30 days sits on the edge of the expiry notice's window
+// (managed-clubs.md chapter 9 「期限のお知らせ」), and these tests are not about it.
+const VALID_UNTIL = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 const owner = {
   owner: { id: 'o_one', plan: 'basic', validUntil: VALID_UNTIL, status: 'active' },
   limits: { maxClubs: 3, maxMembersPerClub: 50 },
@@ -89,12 +101,16 @@ afterEach(() => {
 describe('managed Club flows', () => {
   it('resumes the owner screen through the managed return entry', async () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: 'owner-token-is-secret' });
-    const fetcher = vi.fn().mockResolvedValue(reply(owner));
+    const fetcher = routed(() => reply(owner));
     vi.stubGlobal('fetch', fetcher);
     renderRoot('managed');
     await screen.findByText('0 of 3 Clubs · 50 members per Club');
-    expect(fetcher).toHaveBeenCalledOnce();
-    expect(fetcher.mock.calls[0]![0]).toBe(`${ORIGIN}/api/v1/managed/owner`);
+    // One owner read, then the one pass read its answer starts, and nothing else, also
+    // once the replies have landed.
+    const expected = [`${ORIGIN}/api/v1/managed/owner`, `${ORIGIN}/api/v1/managed/passes`];
+    await waitFor(() => expect(fetcher.mock.calls.map(([url]) => url)).toEqual(expected));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(expected);
   });
 
   it('ignores a managed return entry when no service is configured', async () => {
@@ -112,7 +128,7 @@ describe('managed Club flows', () => {
     const response = new Promise<Response>((done) => {
       resolve = done;
     });
-    const fetcher = vi.fn().mockReturnValue(response);
+    const fetcher = routed(() => response);
     vi.stubGlobal('fetch', fetcher);
     renderRoot();
     const user = userEvent.setup();
@@ -406,9 +422,9 @@ describe('managed Club flows', () => {
   });
 
   it('validates an owner key before storing it and never puts it in a URL', async () => {
-    const fetcher = vi
-      .fn()
-      .mockResolvedValue(reply({ error: { code: 'unauthorized', message: 'bad key' } }, 401));
+    const fetcher = routed(() =>
+      reply({ error: { code: 'unauthorized', message: 'bad key' } }, 401),
+    );
     vi.stubGlobal('fetch', fetcher);
     renderRoot();
     const user = userEvent.setup();
@@ -427,6 +443,7 @@ describe('managed Club flows', () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: 'owner-token-is-secret' });
     let created = false;
     const fetcher = vi.fn().mockImplementation(async (url: string, options: RequestInit) => {
+      if (url.endsWith('/managed/passes')) return passesUnavailable();
       if (url.endsWith('/managed/owner'))
         return reply({
           ...owner,

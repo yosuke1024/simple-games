@@ -46,7 +46,7 @@ const digest = (value) => `sha256:${createHash('sha256').update(value, 'utf8').d
  * "last file wins".
  *
  * The Club House catalog (src/club/i18n/<locale>.ts) is one more owner, read
- * the same way gate.test.ts globs it: five of its keys are high-risk, and a
+ * the same way gate.test.ts globs it: some of its keys are high-risk, and a
  * script that cannot see them cannot print them for back-translation.
  */
 function catalogFiles(locale) {
