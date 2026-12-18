@@ -320,7 +320,12 @@ async function send(
   if (refusedVersion.has(c.origin)) return { outcome: { kind: 'unsupported' }, own: false };
   const promise = (async (): Promise<ActivateOutcome> => {
     try {
-      return await activate(c.origin, c.ownerToken, requestOf(proof, preconsume));
+      const outcome = await activate(c.origin, c.ownerToken, requestOf(proof, preconsume));
+      // Noted before the entry is dropped and the answer released: a recover or
+      // another activate waiting for this purchase finds the origin refused
+      // however its caller's own note is ordered after it.
+      if (outcome.kind === 'unsupported') refusedVersion.add(c.origin);
+      return outcome;
     } catch {
       return { kind: 'temporary', code: 'internal_error' };
     } finally {
