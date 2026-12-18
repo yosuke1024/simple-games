@@ -40,6 +40,7 @@ import {
   updateNickname,
   loadPendingJoins,
   savePendingJoin,
+  subscribeManagedOwner,
 } from '../storage/connections';
 import type { OwnerSpace } from '../api/managed';
 import { DirectoryScreen } from './DirectoryScreen';
@@ -195,6 +196,12 @@ export function ClubRoot({
   const [stack, setStack] = useState<Screen[]>([]);
   /** The device copy of the owner state: where the expiry notice reads its date (storage only). */
   const [ownerCopy, setOwnerCopy] = useState<ManagedClubOwner | null>(null);
+  /**
+   * Counts the reads of the device copy. Reads of the stored owner run in the order
+   * they were asked for, so only the last one asked may set the copy: the first read
+   * waits for the other first-screen reads and may answer after a later one.
+   */
+  const ownerReads = useRef(0);
   const alive = useRef(true);
 
   /** The door that opened the Club decides the first screen (club.md §9「入口」). */
@@ -306,6 +313,7 @@ export function ClubRoot({
 
   useEffect(() => {
     alive.current = true;
+    const ownerRead = ++ownerReads.current;
     void Promise.all([
       loadClubConnections(),
       loadPendingJoins(),
@@ -319,7 +327,7 @@ export function ClubRoot({
         if (!alive.current) return;
         setConnections(loaded);
         setPending(requests);
-        setOwnerCopy(owner);
+        if (ownerRead === ownerReads.current) setOwnerCopy(owner);
         const first = firstScreens(loaded, requests, identity?.lastClubEndpoint);
         setStack(first);
         // Opening the Club House is the person's own action, so it is also when a
@@ -585,16 +593,26 @@ export function ClubRoot({
   const push = (screen: Screen) => setStack((current) => [...current, screen]);
 
   /**
-   * The owner screen or the Record Book wrote or cleared the device copy: read it
-   * again, so a later end date or a refused key takes the notice away on the way
-   * back. A local read only, never a request.
+   * The device copy was written or cleared: read it again, so a later end date, a
+   * refused key or a replaced key takes the notice away. A local read only, never a
+   * request.
    */
-  const refreshOwnerCopy = () =>
+  const refreshOwnerCopy = () => {
+    const read = ++ownerReads.current;
     void loadManagedOwner()
       .then((copy) => {
-        if (alive.current) setOwnerCopy(copy);
+        if (alive.current && read === ownerReads.current) setOwnerCopy(copy);
       })
       .catch(() => undefined);
+  };
+
+  // Every verified write of the stored owner is read again while the Club House is
+  // open, whoever wrote it: a check of earlier purchases started on an owner screen
+  // that has since gone, even one of an earlier Club House, replaces the key the
+  // notice is dated by. Reading the copy tells no one, so this never feeds itself.
+  const refreshOwnerRef = useRef(refreshOwnerCopy);
+  refreshOwnerRef.current = refreshOwnerCopy;
+  useEffect(() => subscribeManagedOwner(() => refreshOwnerRef.current()), []);
 
   // The owner's expiry notice (managed-clubs.md chapter 9 「期限のお知らせ」), dated by
   // the device copy. Read at render: a boundary crossed while a screen is open shows

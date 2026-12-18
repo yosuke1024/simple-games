@@ -2342,33 +2342,87 @@ describe('the earlier purchase check on the owner screen', () => {
     });
   });
 
-  it('a check that saves a key after the screen has gone: ClubRoot reads the copy once more, and nothing is sent', async () => {
+  /** The answer to Create a Club: the new Club and the creator's membership in it. */
+  const createdClub = () =>
+    reply(
+      {
+        endpoint: `${ORIGIN}/clubs/c_0`,
+        club: { id: 'c_0', name: 'Family', createdAt: '2026-10-23T00:00:00.000Z' },
+        member: {
+          id: 'm_one',
+          nickname: 'Ken',
+          role: 'owner',
+          joinedAt: '2026-10-23T00:00:00.000Z',
+        },
+        memberToken: 'member-secret',
+      },
+      201,
+    );
+  const createdMembership = {
+    endpoint: `${ORIGIN}/clubs/c_0`,
+    clubId: 'c_0',
+    clubName: 'Family',
+    memberId: 'm_one',
+    memberToken: 'member-secret',
+    nickname: 'Ken',
+    role: 'owner',
+    joinedAt: '2026-10-23T00:00:00.000Z',
+  };
+  /**
+   * Opens the screen on the stored key, creates a Club that answers at once, and waits
+   * until the owner re-read that follows the create is sent and held.
+   */
+  async function createdWithRereadHeld(newSpace: OwnerSpace) {
+    await saveCopy(TRIAL);
+    const reread = held();
+    const oldReads = seq(
+      () => reply(TRIAL),
+      () => reread.route(),
+    );
+    const fetcher = stubFetch({
+      owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? reply(newSpace) : oldReads(init)),
+      passes: (init) => reply(passesBody(auth(init) === `Bearer ${NEW_KEY}` ? newSpace : TRIAL)),
+      clubs: () => createdClub(),
+    });
+    const view = renderOwner();
+    await card();
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await settle();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
+      target: { value: 'Family' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), {
+      target: { value: 'Ken' },
+    });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Create a Club' }));
+    await waitFor(() => expect(reread.count).toBe(1));
+    return { view, fetcher, reread };
+  }
+
+  it('Create a Club answered, its re-read of the old key in flight when the switch lands and then failing: the new Club opens, no alert', async () => {
     const mark = recovers();
-    const { fetcher, unmount, onOwnerSaved } = await keyLess();
-    await press();
-    expect(mark.recoverFromStore).toHaveBeenCalledOnce();
-    // The owner presses Back while the check runs.
-    unmount();
-    const requests = fetcher.mock.calls.length;
-    const told = onOwnerSaved.mock.calls.length;
-    // The check saves its new key and ends with no screen listening.
-    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
-    mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const { view, fetcher, reread } = await createdWithRereadHeld(newSpace);
+    await switchLands(mark);
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await settle();
+    expect(view.onOpen).not.toHaveBeenCalled();
+    // The older key's re-read fails now: it is not the screen's read any more.
+    reread.answer(Promise.reject(new TypeError('Failed to fetch')));
     await settle();
     await settle();
-    expect(onOwnerSaved).toHaveBeenCalledTimes(told + 1);
-    expect(fetcher.mock.calls.length).toBe(requests);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(view.onOpen).toHaveBeenCalledOnce();
+    expect(view.onOpen).toHaveBeenCalledWith(createdMembership);
+    expect(ownerAuths(fetcher)).toEqual([`Bearer ${KEY}`, `Bearer ${KEY}`, `Bearer ${NEW_KEY}`]);
   });
 
-  it('a check that ends any other way after the screen has gone tells ClubRoot nothing', async () => {
-    const mark = recovers();
-    const { fetcher, unmount, onOwnerSaved } = await keyLess();
-    await press();
-    unmount();
-    const told = onOwnerSaved.mock.calls.length;
-    mark.end({ kind: 'notFound' });
+  it('Create a Club answered, its re-read failing with no switch: the error shows and the Club is not opened', async () => {
+    recovers();
+    const { view, reread } = await createdWithRereadHeld(ownerSpace('basic', at(300 * DAY)));
+    reread.answer(Promise.reject(new TypeError('Failed to fetch')));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     await settle();
-    expect(onOwnerSaved).toHaveBeenCalledTimes(told);
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(view.onOpen).not.toHaveBeenCalled();
   });
 });

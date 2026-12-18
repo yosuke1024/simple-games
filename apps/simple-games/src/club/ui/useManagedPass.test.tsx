@@ -311,7 +311,6 @@ function setup(
     onReloadOwner: vi.fn<ManagedPassInput['onReloadOwner']>(() => Promise.resolve(true)),
     onRefusedKey: vi.fn<ManagedPassInput['onRefusedKey']>(),
     onRecovered: vi.fn<ManagedPassInput['onRecovered']>(),
-    onRecoveredAway: vi.fn<ManagedPassInput['onRecoveredAway']>(),
   };
   let props: ManagedPassInput = {
     origin: ORIGIN,
@@ -327,7 +326,6 @@ function setup(
     clubCount: 1,
     screenBusy: false,
     onRecovered: (v) => calls.onRecovered(v),
-    onRecoveredAway: () => calls.onRecoveredAway(),
     ...initial,
   };
   const hook = renderHook(
@@ -3542,7 +3540,6 @@ describe('the flights a render saw before the screen listened', () => {
       clubCount: 1,
       screenBusy: false,
       onRecovered: () => undefined,
-      onRecoveredAway: () => undefined,
     };
     const tree = (mode: 'visible' | 'hidden') => (
       <Activity mode={mode}>
@@ -3569,53 +3566,5 @@ describe('the flights a render saw before the screen listened', () => {
     expect(native.listeners.size).toBe(1);
     expect(rendersAtSubscription).not.toBeNull();
     expect(renders).toBe(rendersAtSubscription);
-  });
-});
-
-describe('a check that ends after the screen has gone', () => {
-  async function startedThenGone() {
-    const t = await recoverScreen(KEYLESS);
-    await press(t);
-    expect(t.pass.recover).toEqual(RECOVERING);
-    t.hook.unmount();
-    return t;
-  }
-
-  it('recovered: the parent is told to read the device copy again, once; nothing else', async () => {
-    const t = await startedThenGone();
-    await endRecover({ kind: 'recovered', ownerToken: RECOVERED_KEY });
-    expect(t.calls.onRecoveredAway).toHaveBeenCalledOnce();
-    expect(t.calls.onRecovered).not.toHaveBeenCalled();
-    expect(t.calls.onOwnerAnswer).not.toHaveBeenCalled();
-    expect(t.calls.onReread).not.toHaveBeenCalled();
-    expect(t.calls.onReloadOwner).not.toHaveBeenCalled();
-  });
-
-  it('any other ending: the parent is told nothing', async () => {
-    for (const stop of [
-      { kind: 'notFound' },
-      { kind: 'temporary', code: 'unreachable' },
-      { kind: 'replaceUnconfirmed' },
-      { kind: 'notSaved', reason: 'changed' },
-      { kind: 'notSaved', reason: 'failed' },
-      { kind: 'unsupported' },
-    ] as Stop[]) {
-      fresh();
-      const t = await startedThenGone();
-      await endRecover(stop);
-      expect(t.calls.onRecoveredAway).not.toHaveBeenCalled();
-      expect(t.calls.onRecovered).not.toHaveBeenCalled();
-    }
-  });
-
-  it('recovered while the screen is still there: only onRecovered, through the flight mark', async () => {
-    const t = await recoverScreen(KEYLESS);
-    await press(t);
-    await endRecover({ kind: 'recovered', ownerToken: RECOVERED_KEY });
-    expect(t.calls.onRecovered).toHaveBeenCalledOnce();
-    expect(t.calls.onRecoveredAway).not.toHaveBeenCalled();
-    t.hook.unmount();
-    await flush();
-    expect(t.calls.onRecoveredAway).not.toHaveBeenCalled();
   });
 });

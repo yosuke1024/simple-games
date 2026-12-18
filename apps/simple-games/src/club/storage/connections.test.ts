@@ -30,6 +30,7 @@ import {
   saveManagedOwner,
   saveVerifiedManagedOwner,
   snapshotManagedOwner,
+  subscribeManagedOwner,
   summarize,
   updateClubName,
   updateNickname,
@@ -506,5 +507,125 @@ describe('snapshotManagedOwner', () => {
       owner,
       removalVersion: clubVersion(),
     });
+  });
+});
+
+describe('subscribeManagedOwner', () => {
+  afterEach(() => {
+    resetAdRemovalForTesting();
+  });
+
+  it("is told once after a replace answered 'written', and once after a verified save", async () => {
+    const memory = createMemoryKV(stored(owner));
+    const listener = vi.fn();
+    const unsubscribe = subscribeManagedOwner(listener);
+    try {
+      expect(await replaceManagedOwnerIfUnchanged(owner, clubVersion(), next, memory)).toBe(
+        'written',
+      );
+      expect(listener).toHaveBeenCalledOnce();
+      // Called once the new key reads back: a read in the listener sees it.
+      expect(await loadManagedOwner(memory)).toEqual(next);
+      expect(await saveVerifiedManagedOwner(next, benefit(), memory)).toBe(true);
+      expect(listener).toHaveBeenCalledTimes(2);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('a read in the listener sees the key just written', async () => {
+    const memory = createMemoryKV(stored(owner));
+    const seen: Array<Promise<ManagedClubOwner | null>> = [];
+    const unsubscribe = subscribeManagedOwner(() => seen.push(loadManagedOwner(memory)));
+    try {
+      await replaceManagedOwnerIfUnchanged(owner, clubVersion(), next, memory);
+      expect(seen).toHaveLength(1);
+      expect(await seen[0]).toEqual(next);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("is not told when the replace answers 'changed' or 'failed'", async () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeManagedOwner(listener);
+    try {
+      // Another key stored meanwhile.
+      const other = createMemoryKV(stored({ ...owner, ownerToken: 'another-key-0123456789' }));
+      expect(await replaceManagedOwnerIfUnchanged(owner, clubVersion(), next, other)).toBe(
+        'changed',
+      );
+      // A Reset asked for after the call.
+      const reset = createMemoryKV(stored(owner));
+      const replacing = replaceManagedOwnerIfUnchanged(owner, clubVersion(), next, reset);
+      const resetting = clearLocalData([STORAGE_KEYS.club], reset);
+      expect(await replacing).toBe('changed');
+      await resetting;
+      // A store that accepts the write and keeps nothing.
+      const lost = createMemoryKV(stored(owner));
+      expect(
+        await replaceManagedOwnerIfUnchanged(owner, clubVersion(), next, {
+          ...lost,
+          set: () => Promise.resolve(),
+        }),
+      ).toBe('failed');
+      // A record that cannot be read.
+      expect(
+        await replaceManagedOwnerIfUnchanged(owner, clubVersion(), next, {
+          ...lost,
+          get: () => Promise.reject(new Error('storage unavailable')),
+        }),
+      ).toBe('failed');
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('is not told after unsubscribing', async () => {
+    const memory = createMemoryKV(stored(owner));
+    const listener = vi.fn();
+    subscribeManagedOwner(listener)();
+    expect(await replaceManagedOwnerIfUnchanged(owner, clubVersion(), next, memory)).toBe(
+      'written',
+    );
+    await saveManagedOwner(null, memory);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("a listener that throws changes neither the write's answer nor the other listeners", async () => {
+    const memory = createMemoryKV(stored(owner));
+    const throwing = vi.fn(() => {
+      throw new Error('listener failed');
+    });
+    const after = vi.fn();
+    const unsubscribeThrowing = subscribeManagedOwner(throwing);
+    const unsubscribeAfter = subscribeManagedOwner(after);
+    try {
+      expect(await replaceManagedOwnerIfUnchanged(owner, clubVersion(), next, memory)).toBe(
+        'written',
+      );
+      expect(await loadManagedOwner(memory)).toEqual(next);
+      expect(await saveVerifiedManagedOwner(next, benefit(), memory)).toBe(true);
+      await expect(saveManagedOwner(owner, memory)).resolves.toBeUndefined();
+      expect(throwing).toHaveBeenCalledTimes(3);
+      expect(after).toHaveBeenCalledTimes(3);
+    } finally {
+      unsubscribeThrowing();
+      unsubscribeAfter();
+    }
+  });
+
+  it('reading the owner tells no one', async () => {
+    const memory = createMemoryKV(stored(owner));
+    const listener = vi.fn();
+    const unsubscribe = subscribeManagedOwner(listener);
+    try {
+      await loadManagedOwner(memory);
+      await snapshotManagedOwner(memory);
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
   });
 });

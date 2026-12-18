@@ -239,6 +239,38 @@ export async function saveManagedOwner(
   if (!saved) throw new Error('owner_key_not_saved');
 }
 
+const ownerListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` each time a write of the owner part of the Club record has
+ * been read back: a key saved or cleared, a Trial's pending key, the verified
+ * save with its ad-removal copy, that copy cleared, and a key replaced. A
+ * screen that shows something dated by the stored owner reads it again, also
+ * when the write was started by a screen that has since gone. Reading the
+ * owner never calls it. Returns the function that stops the calls.
+ */
+export function subscribeManagedOwner(listener: () => void): () => void {
+  // A wrapper per call, so the same function subscribed twice is removed once each.
+  const entry = () => listener();
+  ownerListeners.add(entry);
+  return () => {
+    ownerListeners.delete(entry);
+  };
+}
+
+function tellOwnerListeners(): void {
+  // A copy: a listener that unsubscribes while being told does not skip the next one.
+  Array.from(ownerListeners).forEach((listener) => {
+    // The write is already kept; a listener that fails must not undo its answer
+    // or keep the others from hearing of it.
+    try {
+      listener();
+    } catch {
+      // ignored
+    }
+  });
+}
+
 /**
  * Read-back and publication stay INSIDE the repo operation: Reset cannot
  * remove the record between the write and a stale entitlement notification.
@@ -277,6 +309,7 @@ async function changeManagedOwner(
       const next = clubConnectionsSchema.validate(JSON.parse(payload));
       saved = true;
       noteManagedOwnerAdRemoval(next?.managedOwner ?? null);
+      tellOwnerListeners();
     },
   };
   await change((record) => {

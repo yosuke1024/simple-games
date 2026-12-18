@@ -360,7 +360,14 @@ export function ManagedScreen({
         setNickname('');
         // No pass read: opening the new Club replaces this screen at once, so nobody
         // would see its answer.
-        await readOwner(token, false);
+        try {
+          await readOwner(token, false);
+        } catch (e) {
+          // A failure with no switch is the owner's to see, and the Club is not opened.
+          // Past a switch the read was the older key's and its failure is not the
+          // screen's: the new Club is opened as when the read answered.
+          if (gen === ownerGen.current) throw e;
+        }
       }
       // The new Club is opened all the same: its member token comes only in this answer,
       // and opening writes the membership, not the owner.
@@ -437,7 +444,8 @@ export function ManagedScreen({
     // stop before their next save or key change, and Create neither clears its form nor
     // reads the older key again. A save already started before the switch still finishes.
     // Opening a Club already being joined, or the Club a Create in flight made, still
-    // opens it: that writes the membership, not the owner.
+    // opens it, also when Create's re-read of the older key fails: that writes the
+    // membership, not the owner.
     running.current = false;
     void run(async () => {
       await readOwner(value);
@@ -456,9 +464,6 @@ export function ManagedScreen({
     clubCount: space?.clubs.length ?? null,
     screenBusy: busy,
     onRecovered: recovered,
-    // A check started here saved its key after the screen was gone: ClubRoot reads the
-    // copy again, so the notice of the replaced key's contract goes.
-    onRecoveredAway: ownerSaved,
   });
   // While "Check earlier purchases" runs, the screen's own buttons wait too: each of them
   // could change the key or the space the recover is replacing.

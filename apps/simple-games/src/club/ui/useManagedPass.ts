@@ -102,11 +102,6 @@ export type ManagedPassInput = {
   screenBusy: boolean;
   /** A recover saved this key: the screen switches to it and reads the owner once. */
   onRecovered: (ownerToken: string) => void;
-  /**
-   * A check this screen started saved a key after the screen was gone: the parent reads
-   * the device copy again; nothing else happens (no request, no state).
-   */
-  onRecoveredAway: () => void;
 };
 export type ManagedPass = {
   state: PassSectionState;
@@ -907,15 +902,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       recoverPress.current = { flightId: flight.id, token: now.token, replaceConfirmed };
       flightTokens.current.set(flight.id, now.token);
     }
-    // While this screen is up, the outcome comes only through the flight listener. Once it
-    // has gone the listener is gone too, and a saved key would reach no one: the parent
-    // reads the device copy again, which changes the notice its screens show.
-    void started.then(
-      (ending) => {
-        if (ending.kind === 'recovered' && !alive.current) latest.current.onRecoveredAway();
-      },
-      () => undefined,
-    );
+    void started.catch(() => undefined);
     return true;
   };
 
