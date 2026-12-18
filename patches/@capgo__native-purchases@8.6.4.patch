@@ -1,9 +1,23 @@
 diff --git a/android/src/main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java b/android/src/main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java
-index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d27ab7cae 100644
+index 0b82bebfff10f8ffe7e28d890e54682d836ec901..7dc3b28c0ad722c88170773c66f3b2ade85a510a 100644
 --- a/android/src/main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java
 +++ b/android/src/main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java
-@@ -219,11 +219,8 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -217,13 +217,22 @@ public class NativePurchasesPlugin extends Plugin {
+         }
+     }
  
++    // Simple Games: a purchase of the Club House pass is acknowledged only by an
++    // explicit acknowledgePurchase() call, which the app makes after its server
++    // has applied the purchase (docs/architecture/managed-clubs.md §9). Nothing
++    // in this plugin acknowledges or consumes it on its own: not the purchase
++    // listener, whichever call opened the billing client, and not
++    // restorePurchases(). Every other product is handled exactly as before.
++    private static final String EXPLICIT_ACK_PRODUCT_ID = "club_pass_12m";
++
++    private static boolean requiresExplicitAck(Purchase purchase) {
++        return purchase.getProducts().contains(EXPLICIT_ACK_PRODUCT_ID);
++    }
++
      private void handlePurchase(Purchase purchase, PluginCall purchaseCall) {
          Log.d(TAG, "handlePurchase() called");
 -        Log.d(TAG, "Purchase details: " + purchase.toString());
@@ -14,7 +28,17 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
          Log.d(TAG, "Is acknowledged: " + purchase.isAcknowledged());
  
          if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-@@ -289,7 +286,7 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -233,6 +242,9 @@ public class NativePurchasesPlugin extends Plugin {
+             Log.d(TAG, "Auto-acknowledge enabled: " + autoAcknowledge);
+ 
+             PurchaseAction action = PurchaseActionDecider.decide(isConsumable, purchase);
++            if (requiresExplicitAck(purchase)) {
++                action = PurchaseAction.NONE;
++            }
+ 
+             AccountIdentifiers accountIdentifiers = purchase.getAccountIdentifiers();
+             String purchaseAccountId = accountIdentifiers != null ? accountIdentifiers.getObfuscatedAccountId() : null;
+@@ -289,7 +301,7 @@ public class NativePurchasesPlugin extends Plugin {
                  // This would require additional Google Play API calls to get subscription details
              }
  
@@ -23,7 +47,7 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
              if (purchaseCall != null) {
                  purchaseCall.resolve(ret);
              } else {
-@@ -318,7 +315,7 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -318,7 +330,7 @@ public class NativePurchasesPlugin extends Plugin {
      }
  
      private void acknowledgePurchase(String purchaseToken) {
@@ -32,7 +56,7 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
          AcknowledgePurchaseParams acknowledgePurchaseParams = AcknowledgePurchaseParams.newBuilder()
              .setPurchaseToken(purchaseToken)
              .build();
-@@ -653,7 +650,7 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -653,7 +665,7 @@ public class NativePurchasesPlugin extends Plugin {
                                      Log.d(TAG, "Using first available offer: " + selectedOfferDetails.getBasePlanId());
                                  }
                                  productDetailsParams.setOfferToken(selectedOfferDetails.getOfferToken());
@@ -41,7 +65,7 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
                              }
                              productDetailsParamsList.add(productDetailsParams.build());
                          }
-@@ -701,7 +698,7 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -701,11 +713,13 @@ public class NativePurchasesPlugin extends Plugin {
          if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
              assert purchases != null;
              for (Purchase purchase : purchases) {
@@ -50,7 +74,14 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
                  Log.d(TAG, "Purchase state: " + purchase.getPurchaseState());
                  if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
                      PurchaseAction action = PurchaseActionDecider.decide(false, purchase);
-@@ -721,17 +718,16 @@ public class NativePurchasesPlugin extends Plugin {
+-                    if (action == PurchaseAction.ACKNOWLEDGE) {
++                    if (requiresExplicitAck(purchase)) {
++                        Log.d(TAG, "Purchase needs an explicit acknowledge, skipping");
++                    } else if (action == PurchaseAction.ACKNOWLEDGE) {
+                         Log.d(TAG, "Purchase not acknowledged, acknowledging");
+                         acknowledgePurchase(purchase.getPurchaseToken());
+                     } else {
+@@ -721,17 +735,16 @@ public class NativePurchasesPlugin extends Plugin {
      private void onConsumeResponse(BillingResult billingResult, String purchaseToken) {
          Log.d(TAG, "onConsumeResponse() called");
          Log.d(TAG, "Consume result: " + billingResult.getResponseCode() + " - " + billingResult.getDebugMessage());
@@ -70,7 +101,7 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
          }
      }
  
-@@ -852,7 +848,7 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -852,7 +865,7 @@ public class NativePurchasesPlugin extends Plugin {
                              double price = product.optDouble("price", 0.0);
                              Log.d(TAG, "Plan identifier: " + productDetails.getProductId());
                              Log.d(TAG, "Base plan ID: " + selectedOfferDetails.getBasePlanId());
@@ -79,7 +110,7 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
                              Log.d(TAG, "Price: " + price);
                              Log.d(TAG, "Formatted price: " + product.getString("priceString"));
                              Log.d(TAG, "Currency: " + product.getString("currencyCode"));
-@@ -1101,7 +1097,7 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -1101,7 +1114,7 @@ public class NativePurchasesPlugin extends Plugin {
                          Log.d(TAG, "In-app purchases query result: " + billingResult.getResponseCode());
                          if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
                              for (Purchase purchase : purchases) {
@@ -88,7 +119,7 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
                                  AccountIdentifiers accountIdentifiers = purchase.getAccountIdentifiers();
                                  String purchaseAccountId = accountIdentifiers != null ? accountIdentifiers.getObfuscatedAccountId() : null;
                                  if (hasAccountFilter && (purchaseAccountId == null || !purchaseAccountId.equals(accountFilter))) {
-@@ -1154,7 +1150,7 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -1154,7 +1167,7 @@ public class NativePurchasesPlugin extends Plugin {
                          Log.d(TAG, "Subscription purchases query result: " + billingResult.getResponseCode());
                          if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
                              for (Purchase purchase : purchases) {
@@ -97,7 +128,7 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
                                  AccountIdentifiers accountIdentifiers = purchase.getAccountIdentifiers();
                                  String purchaseAccountId = accountIdentifiers != null ? accountIdentifiers.getObfuscatedAccountId() : null;
                                  if (hasAccountFilter && (purchaseAccountId == null || !purchaseAccountId.equals(accountFilter))) {
-@@ -1236,7 +1232,7 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -1236,7 +1249,7 @@ public class NativePurchasesPlugin extends Plugin {
              return;
          }
  
@@ -106,7 +137,7 @@ index 0b82bebfff10f8ffe7e28d890e54682d836ec901..a4a3aab01b105d43d2977ae4fb5cef4d
          withBillingClient(call, () -> {
              AcknowledgePurchaseParams acknowledgePurchaseParams = AcknowledgePurchaseParams.newBuilder()
                  .setPurchaseToken(purchaseToken)
-@@ -1276,7 +1272,7 @@ public class NativePurchasesPlugin extends Plugin {
+@@ -1276,7 +1289,7 @@ public class NativePurchasesPlugin extends Plugin {
              return;
          }
  
