@@ -84,6 +84,10 @@ export const tr: ClubMessages = {
   clubOwnerExpires: 'Bitiş tarihi: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Süre dolmadan yapılan alımlarda süreler toplanır ve daha uzun ek süre korunur. Süre dolduktan sonra yeni geçişin ek süresi uygulanır.',
+  clubLateWeek:
+    'Süre dolduktan sonra en az 7 gün geçtiyse 7 günlük geçiş satın alma doğrulandığında başlar.',
   clubWeekTitle: '7 günlük geçiş',
   clubWeekOnce: 'Tek satın alımla 7 gün kullanılır. Otomatik yenileme veya ücretlendirme yoktur.',
   clubWeekAdds: 'Mevcut bitiş tarihine 7 gün eklenir.',

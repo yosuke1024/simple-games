@@ -86,6 +86,10 @@ export const fr: ClubMessages = {
   clubOwnerExpires: 'Date de fin : {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Avant l’expiration, les durées s’ajoutent et le délai de grâce le plus long est conservé. Après l’expiration, le délai du nouveau pass s’applique.',
+  clubLateWeek:
+    'Si le pass a expiré depuis au moins 7 jours, le pass de 7 jours commence à la validation de l’achat.',
   clubWeekTitle: 'Pass de 7 jours',
   clubWeekOnce: 'Un achat couvre 7 jours. Aucun renouvellement ni débit automatique.',
   clubWeekAdds: 'Ajoute 7 jours à la date de fin actuelle.',

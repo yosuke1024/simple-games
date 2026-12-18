@@ -85,6 +85,10 @@ export const es: ClubMessages = {
   clubOwnerExpires: 'Fecha de fin: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Antes del vencimiento se suma el tiempo y se conserva el plazo de gracia más largo. Tras el vencimiento se aplica el del nuevo pase.',
+  clubLateWeek:
+    'Si han pasado 7 días o más desde el vencimiento, el pase de 7 días comienza al verificarse la compra.',
   clubWeekTitle: 'Pase de 7 días',
   clubWeekOnce: 'Una compra cubre 7 días. Sin renovaciones ni cobros automáticos.',
   clubWeekAdds: 'Añade 7 días a la fecha de vencimiento actual.',

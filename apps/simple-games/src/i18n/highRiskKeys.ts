@@ -159,6 +159,8 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   'clubOwnerExpires',
   'clubOwnerLimit',
   'clubSubscriptionExpired',
+  'clubGraceStack',
+  'clubLateWeek',
   'clubWeekTitle',
   'clubWeekOnce',
   'clubWeekAdds',

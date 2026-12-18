@@ -88,6 +88,10 @@ export const en = {
   clubOwnerExpires: 'End date: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Before expiry, purchases add time and keep the longer grace period. After expiry, the new pass sets the grace period.',
+  clubLateWeek:
+    'If at least 7 days have passed since expiry, a 7-day pass starts when the purchase is verified.',
   clubWeekTitle: '7-day pass',
   clubWeekOnce: 'One purchase covers 7 days. No automatic renewal or recurring charges.',
   clubWeekAdds: 'Adds 7 days to the current end date.',

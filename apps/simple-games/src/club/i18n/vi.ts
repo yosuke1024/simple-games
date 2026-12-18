@@ -85,6 +85,9 @@ export const vi: ClubMessages = {
   clubOwnerExpires: 'Ngày kết thúc: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Mua trước khi hết hạn sẽ cộng thêm thời gian và giữ thời gian gia hạn dài hơn. Sau khi hết hạn, thời gian gia hạn của thẻ mới sẽ áp dụng.',
+  clubLateWeek: 'Nếu đã hết hạn ít nhất 7 ngày, thẻ 7 ngày bắt đầu khi giao dịch được xác minh.',
   clubWeekTitle: 'Thẻ 7 ngày',
   clubWeekOnce: 'Mua một lần dùng 7 ngày. Không tự động gia hạn hay tính phí.',
   clubWeekAdds: 'Thêm 7 ngày kể từ ngày hết hạn hiện tại.',

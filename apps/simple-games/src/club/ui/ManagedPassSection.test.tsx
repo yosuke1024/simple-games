@@ -56,7 +56,14 @@ function makePass(
   };
 }
 
-function Section(props: { pass: ManagedPass; plan: 'trial' | 'basic'; lapsedBasic: boolean }) {
+function Section(props: {
+  priorGraceDays?: number;
+  lateWeek?: boolean;
+  inGrace?: boolean;
+  pass: ManagedPass;
+  plan: 'trial' | 'basic';
+  lapsedBasic: boolean;
+}) {
   const { t } = useSettings();
   return <ManagedPassSection {...props} t={t} />;
 }
@@ -65,11 +72,17 @@ function show(
   state: PassSectionState,
   {
     plan = 'trial',
+    priorGraceDays,
+    lateWeek,
+    inGrace,
     lapsedBasic = false,
     busy = false,
     recover = { kind: 'none' },
     recoverBusy = false,
   } = {} as {
+    priorGraceDays?: number;
+    lateWeek?: boolean;
+    inGrace?: boolean;
     plan?: 'trial' | 'basic';
     lapsedBasic?: boolean;
     busy?: boolean;
@@ -80,7 +93,14 @@ function show(
   const pass = makePass(state, busy, recover, recoverBusy);
   const view = render(
     <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
-      <Section pass={pass} plan={plan} lapsedBasic={lapsedBasic} />
+      <Section
+        pass={pass}
+        plan={plan}
+        lapsedBasic={lapsedBasic}
+        priorGraceDays={priorGraceDays}
+        lateWeek={lateWeek}
+        inGrace={inGrace}
+      />
     </SettingsProvider>,
   );
   return { ...view, pass };
@@ -267,6 +287,25 @@ describe('each state draws its row', () => {
 });
 
 describe('the confirmation card', () => {
+  it.each([7, 30])('keeps %i days when a week is added before the paid end', (priorGraceDays) => {
+    const selected = show(
+      { kind: 'confirming', term: 'week', price: '$0.99' },
+      { plan: 'basic', priorGraceDays },
+    );
+    expect(drawn(selected.container)).toContain(en.clubGraceStack);
+    expect(drawn(selected.container)).toContain(fill(en.clubGraceInfo, { days: priorGraceDays }));
+    expect(drawn(selected.container)).not.toContain(en.clubWeekGrace);
+  });
+  it('resets to one day after expiry and does not backdate an already elapsed week', () => {
+    const selected = show(
+      { kind: 'confirming', term: 'week', price: '$0.99' },
+      { plan: 'basic', priorGraceDays: 30, lapsedBasic: true, inGrace: true, lateWeek: true },
+    );
+    expect(drawn(selected.container)).toContain(en.clubWeekGrace);
+    expect(drawn(selected.container)).toContain(en.clubLateWeek);
+    expect(drawn(selected.container)).not.toContain(en.clubWeekAdds);
+    expect(drawn(selected.container)).not.toContain(en.clubGraceStack);
+  });
   it('shows the two store prices, and only seven days of grace on the short card', async () => {
     const shortBuy = fill(en.clubPassBuy, { price: '€0.99' });
     const choices = show({ kind: 'ready', salesEnded: false, shortPrice: '€0.99', price: '$9.99' });

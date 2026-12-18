@@ -84,6 +84,9 @@ export const ja: ClubMessages = {
   clubOwnerExpires: '期限：{date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    '期限内の買い足しは利用期間を足し、長い方の猶予を引き継ぎます。期限が切れたら、新しいパスの猶予に切り替わります。',
+  clubLateWeek: '期限から7日以上経過している場合、7日パスは購入確認時から始まります。',
   clubWeekTitle: '7日パス',
   clubWeekOnce: '7日間使えます。自動更新・自動請求はありません。',
   clubWeekAdds: '今の期限から7日間延長されます。',

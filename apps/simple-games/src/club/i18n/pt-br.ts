@@ -85,6 +85,10 @@ export const ptBR: ClubMessages = {
   clubOwnerExpires: 'Data de término: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Antes do vencimento, os períodos se somam e o maior prazo de tolerância é mantido. Após o vencimento, vale o prazo do novo passe.',
+  clubLateWeek:
+    'Se já se passaram 7 dias ou mais desde o vencimento, o passe de 7 dias começa na confirmação da compra.',
   clubWeekTitle: 'Passe de 7 dias',
   clubWeekOnce: 'Uma compra cobre 7 dias. Sem renovação ou cobrança automática.',
   clubWeekAdds: 'Adiciona 7 dias ao vencimento atual.',

@@ -84,6 +84,10 @@ export const id: ClubMessages = {
   clubOwnerExpires: 'Tanggal berakhir: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Sebelum kedaluwarsa, durasi ditambahkan dan masa tenggang yang lebih panjang tetap berlaku. Setelah kedaluwarsa, masa tenggang pas baru berlaku.',
+  clubLateWeek:
+    'Jika sudah kedaluwarsa setidaknya 7 hari, pas 7 hari dimulai saat pembelian diverifikasi.',
   clubWeekTitle: 'Pas 7 hari',
   clubWeekOnce: 'Sekali beli berlaku 7 hari. Tanpa perpanjangan atau tagihan otomatis.',
   clubWeekAdds: 'Menambah 7 hari dari tanggal berakhir saat ini.',

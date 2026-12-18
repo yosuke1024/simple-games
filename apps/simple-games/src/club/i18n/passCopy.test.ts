@@ -51,6 +51,14 @@ const DECIDED = {
     en: 'Members do not need a pass. Their daily number of matches and their ads do not depend on a pass.',
     ja: 'メンバーにパスは要りません。メンバーの1日の対戦回数と広告は、パスの有無で変わりません。',
   },
+  clubGraceStack: {
+    en: 'Before expiry, purchases add time and keep the longer grace period. After expiry, the new pass sets the grace period.',
+    ja: '期限内の買い足しは利用期間を足し、長い方の猶予を引き継ぎます。期限が切れたら、新しいパスの猶予に切り替わります。',
+  },
+  clubLateWeek: {
+    en: 'If at least 7 days have passed since expiry, a 7-day pass starts when the purchase is verified.',
+    ja: '期限から7日以上経過している場合、7日パスは購入確認時から始まります。',
+  },
   clubWeekTitle: { en: '7-day pass', ja: '7日パス' },
   clubWeekOnce: {
     en: 'One purchase covers 7 days. No automatic renewal or recurring charges.',
@@ -201,6 +209,8 @@ const PASS_GATED_KEYS = [
   'clubOwnerExpires',
   'clubOwnerLimit',
   'clubSubscriptionExpired',
+  'clubGraceStack',
+  'clubLateWeek',
   'clubWeekTitle',
   'clubWeekOnce',
   'clubWeekAdds',
@@ -270,12 +280,12 @@ function value(locale: Locale, key: keyof typeof DECIDED): string {
 }
 
 describe('Club House pass copy', () => {
-  it('covers 45 keys and every machine locale', () => {
-    expect(Object.keys(DECIDED)).toHaveLength(45);
+  it('covers 47 keys and every machine locale', () => {
+    expect(Object.keys(DECIDED)).toHaveLength(47);
     expect(LOCALES).toHaveLength(14);
     expect(Object.keys(OWNER_EXPIRES_BEFORE).sort()).toEqual([...MACHINE_LOCALES].sort());
     expect(Object.keys(RECOVER_HOURS).sort()).toEqual([...LOCALES].sort());
-    expect(new Set(PASS_GATED_KEYS).size).toBe(43);
+    expect(new Set(PASS_GATED_KEYS).size).toBe(45);
     expect([...PASS_GATED_KEYS, ...PASS_UNGATED_KEYS].sort()).toEqual(Object.keys(DECIDED).sort());
   });
 

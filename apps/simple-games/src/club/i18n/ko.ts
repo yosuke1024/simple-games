@@ -84,6 +84,9 @@ export const ko: ClubMessages = {
   clubOwnerExpires: '종료일: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    '만료 전에 추가 구매하면 이용 기간은 합산되고 더 긴 유예 기간이 유지됩니다. 만료 후에는 새 패스의 유예 기간이 적용됩니다.',
+  clubLateWeek: '만료 후 7일 이상 지났다면 7일 패스는 구매가 확인된 시점부터 시작됩니다.',
   clubWeekTitle: '7일 패스',
   clubWeekOnce: '한 번 구매하면 7일간 이용할 수 있습니다. 자동 갱신이나 자동 결제는 없습니다.',
   clubWeekAdds: '기존 만료일부터 7일 연장됩니다.',

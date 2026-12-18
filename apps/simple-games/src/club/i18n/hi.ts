@@ -84,6 +84,10 @@ export const hi: ClubMessages = {
   clubOwnerExpires: 'अंतिम तिथि: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'अवधि समाप्त होने से पहले खरीदने पर समय जुड़ता है और लंबी छूट अवधि बनी रहती है। अवधि समाप्त होने पर नए पास की छूट अवधि लागू होती है।',
+  clubLateWeek:
+    'यदि अवधि समाप्त हुए 7 दिन या अधिक हो गए हैं, तो 7 दिन का पास खरीद की पुष्टि होने पर शुरू होता है।',
   clubWeekTitle: '7 दिन का पास',
   clubWeekOnce: 'एक बार खरीदने पर 7 दिन तक इस्तेमाल करें। अपने आप नवीनीकरण या शुल्क नहीं लगता।',
   clubWeekAdds: 'मौजूदा समाप्ति तारीख से 7 दिन जुड़ते हैं।',

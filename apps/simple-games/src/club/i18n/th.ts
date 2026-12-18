@@ -82,6 +82,9 @@ export const th: ClubMessages = {
   clubOwnerExpires: 'วันสิ้นสุด: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'หากซื้อก่อนหมดอายุ ระบบจะเพิ่มเวลาและคงระยะผ่อนผันที่นานกว่าไว้ หลังหมดอายุจะใช้ระยะผ่อนผันของพาสใหม่',
+  clubLateWeek: 'หากหมดอายุมาแล้วอย่างน้อย 7 วัน พาส 7 วันจะเริ่มเมื่อยืนยันการซื้อ',
   clubWeekTitle: 'พาส 7 วัน',
   clubWeekOnce: 'ซื้อครั้งเดียวใช้ได้ 7 วัน ไม่มีการต่ออายุหรือเรียกเก็บเงินอัตโนมัติ',
   clubWeekAdds: 'เพิ่ม 7 วันนับจากวันหมดอายุเดิม',

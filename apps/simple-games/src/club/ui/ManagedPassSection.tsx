@@ -25,12 +25,16 @@ export function ManagedPassSection({
   plan,
   lapsedBasic,
   inGrace = false,
+  priorGraceDays = 0,
+  lateWeek = false,
   t,
 }: {
   pass: ManagedPass;
   plan: 'trial' | 'basic';
   lapsedBasic: boolean;
   inGrace?: boolean;
+  priorGraceDays?: number;
+  lateWeek?: boolean;
   t: T;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -42,6 +46,11 @@ export function ManagedPassSection({
   const headingId = useId();
   const { state, busy, recover } = pass;
   const activeBasic = plan === 'basic' && (!lapsedBasic || inGrace);
+  const retainedDays = plan === 'basic' && !lapsedBasic ? priorGraceDays : 0;
+  const confirmationGrace = (term?: 'week' | 'short') => {
+    const days = Math.max(retainedDays, term === 'week' ? 1 : term === 'short' ? 7 : 30);
+    return days === 1 ? t('clubWeekGrace') : t('clubGraceInfo', { days });
+  };
   const shortButton = useRef<HTMLButtonElement>(null);
   const weekButton = useRef<HTMLButtonElement>(null);
   const lastTerm = useRef<'week' | 'short' | undefined>(undefined);
@@ -292,7 +301,7 @@ export function ManagedPassSection({
                   ? t('clubShortOnce')
                   : t('clubPassOnce', { months: PASS_MONTHS })}
             </p>
-            {activeBasic ? (
+            {activeBasic && !(lateWeek && s.term === 'week') ? (
               <p>
                 {s.term === 'week'
                   ? t('clubWeekAdds')
@@ -301,11 +310,9 @@ export function ManagedPassSection({
                     : t('clubPassAdds', { months: PASS_MONTHS })}
               </p>
             ) : null}
-            <p>
-              {s.term === 'week'
-                ? t('clubWeekGrace')
-                : t('clubGraceInfo', { days: s.term === 'short' ? 7 : 30 })}
-            </p>
+            {retainedDays > 0 ? <p>{t('clubGraceStack')}</p> : null}
+            {lateWeek && s.term === 'week' ? <p>{t('clubLateWeek')}</p> : null}
+            <p>{confirmationGrace(s.term)}</p>
             <p>{t('clubPassMembers')}</p>
             <p>{t('clubPassAfter', { members: TRIAL_CAPACITY.members })}</p>
             {/* This card opens only while the server offers the pass, and the server

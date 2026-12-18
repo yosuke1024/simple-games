@@ -86,6 +86,10 @@ export const de: ClubMessages = {
   clubOwnerExpires: 'Enddatum: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Vor Ablauf verlängert ein Kauf die Laufzeit und behält die längere Nachfrist bei. Nach Ablauf gilt die Nachfrist des neuen Passes.',
+  clubLateWeek:
+    'Sind seit Ablauf mindestens 7 Tage vergangen, beginnt ein 7-Tage-Pass mit der Kaufbestätigung.',
   clubWeekTitle: '7-Tage-Pass',
   clubWeekOnce: 'Ein Kauf gilt 7 Tage. Keine automatische Verlängerung oder Abbuchung.',
   clubWeekAdds: 'Verlängert die Laufzeit ab dem bisherigen Enddatum um 7 Tage.',

@@ -476,6 +476,8 @@ export function ManagedScreen({
   // Inside the notice window the notice takes the end-date line's place, from the
   // owner answer just read, not the device copy (chapter 9 「期限のお知らせ」).
   const graceUntil = space?.owner.graceUntil;
+  const paidEnd = validUntil ? Date.parse(validUntil) : 0;
+  const priorGraceDays = graceUntil && paidEnd ? (Date.parse(graceUntil) - paidEnd) / 86400000 : 0;
   const inGrace = !!graceUntil && Date.parse(graceUntil) > Date.now();
   const notice = expiryNotice(validUntil, Date.now(), graceUntil);
   const expired = expiryPassed || (validUntil !== null && Date.parse(validUntil) <= Date.now());
@@ -485,6 +487,7 @@ export function ManagedScreen({
   const lapsedBasic = space?.owner.plan === 'basic' && stopped;
   // The floor's first Club: the server's status alone is enough, so a device clock running
   // behind still offers it. The server refuses it for a stopped Trial, so the form never shows.
+  const lateWeek = lapsedBasic && inGrace && Date.now() >= paidEnd + 7 * 86400000;
   const floorCreate = lapsedBasic && space.clubs.length === 0;
   const canCreate =
     (space?.owner.status === 'active' && !expired && space.clubs.length < space.limits.maxClubs) ||
@@ -589,6 +592,7 @@ export function ManagedScreen({
             {lapsedBasic && inGrace && graceUntil ? (
               <p className="club-note">
                 {t('clubGraceUntil', { date: formatEndDate(graceUntil, locale) })}
+                {lateWeek ? ' ' + t('clubLateWeek') : null}
               </p>
             ) : lapsedBasic ? (
               <p className="club-note">{t('clubPassAfter', { members: TRIAL_CAPACITY.members })}</p>
@@ -614,6 +618,8 @@ export function ManagedScreen({
               plan={space.owner.plan}
               lapsedBasic={lapsedBasic}
               inGrace={lapsedBasic && inGrace}
+              priorGraceDays={priorGraceDays}
+              lateWeek={lateWeek}
               t={t}
             />
           ) : null}
