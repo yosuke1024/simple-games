@@ -84,6 +84,11 @@ export const ko: ClubMessages = {
   clubOwnerExpires: '종료일: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: '7일 패스',
+  clubWeekOnce: '한 번 구매하면 7일간 이용할 수 있습니다. 자동 갱신이나 자동 결제는 없습니다.',
+  clubWeekAdds: '기존 만료일부터 7일 연장됩니다.',
+  clubWeekGrace:
+    '만료 후 24시간 동안 기존 회원은 대전과 기록 등록을 계속할 수 있습니다. 신규 가입과 클럽 개설은 무료 한도 내에서만 가능합니다. 이 기간에 갱신하면 기존 만료일부터 연장됩니다.',
   clubShortTitle: '30일 패스',
   clubShortOnce: '한 번 구매하면 30일간 이용할 수 있습니다. 자동 갱신이나 자동 결제는 없습니다.',
   clubShortAdds: '기존 만료일부터 30일 연장됩니다.',

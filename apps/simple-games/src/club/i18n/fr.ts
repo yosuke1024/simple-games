@@ -86,6 +86,11 @@ export const fr: ClubMessages = {
   clubOwnerExpires: 'Date de fin : {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: 'Pass de 7 jours',
+  clubWeekOnce: 'Un achat couvre 7 jours. Aucun renouvellement ni débit automatique.',
+  clubWeekAdds: 'Ajoute 7 jours à la date de fin actuelle.',
+  clubWeekGrace:
+    'Les membres actuels peuvent jouer et enregistrer des résultats pendant 24 heures après expiration. Les nouveaux membres et clubs sont limités au forfait gratuit. Tout renouvellement pendant ce délai part de la date de fin initiale.',
   clubShortTitle: 'Pass de 30 jours',
   clubShortOnce: 'Un achat couvre 30 jours. Aucun renouvellement ni débit automatique.',
   clubShortAdds: 'Ajoute 30 jours à la date de fin actuelle.',

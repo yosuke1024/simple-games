@@ -27,14 +27,20 @@ import type { PassProof } from './activateApi';
 
 export const CLUB_PASS_PRODUCT_ID = 'club_pass_12m';
 export const SHORT_PASS_PRODUCT_ID = 'club_pass_30d';
-export type PassTerm = 'annual' | 'short';
-const sku = (term: PassTerm) => (term === 'short' ? SHORT_PASS_PRODUCT_ID : CLUB_PASS_PRODUCT_ID);
+export const WEEK_PASS_PRODUCT_ID = 'club_pass_7d';
+export type PassTerm = 'annual' | 'short' | 'week';
+const sku = (term: PassTerm) =>
+  term === 'week'
+    ? WEEK_PASS_PRODUCT_ID
+    : term === 'short'
+      ? SHORT_PASS_PRODUCT_ID
+      : CLUB_PASS_PRODUCT_ID;
 export const STORE_CALL_LIMIT_MS = 15_000;
 
 export type PassPlatform = 'ios' | 'android';
 export type TimeLimited<T> = { kind: 'ok'; value: T } | { kind: 'failed' } | { kind: 'timeout' };
 export type PassPurchase = {
-  short?: true;
+  term?: 'short' | 'week';
   /** iOS: transactionId. Android: purchaseToken. Memory only, never logged. */
   id: string;
   /** Null when the value fails the form check: such a purchase is never sent. */
@@ -120,6 +126,7 @@ function readPurchase(platform: PassPlatform, value: unknown): PassPurchase | nu
   const item = value as { [K in keyof Transaction]?: unknown };
   if (
     item.productIdentifier !== CLUB_PASS_PRODUCT_ID &&
+    item.productIdentifier !== WEEK_PASS_PRODUCT_ID &&
     item.productIdentifier !== SHORT_PASS_PRODUCT_ID
   )
     return null;
@@ -134,7 +141,11 @@ function readPurchase(platform: PassPlatform, value: unknown): PassPurchase | nu
         : null;
     return {
       id: item.transactionId,
-      ...(item.productIdentifier === SHORT_PASS_PRODUCT_ID ? { short: true as const } : {}),
+      ...(item.productIdentifier === SHORT_PASS_PRODUCT_ID
+        ? { term: 'short' as const }
+        : item.productIdentifier === WEEK_PASS_PRODUCT_ID
+          ? { term: 'week' as const }
+          : {}),
       proof,
       binding,
       state: 'purchased',
@@ -154,7 +165,11 @@ function readPurchase(platform: PassPlatform, value: unknown): PassPurchase | nu
       : null;
   return {
     id: token,
-    ...(item.productIdentifier === SHORT_PASS_PRODUCT_ID ? { short: true as const } : {}),
+    ...(item.productIdentifier === SHORT_PASS_PRODUCT_ID
+      ? { term: 'short' as const }
+      : item.productIdentifier === WEEK_PASS_PRODUCT_ID
+        ? { term: 'week' as const }
+        : {}),
     proof,
     binding,
     state,

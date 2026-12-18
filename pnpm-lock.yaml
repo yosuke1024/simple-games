@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   '@capgo/native-purchases@8.6.4':
-    hash: 02efbcf412808ee9a54d0d887de236822ba3a163798832a3620c8c05bcdcc228
+    hash: 4b3e894a5b586e7c4d45a05c69646d0466f0f40c2eec03bc323be71f5696193f
     path: patches/@capgo__native-purchases@8.6.4.patch
 
 importers:
@@ -54,7 +54,7 @@ importers:
         version: 8.0.2(@capacitor/core@8.4.2)
       '@capgo/native-purchases':
         specifier: ^8.6.4
-        version: 8.6.4(patch_hash=02efbcf412808ee9a54d0d887de236822ba3a163798832a3620c8c05bcdcc228)(@capacitor/core@8.4.2)
+        version: 8.6.4(patch_hash=4b3e894a5b586e7c4d45a05c69646d0466f0f40c2eec03bc323be71f5696193f)(@capacitor/core@8.4.2)
       '@fontsource/nunito':
         specifier: ^5.3.0
         version: 5.3.0
@@ -2037,7 +2037,7 @@ snapshots:
 
   '@capacitor/synapse@1.0.4': {}
 
-  '@capgo/native-purchases@8.6.4(patch_hash=02efbcf412808ee9a54d0d887de236822ba3a163798832a3620c8c05bcdcc228)(@capacitor/core@8.4.2)':
+  '@capgo/native-purchases@8.6.4(patch_hash=4b3e894a5b586e7c4d45a05c69646d0466f0f40c2eec03bc323be71f5696193f)(@capacitor/core@8.4.2)':
     dependencies:
       '@capacitor/core': 8.4.2
 

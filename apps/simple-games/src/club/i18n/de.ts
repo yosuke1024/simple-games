@@ -86,6 +86,11 @@ export const de: ClubMessages = {
   clubOwnerExpires: 'Enddatum: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: '7-Tage-Pass',
+  clubWeekOnce: 'Ein Kauf gilt 7 Tage. Keine automatische Verlängerung oder Abbuchung.',
+  clubWeekAdds: 'Verlängert die Laufzeit ab dem bisherigen Enddatum um 7 Tage.',
+  clubWeekGrace:
+    'Bestehende Mitglieder können nach Ablauf noch 24 Stunden spielen und Ergebnisse eintragen. Neue Mitglieder und Clubs nur im kostenlosen Rahmen. Verlängerungen in dieser Zeit gelten ab dem bisherigen Enddatum.',
   clubShortTitle: '30-Tage-Pass',
   clubShortOnce: 'Ein Kauf gilt 30 Tage. Keine automatische Verlängerung oder Abbuchung.',
   clubShortAdds: 'Verlängert die Laufzeit ab dem bisherigen Enddatum um 30 Tage.',

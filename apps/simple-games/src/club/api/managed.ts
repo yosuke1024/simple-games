@@ -106,7 +106,7 @@ export function validateOwner(raw: unknown): OwnerSpace['owner'] | null {
     ...(raw.plan === 'basic' &&
     typeof expires === 'string' &&
     typeof raw.graceUntil === 'string' &&
-    [7, 30].includes((Date.parse(raw.graceUntil) - Date.parse(expires)) / 86400000)
+    [1, 7, 30].includes((Date.parse(raw.graceUntil) - Date.parse(expires)) / 86400000)
       ? { graceUntil: raw.graceUntil }
       : {}),
     validUntil: expires as string | null,

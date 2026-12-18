@@ -84,6 +84,11 @@ export const tr: ClubMessages = {
   clubOwnerExpires: 'Bitiş tarihi: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: '7 günlük geçiş',
+  clubWeekOnce: 'Tek satın alımla 7 gün kullanılır. Otomatik yenileme veya ücretlendirme yoktur.',
+  clubWeekAdds: 'Mevcut bitiş tarihine 7 gün eklenir.',
+  clubWeekGrace:
+    'Mevcut üyeler süre bitiminden sonra 24 saat daha oynayıp sonuç kaydedebilir. Yeni üyeler ve kulüpler ücretsiz sınırları aşamaz. Bu sürede yenileme eski bitiş tarihinden başlar.',
   clubShortTitle: '30 günlük geçiş',
   clubShortOnce: 'Tek satın alımla 30 gün kullanılır. Otomatik yenileme veya ücretlendirme yoktur.',
   clubShortAdds: 'Mevcut bitiş tarihine 30 gün eklenir.',

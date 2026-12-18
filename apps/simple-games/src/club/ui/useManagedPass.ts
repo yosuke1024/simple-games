@@ -45,9 +45,15 @@ export type PassSectionState =
   | { kind: 'consuming' }
   | { kind: 'applying' }
   /** `price` null: no Buy button. */
-  | { kind: 'ready'; shortPrice?: string | null; salesEnded: boolean; price: string | null }
-  | { kind: 'confirming'; short?: boolean; price: string }
-  | { kind: 'purchasing'; short?: boolean; price: string | null }
+  | {
+      kind: 'ready';
+      shortPrice?: string | null;
+      weekPrice?: string | null;
+      salesEnded: boolean;
+      price: string | null;
+    }
+  | { kind: 'confirming'; term?: 'short' | 'week'; price: string }
+  | { kind: 'purchasing'; term?: 'short' | 'week'; price: string | null }
   /** Never a Buy button, never a loading line; with no stop, the pending row. */
   | { kind: 'purchaseUnknown'; line: PassLine }
   | { kind: 'choice'; canBuyHere: boolean }
@@ -109,7 +115,7 @@ export type ManagedPass = {
   recover: RecoverView;
   /** Disables the recover buttons: the section or the screen is running something. */
   recoverBusy: boolean;
-  openConfirm(short?: boolean): void;
+  openConfirm(term?: 'short' | 'week'): void;
   cancelConfirm(): void;
   buy(): void;
   buyHere(): void;
@@ -243,11 +249,14 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   // A 404 from a send: nothing shows until the screen's next pass state.
   const hiddenUntilView = useRef(false);
   const confirmOpen = useRef(false);
-  const selectedShort = useRef(false);
+  const selectedTerm = useRef<'short' | 'week' | undefined>(undefined);
   const latestView = useRef<EnabledView | null>(null);
-  const price = useRef<{ value: string | null; short?: string | null; forRead: object } | null>(
-    null,
-  );
+  const price = useRef<{
+    value: string | null;
+    short?: string | null;
+    week?: string | null;
+    forRead: object;
+  } | null>(null);
   const priceReading = useRef(false);
   const held = useRef<Held[]>([]);
   const seenPasses = useRef<ManagedPassInput['passes']>(null);
@@ -644,8 +653,10 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
               ? {
                   kind: 'purchasing',
                   price:
-                    (selectedShort.current ? price.current?.short : price.current?.value) ?? null,
-                  ...(selectedShort.current ? { short: true } : {}),
+                    (selectedTerm.current
+                      ? price.current?.[selectedTerm.current]
+                      : price.current?.value) ?? null,
+                  ...(selectedTerm.current ? { term: selectedTerm.current } : {}),
                 }
               : { kind: 'checking' };
     } else if (flight) {
@@ -705,22 +716,30 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       state = { kind: 'ready', salesEnded: false, price: null };
     } else {
       const known = price.current;
+      const weekPrice =
+        enabled.weekProducts && native.weekProductMatches(enabled) ? known?.week : null;
       const shortPrice =
         enabled.shortProducts && native.shortProductMatches(enabled) ? known?.short : null;
-      if (known && (known.value !== null || shortPrice)) {
-        const selected = selectedShort.current ? shortPrice : known.value;
+      if (known && (known.value !== null || shortPrice || weekPrice)) {
+        const selected =
+          selectedTerm.current === 'week'
+            ? weekPrice
+            : selectedTerm.current === 'short'
+              ? shortPrice
+              : known.value;
         state =
           confirmOpen.current && selected
             ? {
                 kind: 'confirming',
                 price: selected,
-                ...(selectedShort.current ? { short: true } : {}),
+                ...(selectedTerm.current ? { term: selectedTerm.current } : {}),
               }
             : {
                 kind: 'ready',
                 salesEnded: false,
                 price: known.value,
                 ...(shortPrice ? { shortPrice } : {}),
+                ...(weekPrice ? { weekPrice } : {}),
               };
       } else if (known !== null && known.forRead === passes) {
         // The store gave no price for this pass state: no Buy until the owner's next action
@@ -877,11 +896,16 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     priceReading.current = true;
     const forRead = passes;
     const view = latestView.current;
+    const hasWeek = view?.weekProducts && native.weekProductMatches(view);
     const hasShort = view?.shortProducts && native.shortProductMatches(view);
-    Promise.all([native.getPassPrice(), hasShort ? native.getPassPrice('short') : null]).then(
-      ([value, short]) => {
+    Promise.all([
+      native.getPassPrice(),
+      hasShort ? native.getPassPrice('short') : null,
+      hasWeek ? native.getPassPrice('week') : null,
+    ]).then(
+      ([value, short, week]) => {
         priceReading.current = false;
-        if (price.current?.value == null) price.current = { value, short, forRead };
+        if (price.current?.value == null) price.current = { value, short, week, forRead };
         rerender();
       },
       () => {
@@ -934,10 +958,14 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     busy,
     recover,
     recoverBusy: busy || input.screenBusy,
-    openConfirm(short = false) {
+    openConfirm(term) {
       const ready = stateRef.current;
-      if (ready.kind !== 'ready' || !(short ? ready.shortPrice : ready.price)) return;
-      selectedShort.current = short;
+      if (
+        ready.kind !== 'ready' ||
+        !(term === 'week' ? ready.weekPrice : term === 'short' ? ready.shortPrice : ready.price)
+      )
+        return;
+      selectedTerm.current = term;
       confirmOpen.current = true;
       rerender();
     },
@@ -957,7 +985,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
         .prepareAndBuy({
           credential: c,
           view,
-          ...(selectedShort.current ? { term: 'short' as const } : {}),
+          ...(selectedTerm.current ? { term: selectedTerm.current } : {}),
         })
         .catch(() => undefined);
       const started = native.currentFlight();

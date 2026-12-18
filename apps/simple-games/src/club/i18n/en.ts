@@ -88,6 +88,11 @@ export const en = {
   clubOwnerExpires: 'End date: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: '7-day pass',
+  clubWeekOnce: 'One purchase covers 7 days. No automatic renewal or recurring charges.',
+  clubWeekAdds: 'Adds 7 days to the current end date.',
+  clubWeekGrace:
+    'Existing members can play and post results for 24 hours after expiry. New members and Clubs must fit the free limits. Renewals during this period start from the original end date.',
   clubShortTitle: '30-day pass',
   clubShortOnce: 'One purchase covers 30 days. No automatic renewal or recurring charges.',
   clubShortAdds: 'Adds 30 days to the current end date.',

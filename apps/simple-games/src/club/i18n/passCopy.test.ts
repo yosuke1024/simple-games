@@ -1,5 +1,5 @@
 /**
- * The 12-month pass copy (docs/architecture/managed-clubs.md chapter 9;
+ * The Club House pass copy (docs/architecture/managed-clubs.md chapter 9;
  * docs/I18N_POLICY.md 「誤訳が「約束の反故」になる文言」 item 1). The general catalog
  * checks live in src/i18n/i18n.test.ts; this file pins what they cannot see:
  * button labels quoted inside sentences, the shell's Terms of Use label, the
@@ -50,6 +50,19 @@ const DECIDED = {
   clubPassMembers: {
     en: 'Members do not need a pass. Their daily number of matches and their ads do not depend on a pass.',
     ja: 'メンバーにパスは要りません。メンバーの1日の対戦回数と広告は、パスの有無で変わりません。',
+  },
+  clubWeekTitle: { en: '7-day pass', ja: '7日パス' },
+  clubWeekOnce: {
+    en: 'One purchase covers 7 days. No automatic renewal or recurring charges.',
+    ja: '7日間使えます。自動更新・自動請求はありません。',
+  },
+  clubWeekAdds: {
+    en: 'Adds 7 days to the current end date.',
+    ja: '今の期限から7日間延長されます。',
+  },
+  clubWeekGrace: {
+    en: 'Existing members can play and post results for 24 hours after expiry. New members and Clubs must fit the free limits. Renewals during this period start from the original end date.',
+    ja: '期限後も24時間は既存メンバーが対戦・記録できます。無料枠を超える新規参加やクラブ作成はできません。猶予中の購入は元の期限から延長されます。',
   },
   clubShortTitle: { en: '30-day pass', ja: '30日パス' },
   clubShortOnce: {
@@ -188,6 +201,10 @@ const PASS_GATED_KEYS = [
   'clubOwnerExpires',
   'clubOwnerLimit',
   'clubSubscriptionExpired',
+  'clubWeekTitle',
+  'clubWeekOnce',
+  'clubWeekAdds',
+  'clubWeekGrace',
   'clubShortTitle',
   'clubShortOnce',
   'clubShortAdds',
@@ -252,13 +269,13 @@ function value(locale: Locale, key: keyof typeof DECIDED): string {
   return clubCatalogs[locale][key];
 }
 
-describe('12-month pass copy', () => {
-  it('covers 41 keys and every machine locale', () => {
-    expect(Object.keys(DECIDED)).toHaveLength(41);
+describe('Club House pass copy', () => {
+  it('covers 45 keys and every machine locale', () => {
+    expect(Object.keys(DECIDED)).toHaveLength(45);
     expect(LOCALES).toHaveLength(14);
     expect(Object.keys(OWNER_EXPIRES_BEFORE).sort()).toEqual([...MACHINE_LOCALES].sort());
     expect(Object.keys(RECOVER_HOURS).sort()).toEqual([...LOCALES].sort());
-    expect(new Set(PASS_GATED_KEYS).size).toBe(39);
+    expect(new Set(PASS_GATED_KEYS).size).toBe(43);
     expect([...PASS_GATED_KEYS, ...PASS_UNGATED_KEYS].sort()).toEqual(Object.keys(DECIDED).sort());
   });
 

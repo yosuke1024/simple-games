@@ -84,6 +84,11 @@ export const id: ClubMessages = {
   clubOwnerExpires: 'Tanggal berakhir: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: 'Pas 7 hari',
+  clubWeekOnce: 'Sekali beli berlaku 7 hari. Tanpa perpanjangan atau tagihan otomatis.',
+  clubWeekAdds: 'Menambah 7 hari dari tanggal berakhir saat ini.',
+  clubWeekGrace:
+    'Anggota lama tetap bisa bermain dan mencatat hasil selama 24 jam setelah masa berlaku habis. Anggota dan Klub baru mengikuti batas gratis. Perpanjangan saat itu dihitung dari tanggal berakhir semula.',
   clubShortTitle: 'Pas 30 hari',
   clubShortOnce: 'Sekali beli berlaku 30 hari. Tanpa perpanjangan atau tagihan otomatis.',
   clubShortAdds: 'Menambah 30 hari dari tanggal berakhir saat ini.',

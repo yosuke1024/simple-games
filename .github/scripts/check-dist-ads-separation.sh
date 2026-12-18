@@ -44,7 +44,7 @@ chrome_pattern='global-header|data-global-header|sg-web-chrome'
 
 # パスのコードの印: 商品 ID・API の経路 2 つ(反映と鍵の再発行)・Android の preconsume。
 # どれも native 専用の club/pass/native にだけある語。
-pass_markers=(club_pass_30d club_pass_12m passes/activate passes/recover preconsume)
+pass_markers=(club_pass_7d club_pass_30d club_pass_12m passes/activate passes/recover preconsume)
 
 fail=0
 

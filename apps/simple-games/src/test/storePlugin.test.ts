@@ -482,6 +482,7 @@ function passNamedOutsideNative(path: string, text: string): boolean {
     !relative(SRC, path).split(sep).join('/').startsWith('club/pass/native/') &&
     (text.includes('club_pass_12m') ||
       text.includes('club_pass_30d') ||
+      text.includes('club_pass_7d') ||
       text.includes('/passes/activate') ||
       text.includes('/passes/recover'))
   );
@@ -502,6 +503,7 @@ describe('the pass product id and its routes are written only inside src/club/pa
       readFileSync(join(SRC, 'club', 'pass', 'native', ...parts), 'utf8');
     expect(native('storeCalls.ts')).toContain('club_pass_12m');
     expect(native('storeCalls.ts')).toContain('club_pass_30d');
+    expect(native('storeCalls.ts')).toContain('club_pass_7d');
     expect(native('activateApi.ts')).toContain('/passes/activate');
     expect(native('activateApi.ts')).toContain('/passes/recover');
   });

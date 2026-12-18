@@ -85,6 +85,11 @@ export const ptBR: ClubMessages = {
   clubOwnerExpires: 'Data de término: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: 'Passe de 7 dias',
+  clubWeekOnce: 'Uma compra cobre 7 dias. Sem renovação ou cobrança automática.',
+  clubWeekAdds: 'Adiciona 7 dias ao vencimento atual.',
+  clubWeekGrace:
+    'Os membros atuais podem jogar e registrar resultados por 24 horas após o vencimento. Novos membros e clubes seguem os limites gratuitos. A renovação nesse período conta a partir do vencimento original.',
   clubShortTitle: 'Passe de 30 dias',
   clubShortOnce: 'Uma compra cobre 30 dias. Sem renovação ou cobrança automática.',
   clubShortAdds: 'Adiciona 30 dias ao vencimento atual.',

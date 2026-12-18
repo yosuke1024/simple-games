@@ -84,6 +84,11 @@ export const ja: ClubMessages = {
   clubOwnerExpires: '期限：{date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: '7日パス',
+  clubWeekOnce: '7日間使えます。自動更新・自動請求はありません。',
+  clubWeekAdds: '今の期限から7日間延長されます。',
+  clubWeekGrace:
+    '期限後も24時間は既存メンバーが対戦・記録できます。無料枠を超える新規参加やクラブ作成はできません。猶予中の購入は元の期限から延長されます。',
   clubShortTitle: '30日パス',
   clubShortOnce: '30日間使えます。自動更新・自動請求はありません。',
   clubShortAdds: '今の期限から30日間延長されます。',

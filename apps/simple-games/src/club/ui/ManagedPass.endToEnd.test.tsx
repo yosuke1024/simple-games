@@ -427,48 +427,67 @@ afterEach(() => {
 
 // ---- scenarios -----------------------------------------------------------
 
-describe('choosing a 30-day pass with both terms available', () => {
-  it.each(['ios', 'android'] as const)(
-    '%s shows the local price, sends the short SKU and saves the verified grace date',
-    async (platform) => {
-      device.platform = platform;
-      const short = 'club_pass_30d';
-      const graceUntil = new Date(Date.parse(PASS_END) + 7 * 86400000).toISOString();
-      server.view = { ...passesOpenTrial, shortProducts: { ios: short, android: short } };
-      server.activate = () =>
-        applyNew({ ...basicSpace, owner: { ...basicSpace.owner, graceUntil } });
-      plugin.getProduct.mockImplementation(({ productIdentifier }: { productIdentifier: string }) =>
-        Promise.resolve({
-          product: {
-            identifier: productIdentifier,
-            priceString: productIdentifier === short ? '¥160' : PRICE,
-          },
-        }),
-      );
-      await openReady();
-      const shortButton = () => screen.getByRole('button', { name: 'Buy for ¥160' });
-      fireEvent.click(shortButton());
-      await screen.findByRole('heading', { name: en.clubShortTitle });
-      expect(screen.getByText(en.clubGraceInfo.replace('{days}', '7'))).toBeInTheDocument();
-      fireEvent.click(shortButton());
-      await waitFor(() => expect(sheets).toHaveLength(1));
-      expect(plugin.purchaseProduct).toHaveBeenCalledWith({
-        ...(platform === 'ios' ? iosArgs : androidArgs),
-        productIdentifier: short,
-      });
-      await act(async () =>
-        completeSheet({
-          ...(platform === 'ios' ? iosTx('short') : androidTx('new-short-token', false)),
+describe.each(['weekly', 'monthly'] as const)(
+  'choosing %s with all three terms available',
+  (period) => {
+    it.each(['ios', 'android'] as const)(
+      '%s shows the local price, sends the short SKU and saves the verified grace date',
+      async (platform) => {
+        device.platform = platform;
+        const weekly = period === 'weekly';
+        const short = weekly ? 'club_pass_7d' : 'club_pass_30d';
+        const graceUntil = new Date(
+          Date.parse(PASS_END) + (weekly ? 1 : 7) * 86400000,
+        ).toISOString();
+        server.view = {
+          ...passesOpenTrial,
+          shortProducts: { ios: 'club_pass_30d', android: 'club_pass_30d' },
+          weekProducts: { ios: 'club_pass_7d', android: 'club_pass_7d' },
+        };
+        server.activate = () =>
+          applyNew({ ...basicSpace, owner: { ...basicSpace.owner, graceUntil } });
+        plugin.getProduct.mockImplementation(
+          ({ productIdentifier }: { productIdentifier: string }) =>
+            Promise.resolve({
+              product: {
+                identifier: productIdentifier,
+                priceString:
+                  productIdentifier === 'club_pass_7d'
+                    ? '¥160'
+                    : productIdentifier === 'club_pass_30d'
+                      ? '¥320'
+                      : PRICE,
+              },
+            }),
+        );
+        await openReady();
+        const shortButton = () =>
+          screen.getByRole('button', { name: weekly ? 'Buy for ¥160' : 'Buy for ¥320' });
+        fireEvent.click(shortButton());
+        await screen.findByRole('heading', { name: weekly ? en.clubWeekTitle : en.clubShortTitle });
+        expect(
+          screen.getByText(weekly ? en.clubWeekGrace : en.clubGraceInfo.replace('{days}', '7')),
+        ).toBeInTheDocument();
+        fireEvent.click(shortButton());
+        await waitFor(() => expect(sheets).toHaveLength(1));
+        expect(plugin.purchaseProduct).toHaveBeenCalledWith({
+          ...(platform === 'ios' ? iosArgs : androidArgs),
           productIdentifier: short,
-        }),
-      );
-      await waitFor(() => expect(count('GET passes')).toBe(2));
-      expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-      expect((await loadManagedOwner())?.adRemoval?.graceUntil).toBe(graceUntil);
-      expect(wire().filter((item) => item.startsWith('POST activate'))).toHaveLength(1);
-    },
-  );
-});
+        });
+        await act(async () =>
+          completeSheet({
+            ...(platform === 'ios' ? iosTx('short') : androidTx('new-short-token', false)),
+            productIdentifier: short,
+          }),
+        );
+        await waitFor(() => expect(count('GET passes')).toBe(2));
+        expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
+        expect((await loadManagedOwner())?.adRemoval?.graceUntil).toBe(graceUntil);
+        expect(wire().filter((item) => item.startsWith('POST activate'))).toHaveLength(1);
+      },
+    );
+  },
+);
 describe('iOS', () => {
   it('1. happy path: Buy, the sheet, one activate, the new end date after one fresh read', async () => {
     await openReady();

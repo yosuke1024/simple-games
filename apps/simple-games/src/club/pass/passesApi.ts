@@ -15,6 +15,7 @@ export type PassesView =
       sales: 'open' | 'ended';
       purchasable: boolean;
       products: { ios: string; android: string };
+      weekProducts?: { ios: string; android: string };
       shortProducts?: { ios: string; android: string };
       binding: string;
       owner: OwnerSpace['owner'];
@@ -74,6 +75,11 @@ export function validatePasses(raw: unknown): PassesView | null {
     // over a field that only concerns the buy entry.
     purchasable: purchasable && sales === 'open',
     products: { ios: products.ios, android: products.android },
+    ...(isObject(raw.weekProducts) &&
+    isProductId(raw.weekProducts.ios) &&
+    isProductId(raw.weekProducts.android)
+      ? { weekProducts: { ios: raw.weekProducts.ios, android: raw.weekProducts.android } }
+      : {}),
     ...(isObject(raw.shortProducts) &&
     isProductId(raw.shortProducts.ios) &&
     isProductId(raw.shortProducts.android)

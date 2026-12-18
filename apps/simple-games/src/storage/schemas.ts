@@ -543,7 +543,7 @@ export function asManagedAdRemovalBenefit(raw: unknown): ManagedAdRemovalBenefit
     validUntil: raw.validUntil as string | null,
     ...(typeof raw.validUntil === 'string' &&
     typeof raw.graceUntil === 'string' &&
-    [7, 30].includes((Date.parse(raw.graceUntil) - Date.parse(raw.validUntil)) / 86400000)
+    [1, 7, 30].includes((Date.parse(raw.graceUntil) - Date.parse(raw.validUntil)) / 86400000)
       ? { graceUntil: raw.graceUntil }
       : {}),
   };

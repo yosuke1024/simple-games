@@ -79,6 +79,11 @@ export const zhHant: ClubMessages = {
   clubOwnerExpires: '結束日期：{date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: '7天通行證',
+  clubWeekOnce: '購買一次可使用7天。不會自動續期或扣款。',
+  clubWeekAdds: '從目前到期日延長7天。',
+  clubWeekGrace:
+    '到期後，現有成員仍可對戰和提交成績24小時。新成員和新俱樂部不得超過免費額度。寬限期內續期從原到期日算起。',
   clubShortTitle: '30天通行證',
   clubShortOnce: '購買一次可使用30天。不會自動續期或扣款。',
   clubShortAdds: '從目前到期日延長30天。',

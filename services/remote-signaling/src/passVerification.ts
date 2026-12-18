@@ -22,9 +22,16 @@ export const CLUB_PASS = {
   appleType: 'Non-Renewing Subscription',
   testPurchases: () => true,
 } as const satisfies ProductDescriptor;
+export const WEEK_PASS = { ...CLUB_PASS, productId: 'club_pass_7d' } as const;
 export const SHORT_PASS = { ...CLUB_PASS, productId: 'club_pass_30d' } as const;
 const passProduct = (id: unknown) =>
-  id === CLUB_PASS.productId ? CLUB_PASS : id === SHORT_PASS.productId ? SHORT_PASS : invalid();
+  id === CLUB_PASS.productId
+    ? CLUB_PASS
+    : id === SHORT_PASS.productId
+      ? SHORT_PASS
+      : id === WEEK_PASS.productId
+        ? WEEK_PASS
+        : invalid();
 export const PASS_PATH = '/v1/store/pass-verifications';
 export type PassCallKind = 'activate' | 'recover' | 'recheck' | 'preconsume';
 export type PassState = 'purchased' | 'refunded' | 'pending';
@@ -32,7 +39,7 @@ export interface PassVerification {
   id: string;
   platform: 'ios' | 'android';
   environment: 'production' | 'test';
-  productId: typeof CLUB_PASS.productId | typeof SHORT_PASS.productId;
+  productId: typeof CLUB_PASS.productId | typeof SHORT_PASS.productId | typeof WEEK_PASS.productId;
   reference: string;
   /** Android: the Play order id when the store gives a plain one. iOS: always null. */
   orderId: string | null;

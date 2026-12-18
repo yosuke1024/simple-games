@@ -277,9 +277,9 @@ describe('the confirmation card', () => {
       `[${BUY}]`,
     ]);
     await userEvent.setup().click(screen.getByRole('button', { name: shortBuy }));
-    expect(choices.pass.openConfirm).toHaveBeenCalledWith(true);
+    expect(choices.pass.openConfirm).toHaveBeenCalledWith('short');
     choices.unmount();
-    const selected = show({ kind: 'confirming', price: '€0.99', short: true });
+    const selected = show({ kind: 'confirming', price: '€0.99', term: 'short' });
     expect(drawn(selected.container)).toContain(fill(en.clubGraceInfo, { days: 7 }));
     expect(drawn(selected.container)).toContain(en.clubShortOnce);
     expect(drawn(selected.container)).not.toContain(TITLE);

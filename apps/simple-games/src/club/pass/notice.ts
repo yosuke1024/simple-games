@@ -7,7 +7,7 @@
  */
 import type { ManagedClubOwner } from '@/storage/schemas';
 
-/** Default for annual and legacy contracts. Short passes use a seven-day window. */
+/** Default for annual and legacy contracts. Short and weekly passes use seven days and one day respectively. */
 export const NOTICE_WINDOW_MS = 30 * 86_400_000;
 
 export type ExpiryNotice = { kind: 'endsOn' | 'endedOn'; validUntil: string };
@@ -24,8 +24,9 @@ export function expiryNotice(
   if (typeof validUntil !== 'string') return null;
   const end = Date.parse(validUntil);
   if (Number.isNaN(end)) return null;
-  const windowMs =
-    graceUntil && Date.parse(graceUntil) - end === 7 * 86400000 ? 7 * 86400000 : NOTICE_WINDOW_MS;
+  const day = 86400000;
+  const graceMs = graceUntil ? Date.parse(graceUntil) - end : 0;
+  const windowMs = graceMs === day || graceMs === 7 * day ? graceMs : NOTICE_WINDOW_MS;
   if (now < end - windowMs || now >= end + windowMs) return null;
   return { kind: now < end ? 'endsOn' : 'endedOn', validUntil };
 }

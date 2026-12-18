@@ -85,6 +85,11 @@ export const vi: ClubMessages = {
   clubOwnerExpires: 'Ngày kết thúc: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubWeekTitle: 'Thẻ 7 ngày',
+  clubWeekOnce: 'Mua một lần dùng 7 ngày. Không tự động gia hạn hay tính phí.',
+  clubWeekAdds: 'Thêm 7 ngày kể từ ngày hết hạn hiện tại.',
+  clubWeekGrace:
+    'Thành viên hiện tại có thể thi đấu và ghi kết quả thêm 24 giờ sau khi hết hạn. Thành viên và câu lạc bộ mới phải trong hạn mức miễn phí. Gia hạn trong thời gian này tính từ ngày hết hạn ban đầu.',
   clubShortTitle: 'Thẻ 30 ngày',
   clubShortOnce: 'Mua một lần dùng 30 ngày. Không tự động gia hạn hay tính phí.',
   clubShortAdds: 'Thêm 30 ngày kể từ ngày hết hạn hiện tại.',

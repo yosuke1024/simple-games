@@ -26,6 +26,7 @@ import {
   buyPass,
   CLUB_PASS_PRODUCT_ID,
   SHORT_PASS_PRODUCT_ID,
+  WEEK_PASS_PRODUCT_ID,
   type PassTerm,
   consumePass,
   passPlatform,
@@ -396,6 +397,17 @@ function iosOrder(items: PassPurchase[], binding: string): PassPurchase[] {
 }
 
 /** Whether the server's product for this platform is the pass this app sells. */
+export function weekProductMatches(view: EnabledView): boolean {
+  const platform = passPlatform();
+  return platform !== null && view.weekProducts?.[platform] === WEEK_PASS_PRODUCT_ID;
+}
+function termMatches(view: EnabledView, term: PassTerm = 'annual') {
+  return term === 'week'
+    ? weekProductMatches(view)
+    : term === 'short'
+      ? shortProductMatches(view)
+      : true;
+}
 export function shortProductMatches(view: EnabledView): boolean {
   const platform = passPlatform();
   return platform !== null && view.shortProducts?.[platform] === SHORT_PASS_PRODUCT_ID;
@@ -823,7 +835,7 @@ async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
   const checked: PassPurchase[] = [];
   for (const item of list.value) {
     // Play requires consumption only for the SKU being bought again. Preserve the other receipt for recovery.
-    if (!!item.short !== (p.term === 'short')) continue;
+    if ((item.term ?? 'annual') !== p.term) continue;
     if (item.state !== 'purchased') continue;
     if (item.proof === null) return finish(p, { kind: 'notApplied' });
     setPhase(p, 'checking');
@@ -940,7 +952,7 @@ function flightUp(): boolean {
 /** Null: a purchase or a recover is in progress, nothing started. */
 export function prepareAndBuy(input: BuyInput): Promise<FlowAnswer | null> {
   if (flightUp()) return Promise.resolve(null);
-  if (input.term === 'short' && !shortProductMatches(input.view)) return Promise.resolve(null);
+  if (!termMatches(input.view, input.term)) return Promise.resolve(null);
   const p = raise(input.credential, input.view, input.term);
   choiceState = null;
   return passPlatform() === 'ios' ? buyIos(p) : buyAndroid(p);
@@ -954,7 +966,7 @@ export function continueAfterChoice(input: BuyInput): Promise<FlowAnswer | null>
   const p = raise(input.credential, input.view, choice?.term);
   if (
     choice === null ||
-    (choice.term === 'short' && !shortProductMatches(input.view)) ||
+    !termMatches(input.view, choice.term) ||
     credKey(choice.credential) !== credKey(input.credential)
   ) {
     return Promise.resolve(finish(p, { kind: 'credentialChanged' }));
