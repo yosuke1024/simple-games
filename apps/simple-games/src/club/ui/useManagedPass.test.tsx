@@ -7,8 +7,8 @@
  * dropped whole, one reload for an answer without a body, nothing repeated on its own,
  * and everything released on unmount.
  */
-import { act, cleanup, renderHook } from '@testing-library/react';
-import { useLayoutEffect } from 'react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { Activity, useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trackResources } from '@/test/lifecycle';
 import type { OwnerSpace } from '../api/managed';
@@ -311,6 +311,7 @@ function setup(
     onReloadOwner: vi.fn<ManagedPassInput['onReloadOwner']>(() => Promise.resolve(true)),
     onRefusedKey: vi.fn<ManagedPassInput['onRefusedKey']>(),
     onRecovered: vi.fn<ManagedPassInput['onRecovered']>(),
+    onRecoveredAway: vi.fn<ManagedPassInput['onRecoveredAway']>(),
   };
   let props: ManagedPassInput = {
     origin: ORIGIN,
@@ -326,6 +327,7 @@ function setup(
     clubCount: 1,
     screenBusy: false,
     onRecovered: (v) => calls.onRecovered(v),
+    onRecoveredAway: () => calls.onRecoveredAway(),
     ...initial,
   };
   const hook = renderHook(
@@ -3462,5 +3464,158 @@ describe('a flight that ends after the render that saw it and before the screen 
     expect(rendersAtSubscription).not.toBeNull();
     expect(renders).toBe(rendersAtSubscription);
     expect(keyless.calls.onRecovered).not.toHaveBeenCalled();
+  });
+
+  /**
+   * A purchase's late `done` recorded before this mount, for a flight this mount never
+   * saw: it stays the last outcome until another purchase ends.
+   */
+  const lateDoneBefore = () => {
+    native.withRecover();
+    native.record(5, cred(), result('done', { refresh: true, space: SPACE }), true);
+  };
+  const READY = { kind: 'ready', salesEnded: false, price: '$9.99' };
+
+  it('an older late purchase outcome is not applied when a recover begins and ends while the screen listens', async () => {
+    lateDoneBefore();
+    const t = setup({ passes: read(enabled()) });
+    await flush();
+    await answerSync({ result: result('done') });
+    await givePrice('$9.99');
+    expect(t.state).toEqual(READY);
+    act(() => {
+      native.raiseRecover();
+    });
+    await endRecover({ kind: 'notFound' });
+    expect(t.calls.onOwnerAnswer).not.toHaveBeenCalled();
+    expect(t.calls.onReloadOwner).not.toHaveBeenCalled();
+    expect(t.calls.onReread).not.toHaveBeenCalled();
+    expect(t.state).toEqual(READY);
+  });
+
+  it('an older late purchase outcome is not applied when the render saw a recover that ended before the screen listens', async () => {
+    lateDoneBefore();
+    native.raiseRecover();
+    const { t } = await endsUnheard(
+      { passes: read(enabled()) },
+      recovering,
+      recoverEnds({ kind: 'notSaved', reason: 'changed' }),
+    );
+    // The recover left no row: the open send held back for it runs now.
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
+    await answerSync({ result: result('done') });
+    expect(t.calls.onOwnerAnswer).not.toHaveBeenCalled();
+    expect(t.calls.onReloadOwner).not.toHaveBeenCalled();
+    expect(t.calls.onReread).not.toHaveBeenCalled();
+    await givePrice('$9.99');
+    expect(t.state).toEqual(READY);
+    act(() => native.notify());
+    await flush();
+    expect(t.calls.onOwnerAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe('the flights a render saw before the screen listened', () => {
+  it('a screen hidden and shown again does not take a flight it heard long before as unheard: no extra render', async () => {
+    let renders = 0;
+    let rendersAtSubscription: number | null = null;
+    const subscribe = native.fake.subscribeFlight.getMockImplementation()!;
+    native.fake.subscribeFlight.mockImplementation((listener: () => void) => {
+      rendersAtSubscription = renders;
+      return subscribe(listener);
+    });
+    function Probe({ input }: { input: ManagedPassInput }) {
+      renders += 1;
+      useManagedPass(input);
+      return null;
+    }
+    const input: ManagedPassInput = {
+      origin: ORIGIN,
+      token: KEY,
+      ready: true,
+      passes: read(enabled()),
+      onOwnerAnswer: () => Promise.resolve(true),
+      onReread: () => undefined,
+      onReloadOwner: () => Promise.resolve(true),
+      onRefusedKey: () => undefined,
+      rejected: false,
+      clubCount: 1,
+      screenBusy: false,
+      onRecovered: () => undefined,
+      onRecoveredAway: () => undefined,
+    };
+    const tree = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <Probe input={input} />
+      </Activity>
+    );
+    const view = render(tree('visible'));
+    await flush();
+    await answerSync({ result: result('done') });
+    await givePrice('$9.99');
+    // A purchase heard from start to end while the screen listens, and drawn meanwhile.
+    act(() => {
+      native.raise('reading');
+    });
+    act(() => {
+      native.finish(cred(), result('notApplied'));
+    });
+    await flush();
+    act(() => view.rerender(tree('hidden')));
+    await flush();
+    expect(native.listeners.size).toBe(0);
+    act(() => view.rerender(tree('visible')));
+    await flush();
+    expect(native.listeners.size).toBe(1);
+    expect(rendersAtSubscription).not.toBeNull();
+    expect(renders).toBe(rendersAtSubscription);
+  });
+});
+
+describe('a check that ends after the screen has gone', () => {
+  async function startedThenGone() {
+    const t = await recoverScreen(KEYLESS);
+    await press(t);
+    expect(t.pass.recover).toEqual(RECOVERING);
+    t.hook.unmount();
+    return t;
+  }
+
+  it('recovered: the parent is told to read the device copy again, once; nothing else', async () => {
+    const t = await startedThenGone();
+    await endRecover({ kind: 'recovered', ownerToken: RECOVERED_KEY });
+    expect(t.calls.onRecoveredAway).toHaveBeenCalledOnce();
+    expect(t.calls.onRecovered).not.toHaveBeenCalled();
+    expect(t.calls.onOwnerAnswer).not.toHaveBeenCalled();
+    expect(t.calls.onReread).not.toHaveBeenCalled();
+    expect(t.calls.onReloadOwner).not.toHaveBeenCalled();
+  });
+
+  it('any other ending: the parent is told nothing', async () => {
+    for (const stop of [
+      { kind: 'notFound' },
+      { kind: 'temporary', code: 'unreachable' },
+      { kind: 'replaceUnconfirmed' },
+      { kind: 'notSaved', reason: 'changed' },
+      { kind: 'notSaved', reason: 'failed' },
+      { kind: 'unsupported' },
+    ] as Stop[]) {
+      fresh();
+      const t = await startedThenGone();
+      await endRecover(stop);
+      expect(t.calls.onRecoveredAway).not.toHaveBeenCalled();
+      expect(t.calls.onRecovered).not.toHaveBeenCalled();
+    }
+  });
+
+  it('recovered while the screen is still there: only onRecovered, through the flight mark', async () => {
+    const t = await recoverScreen(KEYLESS);
+    await press(t);
+    await endRecover({ kind: 'recovered', ownerToken: RECOVERED_KEY });
+    expect(t.calls.onRecovered).toHaveBeenCalledOnce();
+    expect(t.calls.onRecoveredAway).not.toHaveBeenCalled();
+    t.hook.unmount();
+    await flush();
+    expect(t.calls.onRecoveredAway).not.toHaveBeenCalled();
   });
 });

@@ -102,6 +102,11 @@ export type ManagedPassInput = {
   screenBusy: boolean;
   /** A recover saved this key: the screen switches to it and reads the owner once. */
   onRecovered: (ownerToken: string) => void;
+  /**
+   * A check this screen started saved a key after the screen was gone: the parent reads
+   * the device copy again; nothing else happens (no request, no state).
+   */
+  onRecoveredAway: () => void;
 };
 export type ManagedPass = {
   state: PassSectionState;
@@ -232,7 +237,10 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   const seenFlights = useRef(new Set<number>());
   // Flights a render saw before the flight listener was added: the listener's subscription
   // takes them as seen, so an ending that came before it is applied as it would have been.
+  // Collected only while the listener is not added (`subscribed`), so a later run of the
+  // subscription never takes flights it heard long before as unheard ones.
   const renderFlights = useRef(new Set<number>());
+  const subscribed = useRef(false);
   // Each recorded flight outcome has its own number: a flight ended by a read may report
   // once more when its purchase call settles late, and each report is applied once.
   const appliedOutcomes = useRef(new Set<number>());
@@ -560,6 +568,20 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     const sawFlight = renderFlights.current.size > 0;
     renderFlights.current.forEach((id) => seenFlights.current.add(id));
     renderFlights.current.clear();
+    subscribed.current = true;
+    // A purchase outcome recorded before this subscription, for a flight this mount
+    // neither saw nor started, belongs to an earlier screen: it stays the last outcome
+    // until another purchase ends, and a later run of the listener (any check that ends,
+    // or the catch-up below) must not apply it here. A late one recorded from now on is
+    // new to this screen and is still applied.
+    const before = native.lastFlightOutcome();
+    if (
+      before &&
+      !ownFlights.current.has(before.flightId) &&
+      !seenFlights.current.has(before.flightId)
+    ) {
+      appliedOutcomes.current.add(before.seq);
+    }
     const present = native.currentFlight();
     if (present) {
       seenFlights.current.add(present.id);
@@ -573,7 +595,10 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       onFlight();
     }
     const unsubscribe = native.subscribeFlight(onFlight);
-    return unsubscribe;
+    return () => {
+      subscribed.current = false;
+      unsubscribe();
+    };
     // `apply` and `applyRecover` read only refs and the latest input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [native, rerender]);
@@ -729,8 +754,9 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   const live = native !== null ? native.currentFlight() : null;
   if (live !== null) {
     noteFlightToken(live.id, input);
-    // Taken as seen when the flight listener is added (idempotent on a rerender).
-    renderFlights.current.add(live.id);
+    // Taken as seen when the flight listener is added (idempotent on a rerender); once it
+    // listens, it hears the flight itself.
+    if (!subscribed.current) renderFlights.current.add(live.id);
   }
   let recover: RecoverView = { kind: 'none' };
   if (capable(native)) {
@@ -881,7 +907,15 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       recoverPress.current = { flightId: flight.id, token: now.token, replaceConfirmed };
       flightTokens.current.set(flight.id, now.token);
     }
-    void started.catch(() => undefined);
+    // While this screen is up, the outcome comes only through the flight listener. Once it
+    // has gone the listener is gone too, and a saved key would reach no one: the parent
+    // reads the device copy again, which changes the notice its screens show.
+    void started.then(
+      (ending) => {
+        if (ending.kind === 'recovered' && !alive.current) latest.current.onRecoveredAway();
+      },
+      () => undefined,
+    );
     return true;
   };
 

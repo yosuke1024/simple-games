@@ -352,16 +352,19 @@ export function ManagedScreen({
       );
       if (!alive.current) return;
       createId.current = null;
-      // The re-read below would read the older key: past a switch the screen is the
-      // recovered key's, and its own read is already running.
-      if (gen !== ownerGen.current) return;
-      if (alive.current) {
+      // Past a switch the screen is the recovered key's and its own read is already
+      // running: the form and the re-read below belong to the older key's screen and are
+      // skipped (the re-read would read the older key as the screen's).
+      if (gen === ownerGen.current) {
         setName('');
         setNickname('');
+        // No pass read: opening the new Club replaces this screen at once, so nobody
+        // would see its answer.
+        await readOwner(token, false);
       }
-      // No pass read: opening the new Club replaces this screen at once, so nobody
-      // would see its answer.
-      if (await readOwner(token, false)) await onOpen(membershipConnection(joined));
+      // The new Club is opened all the same: its member token comes only in this answer,
+      // and opening writes the membership, not the owner.
+      if (alive.current) await onOpen(membershipConnection(joined));
     });
   const open = (id: string) =>
     run(async () => {
@@ -431,10 +434,10 @@ export function ManagedScreen({
     // gets its answer, but past this point it shows no error, leaves the busy flag alone,
     // starts no save of the owner and changes neither the screen's key nor its space: an
     // owner read drops its answer and a refusal clears nothing, Connect and Start Trial
-    // stop before their next save or key change, and Create neither reads the older key
-    // again nor opens the new Club. A save already started before the switch still
-    // finishes. Opening a Club already being joined still opens it: that writes the
-    // membership, not the owner.
+    // stop before their next save or key change, and Create neither clears its form nor
+    // reads the older key again. A save already started before the switch still finishes.
+    // Opening a Club already being joined, or the Club a Create in flight made, still
+    // opens it: that writes the membership, not the owner.
     running.current = false;
     void run(async () => {
       await readOwner(value);
@@ -453,6 +456,9 @@ export function ManagedScreen({
     clubCount: space?.clubs.length ?? null,
     screenBusy: busy,
     onRecovered: recovered,
+    // A check started here saved its key after the screen was gone: ClubRoot reads the
+    // copy again, so the notice of the replaced key's contract goes.
+    onRecoveredAway: ownerSaved,
   });
   // While "Check earlier purchases" runs, the screen's own buttons wait too: each of them
   // could change the key or the space the recover is replacing.

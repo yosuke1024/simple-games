@@ -365,6 +365,8 @@ function recovers() {
   };
   let mark: Mark | null = null;
   let ended: { flightId: number; seq: number; stop: RecoverEnding } | null = null;
+  // The promise each press got: it settles with the ending, after the listeners heard it.
+  let pending: ((stop: RecoverEnding) => void)[] = [];
   let ids = 0;
   let seqs = 0;
   const refused = new Set<string>();
@@ -393,7 +395,7 @@ function recovers() {
       if (mark) return null;
       up();
       notify();
-      return new Promise<RecoverEnding>(() => undefined);
+      return new Promise<RecoverEnding>((resolve) => pending.push(resolve));
     },
   );
   Object.assign(native.fake, {
@@ -413,6 +415,9 @@ function recovers() {
       mark = null;
       ended = { flightId, seq: ++seqs, stop };
       act(() => notify());
+      const settling = pending;
+      pending = [];
+      settling.forEach((resolve) => resolve(stop));
     },
   };
 }
@@ -2267,7 +2272,7 @@ describe('the earlier purchase check on the owner screen', () => {
     expect(passesCalls(fetcher)).toHaveLength(1);
   });
 
-  it('Create a Club in flight when the switch lands, its answer then arriving: the old key is not read again and the recovered key’s space stays', async () => {
+  it('Create a Club in flight when the switch lands, its answer then arriving: the old key is not read again, the recovered key’s space stays, and the new Club opens', async () => {
     const mark = recovers();
     await saveCopy(TRIAL);
     const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
@@ -2322,6 +2327,48 @@ describe('the earlier purchase check on the owner screen', () => {
     expect(view.onOwnerSaved).toHaveBeenCalledTimes(told);
     // The re-read that follows a create is the old key's: it is not sent after the switch.
     expect(ownerAuths(fetcher)).toEqual([`Bearer ${KEY}`, `Bearer ${NEW_KEY}`]);
-    expect(view.onOpen).not.toHaveBeenCalled();
+    // The Club exists on the server and its member token is had only from this answer:
+    // it is opened, which writes the membership, not the owner.
+    expect(view.onOpen).toHaveBeenCalledOnce();
+    expect(view.onOpen).toHaveBeenCalledWith({
+      endpoint: `${ORIGIN}/clubs/c_0`,
+      clubId: 'c_0',
+      clubName: 'Family',
+      memberId: 'm_one',
+      memberToken: 'member-secret',
+      nickname: 'Ken',
+      role: 'owner',
+      joinedAt: '2026-10-23T00:00:00.000Z',
+    });
+  });
+
+  it('a check that saves a key after the screen has gone: ClubRoot reads the copy once more, and nothing is sent', async () => {
+    const mark = recovers();
+    const { fetcher, unmount, onOwnerSaved } = await keyLess();
+    await press();
+    expect(mark.recoverFromStore).toHaveBeenCalledOnce();
+    // The owner presses Back while the check runs.
+    unmount();
+    const requests = fetcher.mock.calls.length;
+    const told = onOwnerSaved.mock.calls.length;
+    // The check saves its new key and ends with no screen listening.
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
+    await settle();
+    await settle();
+    expect(onOwnerSaved).toHaveBeenCalledTimes(told + 1);
+    expect(fetcher.mock.calls.length).toBe(requests);
+  });
+
+  it('a check that ends any other way after the screen has gone tells ClubRoot nothing', async () => {
+    const mark = recovers();
+    const { fetcher, unmount, onOwnerSaved } = await keyLess();
+    await press();
+    unmount();
+    const told = onOwnerSaved.mock.calls.length;
+    mark.end({ kind: 'notFound' });
+    await settle();
+    expect(onOwnerSaved).toHaveBeenCalledTimes(told);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });
