@@ -1926,6 +1926,105 @@ describe('the earlier purchase check on the owner screen', () => {
     expect(mark.recoverFromStore).toHaveBeenCalledOnce();
   });
 
+  it('recovered on a screen whose stored key was refused: the key form goes at once, and Reload is offered for the new key when its first read fails', async () => {
+    const mark = recovers();
+    await saveCopy(TRIAL);
+    const newOwner = held();
+    const fetcher = stubFetch({
+      owner: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}` ? newOwner.route() : failure('unauthorized', 401),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner();
+    expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
+    expect(screen.getByLabelText('Owner key')).toBeInTheDocument();
+    await press();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
+    await waitFor(() => expect(newOwner.count).toBe(1));
+    // The refusal was the older key's: the new key is not offered the key form.
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    newOwner.answer(Promise.reject(new TypeError('offline')));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the Club');
+    const reload = screen.getByRole('button', { name: 'Reload' });
+    await waitFor(() => expect(reload).toBeEnabled());
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    await userEvent.setup().click(reload);
+    await waitFor(() => expect(newOwner.count).toBe(2));
+    expect(auth(fetcher.mock.calls.at(-1)![1] as RequestInit)).toBe(`Bearer ${NEW_KEY}`);
+  });
+
+  it('recovered on a screen showing a space: the older key’s space leaves at once and stays away when the new key’s first read fails', async () => {
+    const mark = recovers();
+    const oldSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    await saveCopy(oldSpace);
+    const newOwner = held();
+    const fetcher = stubFetch({
+      owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? newOwner.route() : reply(oldSpace)),
+      passes: () => reply(passesBody(oldSpace)),
+    });
+    renderOwner();
+    await card();
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await settle();
+    expect(screen.getByRole('button', { name: /^Club 0/ })).toBeInTheDocument();
+    // Another screen's recover of this launch saves its new key and ends.
+    mark.raise();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
+    await waitFor(() => expect(newOwner.count).toBe(1));
+    // The card and the Clubs belong to another key: none of them stays under the new one.
+    expect(screen.queryByRole('button', { name: /^Club 0/ })).toBeNull();
+    expect(screen.queryByText('1 of 3 Clubs · 50 members per Club')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Record book' })).toBeNull();
+    newOwner.answer(Promise.reject(new TypeError('offline')));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the Club');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reload' })).toBeEnabled());
+    expect(screen.queryByRole('button', { name: /^Club 0/ })).toBeNull();
+    expect(screen.queryByText('1 of 3 Clubs · 50 members per Club')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Record book' })).toBeNull();
+  });
+
+  it('recovered while the stored key is still being read on open: that read neither starts a second GET /owner nor ends the loading of the new key’s read', async () => {
+    const mark = recovers();
+    // Another screen's recover is up when this one opens.
+    mark.raise();
+    await saveCopy(TRIAL);
+    const load = holdLoad();
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const newOwner = held();
+    const fetcher = stubFetch({
+      owner: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}`
+          ? newOwner.route()
+          : Promise.reject(new Error('the old key is never read')),
+      passes: () => reply(passesBody(newSpace)),
+    });
+    renderOwner();
+    await waitFor(() => expect(load.reached()).toBe(true));
+    // The recover saves its new key and ends before the screen has read its stored key.
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
+    await waitFor(() => expect(newOwner.count).toBe(1));
+    load.release();
+    await settle();
+    await settle();
+    // The new key's read owns the screen: one request, and the screen still waits for it.
+    expect(newOwner.count).toBe(1);
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeDisabled();
+    expect(screen.getByText(en.clubLoading)).toHaveAttribute('role', 'status');
+    newOwner.answer(reply(newSpace));
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await settle();
+    expect(paths(fetcher)).toEqual([`GET ${API}/managed/owner`, `GET ${API}/managed/passes`]);
+    for (const [, init] of fetcher.mock.calls) {
+      expect(auth(init as RequestInit)).toBe(`Bearer ${NEW_KEY}`);
+    }
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('a screen opened after the save and before the mark went down: recovered sends no second GET /owner', async () => {
     const mark = recovers();
     // Another screen's recover, still up, has saved its new key already.

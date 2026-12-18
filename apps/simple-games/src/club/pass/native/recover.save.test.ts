@@ -393,6 +393,27 @@ describe('the save after a 200', () => {
     expect(await loadManagedOwner()).toEqual(NEW);
   });
 
+  it('a key not written because of a Reset leaves nothing to resume: a later Try again reads the list again', async () => {
+    seed();
+    list = [tx(ANDROID_TOKEN), tx(T2)];
+    const held = deferred<Reply>();
+    answer = (req) => (req.body.purchaseToken === ANDROID_TOKEN ? R.notFound : held.promise);
+    const done = press({ replaceConfirmed: false });
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    await clearLocalData([CLUB]);
+    held.resolve(R.recovered);
+    expect(await done).toEqual({ kind: 'notSaved', reason: 'changed' });
+    // The owner's Reset won over that press: a Try again starts over from the
+    // store's list instead of sending that press's last proof again.
+    answer = () => R.recovered;
+    expect(await press({ replaceConfirmed: false, resume: true })).toEqual({
+      kind: 'recovered',
+      ownerToken: RECOVERED_TOKEN,
+    });
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    expect(sent.map((s) => s.body.purchaseToken)).toEqual([ANDROID_TOKEN, T2, ANDROID_TOKEN]);
+  });
+
   it('the owner body with unknown fields still saves the key', async () => {
     seed(X);
     answer = () => ({

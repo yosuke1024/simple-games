@@ -978,6 +978,30 @@ describe('Try again', () => {
     expect(recoverSent()).toEqual(['a', 'b', 'a']);
   });
 
+  it('a stored key replaced by another key of the same origin: Try again reads the list again', async () => {
+    await saveManagedOwner(X);
+    list = newestFirst('a', 'b', 'c');
+    answer = inOrder(NOT_FOUND, R.error('internal_error', 500), NOT_FOUND, NOT_FOUND, NOT_FOUND);
+    expect(await press({ replaceConfirmed: true })).toEqual(temporary());
+    // Only the key differs: same origin, no Trial signup on either side.
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: 'd'.repeat(64) });
+    expect(await press({ resume: true, replaceConfirmed: true })).toEqual({ kind: 'notFound' });
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    expect(recoverSent()).toEqual(['a', 'b', 'a', 'b', 'c']);
+  });
+
+  it('a Trial signup that ended on the same stored key: Try again reads the list again', async () => {
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: OWNER_TOKEN, pendingTrial: true });
+    list = newestFirst('a', 'b', 'c');
+    answer = inOrder(NOT_FOUND, R.error('internal_error', 500), NOT_FOUND, NOT_FOUND, NOT_FOUND);
+    expect(await press({ replaceConfirmed: true })).toEqual(temporary());
+    // The key stays; only the pending Trial mark is gone.
+    await saveManagedOwner(X);
+    expect(await press({ resume: true, replaceConfirmed: true })).toEqual({ kind: 'notFound' });
+    expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    expect(recoverSent()).toEqual(['a', 'b', 'a', 'b', 'c']);
+  });
+
   it('a Try again for another origin does not resume: the list is read again', async () => {
     const elsewhere = 'https://elsewhere.example.com';
     list = newestFirst('a', 'b', 'c');

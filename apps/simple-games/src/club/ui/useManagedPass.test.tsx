@@ -2638,6 +2638,47 @@ describe('the place and the screen are checked at the press', () => {
     await flush();
     expect(recoverCalls()).toBe(2);
   });
+
+  it('a send’s 404 applied after the confirmation was drawn: Issue a new key pressed before the next draw sends nothing', async () => {
+    const t = await emptySpace(enabled(), result('notApplied'));
+    act(() => t.pass.openRecover());
+    expect(t.pass.recover).toEqual({ kind: 'confirming', replace: true });
+    // The section's Try again sends while the confirmation shows.
+    act(() => t.pass.retry());
+    expect(native.syncs).toHaveLength(2);
+    const drawn = t.pass;
+    await act(async () => {
+      native.syncs[1]!.resolve({ credential: cred(), result: result('unavailable') });
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      // The answer hid the section; the press comes before the screen has drawn that.
+      drawn.startRecover();
+    });
+    await flush();
+    expect(native.recoverFake.recoverFromStore).not.toHaveBeenCalled();
+    expect(t.state).toEqual({ kind: 'hidden' });
+    expect(t.pass.recover).toEqual(NONE);
+  });
+
+  it('a send’s 404 applied after a line with Try again was drawn: its Try again pressed before the next draw sends nothing, and the line goes', async () => {
+    const t = await emptySpace(enabled(), result('notApplied'));
+    await press(t);
+    await endRecover({ kind: 'temporary', code: 'unreachable' });
+    expect(t.pass.recover).toEqual(lineOf({ kind: 'temporary', code: 'unreachable' }, true, false));
+    // The section's Try again sends while the line shows.
+    act(() => t.pass.retry());
+    expect(native.syncs).toHaveLength(2);
+    const drawn = t.pass;
+    await act(async () => {
+      native.syncs[1]!.resolve({ credential: cred(), result: result('unavailable') });
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      // The answer hid the section; the press comes before the screen has drawn that.
+      drawn.retryRecover();
+    });
+    await flush();
+    expect(recoverCalls()).toBe(1);
+    expect(t.state).toEqual({ kind: 'hidden' });
+    expect(t.pass.recover).toEqual(NONE);
+  });
 });
 
 describe('the confirmation and the press', () => {
@@ -2966,6 +3007,42 @@ describe('a recover’s outcome', () => {
     });
   });
 
+  it('Try again resumes only the check this screen pressed: a line from a check it only saw opens the confirmation, also after an earlier press of its own', async () => {
+    const a = await recoverScreen(KEYLESS);
+    const b = setup(KEYLESS);
+    await flush();
+    await press(a);
+    await endRecover({ kind: 'notFound' });
+    expect(a.pass.recover).toEqual(lineOf({ kind: 'notFound' }, false, true));
+    await press(b);
+    await endRecover({ kind: 'temporary', code: 'unreachable' });
+    expect(a.pass.recover).toEqual(lineOf({ kind: 'temporary', code: 'unreachable' }, true, false));
+    act(() => a.pass.retryRecover());
+    await flush();
+    expect(recoverCalls()).toBe(2);
+    expect(a.pass.recover).toEqual({ kind: 'confirming', replace: false });
+  });
+
+  it('a check’s ending recorded before this screen was opened is never applied by it, also when a purchase ends later', async () => {
+    native.withRecover();
+    native.store.recoverOutcome = {
+      flightId: 6,
+      seq: ++native.store.outcomes,
+      stop: { kind: 'recovered', ownerToken: RECOVERED_KEY },
+    };
+    const t = await openReady();
+    expect(t.calls.onRecovered).not.toHaveBeenCalled();
+    // A purchase ending runs the flight listener with no flight up.
+    await startBuy(t);
+    act(() => {
+      native.finish(cred(), result('done'));
+    });
+    await flush();
+    act(() => native.notify());
+    await flush();
+    expect(t.calls.onRecovered).not.toHaveBeenCalled();
+  });
+
   it('native arrives before the screen’s key: the screen renders with token null and screenBusy true, the key comes later, and the outcome still shows its line', async () => {
     const t = await recoverScreen({ ...KEYLESS, screenBusy: true });
     expect(t.pass.recover).toEqual(NONE);
@@ -3175,6 +3252,20 @@ describe('the held open send', () => {
       await flush();
       expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
     }
+  });
+
+  it('once the held send has run, a later check of this screen that ends with a line leaves Buy in place', async () => {
+    const t = await openedDuringRecover();
+    await endRecover({ kind: 'notSaved', reason: 'changed' });
+    await answerSync({ result: result('done') });
+    await givePrice('$9.99');
+    const ready = { kind: 'ready', salesEnded: false, price: '$9.99' };
+    expect(t.state).toEqual(ready);
+    await press(t);
+    await endRecover({ kind: 'notFound' });
+    expect(t.pass.recover).toEqual(lineOf({ kind: 'notFound' }, false, true));
+    expect(t.state).toEqual(ready);
+    expect(native.fake.syncOnOpen).toHaveBeenCalledOnce();
   });
 
   it('after a line, a new pass state for this key (the card’s Reload) lets the held send run once', async () => {
