@@ -76,16 +76,40 @@ function clubValidator(origin: string) {
     };
   };
 }
-export function createManagedClient(
-  origin: string,
-  ownerToken?: string | null,
-  fetchImpl?: typeof fetch,
-) {
+/** Throws `invalid_request` (status 0) unless `origin` is a bare Club origin: the owner key goes nowhere else. */
+export function assertManagedOrigin(origin: string): void {
   if (!isClubEndpoint(origin) || new URL(origin).origin !== origin)
     throw new ClubApiError('invalid_request', 0);
-  const request = createApiRequest(origin, ownerToken, fetchImpl);
+}
+
+/** The `owner` object of `GET /owner` (and of `GET /passes`), or null. */
+export function validateOwner(raw: unknown): OwnerSpace['owner'] | null {
+  if (!isObject(raw)) return null;
+  const expires = raw.validUntil;
+  // Only a Trial may run without an expiry; any expiry must be a time Date.parse can read.
+  const validExpiry =
+    (raw.plan === 'trial' && expires === null) ||
+    (isText(expires) && Number.isFinite(Date.parse(expires)));
+  if (
+    !isText(raw.id) ||
+    (raw.plan !== 'trial' && raw.plan !== 'basic') ||
+    !validExpiry ||
+    (raw.status !== 'active' && raw.status !== 'expired') ||
+    (expires === null && raw.status !== 'active')
+  )
+    return null;
+  return {
+    id: raw.id,
+    plan: raw.plan,
+    validUntil: expires as string | null,
+    status: raw.status,
+  };
+}
+
+/** The whole `GET /owner` body for one origin; throws `malformed_response` (status 0). */
+export function ownerSpaceValidator(origin: string): (raw: unknown) => OwnerSpace {
   const validateClub = clubValidator(origin);
-  const ownerSpace = (raw: unknown): OwnerSpace => {
+  return (raw: unknown): OwnerSpace => {
     if (
       !isObject(raw) ||
       !isObject(raw.owner) ||
@@ -94,20 +118,13 @@ export function createManagedClient(
       !isObject(raw.benefits.adRemoval)
     )
       throw new ClubApiError('malformed_response', 0);
-    const { owner, limits } = raw;
+    const { limits } = raw;
     const benefit = raw.benefits.adRemoval;
     const clubs = check(validateList(raw.clubs, validateClub));
+    const owner = check(validateOwner(raw.owner));
     const expires = owner.validUntil;
-    const validExpiry =
-      (owner.plan === 'trial' && expires === null) ||
-      (isText(expires) && Number.isFinite(Date.parse(expires)));
     const capacity = owner.plan === 'trial' ? { clubs: 1, members: 5 } : { clubs: 3, members: 50 };
     if (
-      !isText(owner.id) ||
-      (owner.plan !== 'trial' && owner.plan !== 'basic') ||
-      !validExpiry ||
-      (owner.status !== 'active' && owner.status !== 'expired') ||
-      (expires === null && owner.status !== 'active') ||
       limits.maxClubs !== capacity.clubs ||
       limits.maxMembersPerClub !== capacity.members ||
       clubs.length > capacity.clubs ||
@@ -123,12 +140,7 @@ export function createManagedClient(
     )
       throw new ClubApiError('malformed_response', 0);
     return {
-      owner: {
-        id: owner.id,
-        plan: owner.plan,
-        validUntil: expires as string | null,
-        status: owner.status,
-      },
+      owner,
       limits: { maxClubs: capacity.clubs, maxMembersPerClub: capacity.members },
       clubs,
       benefits: {
@@ -136,11 +148,22 @@ export function createManagedClient(
           requiredMembers: 50,
           memberCount: benefit.memberCount,
           active: benefit.active,
-          validUntil: expires as string | null,
+          validUntil: expires,
         },
       },
     };
   };
+}
+
+export function createManagedClient(
+  origin: string,
+  ownerToken?: string | null,
+  fetchImpl?: typeof fetch,
+) {
+  assertManagedOrigin(origin);
+  const request = createApiRequest(origin, ownerToken, fetchImpl);
+  const validateClub = clubValidator(origin);
+  const ownerSpace = ownerSpaceValidator(origin);
   const membership = (raw: unknown): ManagedMembership => {
     const joined = check(validateJoinResponse(raw));
     const endpoint = `${origin}/clubs/${joined.club.id}`;
