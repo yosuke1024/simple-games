@@ -29,7 +29,8 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/turn-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { WHITE, canUndo, isCapture, isInCheck, isOver, isPlayerTurn, statusOf } from '../../game';
 import { useChess } from '../../state/GameContext';
 import { useChessSelection } from '../useChessSelection';
@@ -114,7 +115,7 @@ export function ChessGameScreen() {
         : t('chessCpuTurn');
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-turn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame || promotion !== null}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -133,21 +134,23 @@ export function ChessGameScreen() {
           </button>
         </header>
 
-        <div className="ch-body">
+        <div className="ch-body sg-turn-body">
           <p className="ch-turn-line" role="status">
             {turnLine}
           </p>
-          <ChessBoard
-            board={position.board}
-            flipped={session.playerColor !== WHITE}
-            selected={selected}
-            targets={targets}
-            selectable={playersTurn ? selectable : []}
-            checkSquare={checkSquare}
-            playing={playersTurn}
-            lastMove={lastMove}
-            onSquare={onSquare}
-          />
+          <div className="sg-turn-stage">
+            <ChessBoard
+              board={position.board}
+              flipped={session.playerColor !== WHITE}
+              selected={selected}
+              targets={targets}
+              selectable={playersTurn ? selectable : []}
+              checkSquare={checkSquare}
+              playing={playersTurn}
+              lastMove={lastMove}
+              onSquare={onSquare}
+            />
+          </div>
         </div>
 
         <div className="action-bar ch-actions">
@@ -163,9 +166,8 @@ export function ChessGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <ChessResultOverlay
         session={session}

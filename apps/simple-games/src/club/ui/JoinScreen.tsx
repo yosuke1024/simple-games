@@ -6,17 +6,26 @@
  * joined by coming back as the same member (`joinOrRestore`, decision 43); the
  * typed nickname wins, and the field is never prefilled (a cached name can be stale).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { revealTextField } from '@/ui/revealTextField';
 import { inviteFromHref } from '../invite';
-import { joinOrRestore } from '../join';
+import { joinOrRestore, type JoinOutcome, type PendingJoinOutcome } from '../join';
+import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { PUBLIC_CLUB_ENDPOINT } from '../public';
-import { findDeparted, loadPendingJoins } from '../storage/connections';
+import { findDeparted } from '../storage/connections';
 import { createClient } from '../api/client';
 import type { Admission } from '../api/managementTypes';
 import { MANAGED_CLUB_ORIGIN, PRIVATE_CLUBS_ENABLED } from '@/ui/clubFeatures';
 import { CLUB_CONNECTIONS_MAX, type ClubConnection, type PendingClubJoin } from '@/storage/schemas';
 import type { ClubInvite } from '@/ui/clubBridge';
 import { errorText, NICKNAME_MAX, ScreenFrame, type T } from './common';
+
+function acceptsLink(invite: ClubInvite) {
+  return (
+    PRIVATE_CLUBS_ENABLED ||
+    (MANAGED_CLUB_ORIGIN && invite.endpoint.startsWith(`${MANAGED_CLUB_ORIGIN}/clubs/`))
+  );
+}
 
 export function JoinScreen({
   online = false,
@@ -45,9 +54,17 @@ export function JoinScreen({
   onPending?: (request: PendingClubJoin) => Promise<void>;
 }) {
   const [link, setLink] = useState('');
+  const [linkEntered, setLinkEntered] = useState(false);
+  const nicknameInput = useRef<HTMLInputElement>(null);
+  const failure = useRef<HTMLParagraphElement>(null);
   const [shareRecords, setShareRecords] = useState(false);
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(false);
+  // A server reply may be the only copy of a member token or pending
+  // receipt. A failed local save must never turn Retry into a second join.
+  const [unsaved, setUnsaved] = useState<JoinOutcome | PendingJoinOutcome | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const locked = busy || unsaved !== null;
   const [error, setError] = useState<string | null>(null);
   const [wasHere, setWasHere] = useState(false);
   const [admission, setAdmission] = useState<Admission | null>(null);
@@ -67,25 +84,31 @@ export function JoinScreen({
     };
   }, []);
 
-  const parsed = invite ?? (link.trim() === '' ? null : inviteFromHref(link));
+  // A partial token can already look valid. A paste, Enter or leaving the
+  // field commits a link. Never perform an admission read for every key.
+  const parsed = invite ?? (linkEntered ? inviteFromHref(link) : null);
   const linkProblem =
+    linkEntered &&
     !publicClub &&
     !endpoint &&
     invite === null &&
     link.trim() !== '' &&
-    (parsed === null ||
-      (!PRIVATE_CLUBS_ENABLED &&
-        !(MANAGED_CLUB_ORIGIN && parsed.endpoint.startsWith(`${MANAGED_CLUB_ORIGIN}/clubs/`))));
+    (parsed === null || !acceptsLink(parsed));
   const name = nickname.trim();
   const nicknameOk = name.length >= 1 && name.length <= NICKNAME_MAX;
-  const target = endpoint ?? (publicClub ? PUBLIC_CLUB_ENDPOINT : (parsed?.endpoint ?? null));
+  const target = linkProblem
+    ? null
+    : (endpoint ?? (publicClub ? PUBLIC_CLUB_ENDPOINT : (parsed?.endpoint ?? null)));
   const managed = target !== null && /\/clubs\/[A-Za-z0-9_-]+$/.test(target);
 
   useEffect(() => {
     let alive = true;
     setAdmission(null);
     setAdmissionError(null);
-    if (!managed || !target) return;
+    if (!managed || !target) {
+      setAdmissionBusy(false);
+      return;
+    }
     setAdmissionBusy(true);
     setError(null);
     void createClient(target)
@@ -133,33 +156,33 @@ export function JoinScreen({
     (!managed || admission !== null || wasHere) &&
     !admissionBusy;
 
+  useLayoutEffect(() => {
+    if (error) failure.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
+
+  // The preview can add an approval note above the name after Enter has
+  // already focused it. Keep the current editor in view without refocusing.
+  useLayoutEffect(() => {
+    const body = nicknameInput.current?.closest<HTMLElement>('.club-body');
+    if (body) revealTextField(body);
+  }, [admission, wasHere]);
+
   const submit = async () => {
     if (!ready || target === null || submitting.current) return;
     submitting.current = true;
-    try {
-      await submitOnce(target);
-    } finally {
-      submitting.current = false;
-    }
-  };
-
-  const submitOnce = async (target: string) => {
-    // A pending request holds a secret receipt like a connection does, so it counts toward
-    // the same ten: the store keeps no more, and would otherwise drop the oldest receipt.
-    const waiting = managed
-      ? (await loadPendingJoins()).filter((p) => p.endpoint !== target).length
-      : 0;
-    if (!alive.current) return;
-    if (connectionCount + waiting >= CLUB_CONNECTIONS_MAX) {
-      setError(t('clubErr_too_many_connections'));
-      return;
-    }
     setBusy(true);
     setError(null);
+    let outcome = unsaved;
     try {
+      // The stored count, including pending receipts, is also checked at join.
+      if (!outcome && connectionCount >= CLUB_CONNECTIONS_MAX) {
+        setError(t('clubErr_too_many_connections'));
+        setBusy(false);
+        return;
+      }
       // The disclosure above was on this screen, whichever way in: that is the
       // consent (the connection is stored with `autoSend`).
-      const outcome = await joinOrRestore({
+      outcome ??= await joinOrRestore({
         endpoint: target,
         inviteToken: parsed?.token ?? null,
         nickname: name,
@@ -179,9 +202,12 @@ export function JoinScreen({
       }
     } catch (e) {
       if (alive.current) {
+        setUnsaved(outcome);
         setError(errorText(e, t));
         setBusy(false);
       }
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -190,11 +216,25 @@ export function JoinScreen({
       title={
         admission?.club.name ?? clubName ?? (publicClub ? t('clubPublicTitle') : t('clubJoinClub'))
       }
-      onBack={onBack}
+      onBack={unsaved ? () => setLeaving(true) : onBack}
       t={t}
+      dialog={
+        leaving && (
+          <ConfirmDialog
+            open
+            readFromStart
+            title={t('clubLeaveDraft')}
+            body={t('clubKeepForRetry')}
+            cancelLabel={t('cancel')}
+            confirmLabel={t('clubLeaveWithoutSaving')}
+            onCancel={() => setLeaving(false)}
+            onConfirm={onBack}
+          />
+        )
+      }
     >
       <form
-        className="club-form"
+        className="club-form club-join-form"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
@@ -212,15 +252,14 @@ export function JoinScreen({
           )}
         </p>
         {online ? (
-          <label className="club-field">
-            <span>
-              <input
-                type="checkbox"
-                checked={shareRecords}
-                onChange={(event) => setShareRecords(event.target.checked)}
-              />{' '}
-              {t('clubOnlineShareRecords')}
-            </span>
+          <label className="club-opt-in">
+            <input
+              type="checkbox"
+              checked={shareRecords}
+              disabled={locked}
+              onChange={(event) => setShareRecords(event.target.checked)}
+            />
+            <span>{t('clubOnlineShareRecords')}</span>
           </label>
         ) : null}
         {admission?.approvalRequired ? (
@@ -234,39 +273,85 @@ export function JoinScreen({
               className="club-input"
               type="text"
               inputMode="url"
+              enterKeyHint="next"
+              autoComplete="off"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
               placeholder={t('clubInvitePaste')}
               value={link}
-              onChange={(event) => setLink(event.target.value)}
+              readOnly={locked}
+              aria-invalid={linkProblem || undefined}
+              aria-describedby={linkProblem ? 'club-link-error' : undefined}
+              onChange={(event) => {
+                const value = event.target.value;
+                const type = (event.nativeEvent as InputEvent).inputType;
+                // WebViews can omit inputType when the whole field is replaced.
+                const entered =
+                  type === 'insertFromPaste' ||
+                  type === 'insertFromDrop' ||
+                  (!type && value.length > 1) ||
+                  value.length > link.length + 1;
+                if (target && value.trim() !== link.trim()) setShareRecords(false);
+                setError(null);
+                setLink(value);
+                setLinkEntered(entered);
+              }}
+              onBlur={() => setLinkEntered(true)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229)
+                  return;
+                event.preventDefault();
+                if (event.repeat) return;
+                setLinkEntered(true);
+                const pasted = inviteFromHref(link);
+                if (pasted && acceptsLink(pasted)) nicknameInput.current?.focus();
+              }}
             />
           </label>
         ) : null}
         {linkProblem ? (
-          <p className="club-note club-note-error" role="alert">
+          <p className="club-note club-note-error" role="alert" id="club-link-error">
             {t('clubErr_not_invite')}
           </p>
         ) : null}
         <label className="club-field">
-          <span className="club-field-label">{t('clubNickname')}</span>
+          <span className="club-field-label">
+            {t('clubNickname')}
+            {nickname && (
+              <span className="club-name-count" aria-hidden="true">
+                {nickname.length} / {NICKNAME_MAX}
+              </span>
+            )}
+          </span>
           <input
+            ref={nicknameInput}
             className="club-input"
             type="text"
             maxLength={NICKNAME_MAX}
+            readOnly={locked}
+            required
             autoComplete="off"
             value={nickname}
-            onChange={(event) => setNickname(event.target.value)}
+            onChange={(event) => {
+              setError(null);
+              setNickname(event.target.value);
+            }}
           />
         </label>
         <button type="submit" className="btn btn-primary" disabled={!ready}>
-          {busy || admissionBusy
-            ? t('clubJoining')
-            : t(admission?.approvalRequired ? 'clubRequestJoin' : 'clubJoinAndPlay')}
+          {unsaved
+            ? t(busy ? 'clubLoading' : 'clubRetrySave')
+            : busy
+              ? t('clubJoining')
+              : admissionBusy
+                ? t('clubLoading')
+                : t(admission?.approvalRequired ? 'clubRequestJoin' : 'clubJoinAndPlay')}
         </button>
         {error ? (
-          <p className="club-note club-note-error" role="alert">
+          <p className="club-note club-note-error" role="alert" ref={failure}>
             {error}
+            {unsaved ? <> {t('clubKeepForRetry')}</> : null}
           </p>
         ) : null}
         {!error && admissionError && !wasHere ? (

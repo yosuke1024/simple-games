@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
@@ -22,7 +23,7 @@ export function HomeScreen() {
           <p className="home-tagline">{t('tagline')}</p>
           <WebBetaNotice gameId="falling-blocks" />
         </div>
-        <div className="home-actions">
+        <GameHomeMenu>
           <p className="fb-intro">{t('fallingBlocksGoal')}</p>
           {canResume ? (
             <button type="button" className="btn btn-primary btn-big" onClick={resumeGame}>
@@ -52,7 +53,7 @@ export function HomeScreen() {
               {t('howToPlay')}
             </button>
           </div>
-        </div>
+        </GameHomeMenu>
       </div>
       <ConfirmDialog
         open={confirm}

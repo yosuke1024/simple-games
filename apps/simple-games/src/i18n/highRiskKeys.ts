@@ -21,10 +21,11 @@
 import type { MessageKey } from './index';
 
 export const HIGH_RISK_KEYS: readonly MessageKey[] = [
-  // 課金 — 「一度だけの購入」がサブスクに読めないこと
+  // 課金(広告削除)— 「一度だけの購入」がサブスクに読めないこと。12 か月パスは下の節
   'removeAdsTitle',
   'adSupportBody',
   'adRemovalClubBenefit',
+  'adRemovalRewardedExclusion',
   'removeAdsAction',
   'restorePurchase',
   'purchaseThanks',
@@ -73,7 +74,7 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
 
   // PixApps のほかのアプリ(コレクションホームの末尾、issue #276、2026-10-29 にオーナー判断で
   // 門に入れた)— 宣伝の文言はアプリ送客カードと同じく両方向に壊れる。本文の「別のアプリで、
-  // 料金や機能はアプリごとに違う」を落とした訳は、Simple Games の約束(サブスクなし・
+  // 料金や機能はアプリごとに違う」を落とした訳は、Simple Games の約束(自動更新なし・
   // アカウントなし)がそのアプリにもあると読ませる。各アプリの 1 行はそのアプリのページの文言で、
   // 盛った訳は無い機能を宣伝する(docs/BRAND.md「未実装の機能を公開文面に書かない」)。
   // 見出しを「ゲーム」と読ませる訳は、Simple Games の収録ゲームでないものをゲームの一覧に並べる。
@@ -151,4 +152,42 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   'clubOnlineDeletionHelp',
   'clubOnlineDeletionCreate',
   'clubOnlineDeletionExpiry',
+  // 12-month pass (managed-clubs.md chapter 9): never readable as auto-renewing; 12 months and one
+  // purchase stay exact; what stops and what stays after the end date are not swapped; a new key
+  // stops the keys on other devices and in earlier backups, and the same store account can take the
+  // owner space over; no refund conditions; no urgency. Unapproved until the release gate approves them.
+  'clubOwnerExpires',
+  'clubOwnerLimit',
+  'clubSubscriptionExpired',
+  'clubPassTitle',
+  'clubPassAdds',
+  'clubPassBuy',
+  'clubPassWhat',
+  'clubPassOnce',
+  'clubPassMembers',
+  'clubPassAfter',
+  'clubPassTermsNote',
+  'clubPassEndsSoon',
+  'clubPassEnded',
+  'clubPassRestoreNote',
+  'clubPassRestoreConfirm',
+  'clubPassRestoreReplace',
+  'clubPassNotFound',
+  'clubPassRevoked',
+  'clubPassRecoverLimited',
+  'clubPassProofStale',
+  'clubPassRecoverUnavailable',
+  'clubPassElsewhere',
+  'clubPassElsewhereCheckNote',
+  'clubPassElsewhereBuyNote',
+  'clubPassPendingStore',
+  'clubPassSaved',
+  'clubPassNotApplied',
+  'clubPassStoreUnavailable',
+  'clubPassSalesEnded',
+  'clubPassWebNote',
+  'clubMatchPaused',
+  'clubPassCheck',
+  'clubPassRestoreAction',
+  'clubPassBuyHere',
 ];

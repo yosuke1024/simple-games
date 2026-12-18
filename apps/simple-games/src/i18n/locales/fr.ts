@@ -70,6 +70,14 @@ export const fr: Messages = {
   adPrivacyOptions: 'Options de confidentialité des annonces',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Réglages par jeu',
+  settingsSaveFailed: 'Impossible de confirmer l’enregistrement de cette modification.',
+  settingsSectionLoadFailed: 'Impossible de charger ces réglages.',
+  operationPending: 'Traitement en cours…',
+  localDataResetDone: 'Données locales supprimées.',
+  backupReadFailed: 'Impossible de vérifier cette sauvegarde. Réessayez.',
+  backupRestoreUnverified:
+    'Impossible de vérifier les données sur cet appareil. Conservez votre sauvegarde.',
   backupTitle: 'Sauvegarde et restauration',
   backupBody: 'Emportez votre progression sur un autre appareil, ou gardez-en une copie.',
   backupPrivacyNote:
@@ -111,8 +119,11 @@ export const fr: Messages = {
   removeFromFavorites: 'Retirer des favoris',
   addToHomeScreen: 'Ajouter à l’écran d’accueil',
   searchGames: 'Rechercher un jeu',
+  clearSearch: 'Effacer la recherche',
   searchNoResults: 'Aucun jeu ne correspond.',
   expandAllCategories: 'Tout déplier',
+  openCategory: 'Ouvrir une catégorie',
+  backToTop: 'Haut de page',
   collapseAllCategories: 'Tout replier',
   categoryNewGames: 'Nouveau',
   categoryLogic: 'Logique',
@@ -128,6 +139,7 @@ export const fr: Messages = {
   learnMore: 'En savoir plus',
 
   // About & open source
+  externalLinksNeedInternet: 'Liens accessibles en ligne',
   aboutTitle: 'À propos',
   viewSource: 'Voir le code source',
   reportBug: 'Signaler un bug',
@@ -135,12 +147,12 @@ export const fr: Messages = {
   viewLicenses: 'Voir les licences',
 
   // Ads & support
-  removeAdsTitle: 'Supprimer les bannières publicitaires',
-  adSupportBody:
-    'Un achat unique supprime définitivement les bannières publicitaires et soutient Simple Games.',
-  removeAdsAction: 'Supprimer les bannières',
-  adRemovalClubBenefit:
-    'Avantage de l’achat : dans Club House, chaque jour un solde inférieur à 5 parties est rechargé à 5. Les publicités récompensées pour ajouter des parties ne sont pas supprimées.',
+  removeAdsTitle: 'Avantages de l’achat',
+  adSupportBody: 'Supprime définitivement les bannières publicitaires.',
+  removeAdsAction: 'Soutenir SimpleGames',
+  adRemovalClubBenefit: 'Le nombre de parties quotidiennes dans Club House passe de 3 à 5.',
+  adRemovalRewardedExclusion:
+    'Les publicités récompensées pour obtenir des parties supplémentaires ne sont pas supprimées.',
   restorePurchase: "Restaurer l'achat",
   purchaseThanks: 'Les bannières publicitaires sont retirées. Merci de soutenir Simple Games.',
 

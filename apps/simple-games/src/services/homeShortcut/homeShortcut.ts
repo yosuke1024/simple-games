@@ -37,7 +37,6 @@ import { Capacitor } from '@capacitor/core';
 import type { GameDefinition } from '../../app/registry';
 import { shortcutUrlFor } from '../../app/shortcutLaunch';
 import { HomeShortcut } from './plugin';
-import { renderHomeShortcutIcon } from './icon';
 
 let available = false;
 
@@ -77,6 +76,7 @@ export async function requestHomeShortcut(game: GameDefinition): Promise<boolean
     // Rasterization only runs for this explicit Android action.
     let icon: string | null = null;
     try {
+      const { renderHomeShortcutIcon } = await import('./icon');
       icon = await renderHomeShortcutIcon(game);
     } catch {
       // An unavailable renderer still leaves a usable door with the app icon.

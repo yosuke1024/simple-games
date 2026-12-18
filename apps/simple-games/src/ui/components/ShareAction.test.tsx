@@ -232,8 +232,18 @@ describe('the picture card', () => {
     }
   });
 
-  it('cancels illustration preparation when the result leaves the screen', () => {
+  it('does not start a late illustration after leaving the result', async () => {
+    const previous = vi.mocked(prepareGameArtwork).mock.calls.length;
     renderAction();
+    cleanup();
+    await vi.dynamicImportSettled();
+    expect(vi.mocked(prepareGameArtwork).mock.calls).toHaveLength(previous);
+  });
+
+  it('cancels illustration preparation when the result leaves the screen', async () => {
+    const previous = vi.mocked(prepareGameArtwork).mock.calls.length;
+    renderAction();
+    await waitFor(() => expect(vi.mocked(prepareGameArtwork).mock.calls.length).toBe(previous + 1));
     const signal = vi.mocked(prepareGameArtwork).mock.calls.at(-1)?.[1];
     expect(signal?.aborted).toBe(false);
     cleanup();

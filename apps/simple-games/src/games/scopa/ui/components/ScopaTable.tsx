@@ -1,4 +1,5 @@
 import { PlayingCardBack } from '@/ui/cards/PlayingCardFace';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 /**
  * The table and the hand (docs/SCOPA_RULES.md §2.5, §7, §11). Every place a
  * tap can land is a button; the screen owns the lift-and-take machine and these
@@ -90,6 +91,7 @@ export const TableArea = memo(function TableArea({
       </p>
       <div
         className={`sc-table ${rows.length > 2 ? 'sc-table-tight' : ''}`}
+        onKeyDown={moveCardFocus}
         role="group"
         aria-label={t('scopaTableLabel')}
       >
@@ -170,7 +172,12 @@ export interface HandProps {
 export const Hand = memo(function Hand({ hand, active, canTake, lifted, onHandTap }: HandProps) {
   const { t } = useSettings();
   return (
-    <div className="sc-hand" role="group" aria-label={t('scopaHandLabel')}>
+    <div
+      className="sc-hand"
+      role="group"
+      aria-label={t('scopaHandLabel')}
+      onKeyDown={moveCardFocus}
+    >
       {hand.map((card) => {
         const takes = canTake.has(card);
         return (

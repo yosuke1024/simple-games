@@ -112,3 +112,18 @@ export async function admissionKey(ip: string, secret: string, hour: number): Pr
     ),
   );
 }
+/** Constant-time comparison: crypto.subtle.verify checks an HMAC keyed by the supplied value. */
+export async function secretMatches(
+  supplied: string,
+  expected: string,
+  purpose: string,
+): Promise<boolean> {
+  if (
+    supplied.length < 32 ||
+    supplied.length > 2048 ||
+    expected.length < 32 ||
+    expected.length > 2048
+  )
+    return false;
+  return (await verifyValue(await signValue({ purpose }, supplied), expected)) !== null;
+}

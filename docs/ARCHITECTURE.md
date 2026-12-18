@@ -3,7 +3,8 @@
 Managed Club House(2026-10-23)の契約・オーナー記録・追加保存項目は
 [architecture/managed-clubs.md](architecture/managed-clubs.md)。既存 Club House の
 動的 import とゲーム・バックアップからの分離を保ち、契約キーと承認待ちの資格も `sg.club` 内に置く。
-Trial は無料の 5 名 × 1 クラブ、Basic は 50 名 × 3 クラブ。50 名のオーナー特典は
+Trial は無料の 5 名 × 1 クラブ、Basic は 50 名 × 3 クラブ(Basic は、いまは運用者の付与だけ。
+12 か月パスによる購入は承認済みで、売り出すのはサーバー。規則は managed-clubs.md §9)。50 名のオーナー特典は
 同じ保存先の期限内キャッシュを `monetization/` が読み、広告削除 IAP と独立に判定する。
 
 この文書は索引である。見出し(`## `)は元の全文と同じ順序・同じ文言で残っており、コードやドキュメントが `docs/ARCHITECTURE.md「見出し」` で参照する先は必ずここに見つかる。長い節は要約だけをここに置き、全文は `architecture/` 配下の同名ファイルへ 2026-09-05 に分割した(各節末尾の全文リンクから読む)。たとえば `ShareAction` の結果画面の共有や `games/*/game/` のレイヤー規則は分割せずに「アプリ内レイヤー」節にそのまま残っている。
@@ -128,6 +129,15 @@ src/
   静かに何もしない(ゲームを止めない)。Landing Page 本体は別リポジトリで公開済み。
   書かれている言語は `ui/landing.ts` の `PAGE_LOCALES` のみ(それ以外は英語へ
   フォールバック)。存在しない言語を足すと 404 へ誘導することになる。
+- 初回の Quick Rules は先頭からいつでも「さっそく遊ぶ」を押せる。最終ページまでは
+  ヘッダーに控えめに置き、最後は従来の主ボタンだけにする。ゲームが渡す開始処理は
+  同じ `finish`。説明を読み直す場合はヘッダーの閉じる操作に戻り、新しい局は始めない。
+  図と文の更新は `aria-live="polite"` で伝える。画面を回せる 7 本の
+  `tutorial-card-wide` は低い横画面で図と説明を並べる。
+- 初回の説明を終えたときにも中断データを守る。`flags` と盤面の保存は別々なので、
+  説明済みの記録だけが読めないことがある。再開できる局があれば、その局を再開する。
+  1 枠の全ゲームで実際に記録を欠かせて再入場し、保存内容とプレイ回数を
+  `src/test/tutorialResumeWiring.test.tsx` で確かめる。複数枠の選択は各ゲームの規則に従う。
 - ゲームのホーム画面のサイトクローム `WebChromeSlot` は `GameHomeHeader` が置く(`ResultAdSlot` と同じ
   向き: ゲーム → `ui/components/`)。シェルは「ゲームの内部のどこがホームか」を
   知らないままでいられる — 知ろうとすると registry がゲーム内部のビューを
@@ -244,7 +254,7 @@ gate を維持することを門にする。技術の正本と実機検証条件
 
 ## ゲームレジストリの契約
 
-`app/registry.ts` のエントリは「タイトルカード + そのゲームが持つキー + ゲーム本体のローダー」だけのプラグイン機構ではない薄い契約で、ゲームの追加は keys の import 1 行と配列要素 1 つで済む。ゲーム本体は静的 import せず `codeSplitting` でゲーム単位のチャンクに分かれる——例外は同期参照される import ゼロの葉 `storage/keys.ts` だけで、ここに import を足すとホームの初期チャンクへ引き戻される。`storageKeys` は「ローカルデータ削除」とバックアップがゲームのチャンクを読まずに列挙するためのもので、released 済みキーの一覧は `gameKeys.test.ts` のゴールデンとして固定され、**テストを直して通すのは禁止**(プレイヤーのデータに対する削除行為になるため)。`loadStorageSchemas` は**必須**のローダーで、Backup & Restore がそのゲームのレコードを持ち主の `SchemaDef` で検証するための唯一の口 —— 任意にすると、書き出せるのに復元できないゲームが黙って増える(issue #160)。Root が受け取る `GameRootProps` は `onExit` と任意の `entry`(どの扉から入ったか、issue #113)を持つ。Nearby 対応ゲームにはシェル所有の任意の開始／対戦へ戻るcallbackも渡す(nativeの1対1ターン制13本。正確な対象は`app/nearbyGameIds.ts`)。ゲームは接続実装を参照せず、そのcallbackを呼ぶだけとする。通常ゲーム画面の `onExit` やアンマウントをNearbyの明示退出と同一視しない。`SettingsSection` は任意で、ゲーム固有の設定はゲームが所有しシェルは場所だけ貸す。`channel` も任意で、`'web-beta'` なら Web 版だけの先行公開(**いまこの値のエントリは無い** — 2026-10-25 に 4 本、2026-10-29 に残る 20 本をすべて正式収録した(v1.7.0)。以下は当時の記録: 2026-10-17 の計画の 5 本 — Unblock Puzzle / Snake / Loop Puzzle / Bridges / Peg Solitaire、Web 版で 2026-10-19 から公開中 — と、2026-10-20 の計画の 5 本 — Make the Target / Nested Tic-Tac-Toe / Tangram は 2026-10-21 に実装し、Web 版で 2026-10-22 から公開中、Overtake と Scopa は 2026-10-21 に実装し、製品オーナーの指示で 2026-10-22 に切り替え、Web 版で同日(UTC でも 2026-10-22 02:32)から公開中 — と、2026-10-19 の計画の 5 本 — Chess / Gem Swap / Pipe Link / Bounce Up / Echo Pads、2026-10-22 に実装して `'in-development'` から切り替え、Web 版で 2026-10-23(JST、UTC では 2026-10-22 17:33)から公開中 — がこのチャンネルにある。前の 11 本は 2026-10-02 に正式収録した)、`'in-development'`(2026-10-20 から)なら実装中でどのビルドにも出さない(スキャフォールドの段階の値で、遊べるようになる変更で `'web-beta'` にする。2026-10-22 の切り替えで一度空になり、いまは 2026-10-29 に先行公開から取り下げた Falling Blocks の 1 本) —— 出し分けはビルドではなく `app/gameChannel.ts` の実行時ガードで、ホーム・検索・お気に入り・最近・`?game=` の住所・共有リンク・lazy root・Club のチャレンジの Play(`findAvailableGame`)と、シェルがゲームを開く 1 点(`App.tsx` の `enterGame`)がそこに問う([WEB_VERSION.md](WEB_VERSION.md)「先行公開」、issue #194)。`unavailableOn?: 'ios'`(2026-11-11)は `channel` と直交する任意のフィールドで、iOS アプリだけがそのタイトルを出さない(いまは Texas Hold'em / Blackjack。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「iOS で出さないタイトル」)。同じガードが iOS アプリでだけ同じ扉(iOS の Quick Actions を含む)を閉じ、Nearby の扉(対応ゲームの一覧・探索と参加・集まりの履歴)は registry を import できないので葉の `app/iosWithheldGames.ts` に問う。`storageKeys` と `loadStorageSchemas` はどちらのフィールドでも登録したまま。
+`app/registry.ts` のエントリは「タイトルカード + そのゲームが持つキー + ゲーム本体のローダー」だけのプラグイン機構ではない薄い契約で、ゲームの追加は keys の import 1 行と配列要素 1 つで済む。ゲーム本体は静的 import せず `codeSplitting` でゲーム単位のチャンクに分かれる——同期参照する import ゼロの葉 `storage/keys.ts` と `challenge/contract.ts` は全ゲーム分を 1 つの `registry-data` に束ね、起動時のファイル数を抑える。ここに import を足すとゲーム全体がホームの初期チャンクへ引き戻される。`storageKeys` は「ローカルデータ削除」とバックアップがゲームのチャンクを読まずに列挙するためのもので、released 済みキーの一覧は `gameKeys.test.ts` のゴールデンとして固定され、**テストを直して通すのは禁止**(プレイヤーのデータに対する削除行為になるため)。`loadStorageSchemas` は**必須**のローダーで、Backup & Restore がそのゲームのレコードを持ち主の `SchemaDef` で検証するための唯一の口 —— 任意にすると、書き出せるのに復元できないゲームが黙って増える(issue #160)。Root が受け取る `GameRootProps` は `onExit` と任意の `entry`(どの扉から入ったか、issue #113)を持つ。Nearby 対応ゲームにはシェル所有の任意の開始／対戦へ戻るcallbackも渡す(nativeの1対1ターン制13本。正確な対象は`app/nearbyGameIds.ts`)。ゲームは接続実装を参照せず、そのcallbackを呼ぶだけとする。通常ゲーム画面の `onExit` やアンマウントをNearbyの明示退出と同一視しない。`SettingsSection` は任意で、ゲーム固有の設定はゲームが所有しシェルは場所だけ貸す。`channel` も任意で、`'web-beta'` なら Web 版だけの先行公開(**いまこの値のエントリは無い** — 2026-10-25 に 4 本、2026-10-29 に残る 20 本をすべて正式収録した(v1.7.0)。以下は当時の記録: 2026-10-17 の計画の 5 本 — Unblock Puzzle / Snake / Loop Puzzle / Bridges / Peg Solitaire、Web 版で 2026-10-19 から公開中 — と、2026-10-20 の計画の 5 本 — Make the Target / Nested Tic-Tac-Toe / Tangram は 2026-10-21 に実装し、Web 版で 2026-10-22 から公開中、Overtake と Scopa は 2026-10-21 に実装し、製品オーナーの指示で 2026-10-22 に切り替え、Web 版で同日(UTC でも 2026-10-22 02:32)から公開中 — と、2026-10-19 の計画の 5 本 — Chess / Gem Swap / Pipe Link / Bounce Up / Echo Pads、2026-10-22 に実装して `'in-development'` から切り替え、Web 版で 2026-10-23(JST、UTC では 2026-10-22 17:33)から公開中 — がこのチャンネルにある。前の 11 本は 2026-10-02 に正式収録した)、`'in-development'`(2026-10-20 から)なら実装中でどのビルドにも出さない(スキャフォールドの段階の値で、遊べるようになる変更で `'web-beta'` にする。2026-10-22 の切り替えで一度空になり、いまは 2026-10-29 に先行公開から取り下げた Falling Blocks の 1 本) —— 出し分けはビルドではなく `app/gameChannel.ts` の実行時ガードで、ホーム・検索・お気に入り・最近・`?game=` の住所・共有リンク・lazy root・Club のチャレンジの Play(`findAvailableGame`)と、シェルがゲームを開く 1 点(`App.tsx` の `enterGame`)がそこに問う([WEB_VERSION.md](WEB_VERSION.md)「先行公開」、issue #194)。`unavailableOn?: 'ios'`(2026-11-11)は `channel` と直交する任意のフィールドで、iOS アプリだけがそのタイトルを出さない(いまは Texas Hold'em / Blackjack。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「iOS で出さないタイトル」)。同じガードが iOS アプリでだけ同じ扉(iOS の Quick Actions を含む)を閉じ、Nearby の扉(対応ゲームの一覧・探索と参加・集まりの履歴)は registry を import できないので葉の `app/iosWithheldGames.ts` に問う。`storageKeys` と `loadStorageSchemas` はどちらのフィールドでも登録したまま。
 
 小見出し: 「ゲーム単位の lazy チャンク(issue #26)」
 
@@ -276,11 +286,20 @@ gate を維持することを門にする。技術の正本と実機検証条件
 
 ## 広告と課金
 
-アプリ広告は `services/ads/` のバナーのみ(Anchored Adaptive Banner)。AdMob 初期化は起動後の fire-and-forget で、UMP 同意はゲーム初期化と切り離し、オフライン時・広告削除が有効なときはリクエストしない。`BannerSlot` は高さ確保方式で、広告が届いても盤の大きさは変わらない(位置は、実広告が 64px より高くて枠が伸びたときだけ最大 26px 上へ動く。Echo Pads の失敗のパネルと、Brick Breaker・Sky Fighter の上部バーが定数を超えたときの例外を含めて [ADS_POLICY.md](ADS_POLICY.md)「バナー広告の仕様」)。**広告側が問うのは「この起動で広告削除が効くか」**(`isAdRemovalActive()`、購入済み・有効な Managed オーナー特典・購入状態が読めなかった起動の fail-closed)であり、「購入したか」(`isAdRemovalPurchased()`)とは別の問いで設定画面だけが問う。`monetization/` は独立した購入資格とオーナー資格をまとめる。IAP の既定実装は「ストア未接続」。オーナー特典は Web 広告にも適用する([ADS_POLICY.md](ADS_POLICY.md))。
+アプリ広告は `services/ads/` のバナーのみ(Anchored Adaptive Banner)。AdMob 初期化は起動後の fire-and-forget で、UMP 同意はゲーム初期化と切り離し、オフライン時・広告削除が有効なときはリクエストしない。`BannerSlot` は高さ確保方式で、広告が届いても盤の大きさは変わらない(プレイ画面は枠が 64px から 90px へ伸びた分を上の余白で吸収する。[ADS_POLICY.md](ADS_POLICY.md)「バナー広告の仕様」)。**広告側が問うのは「この起動で広告削除が効くか」**(`isAdRemovalActive()`、購入済み・有効な Managed オーナー特典・購入状態が読めなかった起動の fail-closed)であり、「購入したか」(`isAdRemovalPurchased()`)とは別の問いで設定画面だけが問う。`monetization/` は独立した購入資格とオーナー資格をまとめる。IAP の既定実装は「ストア未接続」。オーナー特典は Web 広告にも適用する([ADS_POLICY.md](ADS_POLICY.md))。
 
-**盤を画面の高さから決めるゲームへのバナーの知らせ**(2026-10-29、v1.7.0): `BannerSlot` は予約しているあいだ(Web でない・広告削除が効いていない)ルート要素に `data-sg-app-banner` を立て(layout effect なので最初の描画から。マウント数を数えるので画面の切り替えで 2 つが重なっても落ちない)、`ui/styles.css` がそのときだけ `--sg-app-banner-reserve` = 90px + 下の safe area を定義する。90px はスマホのアンカー型アダプティブバナーの最大(Google: 90dp か画面の高さの 15% まで、50dp 以上)で、枠は 64px から広告の高さへ伸びるだけなので、この最悪値に合わせた盤は広告が来ても大きさが変わらない——Web 版の最悪値の予約(`:root[data-sg-web-ads] .screen` の 116px)と同じ考え方。保証するのは大きさだけで、位置ではない(ADS_POLICY も 2026-10-30 の製品オーナーの判断でそう改めた): 枠が 64px より伸びると、その上で中央寄せされた列は伸びた分の半分(最大 13px)、下寄せの列と枠のすぐ上の操作ボタンは伸びた分(最大 26px)上へずれ、上寄せの盤は動かない(この変更より前からあり、変数を読むかどうかに関係しない。2026-10-30 に盤そのもの — 触れる要素の範囲 — で測り直すと、下の大きさの修正と Hanoi Towers の接頭辞の改名(`hn-`)の後の 411×914 で、65 本のうち 51 本が 13px、4 本(Quick Math・Hit and Blow・Gem Swap・Dominoes)が 26px 動き、9 本は動かず、Scopa は場が動かずに手札が 26px 上がる。操作バーはどのゲームでも 26px)。`100svh` から盤を決めるゲーム(Overtake・Snake・Bounce Up・Color Flood、2026-10-29 の全 65 本の計測で枠に潜っていた Bubble Pop・Water Sort・Memory Match・Yacht と、上部バーに食い込んでいた Block Puzzle・Reversi・Gomoku・Dots and Boxes・Unblock Puzzle、残りの高さいっぱいに盤を広げるので枠が伸びると盤が縮んでいた Invaders、2026-10-30 に見つかった、高さの足りない画面で盤が縦に押しつぶされ、枠が伸びるとさらに縮んでいた Sudoku・Sudoku 6×6・Checkers・Gem Swap・Brick Breaker・Sky Fighter・Echo Pads・Crown Grid・Number Path・Shape Regions・Box Regions・Tangram)が、自分の CSS で枠の最悪値を引く — Unblock Puzzle 以外は `--sg-app-banner-reserve` を読み(枠のないときの代わりは 0px。下の例外の Brick Breaker・Sky Fighter・Bubble Pop は下端の safe area)、下端の safe area を別に数えている Unblock Puzzle は 90px を定数で足す。読まないゲームには何も変わらない。引く式は `:root[data-sg-app-banner]` の下にだけ置き、Web 版の盤は変えない(例外は Brick Breaker・Sky Fighter: 9:16 の canvas が広告を削除したアプリと Web 版でも高さの足りない画面でつぶれ、Web 版の広告ありでは盤の下が 116px の予約の下に出ていたので、2026-10-30 に同じ式を全文脈(幅の広い段も)に置き、画面の下が確保する高さ — アプリは枠の最悪値、Web 版の広告ありは予約、それ以外は下端の safe area — を文脈で替えた。最後の場合に canvas が持っていた同じ高さの下の余白は、2026-10-31 に下の「枠も予約もないプレイ画面」の余白へ移した。各ルール文書の 2026-10-30 の項。Bubble Pop も 2026-10-31 に同じ形 — 式を全文脈に置き、下が確保する高さを文脈で替える — にした: 広告を削除したアプリでは 320 × 672px の盤の発射台が 360×640 の画面の外で切れ、Web 版の広告ありではトレイが予約の下に出ていた。Water Sort は同じ日に、1 本の高さの上限を Web の予約のあいだにも置いた — 予約の 116px + 下端の safe area を引く。広告を削除したアプリでは、列の間をどの画面でも 12px で数える直しだけで収まる。この 2 本の Web 版の盤には下限があり(Bubble Pop 126px・Water Sort の 1 本 64px)、横向きや低い窓ではページがスクロールする。BUBBLE_POP_RULES.md §14・WATER_SORT_RULES.md §12)。FreeCell は 2026-11-07 に、幅の広い段(横向きで幅 900px 以上)だけを同じ形にした — 配った直後の盤が収まる幅を、下が確保する高さ(Web の予約は 116px + 下端、アプリは `--sg-app-banner-reserve`、どちらも無ければ下端の safe area)を文脈で替えて決める(FREECELL_RULES.md §12)。幅の広い段の Web の定数が盤の周りの列より大きく、Web の予約のぶんを含んでいるときは、その定数から枠を引き直さず(盤が無駄に小さくなる)、上限として残したままアプリの予算を別の項で足す。`svh` の式は `@supports (height: 100svh)` の中に置く([architecture/wide-layout.md](architecture/wide-layout.md) — `var()` を含む宣言は Chromium 88 で `vh` の行を上書きしたうえで無効になる)。Web の 116px 予約とアプリのノッチ + 下端 + 90px は別の予算で、アプリの方が狭い(360×640 のエミュレータではノッチ 37px・下端 24px で、90px の枠のとき Web より 35px 低い)。**`BannerSlot` はスクロールする要素の中に置かない**: `.game-content` が `overflow-y: auto` のゲームでは `.screen` の最後の子(`.game-content` の後)に置き、遊ぶ領域が枠の上でスクロールして枠は動かない(Color Flood・Light Grid・Hanoi Towers・Invaders・Maze Escape・Paddle Rally)。中に置くと、収まらない画面では枠が中身と一緒にスクロールし、その間ネイティブのバナーが中身に重なる。
+**課金の商品は 2 つまで**([PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)): `remove_ads` は `monetization/`。Club House のオーナー向け 12 か月パス(2026-12-03 承認)の購入コードは Club House の層の `src/club/pass/` にあり、Core から静的 import しない。ネイティブ専用のコード(`src/club/pass/native/`: ストアの呼び出し・`activate`・`recover`・購入と「以前の購入を確認」の手順)へは `src/club/pass/loadNative.ts` の `loadPassNative()` の `import()` だけが入口で、club チャンクに入る。Web ビルドではビルド時の `MODE` でその `import()` ごと畳まれる。`.github/scripts/check-dist-ads-separation.sh` が成果物で確かめるのは、`src/club/pass/native/` のコードだけが含む 4 つの語(`club_pass_12m`・`passes/activate`・`passes/recover`・`preconsume`)が、Web の成果物に無く、ネイティブの成果物には有ることである。この検査が示すのは、その 4 つの語で見て、ネイティブ専用のコードが Web の成果物に入っていないことで、ほかの場所に書かれたストアの呼び出しは見ない。オーナー画面のパスの欄のコードは Web の成果物にも入る。Web でその欄が出すのは、アプリで買えることの案内か販売終了の 1 行だけである。購入の行(購入のボタン・購入の確認の画面・止まった行)と「以前の購入を確認」の入口・確認・結果の行は Web では描画されない(「このビルドで購入できるか」の問いと `loadPassNative()` が、どちらもビルド時に「いいえ」へ畳まれるため)。課金プラグイン(`@capgo/native-purchases`)は Android で呼び出しのたびに課金クライアントを作り直すので、広告削除とパスのプラグイン呼び出し(購入・復元・一覧・商品情報・承認・消費)は、すべて 1 本の直列キューを通す。パスは `sg.iap` と `isAdRemovalPurchased()` に書かない。Web の成果物にパスのストアの呼び出しと、反映・鍵の再発行の送信を入れない。直列キューは `monetization/storeQueue.ts`(順序だけを持ち、商品を知らない)— `club/` から `monetization/` への import は許され、`src/test/importBoundaries.test.ts` の規則 5 が禁じるのは逆向きだけである。
+
+**盤を画面の高さから決めるゲームへのバナーの知らせ**(2026-10-29、v1.7.0): `BannerSlot` は予約しているあいだ(Web でない・広告削除が効いていない)ルート要素に `data-sg-app-banner` を立て(layout effect なので最初の描画から。マウント数を数えるので画面の切り替えで 2 つが重なっても落ちない)、`ui/styles.css` がそのときだけ `--sg-app-banner-reserve` = 90px + 下の safe area を定義する。90px はスマホのアンカー型アダプティブバナーの最大(Google: 90dp か画面の高さの 15% まで、50dp 以上)で、枠は 64px から広告の高さへ伸びるだけなので、この最悪値に合わせた盤は広告が来ても大きさが変わらない——Web 版の最悪値の予約(`:root[data-sg-web-ads] .screen` の 116px)と同じ考え方。2026-12-18 から `.game-screen .banner-slot` は枠の高さ `--sg-slot-height` と 90px の差を上の余白に取り、枠が伸びたときに操作位置も安定させる。枠の下の safe area は従来どおり別に確保する。高さから盤を決めるときは、上下の safe area とその画面の広告予約を一度だけ引いた `--sg-play-height` を使える。大きさ・配置は [architecture/wide-layout.md](architecture/wide-layout.md)、従来の移動量と当時の例外は [plans/2026-10-29-app-banner-strip-audit.md](plans/2026-10-29-app-banner-strip-audit.md)。
+
+**`BannerSlot` はスクロールする要素の中に置かない**。すべてのゲームで `.game-content` の直後に兄弟要素として 1 つだけ置く。遊ぶ領域が枠の上でスクロールしても枠は動かない。中に置くと枠が中身と一緒にスクロールし、端末に固定されたバナーが操作に重なる。クラブの募集表示や大きな文字で使える高さが減る場合も同じ。横並び用のグリッドにはバナーの行を作らない。`scripts/new-game.mjs` と各タイトルの配置を `src/test/fixedBannerWiring.test.ts` で検査する。
 
 **枠も予約もないプレイ画面**(2026-10-31): 広告を削除したアプリでは `BannerSlot` が何も描かずルートに印を立てず、予約のない Web 版(広告を出さないビルド・オーナー特典・空振りで予約を解放した後)にも 2 つの属性が無い。そこでは画面下端の safe area を空けるものが無い — 枠の `margin-bottom` は枠と一緒に消え、`.game-screen .action-bar` は下の余白を 10px にして下端を枠に任せ、`.screen` は上と左右しか空けない。そのため `ui/styles.css` は、2 つの属性がどちらも無いときだけ `.game-screen` の下に `env(safe-area-inset-bottom)` の余白を置く(`:root:not([data-sg-app-banner]):not([data-sg-web-ads]) .game-screen`。枠のある状態と予約のある状態には効かない — `src/test/styles.test.ts`)。画面の高さから盤を決めるゲームは、この状態の見積もりが下端の safe area を数えていないと、その高さだけ列が溢れる: Brick Breaker・Sky Fighter は前から数えていて、canvas が持っていた同じ高さの下の余白を外した(盤の大きさと位置は変わらない)。Bounce Up・Overtake は数えていなかったので、`--bo-reserve` / `--ot-reserve` をこの状態で下端の safe area にした(枠のある状態は 0、予約のある状態は 116px のまま)。ほかのゲームは、測った 360×640 と 411×914 では盤の上下の空きが 24px を超えていて、盤は大きさを保ったまま上へ寄る(中央の盤は 12px、下寄せは 24px)か、スクロールする領域の見える高さが 24px 縮む(3 ボタンのナビゲーションに当たる 48px でも同じだが、360×640 の Sudoku は盤が 2px 縦につぶれ — 盤の上限は枠のある状態だけにあるため —、Futoshiki・Kakuro は盤の領域がスクロールする。そちらは PR #298 の auto margin で最上段から届く)。この状態でも盤の大きさが残りの高さで決まるもの(Echo Pads・Tangram・Bounce Up・Overtake)は、そのぶん小さくなる。計測は [plans/2026-10-29-app-banner-strip-audit.md](plans/2026-10-29-app-banner-strip-audit.md) の 2026-10-31 の節。
+
+各 `GameScreen` の外枠で `onKeyDownCapture={preventRepeatActivation}` を使う。
+Enter や Space を押したままフォーカスが移動しても、次の操作は新たに押すまで確定しない。
+矢印キーの連続移動はゲームごとの規則に従う。入力欄と IME の変換は妨げない。
+雛形は `scripts/new-game.mjs`、接続の確認は `src/test/gameActivationWiring.test.ts`。
 
 **盤の高さの見積もりは文字 100% の px**(2026-10-31): 盤を画面の高さから決めるゲームが引く上部バーや操作バーの高さ(各ゲームの `--*-chrome` など)は、文字 100% で測った値である。Android の WebView は端末のフォントサイズで文字だけを大きくする(130% で 14 本、200% で盤がバナーの下へ出た — [plans/2026-10-30-android-os-text-size.md](plans/2026-10-30-android-os-text-size.md))ので、アプリは `MainActivity` で文字の倍率を 100% までに止めてこの前提を守る([PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「Android の文字の倍率」、[architecture/platforms.md](architecture/platforms.md))。上限を上げるまでは、新しいゲームも文字 100% で測ればよい。iOS の WKWebView は px の文字を大きくしない(端末では未確認)。Web 版はブラウザの文字の設定に従い、測っていない。
 
@@ -288,7 +307,7 @@ gate を維持することを門にする。技術の正本と実機検証条件
 
 ## ストレージキーの規約
 
-共有レコードは `sg.` 接頭辞、ゲーム固有レコードはゲームごとの 2 文字接頭辞(表は全文参照)。**`loadRecord` は throw しない**——壊れた JSON もストア自体の失敗もスキーマ既定値に倒す。**起動時の読み出しは 1 段ずつ独立して守る**(`app/boot.ts`。1 つの `try` を共有すると無関係なレコード 1 件の失敗が残り全部を巻き添えにする)。**`repo.ts` はキーごとに操作を直列化する**——書き込みは全レイヤーで fire-and-forget なので、順序を保証しないと「ローカルデータ削除」の最中に飛んでいた保存が後から着地してレコードが復活しうる(バックアップの復元も同じキューに載る。`loadRaw` / `saveRaw`)。中断スロットを 2 つ持つゲームでは、どちらのモードかを決めるのはキーであってレコード内の `mode` ではない。
+共有レコードは `sg.` 接頭辞、ゲーム固有レコードはゲームごとの 2 文字接頭辞(表は全文参照)。**`loadRecord` は throw しない**——壊れた JSON もストア自体の失敗もスキーマ既定値に倒す。**起動時の読み出しは独立して守り、並行して始める。iOS のクイックアクションへの反映はお気に入りの読み込み後に行う**(`app/boot.ts`。1 つの `try` を共有すると無関係なレコード 1 件の失敗が残り全部を巻き添えにする)。**`repo.ts` はキーごとに操作を直列化する**——書き込みは全レイヤーで fire-and-forget なので、順序を保証しないと「ローカルデータ削除」の最中に飛んでいた保存が後から着地してレコードが復活しうる(バックアップの復元も同じキューに載る。`loadRaw` / `saveRaw`)。中断スロットを 2 つ持つゲームでは、どちらのモードかを決めるのはキーであってレコード内の `mode` ではない。
 
 → 全文: [architecture/storage-keys.md](architecture/storage-keys.md)
 
@@ -327,7 +346,14 @@ gate を維持することを門にする。技術の正本と実機検証条件
 
 Vite で静的 Web アプリとしてビルドし、Capacitor で Android / iOS アプリ化する(SSR 不要のため Next.js は使用しない)。**プラットフォーム差分はシェルと専用アダプタに閉じ込める**: 広告 ID・ストアの可用性判定・ホーム画面ショートカット(Android の Pinned Shortcut と iOS の Quick Actions は同じ `services/homeShortcut/` に住む)、iOS アプリで出さないタイトルの扉(`app/gameChannel.ts` と葉の `app/iosWithheldGames.ts`、2026-11-11 — 上の「ゲームレジストリの契約」)、およびnative限定のNearby接続開始とBLE/LAN接続(遠隔対戦の WebRTC 接続も Android / iOS アプリだけで、Web には置かない。2026-11-14 に方針を採用、未実装 — [architecture/nearby-multiplayer.md](architecture/nearby-multiplayer.md) 冒頭の 2026-11-14 節)。プラットフォーム選択をゲーム・保存・i18n のコードへ持ち込まない。Nearbyの開始可否はシェルが決め、ゲームには既存のcallbackと進行中の状態を渡す。Webの対応13本では共通の `ui/components/PlayTogetherButton.tsx` が `import.meta.env.MODE === 'web'` で無効なボタンとアプリ専用の説明を表示する。Yachtも同じ部品を使い、ゲームごとの分岐や追加propsは持たない。この表示だけのビルド時分岐は [WEB_VERSION.md](WEB_VERSION.md)「実装上の約束」の限定した例外である。ネットワーク状態は使わず、オフラインでも説明を表示し、WebにNearbyの実行コードや開始callbackを追加しない。
 
-**ハードウェア戻るボタン**: ゲーム内ホーム→コレクションへ、コレクション→アプリ最小化。持ち主は常に 1 つ——ゲームが載っている間はそのゲームの `GameContext`(自分の画面→ホーム→コレクション)、チャンクの読み込み中と読み込み失敗の画面は `ui/useHardwareBackExit`、設定画面はシェル(`App.tsx`)、それ以外はコレクションホーム(レビューの質問 → タイルシート → 検索 → 最小化の順に、上に載っているものから閉じる)。レビューの質問はシェルがコレクションの上に描くが、持ち主を 2 つにはできないので、シェルは「閉じ方」だけをコレクションへ渡す——渡さないと Back が質問を残したままアプリを最小化する(issue #173、[REVIEW_PROMPT_POLICY.md](REVIEW_PROMPT_POLICY.md))。Capacitor の `backButton` は登録された全リスナーに届くので、2 つ目の持ち主は「閉じた画面の下でアプリが最小化する」事故になる。ゲーム側の配線(native ガード付きで 1 回だけ登録し、ホームでは `exitToCollection`)は `src/test/gameBackButtonWiring.test.ts` が、シェル側の受け渡しは `src/app/App.load.test.tsx` が固定する(issue #120)。初回チュートリアル(Quick Rules)から Back で抜けたときは `completeTutorial()` を呼んで「見た」扱いにする——呼ばないと `tutorialCompleted` が偽のまま残り、閉じるボタンは完了後にしか出ないので、そのゲームは開くたびにチュートリアルから始まる。「初回体験の原則」(`PRODUCT_PRINCIPLES.md`)が求めるのは 3 ステップ以内で説明してすぐ始めることであり、毎回出すことではない。全ゲームの挙動は `src/test/tutorialBackWiring.test.tsx` が固定する(issue #142)。`android:enableOnBackInvokedCallback="false"` は削除しない——targetSdk 36 の予測型戻るが既定で有効になると `@capacitor/app` の `backButton` イベントが一切発火しなくなる実機バグを回避するためで、外すとハードウェア戻るがアプリ全体で無反応になる。
+**ハードウェア戻るボタン**は表示中の画面だけが受け取る。ゲーム内では
+各ゲームの `GameContext` が `ui/useHardwareBackExit` を 1 回だけ呼ぶ。
+確認中ならキャンセルし、次の操作はそのゲームの規則に従う。通常はゲーム画面から
+ゲーム内ホーム、そこからコレクションへ戻る。一部のアクションゲームはプレイ中の
+最初の 1 回で一時停止する。画面が変わっても最新の処理だけを呼び、登録解除を待つ間の
+古いリスナーは操作を受け付けない。読み込み・失敗の画面、設定、Club House でも
+同じフックを使う。コレクションではレビューの質問、タイルシート、検索の順に閉じてから
+アプリを最小化する。レビューの質問はシェルがコレクションの上に描くが、持ち主を 2 つにはできないので、シェルは「閉じ方」だけをコレクションへ渡す——渡さないと Back が質問を残したままアプリを最小化する(issue #173、[REVIEW_PROMPT_POLICY.md](REVIEW_PROMPT_POLICY.md))。Capacitor の `backButton` は登録された全リスナーに届くので、2 つ目の持ち主は「閉じた画面の下でアプリが最小化する」事故になる。ゲーム側の配線(native ガード付きで 1 回だけ登録し、ホームでは `exitToCollection`)は `src/test/gameBackButtonWiring.test.ts` が、シェル側の受け渡しは `src/app/App.load.test.tsx` が固定する(issue #120)。初回チュートリアル(Quick Rules)から Back で抜けたときは `completeTutorial()` を呼んで「見た」扱いにする——呼ばないと `tutorialCompleted` が偽のまま残り、閉じるボタンは完了後にしか出ないので、そのゲームは開くたびにチュートリアルから始まる。「初回体験の原則」(`PRODUCT_PRINCIPLES.md`)が求めるのは 3 ステップ以内で説明してすぐ始めることであり、毎回出すことではない。全ゲームの挙動は `src/test/tutorialBackWiring.test.tsx` が固定する(issue #142)。`android:enableOnBackInvokedCallback="false"` は削除しない——targetSdk 36 の予測型戻るが既定で有効になると `@capacitor/app` の `backButton` イベントが一切発火しなくなる実機バグを回避するためで、外すとハードウェア戻るがアプリ全体で無反応になる。
 
 → 全文: [architecture/platforms.md](architecture/platforms.md)
 
@@ -339,7 +365,7 @@ Vite で静的 Web アプリとしてビルドし、Capacitor で Android / iOS 
 別の明示選択にする。下記の「ゲームやモードをまたぐ順位なし」は従来の記録タブについての規則で、
 対人レートは各クラブ内で対応ゲームをまたぐ。実装・内部配布・一般公開の状態は区別する。
 
-Core の外にある任意の層(#176 の境界、#161 の設計、`simple-games-club#1` の Public 化。サーバは 2 実装が契約を通し、クライアントは 2026-10-02 に入った)。デプロイは 2 つ — PixApps が運用する **Public**(誰でも参加、固定費は限りなくゼロが条件)と、利用者が建てる **Private**(招待制)。**ゲーム体験は同じもの**で、差は持ち主・入り方・宣伝枠・LP への露出だけ。「同じ」とは API 契約のことで、実装は 2 つあってよい(Public は Cloudflare、Private は Node + SQLite)。Core が受け取る変更は 3 つの入口だけ — 設定 > Advanced の行 1 つ、参加済みの端末に限るホームの入口 1 つと対応ゲームの結果画面の状態 1 行(結果は参加中に自動で送られ、ボタンは無い。2026-10-02)、未参加の端末のホームの静かな `Play together` 1 行 — で、どれも数字・バッジ・通信を持たず、**Public ができても増えない**。コードは `src/club/` 1 か所、到達経路は `src/app/clubGate.ts` の動的 `import()` だけ、チャンクは `club` として独立。接続は shell-owned の `sg.club`(2026-10-24以降は明示的なバックアップに鍵を含める。詳細は[バックアップの契約](architecture/backup.md))。送るのは結果画面が表示した事実だけ。**Challenge になるのは、全員同じ盤面のデイリーだけ**(2026-10-02 に 21 本、2026-11-15 に 27 本。club.md 判断 57。日付から seed を導くので世界中で同じ 1 盤面になり、`Today` に並ぶ。1 人 1 回、最初に完了した結果が数える。Minesweeper と Number Recall のデイリーは同じ盤面でないのでランキングへ)で、それ以外の局は**ゲーム × モードの表**に各メンバーの自己ベスト 1 行として入る(ランキング。盤面は揃わなくてよい)。挑戦や表をまたいで積み上げる順位は無い。対応ゲームはレジストリに `challenge`(import ゼロの葉 — params の検査・`paramsKey`・並べる軸と向き)を宣言する。ゲームは挑戦を受け取らない — `Today` の `Play` はゲームを普通の入口で開き、シェルは Club の挑戦へ戻る印だけを覚える(結果の送り先は結果画面が決める)(spike の club モードと 4 つ目の中断スロットは 2026-10-02、出荷前に取り除いた。club.md §16-3)。
+Core の外にある任意の層(#176 の境界、#161 の設計、`simple-games-club#1` の Public 化。サーバは 2 実装が契約を通し、クライアントは 2026-10-02 に入った)。デプロイは 2 つ — PixApps が運用する **Public**(誰でも参加)と、利用者が建てる **Private**(招待制)。**ゲーム体験は同じもの**で、差は持ち主・入り方・宣伝枠・LP への露出だけ。「同じ」とは API 契約のことで、実装は 2 つあってよい(Public は Cloudflare、Private は Node + SQLite)。Core が受け取る変更は 3 つの入口だけ — 設定 > Advanced の行 1 つ、参加済みの端末に限るホームの入口 1 つと対応ゲームの結果画面の状態 1 行(結果は参加中に自動で送られ、ボタンは無い。2026-10-02)、未参加の端末のホームの静かな `Play together` 1 行 — で、どれも数字・バッジ・通信を持たず、**Public ができても増えない**。コードは `src/club/` 1 か所、到達経路は `src/app/clubGate.ts` の動的 `import()` だけ、チャンクは `club` として独立。接続は shell-owned の `sg.club`(2026-10-24以降は明示的なバックアップに鍵を含める。詳細は[バックアップの契約](architecture/backup.md))。送るのは結果画面が表示した事実だけ。**Challenge になるのは、全員同じ盤面のデイリーだけ**(2026-10-02 に 21 本、2026-11-15 に 27 本。club.md 判断 57。日付から seed を導くので世界中で同じ 1 盤面になり、`Today` に並ぶ。1 人 1 回、最初に完了した結果が数える。Minesweeper と Number Recall のデイリーは同じ盤面でないのでランキングへ)で、それ以外の局は**ゲーム × モードの表**に各メンバーの自己ベスト 1 行として入る(ランキング。盤面は揃わなくてよい)。挑戦や表をまたいで積み上げる順位は無い。対応ゲームはレジストリに `challenge`(import ゼロの葉 — params の検査・`paramsKey`・並べる軸と向き)を宣言する。ゲームは挑戦を受け取らない — `Today` の `Play` はゲームを普通の入口で開き、シェルは Club の挑戦へ戻る印だけを覚える(結果の送り先は結果画面が決める)(spike の club モードと 4 つ目の中断スロットは 2026-10-02、出荷前に取り除いた。club.md §16-3)。
 
 → 全文: [architecture/club.md](architecture/club.md)、段取り: [plans/2026-09-30-public-club-house.md](plans/2026-09-30-public-club-house.md)
 
@@ -371,6 +397,34 @@ Core の外にある任意の層(#176 の境界、#161 の設計、`simple-games
   12 本と 7 本の 2 群に残り 11 本が独自 → ゲームに残す。結果画面の外枠は 6/30 しか
   同一でない → 引き上げない。Root の読み込み effect 30/30 同一(読む記録の一覧だけ
   違う)→ `useLoadedRecords`。
+- 2026-12-18。Quick Rules のヘッダーは 81 本が同一、Three Peaks だけが
+  同じ真偽条件を `&&` で書いていた。条件式を揃えて 82 本の一致を確認し、
+  同じ見出しと閉じるボタンを `TutorialHeader` と子要素に移した。初回の
+  開始操作も子要素で置く。Android の戻る操作も 82 本で購読と解放が同じなので
+  `useHardwareBackExit` を使い、画面ごとの行き先は各ゲームのままにした。
+  適用・検査は `scripts/codemods/2026-12-18-quick-rules.mjs`、
+  `scripts/codemods/2026-12-18-game-back.mjs` と `src/test/` の横断テストで行う。
+- 2026-12-18。ゲーム別ホームの操作枠は 82 本で共通。元の `div.home-actions` を
+  `GameHomeMenu` に移し、統計・レベル・遊び方から戻ったときに押したボタンへ戻す。
+  保持するのは開いているゲームのリンク順と表示位置だけで、ゲームを離れたら破棄する。
+  ゲーム固有のボタンの数や中身には依存しない。統計では Backgammon のクラス名と
+  4 本の見出しの余白を揃え、81 本で同じ `StatsBody` に各ゲームの記録を渡す。
+  戻るボタンと見出しは統計 81 本とレベル選択 17 本で共通の `GameSectionHeader` に置く。
+  `scripts/codemods/2026-12-18-game-menu.mjs` は置換前の見出しをハッシュで確認する。
+  `2026-12-18-level-list.mjs` とともに `src/test/gameMenuWiring.test.ts` で検査する。
+- **一時的な案内は盤面や操作の上に重ねない。** ヒントや入力モードの説明を持つ
+  17 本は `.game-notice-bar` の中央に `.toast` を置く。盤面と操作バーを空けたまま、
+  戻る・再挑戦を使えるようにする。ヒントの印を消す操作で説明も消す。
+  表示時間はゲームが持ち、`useTransientTimeout` で管理する。適用は
+  `scripts/codemods/2026-12-18-game-notices.mjs`、検査は `src/test/gameNoticeWiring.test.ts`。
+  小画面でヒントのマスが見切れる場合は `useBoardReveal` が盤の中だけを動かす。
+- **結果は見出しと得点から読めるようにする。** 結果カードのマークアップ、
+  押し間違いを防ぐガード、アクションはゲーム側が持つ。中間結果を含めて
+  `ui/useResultFocus.ts` に表示状態を渡し、返った ref をダイアログに付ける。
+  `data-result-focus` で指定したボタンが最初から見えていればそこへ、
+  収まらないときや指定がないときは見出しへ、スクロールせずフォーカスする。
+  Escape で閉じる仕様のゲームだけが閉じる処理を渡す。対戦の部屋内に埋め込んだ
+  内訳はフォーカスを取らない。配線は `src/test/resultDialogWiring.test.ts` で検査する。
 - **モーダルの間、盤面は inert。** 確認ダイアログ(`ConfirmDialog`)と結果オーバーレイが出ている間、
   `.game-content` は `inert` にする——`open` のフラグを inert 式に含める(`inert={finished ||
 confirmRestart}`)。背景の `.overlay` はポインタを遮るがフォーカスは遮らず、`useGameKeys` の
@@ -384,11 +438,10 @@ confirmRestart}`)。背景の `.overlay` はポインタを遮るがフォーカ
   `ui/useDialogDismiss.ts` を通して、開いている間の Escape を Cancel(`onCancel` / `onClose`)と
   同じに扱い、window の capture 段で受けて先へ流さない——`blocked` の形で付いたままの `useGameKeys`
   (2048 の形)も、arcade 盤面の生の keydown リスナーも、ダイアログを閉じたその Escape には答えない。
-  ゲーム自身の Escape も同じで、受けるのは Web 先行公開(ベータ)の 3 本 — Bridges(島の選択を
-  外す)、Unblock Puzzle(ブロックの選択を外す)、Peg Solitaire(持ち上げたペグを置く)。3 本とも
-  `useGameKeys` をダイアログのフラグで外し(`enabled` に `!confirmRestart`)、そのうえで
-  ダイアログの capture に譲る: ダイアログを閉じたその Escape では選択は残り、閉じた後の次の
-  Escape からゲームのものに戻る(各 Root テスト。製品版のゲームに Escape を受けるものは無い)。
+  盤面でも Escape を使うゲーム(Bridges の島、Unblock Puzzle のブロック、ソリティアの
+  カードの選択解除など)は、ダイアログを閉じたその Escape では選択を残す。
+  閉じた後の次の Escape から盤面の操作に戻る。Tab と Shift+Tab は開いている
+  ダイアログ内を巡回する。背後で保持している近くの対戦画面は対象外にする。
   閉じたらフォーカスは開いた操作(上部バーの ↻、設定の行)へ戻す。戻すのは
   フォーカスが失われるとき(body か、ダイアログと一緒に消えた要素)だけで、閉じた側が意図して置いた
   先は動かさず、もうページに無い opener は追わない。opener はダイアログが開いたときにフォーカスの
@@ -460,7 +513,9 @@ confirmRestart}`)。背景の `.overlay` はポインタを遮るがフォーカ
 大富豪・七並べ・ババ抜きの同一描画の重複から抽出した表示専用部品である。
 ゲーム側がrank/suit/jokerへ変換し、ボタン・ラベル・選択・卓の配置はゲーム側が所有する。
 裏面はカードIDを受け取らない。ルール・保存・CPU・ゲームIDを共有部品へ持ち込まない。
-意匠の正本は [CARD_DESIGN.md](CARD_DESIGN.md)。全カードゲームへの適用は作業中。
+意匠の正本は [CARD_DESIGN.md](CARD_DESIGN.md)。16 本に適用している。
+横画面に対応した 6 本は、同じ卓の CSS と、手札上のフォーカス移動も遅延読み込みで共有する。
+各タイトルの手札の並び・札を選べるかどうか・配色・専用の操作はゲーム側が決める。
 
 設定 / ストレージ基盤 / 広告 / i18n はアプリ内のシェルとして共有しており、
 これ以上の共通化(`packages/` への抽出)は実際に重複が確認されてから行う。
@@ -491,7 +546,8 @@ confirmRestart}`)。背景の `.overlay` はポインタを遮るがフォーカ
 - `ci.yml`: 3 つのジョブ。`checks` は install → lint → typecheck → build(全ワークスペース)
   のあと、両ビルドの広告分離(`check-dist-ads-separation.sh`)とサイズ Gate
   (`pnpm --filter simple-games size:check` — ゲーム別予算・エントリ成長・
-  初期グラフへのゲームチャンク混入)を検証する。`test` は vitest を 4 シャードに分けて
+  初期グラフへのゲームやプレイ専用部品の混入・静的依存込みの初期 JS 上限
+  16 ファイルかつ gzip 170 KiB)を検証する。`test` は vitest を 4 シャードに分けて
   並列に走らせ、PR では差分に関係するテストだけ(import グラフで届くテスト + 触った
   ゲームのテスト全部 + 常時ゲート。規則は `apps/simple-games/scripts/test-scoped.mjs`
   冒頭)、main への push では全件を走らせる(2026-10-22、732 ファイルで 1 ジョブ 8 分半

@@ -25,30 +25,32 @@
  * entitlement and the other records outside that list are not read, not
  * written, and not cleared (backup/keys.ts).
  *
- * FAILURE PUTS EVERYTHING BACK
+ * CHECK THE RESULT EVEN WHEN ROLLING BACK
  *
  * The store swallows its own write failures — `preferencesKV` is built that
  * way so a failed save can never crash a game — so "did the write land?" can
  * only be answered by reading it back, and that is what happens here. Every
  * key's previous text is snapshotted first; if a single key does not read back
  * as what was written, the snapshot goes back and the restore reports failure.
- * The player ends where they started.
+ * Only a verified rollback can promise the player that their data was kept.
  */
-import { loadRaw, loadRawOrThrow, saveRaw } from '../storage/repo';
+import { loadRawOrThrow, saveRaw } from '../storage/repo';
+import { readDeviceRecords } from './device';
 import { clubConnectionsSchema, clubOutboxSchema, STORAGE_KEYS } from '../storage/schemas';
 import { preferencesKV, preferencesKVWithReadStatus, type KVStore } from '../storage/kv';
 import {
   BACKUP_FORMAT_VERSION,
   BACKUP_MAX_BYTES,
   BACKUP_MAX_RECORD_BYTES,
+  byteLength,
   UNSAFE_OBJECT_KEYS,
 } from './format';
 import { backupKeys, RESTORED_ONLY_WHEN_PRESENT } from './keys';
 import { loadValidators } from './owners';
 
 /**
- * Why a file was refused. Three reasons, because they ask three different
- * things of the player.
+ * Why a file was refused. A temporary read failure is kept separate from a
+ * verdict about the file.
  *
  *   unreadable — this is not a Simple Games backup. Pick another file.
  *   newer      — it is one, but it was written by a build that knows more
@@ -57,8 +59,9 @@ import { loadValidators } from './owners';
  *                something inside it does not hold up. Nothing to do but use
  *                another copy — and better said out loud than applied
  *                halfway.
+ *   unavailable — we could not read or check the file on this attempt.
  */
-export type BackupProblem = 'unreadable' | 'newer' | 'damaged';
+export type BackupProblem = 'unreadable' | 'newer' | 'damaged' | 'unavailable';
 
 /**
  * A restore that has been checked and not yet performed. `records` is already
@@ -77,8 +80,8 @@ export type ReadBackupResult =
   | { readonly ok: true; readonly prepared: PreparedRestore }
   | { readonly ok: false; readonly problem: BackupProblem };
 
-/** The store answered, or it did not. */
-export type RestoreOutcome = 'restored' | 'failed';
+/** Only 'failed' can promise that the previous data is still there. */
+export type RestoreOutcome = 'restored' | 'failed' | 'unverified';
 
 const refuse = (problem: BackupProblem): ReadBackupResult => ({ ok: false, problem });
 
@@ -143,7 +146,7 @@ export async function readBackup(text: string): Promise<ReadBackupResult> {
     const owner = validators.get(key);
     // No validator means the owning chunk would not load. Unverifiable is
     // refused, never waved through.
-    if (!owner) return refuse('damaged');
+    if (!owner) return refuse('unavailable');
 
     const raw = (data as Record<string, unknown>)[key];
     // A record whose schemaVersion is beyond what this build writes was made
@@ -193,7 +196,7 @@ export async function readBackupFile(file: {
   try {
     text = await file.text();
   } catch {
-    return refuse('unreadable');
+    return refuse('unavailable');
   }
   return readBackup(text);
 }
@@ -216,10 +219,8 @@ export async function applyBackup(
     (key) => !RESTORED_ONLY_WHEN_PRESENT.has(key) || prepared.records.has(key),
   );
 
-  const previous = await Promise.all(keys.map((key) => loadRaw(key, kv)));
-  const snapshot = new Map<string, string | null>(
-    keys.map((key, index) => [key, previous[index] ?? null]),
-  );
+  const snapshot = await readDeviceRecords(keys, kv).catch(() => null);
+  if (!snapshot) return 'failed';
 
   const wanted = new Map<string, string | null>(
     keys.map((key) => [key, prepared.records.get(key) ?? null]),
@@ -243,30 +244,21 @@ export async function applyBackup(
     }
   }
 
-  await Promise.all([...wanted].map(([key, value]) => saveRaw(key, value, kv)));
+  // Skip hundreds of native removes for slots that were already empty.
+  // Replacing the Club identity always advances the generation of in-flight
+  // credential operations, even if the stored text happens to match.
+  const all = [...wanted.keys()];
+  const changed = all.filter(
+    (key) => key === STORAGE_KEYS.club || snapshot.get(key) !== wanted.get(key),
+  );
+  async function writeAndCheck(values: ReadonlyMap<string, string | null>) {
+    await Promise.all(changed.map((key) => saveRaw(key, values.get(key)!, kv)));
+    const written = await readDeviceRecords(all, kv).catch(() => null);
+    return written !== null && all.every((key) => written.get(key) === values.get(key));
+  }
 
-  const touched = [...wanted.keys()];
-  const written = await Promise.all(touched.map((key) => loadRaw(key, kv)));
-  const landed = touched.every((key, index) => (written[index] ?? null) === wanted.get(key));
-  if (landed) return 'restored';
-
-  // Roll back to exactly what was there. This can fail too — a store that
-  // could not be written a moment ago may still refuse — and there is nothing
-  // further to try; the report is 'failed' either way, which is the honest
-  // thing to tell somebody whose device is not accepting writes.
-  await Promise.all([...snapshot].map(([key, value]) => saveRaw(key, value, kv)));
-  return 'failed';
-}
-
-/**
- * UTF-8 bytes, which is what a file on disk is measured in. `TextEncoder` is
- * present in every WebView this app supports and in Node, so the code-unit
- * fallback is for an environment that has neither; it under-counts non-ASCII,
- * which makes the guard looser there but never absent.
- */
-function byteLength(text: string): number {
-  if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(text).length;
-  return text.length;
+  if (await writeAndCheck(wanted)) return 'restored';
+  return (await writeAndCheck(snapshot)) ? 'failed' : 'unverified';
 }
 
 /** endpoint → memberId of the joined Clubs in one `sg.club` text. */

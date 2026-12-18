@@ -101,6 +101,14 @@ export function SeaBoard({
               tabIndex={cell === (selected ?? 0) ? 0 : -1}
               onClick={() => onSelect?.(cell)}
               onKeyDown={(e) => {
+                if (
+                  e.altKey ||
+                  e.ctrlKey ||
+                  e.metaKey ||
+                  e.defaultPrevented ||
+                  e.nativeEvent.isComposing
+                )
+                  return;
                 let next: number;
                 const row = Math.floor(cell / 8),
                   col = cell % 8;
@@ -108,6 +116,8 @@ export function SeaBoard({
                 else if (e.key === 'ArrowLeft') next = row * 8 + Math.max(0, col - 1);
                 else if (e.key === 'ArrowDown') next = Math.min(7, row + 1) * 8 + col;
                 else if (e.key === 'ArrowUp') next = Math.max(0, row - 1) * 8 + col;
+                else if (e.key === 'Home') next = row * 8;
+                else if (e.key === 'End') next = row * 8 + 7;
                 else return;
                 e.preventDefault();
                 refs.current[next]?.focus();

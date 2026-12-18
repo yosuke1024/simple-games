@@ -258,39 +258,6 @@
   color: var(--sc-ink);
 }
 
-.sc-card-index {
-  position: absolute;
-  top: 3px;
-  left: 4px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1;
-}
-
-.sc-card-face {
-  font-size: clamp(13px, 4vw, 17px);
-  font-weight: 800;
-}
-
-.sc-card-index .sc-suit {
-  width: 10px;
-  height: 10px;
-}
-
-.sc-card-middle {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sc-card-middle .sc-suit {
-  width: 40%;
-  height: 40%;
-}
-
 /* The slot at the end of the table: the one place a card is placed (§2.5).
    Closed, it is a thin dashed frame in the felt's own ink; open, it takes the
    accent and a fill — the shape of the frame changes, not only its colour. */
@@ -357,8 +324,9 @@
 .sc-can-take::after {
   content: '';
   position: absolute;
-  left: 20%;
-  right: 20%;
+  /* Leave both printed indices clear, including the lower right corner. */
+  left: 28%;
+  right: 28%;
   bottom: 4px;
   height: 4px;
   border-radius: 2px;
@@ -612,8 +580,7 @@
 
    With 116px held back for the anchor, 360×640 leaves 524px. By arithmetic
    (components/ScopaTable.tsx) the worst table — three rows — still fits; the
-   cards come down a step here so the hand keeps its room. Not measured in a
-   browser (docs/SCOPA_RULES.md §15.4). */
+   cards come down a step here so the hand keeps its room (§11.1). */
 :root[data-sg-web-ads] .sc-table-card,
 :root[data-sg-web-ads] .sc-slot,
 :root[data-sg-web-ads] .sc-fold-card {
@@ -645,4 +612,155 @@
 }
 .sc-back {
   position: relative;
+}
+
+/* Only the CPU game has the full page. Keep the hand in thumb reach
+   when a third row appears, including with the web anchor. */
+.sc-screen .game-topbar,
+.sc-screen .sc-band,
+.sc-player {
+  flex: none;
+}
+.sc-body .sg-side-stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.sc-screen .sc-table-area {
+  margin: auto;
+  flex: none;
+  padding-block: 24px 8px;
+}
+.sc-screen .sc-table-card,
+.sc-screen .sc-slot,
+.sc-screen .sc-fold-card,
+.sc-screen .sc-hand-card {
+  min-width: 49px;
+}
+.sc-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+.sc-screen .sc-primiera {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.sc-screen .sc-line {
+  margin-top: 0;
+}
+@media (max-height: 700px) {
+  .sc-screen .sc-table-area,
+  .sc-player .sc-hand {
+    width: min(100%, clamp(308px, (var(--sg-play-height) - 292px) * 2, 420px));
+  }
+}
+@media (min-width: 560px) and (max-height: 620px) {
+  .game-screen.sg-side-screen.sc-screen .game-content {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.08fr) minmax(252px, 1fr);
+    gap: 0;
+    padding: 0;
+  }
+  .sc-screen .game-topbar {
+    padding: 0 8px;
+  }
+  .sc-screen .sc-body {
+    display: contents;
+  }
+  .sc-screen .sc-band {
+    width: 100%;
+    max-width: 410px;
+    padding: 0 8px;
+  }
+  .sc-screen .sc-band-row,
+  .sc-screen .sc-band-tally {
+    gap: 5px;
+  }
+  .sc-screen .sc-band-row {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .sc-screen .sc-band-who {
+    min-width: 0;
+  }
+  .sc-body .sg-side-stage,
+  .sc-player {
+    background: var(--sc-felt);
+    color: var(--sc-felt-ink);
+    height: 100%;
+    min-height: 0;
+    padding: 0 6px;
+  }
+  .sc-body .sg-side-stage {
+    grid-area: 2 / 1;
+  }
+  .sc-screen .sc-table-area {
+    width: min(100%, clamp(280px, (var(--sg-play-height) - 78px) * 2, 420px));
+  }
+  .sc-player {
+    grid-area: 2 / 2;
+    overflow-y: auto;
+  }
+  .sc-player > * {
+    flex: none;
+  }
+  .sc-player .sc-hand {
+    width: min(100%, clamp(268px, (var(--sg-play-height) - 126px) * 3.5, 380px));
+  }
+  .sc-player .sc-line {
+    margin-top: auto;
+    line-height: 1.25;
+    font-size: 12px;
+  }
+  .sc-player .sc-primiera {
+    margin-block: 4px auto;
+    padding-bottom: 4px;
+    gap: 3px;
+    line-height: 1.2;
+  }
+  .sc-player .sc-primiera-slot {
+    min-width: 33px;
+  }
+}
+@media (min-width: 560px) and (max-height: 355px) {
+  .sc-screen .sc-table-area {
+    padding-block: 17px 0;
+  }
+  .sc-screen .sc-table {
+    gap: 1px;
+  }
+  .sc-screen .sc-table-tight {
+    gap: 0;
+  }
+  .sc-screen .sc-stock {
+    line-height: 1;
+  }
+  .sc-screen .sc-line {
+    font-size: 11px;
+  }
+}
+
+/* The end of the deal can fill all four slots, each with a two-digit
+   value. Keep the numeric total on the same line as the four cards. */
+@media (min-width: 560px) and (max-width: 696px) and (max-height: 620px) {
+  .sc-player .sc-primiera {
+    gap: 2px;
+    font-size: 11px;
+  }
+  .sc-player .sc-primiera-slot {
+    gap: 1px;
+  }
+  .sc-player .sc-primiera .sc-mini {
+    font-size: 11px;
+    padding: 1px 2px;
+  }
+  .sc-player .sc-primiera .sc-suit {
+    width: 9px;
+    height: 9px;
+  }
 }

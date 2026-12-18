@@ -57,10 +57,9 @@
  *   - shareWiring.test.ts ─ 結果オーバーレイが `<ShareAction gameId="…" .../>` を持つ
  *   - refLeading.test.ts ─ GameContext の statsRef / sessionRef が
  *     「setState の直前で ref を進める」形になっている(下記 GameContext 生成部を参照)
- *   - gameBackButtonWiring.test.ts ─ GameContext が `backButton` リスナーを
- *     ちょうど 1 回、`if (!Capacitor.isNativePlatform()) return;` を先頭に置いた
- *     effect の中で登録し、`screen === 'home'` なら `exitToCollection()`、
- *     それ以外は自分の画面から抜け、cleanup で handle を外す
+ *   - gameBackButtonWiring.test.ts ─ GameContext が `useHardwareBackExit` を
+ *     ちょうど 1 回使う。確認が開いていなければ、`screen === 'home'` なら
+ *     `exitToCollection()`、それ以外は自分の画面から抜ける。
  *   - tutorialBackWiring.test.tsx ─ 初回起動は見出し「How to Play」(共有キー
  *     `howToPlay`)の Quick Rules 画面で始まり、閉じるボタンは完了後にしか出ない。
  *     そこからの Back は `completeTutorial()` を呼んでからホームへ戻り、
@@ -380,8 +379,10 @@ function gameContextFile({ pascal, prefix }) {
  * and the Root, pass it through as \`entry={entry}\`, decide once with
  * \`entry === 'shortcut'\`, seed the play clock from the mounted session
  * (src/test/playClockSeed.test.ts), and add a Root test that mounts with
- * \`entry="shortcut"\`.
+ * \`entry="shortcut"\`. When a save exists, the tutorial's Start Playing must
+ * also resume that board if the separate flags record could not be read.
  */
+import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -445,8 +446,8 @@ export function ${pascal}Provider({
   children,
 }: ${pascal}ProviderProps) {
   // Quick Rules first, and only until they have been completed: this is the
-  // screen \`tutorialCompleted\` decides on, and the tutorial's own last
-  // button — or hardware Back, below — is what sets that flag.
+  // screen \`tutorialCompleted\` decides on. Starting from any step
+  // or pressing hardware Back below sets that flag.
   const [screen, setScreen] = useState<Screen>(
     initialFlags.tutorialCompleted ? 'home' : 'tutorial',
   );
@@ -564,23 +565,17 @@ export function ${pascal}Provider({
   // listener ever registered, so a second owner would minimize the app under
   // whatever screen the first one just closed
   // (docs/ARCHITECTURE.md「ハードウェア戻るボタン」, src/test/gameBackButtonWiring.test.ts).
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const backHandle = CapacitorApp.addListener('backButton', () => {
-      if (screen === 'home') {
-        exitToCollection();
-      } else {
-        // Leaving Quick Rules by Back counts as having seen them (issue #142):
-        // otherwise this game opens on the tutorial on every launch
-        // (src/test/tutorialBackWiring.test.tsx).
-        if (screen === 'tutorial') completeTutorial();
-        goHome();
-      }
-    });
-    return () => {
-      void backHandle.then((handle) => handle.remove()).catch(() => undefined);
-    };
-  }, [screen, exitToCollection, goHome, completeTutorial]);
+  useHardwareBackExit(() => {
+    if (screen === 'home') {
+      exitToCollection();
+    } else {
+      // Leaving Quick Rules by Back counts as having seen them (issue #142):
+      // otherwise this game opens on the tutorial on every launch
+      // (src/test/tutorialBackWiring.test.tsx).
+      if (screen === 'tutorial') completeTutorial();
+      goHome();
+    }
+  });
 
   const value = useMemo<${pascal}ContextValue>(
     () => ({
@@ -746,6 +741,7 @@ function homeScreenFile({ id, pascal, camel, glyph, channel }) {
  */
 import { useSettings } from '@/state/SettingsContext';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';${betaImport}
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { use${pascal} } from '../../state/GameContext';
 
 export function ${pascal}HomeScreen() {
@@ -753,7 +749,7 @@ export function ${pascal}HomeScreen() {
   const { t } = useSettings();
 
   return (
-    <div className="screen home-screen">
+    <div className="screen home-screen illustrated-game-home">
       <GameHomeHeader gameId="${id}" onBack={exitToCollection} />
 
       <div className="home-hero">
@@ -765,7 +761,7 @@ export function ${pascal}HomeScreen() {
         <p className="home-tagline">{t('tagline')}</p>${betaNotice}
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         {/* Scaffold placeholder — replace with the real game entry point(s). */}
         <button type="button" className="btn btn-primary btn-big" onClick={startPlaceholderRound}>
           {t('${camel}PlayPlaceholder')}
@@ -777,7 +773,7 @@ export function ${pascal}HomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
     </div>
   );
 }
@@ -803,6 +799,7 @@ function gameScreenFile({ pascal, camel, cssPrefix }) {
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { IconBack } from '@/ui/components/icons';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { use${pascal} } from '../../state/GameContext';
 import { ${pascal}ResultOverlay } from '../components/ResultOverlay';
 
@@ -815,7 +812,7 @@ export function ${pascal}GameScreen() {
   const finished = round.status === 'finished';
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -832,9 +829,8 @@ export function ${pascal}GameScreen() {
             {t('${camel}FinishPlaceholder')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <${pascal}ResultOverlay result={lastResult} onDismiss={goHome} />
     </div>
@@ -853,7 +849,7 @@ function tutorialScreenFile({ id, pascal, camel, idUpper, channel }) {
     ? `\n *
  * The early-release notice under the header is the shell's too
  * (docs/WEB_VERSION.md「先行公開(ベータ)」): a first visit opens here rather
- * than on the home, and the last step's button writes the first save, so the
+ * than on the home, and starting from any step writes the first save, so the
  * notice is read before anything is saved — on every step, in one place.`
     : '';
   const betaImport = beta ? `\nimport { WebBetaNotice } from '@/ui/components/WebBetaNotice';` : '';
@@ -876,7 +872,7 @@ function tutorialScreenFile({ id, pascal, camel, idUpper, channel }) {
  */
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
-import { IconClose } from '@/ui/components/icons';${betaImport}
+import { TutorialHeader, TutorialClose, TutorialStart } from '@/ui/components/TutorialHeader';${betaImport}
 import { gameLandingUrl } from '@/ui/landing';
 import { openExternal } from '@/ui/openExternal';
 import { use${pascal} } from '../../state/GameContext';
@@ -906,16 +902,15 @@ export function ${pascal}TutorialScreen() {
 
   return (
     <div className="screen tutorial-screen">
-      <header className="screen-header">
-        <h1>{t('howToPlay')}</h1>
+      <TutorialHeader>
         {tutorialCompleted ? (
-          <button type="button" className="icon-btn" aria-label={t('close')} onClick={goHome}>
-            <IconClose />
-          </button>
+          <TutorialClose onClick={goHome} />
+        ) : !lastStep ? (
+          <TutorialStart onClick={finish} />
         ) : null}
-      </header>${betaNotice}
+      </TutorialHeader>${betaNotice}
 
-      <div className="tutorial-card">
+      <div className="tutorial-card" aria-live="polite" aria-atomic="true">
         <div className="tutorial-step-count" aria-hidden="true">
           {steps.map((_, index) => (
             <span key={index} className={\`dot \${index === step ? 'dot-active' : ''}\`} />
@@ -969,6 +964,8 @@ function resultOverlayFile({ id, pascal, camel }) {
  */
 import { useSettings } from '@/state/SettingsContext';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
+import { useResultReveal } from '@/ui/useResultReveal';
 import type { LastResult } from '../../state/GameContext';
 
 export interface ${pascal}ResultOverlayProps {
@@ -978,12 +975,15 @@ export interface ${pascal}ResultOverlayProps {
 
 export function ${pascal}ResultOverlay({ result, onDismiss }: ${pascal}ResultOverlayProps) {
   const { t } = useSettings();
-  if (result === null) return null;
+  const revealed = useResultReveal(result !== null);
+  const resultCard = useResultFocus(revealed);
+  if (!revealed || result === null) return null;
 
   return (
     <div className="overlay overlay-result">
       <div
         className="dialog result"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('${camel}ResultTitle')}
@@ -992,7 +992,7 @@ export function ${pascal}ResultOverlay({ result, onDismiss }: ${pascal}ResultOve
         <p className="dialog-body">{t('${camel}ResultBody')}</p>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onDismiss} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onDismiss} data-result-focus>
             {t('backHome')}
           </button>
         </div>

@@ -116,6 +116,19 @@ describe('BackgammonRoot', () => {
     });
   });
 
+  it('leaves the browser reload shortcut alone and takes an ordinary R as a roll', async () => {
+    renderGame();
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Start Playing' }));
+    await settle();
+    const roll = screen.getByRole('button', { name: 'Roll for the opening' });
+    expect(fireEvent.keyDown(window, { key: 'r', ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: 'r', metaKey: true })).toBe(true);
+    expect(roll).toBeInTheDocument();
+    expect(fireEvent.keyDown(window, { key: 'r' })).toBe(false);
+    expect(roll).not.toBeInTheDocument();
+  });
+
   it('throws, offers steps, plays one, and writes a record the loader replays', async () => {
     renderGame(tutorialDone);
     await settle();
@@ -137,7 +150,9 @@ describe('BackgammonRoot', () => {
     fireEvent.click(candidates[0]!);
     const targets = within(board())
       .getAllByRole('button')
-      .filter((button) => /^Move to point|^Bear off$/.test(button.getAttribute('aria-label') ?? ''));
+      .filter((button) =>
+        /^Move to point|^Bear off$/.test(button.getAttribute('aria-label') ?? ''),
+      );
     expect(targets.length).toBeGreaterThan(0);
     fireEvent.click(targets[0]!);
     await settle();

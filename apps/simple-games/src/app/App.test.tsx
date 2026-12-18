@@ -205,6 +205,8 @@ describe('shared settings', () => {
     const user = userEvent.setup();
     renderShell();
     await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByRole('region', { name: 'Sudoku' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Game settings' }));
 
     // Sudoku contributes this section; the shell only lends it a place. The
     // section is addressed by the game's own name rather than by the toggle
@@ -222,6 +224,7 @@ describe('shared settings', () => {
     const user = userEvent.setup();
     renderShell();
     await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'Game settings' }));
 
     // The shell knows none of these names — it walks GAMES and renders
     // whatever each title hands it. More than one contributor is what makes

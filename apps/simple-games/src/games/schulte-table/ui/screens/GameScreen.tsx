@@ -18,6 +18,8 @@ import { useCallback, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/boards/drill.css';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
@@ -48,7 +50,10 @@ export function SchulteGameScreen() {
   const target = nextTarget(session);
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-drill-screen schulte-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={cleared || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -74,19 +79,18 @@ export function SchulteGameScreen() {
           </button>
         </header>
 
-        <div className="schulte-body">
+        <div className="sg-drill-body schulte-body">
           {/* The number being looked for. Announced politely rather than
               interrupting, so a screen reader hears each one as it comes. */}
-          <p className="schulte-target" aria-live="polite">
+          <p className="schulte-target" aria-live="polite" aria-atomic="true">
             <span className="schulte-target-label">{t('schulteFind')}</span>
             <span className="schulte-target-value">{target ?? ''}</span>
           </p>
 
-          <SchulteBoard session={session} onCellTap={onCellTap} />
+          <SchulteBoard key={session.seed} session={session} onCellTap={onCellTap} />
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <SchulteResultOverlay
         session={session}

@@ -1,5 +1,7 @@
 # Simple Games by PixApps
 
+[App Store](https://apps.apple.com/app/id6802321137) · [Google Play](https://play.google.com/store/apps/details?id=com.pixapps.simplegames) · [Web 版(ブラウザで遊ぶ)](https://pixapps.ai/simple-games/play/)
+
 **Honest by design. Simple games, built in the open.**
 **You don't have to take our word for it. The source code is public.**
 
@@ -7,7 +9,7 @@
 私たちの説明を信じる必要はありません。ソースコードを公開しています。」
 
 コンセプト: シンプル / 完全オフライン / 低消費電力 / 広告は控えめ / 急かさない /
-サブスクなし / 機能課金なし / ログインなし / ソースコード公開
+自動更新なし / 機能課金なし / ログインなし / ソースコード公開
 
 設計思想は **Built by subtraction** — 足すのではなく、削る。一般的な無料ゲームアプリが
 機能を足すことで競争するのに対し、Simple Games はユーザーとゲームのあいだにある不要な
@@ -21,7 +23,7 @@ Simple Games は PixApps が提供するクラシックゲーム集のモノレ�
 複数のゲームを収録した 1 つのアプリ `Simple Games: Offline Games` として配布します。
 すべての収録タイトルは以下を守ります。
 
-- ゲーム機能の課金ロックなし / サブスクリプションなし
+- ゲーム機能の課金ロックなし / 自動で更新される課金なし
 - 広告はオンライン時の小さなバナー 1 つだけ(買い切り $3.99 で永久に削除可能)
 - アカウント登録・ログインなし
 - 全ゲーム機能が初回起動からオフラインで利用可能
@@ -508,8 +510,9 @@ Cloudflare Pages の静的アセットのみで動き、サーバー機能は使
   ([docs/PRODUCT_PRINCIPLES.md](docs/PRODUCT_PRINCIPLES.md)「引き算の原則」)
 - 広告は Anchored Adaptive Banner のみ。Interstitial / Rewarded / App Open / Native は
   使わない([docs/ADS_POLICY.md](docs/ADS_POLICY.md))
-- アプリ内課金は「広告削除の買い切り(USD 3.99 基準)」1 商品のみ。
-  ゲーム機能は無料ユーザーと完全に同一
+- アプリ内課金は「広告削除の買い切り(USD 3.99 基準)」と、Club House のオーナー向け
+  12 か月パス(自動更新なし。2026-12-03 承認、販売開始は 1.10.0 の予定で、それまでは広告削除の
+  1 商品のみ)の 2 つまで。ゲーム機能は無料ユーザーと完全に同一
 - 助け(Undo / Hint)は常に無料・無制限。ただし全ゲームで同じ機能を並べず、
   そのゲームの中身を空にしない形の助けを用意する
 - オフライン時は広告リクエストを行わない(低消費電力・[docs/OFFLINE_POLICY.md](docs/OFFLINE_POLICY.md))
@@ -527,7 +530,9 @@ Cloudflare Pages の静的アセットのみで動き、サーバー機能は使
 - 収録ゲームの追加・更新はアプリのリリースとして一体で行う。ただしゲーム追加が
   既存ゲームの挙動・保存データを変えてはならない
 - 共通パッケージの変更だけでアプリを自動リリースしない(公開は手動実行またはタグ)
-- 追加の固定インフラ費を発生させない
+- ゲームのために、追加の固定インフラ費を発生させない(任意の Club House と、会員同士のオンライン対戦の
+  接続には、PixApps が運営するサーバーが要る —
+  [docs/PRODUCT_PRINCIPLES.md](docs/PRODUCT_PRINCIPLES.md)「維持費の原則」)
 - ソースコード公開は「ユーザーがブランドプロミスを検証できる仕組み」である
   ([docs/BRAND.md](docs/BRAND.md))
 

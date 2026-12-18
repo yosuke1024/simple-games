@@ -1,4 +1,12 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SUPPORT_EMAIL } from '@simple-games/brand';
@@ -9,9 +17,12 @@ import type { NearbyGameId } from '@/app/nearbyGate';
 import type { OnlineHostSetup, OnlineLaunchContext, OnlineListing } from '@/ui/clubOnlineBridge';
 import { OnlineNotificationChoice, searchOnlineListings } from '@/app/nearbyGate';
 import type { ClubConnection } from '@/storage/schemas';
+import { PUBLIC_CLUB_ENDPOINT } from '../public';
+import { IconRetry } from '@/ui/components/icons';
 import { OnlineBetaMark } from '@/ui/components/OnlineBetaMark';
 import { gameTitle } from '../contract/challenge';
 import { ScreenFrame } from '../ui/common';
+import { ClubTabPanel, clubTabKeys } from '../ui/navigation';
 import {
   onlineAvailable,
   type Leaderboard,
@@ -43,14 +54,24 @@ export function OnlineTabs({
 }) {
   const { t } = useSettings();
   return (
-    <div className="club-online-tabs" role="tablist">
+    <div
+      className="club-online-tabs"
+      role="tablist"
+      aria-label={t('clubOnlineTitle')}
+      {...clubTabKeys}
+    >
       {(['records', 'play', 'ranking'] as const).map((tab) => (
         <button
           key={tab}
           type="button"
           role="tab"
+          id={'club-online-tab-' + tab}
+          aria-controls="club-online-panel"
           aria-selected={tab === selected}
-          onClick={() => onSelect(tab)}
+          tabIndex={tab === selected ? 0 : -1}
+          onClick={() => {
+            if (tab !== selected) onSelect(tab);
+          }}
         >
           {t(
             tab === 'records'
@@ -141,9 +162,10 @@ export function OnlineDeletionSupport({ model }: { model: OnlineModel }) {
   const [code, setCode] = useState<OnlineDeletionRequest | null>(null);
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied' | 'manual'>('idle');
+  const result = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  const request = useRef({ alive: true, busy: false });
+  const request = useRef({ alive: true, busy: false, generation: 0 });
   const codeField = useRef<HTMLTextAreaElement>(null);
   const blocked = !model.account || model.busy || model.rewardBusy || model.activeSession;
   const blockedRef = useRef(blocked);
@@ -155,6 +177,19 @@ export function OnlineDeletionSupport({ model }: { model: OnlineModel }) {
       current.alive = false;
     };
   }, []);
+  useLayoutEffect(() => {
+    const panel = result.current;
+    const viewport = panel?.closest('.club-body')?.getBoundingClientRect();
+    const trigger = panel?.previousElementSibling?.getBoundingClientRect();
+    if (
+      panel &&
+      viewport &&
+      trigger &&
+      trigger.bottom > viewport.top &&
+      trigger.top < viewport.bottom
+    )
+      panel.scrollIntoView?.({ block: 'nearest' });
+  }, [code, copyState]);
   useEffect(() => {
     if (!code) return;
     const check = () => setExpired(code.expires <= model.client.serverNow());
@@ -171,7 +206,8 @@ export function OnlineDeletionSupport({ model }: { model: OnlineModel }) {
     current.busy = true;
     setBusy(true);
     setCode(null); // Reissuing may invalidate the old code even if the response is lost.
-    setCopied(false);
+    current.generation++;
+    setCopyState('idle');
     setFailed(false);
     setExpired(false);
     try {
@@ -185,17 +221,24 @@ export function OnlineDeletionSupport({ model }: { model: OnlineModel }) {
     }
   };
   const copy = async () => {
+    if (blockedRef.current || copyState === 'copying') return;
     if (!code || code.expires <= model.client.serverNow()) {
       setExpired(true);
       return;
     }
+    const current = request.current;
+    const generation = current.generation;
+    setCopyState('copying');
+    const active = () =>
+      current.alive && current.generation === generation && code.expires > model.client.serverNow();
     try {
       await navigator.clipboard.writeText(code.requestCode);
-      if (request.current.alive) setCopied(true);
+      if (active()) setCopyState('copied');
     } catch {
-      // Selection remains a usable manual-copy fallback; do not claim success.
+      if (!active()) return;
       codeField.current?.focus();
       codeField.current?.select();
+      setCopyState('manual');
     }
   };
   if (!onlineAvailable()) return null;
@@ -213,31 +256,124 @@ export function OnlineDeletionSupport({ model }: { model: OnlineModel }) {
       </button>
       {failed ? <p role="alert">{t('clubOnlineError')}</p> : null}
       {code ? (
-        <div>
-          <p>
+        <div ref={result} className="club-code">
+          <p className="club-quiet">
             {t('clubOnlineDeletionExpiry', { time: new Date(code.expires).toLocaleString(locale) })}
           </p>
-          <textarea
-            ref={codeField}
-            className="club-input"
-            aria-label={t('clubOnlineDeletionCreate')}
-            value={code.requestCode}
-            readOnly
-            rows={3}
-            spellCheck={false}
-          />
+          {expired ? (
+            <p role="status">{t('clubRequestExpired')}</p>
+          ) : (
+            <textarea
+              ref={codeField}
+              className="club-input"
+              aria-label={t('clubOnlineDeletionCreate')}
+              value={code.requestCode}
+              readOnly
+              rows={3}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          )}
           <button
             type="button"
             className="btn btn-ghost"
-            disabled={expired || blocked}
+            disabled={expired || blocked || copyState === 'copying'}
             onClick={() => void copy()}
           >
             {t('clubOnlineDeletionCopy')}
           </button>
-          {copied ? <p role="status">{t('clubOnlineDeletionCopied')}</p> : null}
+          {!expired && (copyState === 'copied' || copyState === 'manual') ? (
+            <p className="club-quiet" role="status">
+              {t(copyState === 'manual' ? 'clubCopyCodeManually' : 'clubOnlineDeletionCopied')}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </details>
+  );
+}
+
+function OnlineStandings({
+  board,
+  busy,
+  refresh,
+  error,
+}: {
+  board: Leaderboard;
+  busy: boolean;
+  refresh: () => void;
+  error?: string;
+}) {
+  const { t } = useSettings();
+  const own = useRef<HTMLLIElement>(null);
+  const me = board.me;
+  const rank = me.rank === null ? null : t('clubRank', { n: me.rank });
+  const withinList =
+    board.entries.length > 6 && board.entries.some((row) => row.memberId === me.memberId);
+  return (
+    <>
+      <div className="club-online-position">
+        {rank && withinList ? (
+          <button
+            className="club-chip"
+            type="button"
+            aria-label={t('clubYou') + ' ' + rank}
+            aria-controls="club-online-my-rank"
+            onClick={() => {
+              own.current?.focus({ preventScroll: true });
+              own.current?.scrollIntoView?.({ block: 'center' });
+            }}
+          >
+            {rank}
+          </button>
+        ) : rank ? (
+          <strong>{rank}</strong>
+        ) : null}
+        <span className="club-standing">{t('clubOnlineRating', { rating: me.rating })}</span>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t('clubOnlineReload')}
+          disabled={busy}
+          onClick={refresh}
+        >
+          <IconRetry />
+        </button>
+      </div>
+      {busy ? (
+        <p role="status" className="club-quiet">
+          {t('clubLoading')}
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="club-note club-note-error">
+          {error}
+        </p>
+      ) : null}
+      <p className="club-quiet">{t('clubOnlineRankHelp')}</p>
+      {!board.entries.length ? <p>{t('clubOnlineNoRankings')}</p> : null}
+      <ol role="list" className="club-online-ranking" aria-label={t('clubOnlineRankings')}>
+        {board.entries.map((row) => {
+          const mine = row.memberId === me.memberId;
+          return (
+            <li
+              key={row.memberId}
+              value={row.rank}
+              {...(mine
+                ? { id: 'club-online-my-rank', className: 'club-own', ref: own, tabIndex: -1 }
+                : {})}
+            >
+              <span className="club-rank">{t('clubRank', { n: row.rank })}</span>
+              <span>
+                {row.nickname}
+                {mine ? <span className="club-you">{t('clubYou')}</span> : null}
+              </span>
+              <strong>{row.rating}</strong>
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 
@@ -252,6 +388,7 @@ export function OnlineClubScreen({
   onSwitch,
   onLaunch,
   read,
+  expiryNotice,
 }: {
   connection: ClubConnection;
   model: OnlineModel;
@@ -263,6 +400,8 @@ export function OnlineClubScreen({
   onPublic: () => void;
   onSwitch: () => void;
   onLaunch: (launch: OnlineLaunchContext) => void;
+  /** The owner's expiry notice on an owned Managed Club (managed-clubs.md chapter 9 「期限のお知らせ」). */
+  expiryNotice?: ReactNode;
 }) {
   const { t } = useSettings();
   const [session, setSession] = useState<OnlineSession | null>(null);
@@ -279,7 +418,7 @@ export function OnlineClubScreen({
   );
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [searching, setSearching] = useState(false);
+  const [checksFinished, setChecksFinished] = useState(0);
   const [reload, setReload] = useState(0);
   const [foreground, setForeground] = useState(document.visibilityState === 'visible');
   const [resume, setResume] = useState(0);
@@ -291,6 +430,20 @@ export function OnlineClubScreen({
   const manualSearch = useRef(false);
   const autoUntil = useRef(performance.now() + ROOM_AUTO_WINDOW_MS);
   const configuringHost = hostSetup !== null;
+  const body = useRef<HTMLDivElement>(null);
+  const enabling = useRef(false);
+  useLayoutEffect(() => {
+    // After a long disclosure the first view shouldn't start halfway
+    // down the room list. A failed consent write also needs to be seen.
+    if (!enabling.current || model.busy || (!model.consent && !model.notice)) return;
+    enabling.current = false;
+    if (body.current) {
+      body.current.scrollTop = 0;
+      body.current
+        .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ?.focus({ preventScroll: true });
+    }
+  }, [model.consent, model.notice, model.busy]);
   const request = useRef({ id: 0, busy: false, launching: false });
   const choices = useMemo(
     () =>
@@ -308,7 +461,6 @@ export function OnlineClubScreen({
       const visible = nativeForeground.current && document.visibilityState === 'visible';
       if (!visible) {
         searchAbort.current?.abort();
-        setSearching(false);
         pending.id++;
         pending.busy = false;
         if (pending.launching) setError('clubOnlineError');
@@ -348,7 +500,6 @@ export function OnlineClubScreen({
     if (!model.consent || !foreground || configuringHost) {
       pending.busy = false;
       setBusy(false);
-      setSearching(false);
       if (!model.consent) setSession(null);
       return;
     }
@@ -358,7 +509,6 @@ export function OnlineClubScreen({
     const blocking = tab !== 'play' || !saved.current.searched || manualSearch.current;
     pending.busy = blocking;
     setBusy(blocking);
-    setSearching(true);
     setError(tab === 'play' ? (saved.current.error ?? null) : null);
     const current = () =>
       active &&
@@ -443,7 +593,7 @@ export function OnlineClubScreen({
         if (active && pending.id === requestId) {
           pending.busy = false;
           setBusy(false);
-          setSearching(false);
+          if (tab === 'play') setChecksFinished((value) => value + 1);
         }
       });
     return () => {
@@ -470,7 +620,9 @@ export function OnlineClubScreen({
       model.rewardBusy ||
       configuringHost ||
       busy ||
-      searching
+      // The request ref changes synchronously. A state flag alone let the
+      // first render schedule a 1 ms refresh before the fetch was underway.
+      searchAbort.current
     )
       return;
     const now = performance.now();
@@ -485,7 +637,7 @@ export function OnlineClubScreen({
     model.rewardBusy,
     configuringHost,
     busy,
-    searching,
+    checksFinished,
     reload,
     filter,
     resume,
@@ -508,7 +660,6 @@ export function OnlineClubScreen({
     searchAbort.current?.abort();
     searchAbort.current = null;
     request.current.id++;
-    setSearching(false);
   };
   const refreshRooms = () => {
     if (
@@ -576,6 +727,7 @@ export function OnlineClubScreen({
   if (hostSetup && model.consent) {
     return (
       <ScreenFrame
+        subpage="online-setup"
         title={connection.clubName}
         onBack={() => {
           request.current.id++;
@@ -673,167 +825,193 @@ export function OnlineClubScreen({
     );
   }
   return (
-    <ScreenFrame title={connection.clubName} onBack={onBack} t={t}>
+    <ScreenFrame title={connection.clubName} bodyRef={body} onBack={onBack} t={t}>
       <OnlineTabs selected={tab} onSelect={onTab} />
-      <div className="club-online-context">
-        <span className="club-quiet">{t('clubOnlineBeta')}</span>
-        <button className="club-text-btn" type="button" onClick={onSwitch}>
-          {t('clubOnlineSwitch')}
-        </button>
-      </div>
-      {tab === 'play' ? (
-        <OnlineBalance
-          model={model}
-          onRefresh={() => {
-            void model.refresh();
-            if (error) refreshRooms();
-          }}
-        />
-      ) : null}
-      {!model.consent ? (
-        model.account ? (
-          <div className="club-consent">
-            <p className="club-disclosure">{t('clubOnlineDisclosure')}</p>
-            <p className="club-disclosure">{t('clubOnlineConnectionBeta')}</p>
-            <p className="club-disclosure">{t('clubOnlineConduct')}</p>
-            <button
-              className="btn btn-primary"
-              disabled={model.busy}
-              onClick={() => void model.accept()}
-            >
-              {t('clubOnlineConsent')}
-            </button>
-          </div>
-        ) : null
-      ) : (
-        <>
-          {session ? (
-            <p className="club-standing">
-              {t('clubOnlineRating', { rating: session.rating.value })}
+      <ClubTabPanel tab={tab}>
+        {expiryNotice}
+        <div className="club-online-context">
+          <span className="club-quiet">{t('clubOnlineBeta')}</span>
+          <button className="club-text-btn" type="button" onClick={onSwitch}>
+            {t('clubOnlineSwitch')}
+          </button>
+        </div>
+        {tab === 'play' ? (
+          <OnlineBalance
+            model={model}
+            onRefresh={() => {
+              void model.refresh();
+              if (error) refreshRooms();
+            }}
+          />
+        ) : null}
+        {tab === 'ranking' && !model.consent && (model.busy || !model.account || !!model.notice) ? (
+          <div className="club-actions">
+            <p role="status" className="club-quiet">
+              {t(model.busy ? 'clubLoading' : (model.notice ?? 'clubOnlineError'))}
             </p>
-          ) : null}
-          {tab === 'play' ? (
-            <>
-              <p className="club-quiet">{t('clubOnlineMembersOnly')}</p>
-              <label className="club-field">
-                <span>{t('clubOnlineGame')}</span>
-                <select
-                  className="club-input"
-                  value={filter}
-                  disabled={busy || model.rewardBusy}
-                  onChange={(event) => {
-                    cancelSearch();
-                    const selected = isNearbyGameId(event.target.value) ? event.target.value : '';
-                    saved.current.filter = selected;
-                    saved.current.listings = null;
-                    saved.current.searched = false;
-                    saved.current.error = null;
-                    saved.current.failures = 0;
-                    saved.current.nextCheckAt = 0;
-                    manualSearch.current = true;
-                    autoUntil.current = performance.now() + ROOM_AUTO_WINDOW_MS;
-                    setFilter(selected);
-                    setListings(null);
-                  }}
-                >
-                  <option value="">{t('clubOnlineAllGames')}</option>
-                  {choices.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {gameTitle(g.id) ?? g.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {listings?.map((listing) => (
+            {!model.busy ? (
+              <button
+                className="btn btn-ghost"
+                type="button"
+                disabled={model.rewardBusy}
+                onClick={() => void model.refresh()}
+              >
+                {t('clubOnlineReload')}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {!model.consent ? (
+          model.account ? (
+            <div className="club-consent">
+              <p className="club-disclosure">{t('clubOnlineDisclosure')}</p>
+              <p className="club-disclosure">{t('clubOnlineConnectionBeta')}</p>
+              <p className="club-disclosure">{t('clubOnlineConduct')}</p>
+              <button
+                className="btn btn-primary"
+                disabled={model.busy}
+                onClick={() => {
+                  enabling.current = true;
+                  void model.accept();
+                }}
+              >
+                {t('clubOnlineConsent')}
+              </button>
+            </div>
+          ) : null
+        ) : (
+          <>
+            {session && tab === 'play' ? (
+              <p className="club-standing">
+                {t('clubOnlineRating', { rating: session.rating.value })}
+              </p>
+            ) : null}
+            {tab === 'play' ? (
+              <>
+                {model.account?.balance === 0 &&
+                !model.notice &&
+                error !== 'clubOnlineNoCredits' ? (
+                  <p className="club-quiet" role="status">
+                    {t('clubOnlineNoCredits')}
+                  </p>
+                ) : null}
+                <p className="club-quiet">{t('clubOnlineMembersOnly')}</p>
+                <label className="club-field">
+                  <span>{t('clubOnlineGame')}</span>
+                  <select
+                    className="club-input"
+                    value={filter}
+                    disabled={busy || model.rewardBusy}
+                    onChange={(event) => {
+                      cancelSearch();
+                      const selected = isNearbyGameId(event.target.value) ? event.target.value : '';
+                      saved.current.filter = selected;
+                      saved.current.listings = null;
+                      saved.current.searched = false;
+                      saved.current.error = null;
+                      saved.current.failures = 0;
+                      saved.current.nextCheckAt = 0;
+                      manualSearch.current = true;
+                      autoUntil.current = performance.now() + ROOM_AUTO_WINDOW_MS;
+                      setFilter(selected);
+                      setListings(null);
+                    }}
+                  >
+                    <option value="">{t('clubOnlineAllGames')}</option>
+                    {choices.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {gameTitle(g.id) ?? g.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {listings?.map((listing) => (
+                  <button
+                    key={listing.id}
+                    className="settings-row club-online-room"
+                    disabled={
+                      busy ||
+                      !session ||
+                      model.rewardBusy ||
+                      model.account?.balance === 0 ||
+                      listing.expires <= model.client.serverNow()
+                    }
+                    onClick={() => void launch(listing.game, listing)}
+                  >
+                    <span>
+                      {t('clubOnlineJoin', { game: gameTitle(listing.game) ?? listing.game })}
+                    </span>
+                    <span className="club-quiet">
+                      {t('clubOnlineRoom', { humans: listing.humans, capacity: listing.capacity })}
+                    </span>
+                  </button>
+                ))}
+                {listings?.length === 0 ? (
+                  <>
+                    <p>{t('clubOnlineEmpty')}</p>
+                    {connection.endpoint !== PUBLIC_CLUB_ENDPOINT ? (
+                      <button className="btn btn-ghost" onClick={onPublic}>
+                        {t('clubOnlinePublic')}
+                      </button>
+                    ) : null}
+                  </>
+                ) : null}
                 <button
-                  key={listing.id}
-                  className="settings-row club-online-room"
+                  className="club-text-btn"
+                  disabled={busy || !session || model.rewardBusy}
+                  type="button"
+                  onClick={refreshRooms}
+                >
+                  {t('clubOnlineFind')}
+                </button>
+                <button
+                  className="btn btn-ghost"
                   disabled={
                     busy ||
                     !session ||
+                    choices.length === 0 ||
                     model.rewardBusy ||
-                    model.account?.balance === 0 ||
-                    listing.expires <= model.client.serverNow()
+                    model.account?.balance === 0
                   }
-                  onClick={() => void launch(listing.game, listing)}
+                  onClick={() => {
+                    const id = choices.find((choice) => choice.id === filter)?.id ?? choices[0]?.id;
+                    if (isNearbyGameId(id)) {
+                      cancelSearch();
+                      setHostSetup({ gameId: id, chatEnabled: false, boardSize: 3 });
+                    }
+                  }}
                 >
-                  <span>
-                    {t('clubOnlineJoin', { game: gameTitle(listing.game) ?? listing.game })}
-                  </span>
-                  <span className="club-quiet">
-                    {t('clubOnlineRoom', { humans: listing.humans, capacity: listing.capacity })}
-                  </span>
+                  {t('clubOnlineRecruit')}
                 </button>
-              ))}
-              {listings?.length === 0 ? (
-                <>
-                  <p>{t('clubOnlineEmpty')}</p>
-                  <button className="btn btn-ghost" onClick={onPublic}>
-                    {t('clubOnlinePublic')}
-                  </button>
-                </>
-              ) : null}
-              <button
-                className="club-text-btn"
-                disabled={busy || !session || model.rewardBusy}
-                type="button"
-                onClick={refreshRooms}
-              >
-                {t('clubOnlineFind')}
-              </button>
-              <button
-                className="btn btn-ghost"
-                disabled={
-                  busy ||
-                  !session ||
-                  choices.length === 0 ||
-                  model.rewardBusy ||
-                  model.account?.balance === 0
-                }
-                onClick={() => {
-                  const id = choices.find((choice) => choice.id === filter)?.id ?? choices[0]?.id;
-                  if (isNearbyGameId(id)) {
-                    cancelSearch();
-                    setHostSetup({ gameId: id, chatEnabled: false, boardSize: 3 });
-                  }
-                }}
-              >
-                {t('clubOnlineRecruit')}
-              </button>
-              <p className="club-quiet">{t('clubOnlineUnrated')}</p>
-            </>
-          ) : (
-            <>
-              <p className="club-quiet">{t('clubOnlineRankHelp')}</p>
-              {board?.entries.length === 0 ? <p>{t('clubOnlineNoRankings')}</p> : null}
-              <ol className="club-online-ranking">
-                {board?.entries.map((row) => (
-                  <li key={row.memberId} value={row.rank}>
-                    <span>{row.nickname}</span>
-                    <strong>{row.rating}</strong>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-        </>
-      )}
-      {busy ? <p role="status">{t('clubLoading')}</p> : null}
-      {error && !(tab === 'play' && error === model.notice) ? (
-        <>
-          <p role="alert" className="club-note club-note-error">
-            {t(error)}
-          </p>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={busy || model.rewardBusy}
-            onClick={refreshRooms}
-          >
-            {t('clubOnlineReload')}
-          </button>
-        </>
-      ) : null}
+                <p className="club-quiet">{t('clubOnlineUnrated')}</p>
+              </>
+            ) : board ? (
+              <OnlineStandings
+                board={board}
+                busy={busy || model.rewardBusy}
+                refresh={refreshRooms}
+                error={error ? t(error) : undefined}
+              />
+            ) : null}
+          </>
+        )}
+        {busy && !(tab === 'ranking' && board) ? <p role="status">{t('clubLoading')}</p> : null}
+        {error && !(tab === 'play' && error === model.notice) && !(tab === 'ranking' && board) ? (
+          <>
+            <p role="alert" className="club-note club-note-error">
+              {t(error)}
+            </p>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy || model.rewardBusy}
+              onClick={refreshRooms}
+            >
+              {t('clubOnlineReload')}
+            </button>
+          </>
+        ) : null}
+      </ClubTabPanel>
     </ScreenFrame>
   );
 }

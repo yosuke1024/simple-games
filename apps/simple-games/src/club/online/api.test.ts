@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Preferences } from '@capacitor/preferences';
 import { clubConnectionsSchema, type ClubConnection } from '@/storage/schemas';
 import { removeRecord } from '@/storage/repo';
-import { OnlineClient, validAccount, validRound, validSession } from './api';
+import type { Locale } from '@/i18n';
+import { OnlineApiError, OnlineClient, validAccount, validRound, validSession } from './api';
+import { catalogs as onlineCatalogs } from './i18n';
 import { changeOnlineIdentity, ensureOnlineIdentity } from './storage';
 
 vi.mock('@capacitor/core', () => ({
@@ -603,5 +605,46 @@ describe('Club online client', () => {
     const launch = await new OnlineClient(fetchImpl).launch(connection, 'reversi');
     await expect(launch.api.commit('match')).rejects.toThrow('invalid-response');
     await expect(launch.api.get('match')).rejects.toThrow('invalid-response');
+  });
+});
+
+describe('the stopped-Club sentence handed to Nearby', () => {
+  it('launch gives Nearby the decided stopped sentence in every locale', async () => {
+    await consent();
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockResolvedValueOnce(reply(session()));
+    const launch = await new OnlineClient(fetchImpl).launch(connection, 'reversi');
+    const locales = Object.keys(onlineCatalogs) as Locale[];
+    expect(locales).toHaveLength(14);
+    for (const locale of locales)
+      expect(launch.clubStoppedText(locale)).toBe(onlineCatalogs[locale].clubMatchPaused);
+    expect(launch.clubStoppedText('en')).toBe(
+      'This Club is not taking new matches right now. Its match rankings and records stay.',
+    );
+    expect(launch.clubStoppedText('ja')).toBe(
+      'このクラブは、今は新しい対戦を受け付けていません。対戦順位と記録は残ります。',
+    );
+  });
+  it('a 403 club-stopped round answer rejects with OnlineApiError code club-stopped', async () => {
+    await consent();
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ v: 1, accountToken: 'account-secret', account }))
+      .mockResolvedValueOnce(reply(session()))
+      .mockResolvedValueOnce(reply({ error: 'club-stopped' }, 403));
+    const launch = await new OnlineClient(fetchImpl).launch(connection, 'reversi');
+    const refused = launch.api.propose({
+      sessionId: 'b'.repeat(32),
+      round: 1,
+      game: 'reversi',
+      participants: [{ seat: 0 }, { seat: 1, roomId: 'c'.repeat(32) }],
+      cpuSeats: [],
+    });
+    await expect(refused).rejects.toBeInstanceOf(OnlineApiError);
+    await expect(refused).rejects.toMatchObject({ code: 'club-stopped' });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(fetchImpl.mock.calls[2]![0]).toMatch(/\/rounds$/);
   });
 });

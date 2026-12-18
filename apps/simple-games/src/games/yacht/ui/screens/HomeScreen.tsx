@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -47,7 +48,7 @@ export function YachtHomeScreen({
         <WebBetaNotice gameId="yacht" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         {current ? (
           <>
             <button type="button" className="btn btn-primary btn-big" onClick={resumeGame}>
@@ -106,7 +107,7 @@ export function YachtHomeScreen({
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={confirmReplace}

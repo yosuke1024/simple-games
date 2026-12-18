@@ -23,7 +23,15 @@
   font-size: 26px;
   letter-spacing: -1px;
 }
-.sg-playing-card-compact .sg-card-index {
+.sg-playing-card-marker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sg-playing-card-compact .sg-card-index,
+.sg-playing-card-marker .sg-card-index {
   font-size: 36px;
 }
 .sg-card-court-rank {

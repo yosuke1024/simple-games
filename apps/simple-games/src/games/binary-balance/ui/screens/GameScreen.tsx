@@ -17,7 +17,9 @@ import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import type { Hint } from '../../game';
 import { useBinaryBalance } from '../../state/GameContext';
 import { BinaryBalanceBoard } from '../components/BinaryBalanceBoard';
@@ -43,6 +45,7 @@ export function BinaryBalanceGameScreen() {
   const { t } = useSettings();
 
   const [hint, setHint] = useState<Hint | null>(null);
+  const area = useBoardReveal(hint, '.bn-cell-hint, .bn-cell-hint-broken');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const toastTimeout = useTransientTimeout();
@@ -76,6 +79,7 @@ export function BinaryBalanceGameScreen() {
   const onTap = useCallback(
     (index: number) => {
       setHint(null);
+      setToast(null);
       if (!tap(index)) return;
       sounds.select();
       void haptics.tap();
@@ -119,12 +123,17 @@ export function BinaryBalanceGameScreen() {
   const finished = session.status !== 'playing';
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="game-status">
             <span className="game-mode">
               {session.mode === 'daily' ? t('modeDaily') : t(DIFFICULTY_KEY[session.difficulty])}
@@ -143,20 +152,15 @@ export function BinaryBalanceGameScreen() {
           </button>
         </header>
 
-        <div className="bn-board-scroll">
+        <div className="bn-board-scroll sg-logic-area" ref={area}>
           <BinaryBalanceBoard
+            key={sessionEpoch}
             session={session}
             hint={hint}
             solved={session.status === 'solved'}
             onTap={onTap}
           />
         </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
-          </div>
-        ) : null}
 
         <div className="action-bar">
           <button type="button" className="action-btn" onClick={onHint}>
@@ -166,9 +170,8 @@ export function BinaryBalanceGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <BinaryBalanceResultOverlay
         session={session}

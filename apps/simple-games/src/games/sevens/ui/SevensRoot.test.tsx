@@ -236,11 +236,18 @@ it('wraps keyboard navigation within the cards even with fewer than seven choice
     document.querySelectorAll<HTMLButtonElement>('.sv-hand button:not(:disabled)'),
   );
   expect(cards.length).toBeGreaterThan(0);
+  const laid = document.querySelectorAll('.sv-sevens-grid [role="img"]');
+  expect(laid).toHaveLength(onHuman().table.length);
+  for (const card of laid) {
+    expect(card).toHaveAccessibleName();
+    expect(card.querySelectorAll('svg[aria-hidden="true"] text')).toHaveLength(1);
+  }
+  expect(cards[0]!.querySelectorAll('svg .sg-card-index')).toHaveLength(2);
   cards[0]!.focus();
   fireEvent.keyDown(cards[0]!, { key: 'ArrowLeft' });
   expect(document.activeElement).toBe(cards.at(-1));
-  fireEvent.keyDown(cards.at(-1)!, { key: 'ArrowUp' });
-  expect(document.activeElement).toBe(
-    cards[(((cards.length - 1 - 7) % cards.length) + cards.length) % cards.length],
-  );
+  fireEvent.keyDown(cards.at(-1)!, { key: 'Home' });
+  expect(document.activeElement).toBe(cards[0]);
+  fireEvent.keyDown(cards[0]!, { key: 'End' });
+  expect(document.activeElement).toBe(cards.at(-1));
 });

@@ -74,6 +74,13 @@ export const hi: Messages = {
   adPrivacyOptions: 'विज्ञापन गोपनीयता विकल्प',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'हर गेम की सेटिंग',
+  settingsSaveFailed: 'बदलाव सेव हुआ या नहीं, इसकी पुष्टि नहीं हो सकी।',
+  settingsSectionLoadFailed: 'ये सेटिंग लोड नहीं हो सकीं।',
+  operationPending: 'प्रक्रिया जारी है…',
+  localDataResetDone: 'इस डिवाइस का स्थानीय डेटा मिटा दिया गया है।',
+  backupReadFailed: 'इस बैकअप की जाँच नहीं हो सकी। फिर से कोशिश करें।',
+  backupRestoreUnverified: 'इस डिवाइस के डेटा की पुष्टि नहीं हो सकी। अपना बैकअप संभालकर रखें।',
   backupTitle: 'बैकअप और रीस्टोर',
   backupBody: 'अपनी प्रगति दूसरे डिवाइस पर ले जाएँ, या उसकी एक कॉपी अपने पास रखें।',
   backupPrivacyNote:
@@ -111,8 +118,11 @@ export const hi: Messages = {
   removeFromFavorites: 'पसंदीदा से निकालें',
   addToHomeScreen: 'होम स्क्रीन पर जोड़ें',
   searchGames: 'गेम खोजें',
+  clearSearch: 'खोज साफ़ करें',
   searchNoResults: 'कोई गेम मेल नहीं खाता।',
   expandAllCategories: 'सभी खोलें',
+  openCategory: 'श्रेणी खोलें',
+  backToTop: 'सबसे ऊपर जाएँ',
   collapseAllCategories: 'सभी समेटें',
   categoryNewGames: 'नया',
   categoryLogic: 'लॉजिक',
@@ -128,6 +138,7 @@ export const hi: Messages = {
   learnMore: 'और जानें',
 
   // About & open source
+  externalLinksNeedInternet: 'लिंक खोलने के लिए इंटरनेट चाहिए',
   aboutTitle: 'ऐप के बारे में',
   viewSource: 'सोर्स कोड देखें',
   reportBug: 'समस्या रिपोर्ट करें',
@@ -135,12 +146,12 @@ export const hi: Messages = {
   viewLicenses: 'लाइसेंस देखें',
 
   // Ads & support
-  removeAdsTitle: 'बैनर विज्ञापन हटाएँ',
-  adSupportBody:
-    'एक बार की खरीदारी बैनर विज्ञापनों को हमेशा के लिए हटाती है और Simple Games को सहयोग देती है।',
-  removeAdsAction: 'बैनर विज्ञापन हटाएँ',
+  removeAdsTitle: 'खरीद के लाभ',
+  adSupportBody: 'बैनर विज्ञापन हमेशा के लिए हट जाते हैं।',
+  removeAdsAction: 'SimpleGames को समर्थन दें',
   adRemovalClubBenefit:
-    'खरीदारी का लाभ: Club House में हर दिन, बचे मैच 5 से कम हों तो उन्हें 5 तक भर दिया जाता है। अतिरिक्त मैच पाने के रिवॉर्ड विज्ञापन नहीं हटते।',
+    'Club House में रोज़ खेले जा सकने वाले मैचों की संख्या 3 से बढ़कर 5 हो जाती है।',
+  adRemovalRewardedExclusion: 'अतिरिक्त मैच पाने के लिए देखे जाने वाले रिवॉर्ड विज्ञापन नहीं हटते।',
   restorePurchase: 'खरीद पुनर्स्थापित करें',
   purchaseThanks: 'बैनर विज्ञापन हटा दिए गए हैं। Simple Games का समर्थन करने के लिए धन्यवाद।',
 

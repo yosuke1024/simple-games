@@ -11,6 +11,7 @@
  * only, so it never changes under a running race.
  */
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart, IconGrid } from '@/ui/components/icons';
@@ -43,7 +44,7 @@ export function OvertakeHomeScreen() {
         <WebBetaNotice gameId="overtake" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <button type="button" className="btn btn-primary btn-big" onClick={() => startLevel(level)}>
           {t('modeLevel', { n: level })}
         </button>
@@ -86,7 +87,7 @@ export function OvertakeHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
     </div>
   );
 }

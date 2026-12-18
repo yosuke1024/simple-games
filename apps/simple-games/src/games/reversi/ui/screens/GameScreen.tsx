@@ -17,7 +17,8 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/turn-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
 import { BLACK, canUndo, countDiscs } from '../../game';
 import { useReversi } from '../../state/GameContext';
@@ -105,7 +106,7 @@ export function ReversiGameScreen() {
   const theirs = playerIsBlack ? counts.white : counts.black;
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-turn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -137,15 +138,17 @@ export function ReversiGameScreen() {
           </button>
         </header>
 
-        <div className="rv-body">
-          <ReversiBoard
-            board={session.board}
-            playerColor={session.playerColor}
-            toMove={session.toMove}
-            playing={!over}
-            lastMove={lastMove}
-            onPlace={onPlace}
-          />
+        <div className="rv-body sg-turn-body">
+          <div className="sg-turn-stage">
+            <ReversiBoard
+              board={session.board}
+              playerColor={session.playerColor}
+              toMove={session.toMove}
+              playing={!over}
+              lastMove={lastMove}
+              onPlace={onPlace}
+            />
+          </div>
           {/* One line, always present, so the board never jumps: whose turn
               it is, or — for a beat — whose turn was skipped (§4). */}
           <p className="rv-turn-line" role="status">
@@ -174,9 +177,8 @@ export function ReversiGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <ReversiResultOverlay
         session={session}

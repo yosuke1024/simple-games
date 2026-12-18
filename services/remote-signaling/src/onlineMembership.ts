@@ -112,6 +112,7 @@ export async function checkMemberships(
   nativeClubId: string;
   allowedGameIds: string[] | null;
   members: Array<{ id: string; nickname: string }>;
+  stopped: boolean;
 }> {
   if (
     !clubEndpoint(endpoint, env) ||
@@ -152,5 +153,5 @@ export async function checkMemberships(
   });
   if (new Set(members.map((x) => x.id)).size !== members.length)
     throw new Error('club-unavailable');
-  return { ...shape, members };
+  return { ...shape, members, stopped: object(value.club) && value.club.stopped === true };
 }

@@ -314,7 +314,15 @@ on), a 14×14 board and its possible hairlines between flooded tiles where tile
 widths are fractional (about 24.4 px) at device pixel ratios of 2 to 3, the
 contour on orange, and any device, emulator or screen-reader session.
 
-## Layout and the app banner (2026-10-29, v1.7.0)
+## Board and controls (2026-12-18)
+
+The frame uses the height left after the safe areas, reserved banner,
+palette and Undo. It stays at least 160 px wide. The palette keeps all
+six keys on one line at the width of the controls. On low, wide browser
+windows the mosaic sits beside the controls. Any necessary scrolling
+stays above the reserved strip. Both builds use this layout.
+
+## Earlier layout and the app banner (2026-10-29, v1.7.0)
 
 Measured on the Android emulator with the 1.7.0 debug APK at 360×640: the
 reserved `BannerSlot` sat inside `.game-content`, which is the scrolling play

@@ -8,27 +8,18 @@
 
 /* ---------- board ---------- */
 
-/* The board sits in the space between the top bar and the action bar, centred
-   so a tall phone brings it into thumb reach instead of pinning it up top. */
-.slide-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 4px 12px 10px;
-  min-height: 0;
-}
-
-/* Square at every size. It takes the full width it is allowed, so a 5x5 tile
-   stays a comfortable target on a small phone (§12): on a 360px-wide screen
-   that is a ~62px tile, comfortably past --tap-size. The `min()` against
-   viewport height keeps it square on a short screen too, rather than pushing
-   the action bar off the bottom. */
+/* The board is a single square. Size the entire frame before dividing
+   it between the tiles, including the blank. Never let a short flex column
+   flatten just the vertical axis. */
 .slide-board {
+  --logic-cols: 1;
+  --logic-rows: 1;
+  --logic-floor: 172px;
+  --logic-limit: 420px;
+  --logic-edge: 0px;
   position: relative;
-  width: min(100%, 420px, 52vh);
+  width: var(--logic-cell);
+  height: var(--logic-cell);
   aspect-ratio: 1;
   background: var(--surface-recessed);
   border: 2px solid var(--ink-soft);
@@ -114,10 +105,20 @@
 
 /* ---------- top bar ---------- */
 
+:root[data-game='sliding-puzzle'] .sg-logic-screen {
+  --logic-rail: clamp(266px, 48vw, 370px);
+}
+
 .slide-status {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: baseline;
-  gap: 10px;
+  gap: 1px 8px;
+  text-align: center;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
   font-size: 13px;
   color: var(--ink-soft);
 }
@@ -136,6 +137,7 @@
   font-weight: 700;
   color: var(--accent);
   font-size: 15px;
+  white-space: normal;
 }
 
 /* ---------- action bar ---------- */
@@ -212,25 +214,14 @@
   color: var(--ink-soft);
 }
 
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. The board's own
-   cap is the only thing that needs restating: a tile is a percentage of the
-   board (.slide-tile) and the board keeps its aspect-ratio square, so both
-   grow with the wider box automatically. The numeral (.slide-tile-face) is a
-   vw clamp that already reaches its ceiling below 600px in every board size,
-   so it holds steady through both tiers rather than shrinking or needing a
-   restate. */
-
 @media (min-width: 600px) {
   .slide-board {
-    width: min(100%, 500px, 56vh);
+    --logic-limit: 500px;
   }
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
   .slide-board {
-    width: min(100%, 560px, calc(100vh - 300px));
-    width: min(100%, 560px, calc(100svh - 300px));
+    --logic-limit: 560px;
   }
 }

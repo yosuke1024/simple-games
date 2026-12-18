@@ -70,6 +70,13 @@ export const zhHans: Messages = {
   adPrivacyOptions: '广告隐私选项',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: '各游戏设置',
+  settingsSaveFailed: '无法确认是否已保存更改。',
+  settingsSectionLoadFailed: '无法加载这些设置。',
+  operationPending: '正在处理…',
+  localDataResetDone: '已删除本地数据。',
+  backupReadFailed: '无法检查此备份。请重试。',
+  backupRestoreUnverified: '无法核实此设备上的数据。请保留备份。',
   backupTitle: '备份与恢复',
   backupBody: '把你的进度转移到另一台设备，或者留一份副本。',
   backupPrivacyNote: '备份是设备上的一个未加密文件。Simple Games 不会上传它，放在哪里由你决定。',
@@ -105,8 +112,11 @@ export const zhHans: Messages = {
   removeFromFavorites: '从收藏中移除',
   addToHomeScreen: '添加到主屏幕',
   searchGames: '搜索游戏',
+  clearSearch: '清空搜索框',
   searchNoResults: '没有匹配的游戏。',
   expandAllCategories: '全部展开',
+  openCategory: '打开分类',
+  backToTop: '返回顶部',
   collapseAllCategories: '全部收起',
   categoryNewGames: '新增',
   categoryLogic: '逻辑',
@@ -122,6 +132,7 @@ export const zhHans: Messages = {
   learnMore: '了解更多',
 
   // About & open source
+  externalLinksNeedInternet: '需联网才能打开链接',
   aboutTitle: '关于',
   viewSource: '查看源代码',
   reportBug: '报告问题',
@@ -129,11 +140,11 @@ export const zhHans: Messages = {
   viewLicenses: '查看许可证',
 
   // Ads & support
-  removeAdsTitle: '移除横幅广告',
-  adSupportBody: '一次购买即可永久移除横幅广告，并支持 Simple Games。',
-  removeAdsAction: '移除横幅广告',
-  adRemovalClubBenefit:
-    '购买权益：Club House每天剩余对战次数不足5次时补足至5次。用于增加对战次数的激励广告不在移除范围内。',
+  removeAdsTitle: '购买福利',
+  adSupportBody: '永久移除横幅广告。',
+  removeAdsAction: '支持SimpleGames',
+  adRemovalClubBenefit: 'Club House的每日可对战次数从3次增加到5次。',
+  adRemovalRewardedExclusion: '用于增加对战次数的激励广告不在移除范围内。',
   restorePurchase: '恢复购买',
   purchaseThanks: '横幅广告已移除。感谢你支持 Simple Games。',
 

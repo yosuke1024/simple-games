@@ -119,6 +119,21 @@ describe('first run', () => {
 });
 
 describe('playing (docs/SCHULTE_TABLE_RULES.md §3)', () => {
+  it('moves focus in row order without marking a number on the player’s behalf', async () => {
+    const user = userEvent.setup();
+    renderGame(tutorialDone);
+    await startLevelOne(user);
+    const buttons = cells();
+    buttons[0]!.focus();
+    await user.keyboard('{ArrowDown}{ArrowRight}');
+    expect(buttons[4]).toHaveFocus();
+    expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[4]]);
+    await user.keyboard('{End}');
+    expect(buttons[8]).toHaveFocus();
+    expect(target()).toBe(1);
+    expect(fireEvent.keyDown(buttons[8]!, { key: 'Enter', repeat: true })).toBe(false);
+  });
+
   it('advances through the order and finishes the round', async () => {
     const user = userEvent.setup();
     renderGame(tutorialDone);

@@ -1,3 +1,5 @@
+import '@/ui/cards/card-table.css';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import {
   useEffect,
   useId,
@@ -38,7 +40,7 @@ export function Face({ card }: { card: Card }) {
 }
 export function Back() {
   return (
-    <span className="ir-card" aria-hidden="true">
+    <span className="sg-table-card" aria-hidden="true">
       <CardBack />
     </span>
   );
@@ -61,15 +63,15 @@ export function Seats({
   const { t } = useSettings(),
     name = useTableNames(you, names);
   return (
-    <div className="ir-seats">
+    <div className="sg-table-seats">
       {counts.map((n, seat) => (
         <div
           key={seat}
-          className={`ir-seat ${!over && turn === seat ? 'is-active' : ''}`}
+          className={`sg-table-seat ${!over && turn === seat ? 'is-active' : ''}`}
           aria-current={!over && turn === seat ? 'true' : undefined}
         >
           {seat !== you && n > 0 ? (
-            <span className="ir-seat-back" aria-hidden="true">
+            <span className="sg-table-seat-back" aria-hidden="true">
               <CardBack />
             </span>
           ) : null}
@@ -97,7 +99,7 @@ export function Status({
   const { t } = useSettings(),
     name = useTableNames(you, names);
   return (
-    <p className={`ir-status ${!over && you === turn ? 'is-yours' : ''}`} role="status">
+    <p className={`sg-table-status ${!over && you === turn ? 'is-yours' : ''}`} role="status">
       {children ??
         (over
           ? t('indianRummyLost')
@@ -535,37 +537,15 @@ export function Hand({
       setAnnouncement(t('indianRummyMoved', { card: label(card), n: to + 1, total: cards.length }));
       return;
     }
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key))
-      return;
-    const buttons = Array.from(
-      ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
-    );
-    if (!buttons.length) return;
-    const current = buttons.indexOf(document.activeElement as HTMLButtonElement),
-      offset =
-        event.key === 'ArrowLeft'
-          ? -1
-          : event.key === 'ArrowRight'
-            ? 1
-            : event.key === 'ArrowUp'
-              ? -7
-              : 7;
-    const index =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? buttons.length - 1
-          : (((Math.max(0, current) + offset) % buttons.length) + buttons.length) % buttons.length;
-    buttons[index]?.focus();
-    event.preventDefault();
+    moveCardFocus(event);
   };
   return (
     <div
-      className={`ir-hand${arrangeable ? ' is-arrangeable' : ''}`}
+      className={`sg-table-hand ir-hand${arrangeable ? ' is-arrangeable' : ''}`}
       style={
         {
-          '--ir-hand-columns': Math.max(1, Math.min(7, cards.length)),
-          '--ir-hand-compact-columns': Math.max(1, Math.min(6, cards.length)),
+          '--sg-table-hand-columns': Math.max(1, Math.min(7, cards.length)),
+          '--sg-table-hand-compact-columns': Math.max(1, Math.min(6, cards.length)),
         } as CSSProperties
       }
       ref={ref}

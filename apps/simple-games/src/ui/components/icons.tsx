@@ -40,6 +40,22 @@ export function IconBack(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function IconIndex() {
+  return (
+    <Icon>
+      <path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2" />
+    </Icon>
+  );
+}
+
+export function IconTop() {
+  return (
+    <Icon>
+      <path d="M5 4h14M5 15l7-7 7 7M12 8v13" />
+    </Icon>
+  );
+}
+
 export function IconRetry(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
@@ -167,6 +183,78 @@ export function IconCheck(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
       <path d="M20 6 9 17l-5-5" />
+    </Icon>
+  );
+}
+
+export function IconLanguage() {
+  return (
+    <Icon>
+      <circle cx="12" cy="12" r="9.5" />
+      <ellipse cx="12" cy="12" rx="4" ry="9.5" />
+      <path d="M2.5 12h19" />
+    </Icon>
+  );
+}
+
+export function IconTheme() {
+  return (
+    <Icon>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 2.5a9.5 9.5 0 0 1 0 19Z" fill="currentColor" />
+    </Icon>
+  );
+}
+
+export function IconSound() {
+  return (
+    <Icon>
+      <path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M19 5.5a9.4 9.4 0 0 1 0 13" />
+    </Icon>
+  );
+}
+
+export function IconVibration() {
+  return (
+    <Icon>
+      <rect x="7" y="3" width="10" height="18" rx="2" />
+      <path d="M4 8v8M20 8v8M1 10.5v3M23 10.5v3" />
+    </Icon>
+  );
+}
+
+export function IconMotion() {
+  return (
+    <Icon>
+      <circle cx="15" cy="12" r="6.5" />
+      <path d="M3 7h3m-5 5h4m-2 5h3" />
+    </Icon>
+  );
+}
+
+export function IconAdjust() {
+  return (
+    <Icon>
+      <path d="M3 7h4m5 0h9M3 17h9m5 0h4" />
+      <circle cx="9.5" cy="7" r="2.5" />
+      <circle cx="14.5" cy="17" r="2.5" />
+    </Icon>
+  );
+}
+
+export function IconBackup() {
+  return (
+    <Icon>
+      <rect x="3" y="4" width="18" height="5" rx="1.5" />
+      <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+    </Icon>
+  );
+}
+
+export function IconTrash() {
+  return (
+    <Icon>
+      <path d="M3 6h18M9 6V3h6v3M5.5 6l1 15h11l1-15M10 10v7m4-7v7" />
     </Icon>
   );
 }
@@ -307,6 +395,15 @@ export function IconPencil(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
       <path d="m4 15-1 6 6-1L21 8a2 2 0 0 0 0-3l-2-2a2 2 0 0 0-3 0ZM14 5l5 5M4 15l5 5" />
+    </Icon>
+  );
+}
+
+export function IconErase(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="m3 12 6-7h11v14H9Z" />
+      <path d="m11 9 6 6m0-6-6 6" />
     </Icon>
   );
 }

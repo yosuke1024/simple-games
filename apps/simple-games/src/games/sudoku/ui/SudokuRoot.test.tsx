@@ -391,6 +391,18 @@ describe('playing', () => {
     // Still an empty cell as far as the puzzle is concerned.
     expect(empty.getAttribute('aria-label')!.startsWith('Empty')).toBe(true);
     expect(empty.querySelector('.sudoku-notes')).not.toBeNull();
+    expect(empty).toHaveAccessibleName(/Notes, 5/);
+    expect(within(pad).getByRole('button', { name: 'Note 5' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.keyboard('0');
+    expect(within(pad).getByRole('button', { name: 'Note 5' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await user.keyboard('{Control>}z{/Control}');
+    expect(empty).toHaveAccessibleName(/Notes, 5/);
   });
 });
 
@@ -739,6 +751,30 @@ describe('keyboard (issue #93)', () => {
     // Walk to the top edge and keep pressing: the selection stays put.
     for (let i = 0; i < 8; i++) fireEvent.keyDown(window, { key: 'ArrowUp' });
     expect(cells[5]).toHaveAttribute('aria-pressed', 'true');
+    expect(cells[5]).toHaveFocus();
+    expect(cells.filter((cell) => cell.tabIndex === 0)).toHaveLength(1);
+    await user.tab();
+    expect(screen.getByRole('group', { name: 'Number pad' })).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+  });
+
+  it('does not allow a numeric key to bypass a completed pad key', async () => {
+    const { cells } = await startLevel(userEvent.setup());
+    const blanks = cells.filter((n) => n.getAttribute('aria-label')?.startsWith('Empty'));
+    const one = screen.getByRole('button', { name: /^1, [0-9]+ left/ });
+    let next = 0;
+    while (!one.hasAttribute('disabled') && next < 9) {
+      fireEvent.click(blanks[next++]!);
+      fireEvent.keyDown(window, { key: '1' });
+    }
+    expect(one).toBeDisabled();
+    fireEvent.click(blanks[next]!);
+    fireEvent.keyDown(window, { key: '1' });
+    expect(blanks[next]).toHaveAccessibleName(/^Empty/);
+    fireEvent.keyDown(window, { key: 'n' });
+    fireEvent.keyDown(window, { key: '1' });
+    expect(blanks[next]).toHaveAccessibleName(/Notes, 1/);
   });
 
   it('digits place, Backspace erases, Ctrl+Z undoes — same as the taps', async () => {

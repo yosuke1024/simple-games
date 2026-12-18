@@ -23,19 +23,34 @@ docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約�
 ホームの起動コストを収録数から切り離すため、ゲーム本体は静的 import しない。
 
 - `src/games/<id>/` 配下は Rolldown の `codeSplitting` でチャンク `game-<id>` に
-  まとまる(`vite.config.ts`)。例外は `storage/keys.ts` だけ — レジストリが
-  同期参照する import ゼロの葉で、ここに import を足すとゲーム全体がホームの
-  初期チャンクへ引き戻される(`src/test/importBoundaries.test.ts` が禁止)。
-- 全チャンクはアプリ / Web 配布物に同梱。**ゲームを開くのはディスクからの読み込み
-  であり、ネットワークからのダウンロードは存在しない**(docs/OFFLINE_POLICY.md)。
-- シェル側は `app/lazyRoots.ts`(id ごとに 1 つの `React.lazy`)+ Suspense +
-  `GameErrorBoundary` で開く。ローディング表示は 200ms 遅延(ローカルチャンクの
-  ロードは通常見えない)。ロード中のハードウェアバックは `GameLoadingFallback` が
-  所有し、コレクションへ戻す。失敗画面の確実な出口は「すべてのゲーム」で、
-  リトライはベストエフォート(React も Chromium も失敗したロードをキャッシュする
-  ため、lazy ラッパーを作り直して再マウントする)。
+  まとまる(Nearby 対応作とゲーム固有の設定を持つ作品は、入口ごとに必要な部分を `game-<id>-part` に分割する。`vite.config.ts`)。
+  同期参照する import ゼロの葉 `storage/keys.ts` と `challenge/contract.ts` は
+  全タイトル分を `app/registry.ts` と同じ `registry-data` にまとめる。各ローダーの
+  動的 import は保ち、起動時のファイル数を収録数に比例させない。
+  葉に import を足すとゲーム全体がホームの初期チャンクへ
+  引き戻される(`src/test/importBoundaries.test.ts` が禁止)。
+- React・描画処理とスケジューラは `react-runtime` にまとめる。カタログの更新だけで
+  利用者が同じライブラリを再取得するのを避ける。ゲームに入ってから使うメニュー・
+  リザルト・共有の部品は `play-ui`、盤面の選択などは `grid-controls` に集約する。
+  アプリの `play-controls` は Nearby でも使う入力やラウンド結果の制御を分けたもの。
+  ここにソロ専用の成績や Club の導線を混ぜない(`pnpm nearby:isolation` で確認)。
+- `shell-shared` は起動時に必要な端末 API、保存処理、ダイアログのキー操作をまとめる。
+  Web は初回描画前に使う設定・接続状態の Web 実装、アプリは収録可否の端末判定も含む。
+  HTML から先に読むファイルは、後から開く画面の先読み一覧では省く。
+  動的 import の本体、各画面の CSS、その画面だけで必要な依存は維持する。
+- 全チャンクはアプリ / Web 配布物に同梱。アプリはディスクから、Web は必要に応じて
+  配信元から読む([OFFLINE_POLICY.md](../OFFLINE_POLICY.md))。
+- `app/lazyRoots.ts` のラッパーは id ごとに 1 つ。選択時に初めて import し、解決したら
+  すぐに描画する(Suspense の表示待ちを挟まない)。読み込み中の Promise と読み込み済み
+  のコードだけを共有する。途中で離れた画面は復活させず、再入場でゲームを新しく
+  マウントする。読み込み中のハードウェアバックは `GameLoadingFallback` が所有し、
+  200ms 後に画面にも読み込み表示と「戻る」を出す。`GameErrorBoundary` の失敗画面は
+  「すべてのゲーム」で必ず抜けられる。リトライはラッパーを再作成するが、WebView が
+  読み込み失敗を記憶している場合もある。
 - エントリからゲームチャンクへ静的に到達したら CI が落ちる
-  (`scripts/bundle-size.mjs` が `.vite/manifest.json` を辿る)。サイズの実測・
+  (`scripts/bundle-size.mjs` が `.vite/manifest.json` を辿る)。ゲーム共通部品と
+  画像生成処理も対象。初期 JS は静的依存を含めて 16 ファイル・gzip 170 KiB まで。
+  サイズの実測・
   ゲーム別予算(gzip 500KB)・ベースライン差分も同じスクリプト
   (`pnpm size:check` / `pnpm size:update`、基準値は `size-baseline.json`)。
 - ゲーム固有の i18n カタログも同じチャンクに同梱する(issue #38)。詳細は
@@ -60,7 +75,15 @@ docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約�
   Sudoku はこの口で「ミスの即時表示」トグル(`sd.prefs`)を出している。
   設定画面はコレクションホームからのみ到達するため、ゲームが起動中にこの節が
   描画されることはない(レコードの読み書きが競合しない)。
-  現在この口を使っているのは Sudoku だけで、Minesweeper の「旗モード」(`ms.prefs`)は
+  この口は Sudoku / Sudoku 6×6 / Futoshiki / Kakuro が使う。設定の入口を
+  `ui/*SettingsSection.tsx` に置くと、ビルドがプレイ画面と設定の依存を分ける。
+  設定に必要な翻訳と保存定義はゲーム側に残し、盤面 UI や盤面 CSS は読み込まない。
+  設定部分を読み込めないときは、その項目だけに再試行を出す。Web では同じ URL の
+  読み込み失敗がページを閉じるまで残ることがある。接続中に再試行を押し、通常の
+  読み込みが再び失敗したときだけ、同じ設定部品を別のファイル名で読み込む。
+  ファイル名は公開するコンポーネント名に合わせる。成功したらページ内でその部品を再利用する。
+  復帰時の自動再試行やページ再読み込みはしない。アプリ版にはこの予備ファイルを含めない。
+  Minesweeper の「旗モード」(`ms.prefs`)は
   プレイ中に切り替えるものなので盤面側に置いている。
 - ゲームは同時に 1 つだけマウントし、離れたらアンマウントする(電池)。
 - 各ゲームは `category` で自分のカテゴリを 1 つ名乗り、ホームはカテゴリ別の

@@ -70,6 +70,13 @@ export const id: Messages = {
   adPrivacyOptions: 'Opsi Privasi Iklan',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Pengaturan tiap game',
+  settingsSaveFailed: 'Penyimpanan perubahan ini tidak dapat dipastikan.',
+  settingsSectionLoadFailed: 'Pengaturan ini tidak dapat dimuat.',
+  operationPending: 'Sedang memproses…',
+  localDataResetDone: 'Data lokal dihapus.',
+  backupReadFailed: 'Cadangan ini tidak dapat diperiksa. Coba lagi.',
+  backupRestoreUnverified: 'Data di perangkat ini tidak dapat diverifikasi. Simpan cadangan Anda.',
   backupTitle: 'Cadangkan & Pulihkan',
   backupBody: 'Pindahkan progresmu ke perangkat lain, atau simpan salinannya.',
   backupPrivacyNote:
@@ -110,8 +117,11 @@ export const id: Messages = {
   removeFromFavorites: 'Keluarkan dari Favorit',
   addToHomeScreen: 'Tambahkan ke Layar Utama',
   searchGames: 'Cari game',
+  clearSearch: 'Hapus pencarian',
   searchNoResults: 'Tidak ada game yang cocok.',
   expandAllCategories: 'Buka semua',
+  openCategory: 'Buka kategori',
+  backToTop: 'Kembali ke atas',
   collapseAllCategories: 'Tutup semua',
   categoryNewGames: 'Baru',
   categoryLogic: 'Logika',
@@ -127,6 +137,7 @@ export const id: Messages = {
   learnMore: 'Pelajari Lebih Lanjut',
 
   // About & open source
+  externalLinksNeedInternet: 'Tautan perlu internet',
   aboutTitle: 'Tentang aplikasi',
   viewSource: 'Lihat Kode Sumber',
   reportBug: 'Laporkan Masalah',
@@ -134,12 +145,11 @@ export const id: Messages = {
   viewLicenses: 'Lihat Lisensi',
 
   // Ads & support
-  removeAdsTitle: 'Hapus iklan banner',
-  adSupportBody:
-    'Pembelian satu kali menghapus iklan banner secara permanen dan mendukung Simple Games.',
-  removeAdsAction: 'Hapus iklan banner',
-  adRemovalClubBenefit:
-    'Manfaat pembelian: di Club House, setiap hari sisa pertandingan di bawah 5 diisi hingga 5. Iklan berhadiah untuk menambah pertandingan tidak dihapus.',
+  removeAdsTitle: 'Manfaat pembelian',
+  adSupportBody: 'Menghapus iklan banner secara permanen.',
+  removeAdsAction: 'Dukung SimpleGames',
+  adRemovalClubBenefit: 'Jumlah pertandingan harian di Club House bertambah dari 3 menjadi 5.',
+  adRemovalRewardedExclusion: 'Iklan berhadiah untuk menambah pertandingan tidak dihapus.',
   restorePurchase: 'Pulihkan Pembelian',
   purchaseThanks: 'Banner iklan sudah dihapus. Terima kasih telah mendukung Simple Games.',
 

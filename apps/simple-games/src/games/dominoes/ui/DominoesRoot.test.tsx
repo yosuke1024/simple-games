@@ -331,6 +331,24 @@ describe('playing a tile (§3)', () => {
     }
   });
 
+  it('lets the keyboard choose either end and return to the same tile without playing', async () => {
+    renderGame(withGame(twoEnds), 'shortcut');
+    await settle();
+    const tile = twoEnds.playerHand.find((held) => needsEndChoice(twoEnds.line, held))!;
+    const button = within(handGroup()).getByRole('button', { name: tileName(tile) });
+    button.focus();
+    fireEvent.click(button, { detail: 0 });
+    const left = screen.getByRole('button', { name: /Play on the left end/ });
+    const right = screen.getByRole('button', { name: /Play on the right end/ });
+    expect(left).toHaveFocus();
+    fireEvent.keyDown(left, { key: 'ArrowRight' });
+    expect(right).toHaveFocus();
+    fireEvent.keyDown(right, { key: 'Escape' });
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    expect(lineTiles()).toHaveLength(twoEnds.line.length);
+  });
+
   it('plays a tile that fits one end at once, and the CPU answers after its beat (§5)', async () => {
     vi.useFakeTimers();
     try {

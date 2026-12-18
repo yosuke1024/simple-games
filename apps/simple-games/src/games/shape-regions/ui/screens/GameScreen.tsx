@@ -18,7 +18,9 @@ import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, type Hint } from '../../game';
 import { useShapeRegions } from '../../state/GameContext';
 import { ShapeRegionsBoard } from '../components/ShapeRegionsBoard';
@@ -44,6 +46,7 @@ export function ShapeRegionsGameScreen() {
   const { t } = useSettings();
 
   const [hint, setHint] = useState<Hint | null>(null);
+  const area = useBoardReveal(hint, '.sr-cell-hint, .sr-cell-wrong');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const toastTimeout = useTransientTimeout();
@@ -79,6 +82,7 @@ export function ShapeRegionsGameScreen() {
       const changed = stroke(region, cells, extend);
       if (!changed) return false;
       setHint(null);
+      setToast(null);
       // One sound per stroke, not per cell: the first write says it.
       if (!extend) {
         sounds.select();
@@ -93,6 +97,7 @@ export function ShapeRegionsGameScreen() {
     (index: number) => {
       if (!remove(index)) return;
       setHint(null);
+      setToast(null);
       sounds.undo();
       void haptics.tap();
     },
@@ -102,6 +107,7 @@ export function ShapeRegionsGameScreen() {
   const onUndo = useCallback(() => {
     if (!applyUndo()) return;
     setHint(null);
+    setToast(null);
     sounds.undo();
   }, [applyUndo]);
 
@@ -153,12 +159,17 @@ export function ShapeRegionsGameScreen() {
   const finished = session.status !== 'playing';
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="game-status">
             <span className="game-mode">
               {session.mode === 'daily'
@@ -179,8 +190,9 @@ export function ShapeRegionsGameScreen() {
           </button>
         </header>
 
-        <div className="sr-board-scroll">
+        <div className="sr-board-scroll sg-logic-area" ref={area}>
           <ShapeRegionsBoard
+            key={sessionEpoch}
             session={session}
             hint={hint}
             onStroke={onStroke}
@@ -188,12 +200,6 @@ export function ShapeRegionsGameScreen() {
             solved={session.status === 'solved'}
           />
         </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
-          </div>
-        ) : null}
 
         <div className="action-bar">
           <button
@@ -214,9 +220,8 @@ export function ShapeRegionsGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <ShapeRegionsResultOverlay
         session={session}

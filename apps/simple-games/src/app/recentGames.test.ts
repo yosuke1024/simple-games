@@ -20,6 +20,7 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   };
 });
 
+import { loadRecord } from '../storage/repo';
 import type { KVStore } from '../storage/kv';
 import { createMemoryKV } from '../storage/kv';
 import { RECENT_GAMES_LIMIT, STORAGE_KEYS, recentGamesSchema } from '../storage/schemas';
@@ -139,7 +140,7 @@ describe('the stored record', () => {
 /**
  * Boot must not stop for this file's read (issue #120: a local read failing
  * during boot must not take the whole app down with it). `initRecentGames`
- * sits behind `loadRecord`, which already turns a rejected read, a string
+ * sits behind `loadRecordWithStatus`, which already turns a rejected read, a string
  * that is not JSON, and JSON of the wrong shape into the same schema
  * default — so all three land here as "resolves, list is empty", and the
  * module is left in a state where recording a game afterwards still works,
@@ -150,6 +151,34 @@ describe('surviving a bad read at boot (issue #120)', () => {
     get: () => Promise.reject(new Error('storage unavailable')),
     set: () => Promise.resolve(),
     remove: () => Promise.resolve(),
+  });
+
+  it('keeps the previous shortcut when a single new selection follows an unreadable start', async () => {
+    const kv = createMemoryKV({
+      [STORAGE_KEYS.recent]: JSON.stringify({ schemaVersion: 1, ids: ['hearts', 'solitaire'] }),
+    });
+    vi.spyOn(kv, 'get').mockRejectedValueOnce(new Error('locked'));
+    await initRecentGames(kv);
+    recordGameOpened('sudoku');
+    expect((await loadRecord(recentGamesSchema, kv)).ids).toEqual(['sudoku', 'hearts']);
+    expect(getRecentGames()).toEqual(['sudoku', 'hearts']);
+  });
+
+  it('keeps the newest order through a retry without duplicates or stale writes', async () => {
+    const kv = createMemoryKV({
+      [STORAGE_KEYS.recent]: JSON.stringify({ schemaVersion: 1, ids: ['hearts', 'solitaire'] }),
+    });
+    const read = vi.spyOn(kv, 'get').mockRejectedValue(new Error('locked'));
+    const write = vi.spyOn(kv, 'set');
+    await initRecentGames(kv);
+    recordGameOpened('sudoku');
+    await loadRecord(recentGamesSchema, kv);
+    expect(write).not.toHaveBeenCalled();
+    read.mockRestore();
+    recordGameOpened('hearts');
+    recordGameOpened('sudoku');
+    expect((await loadRecord(recentGamesSchema, kv)).ids).toEqual(['sudoku', 'hearts']);
+    expect(getRecentGames()).toEqual(['sudoku', 'hearts']);
   });
 
   it('resolves instead of throwing when the store rejects, and keeps recording afterwards', async () => {

@@ -9,17 +9,6 @@
 
 /* ---------- board ---------- */
 
-.nono-board-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 12px 12px;
-}
-
 /*
   The clue bands take a fixed share of the cell size (2.6 cells), so the whole
   board — clues included — is sized from the viewport in one place. On a 360px
@@ -40,11 +29,12 @@
   --nono-gap: 2px;
   /* Exactly what fits: viewport minus the scroll padding and the gaps, split
      between the cells and the 2.6-cell clue band. */
-  --nono-cell: clamp(
-    18px,
-    calc((100vw - 24px - (var(--nono-size) + 1) * var(--nono-gap)) / (var(--nono-size) + 2.6)),
-    40px
-  );
+  --logic-edge: calc((var(--nono-size) + 1) * var(--nono-gap));
+  --logic-cols: calc(var(--nono-size) + 2.6);
+  --logic-rows: var(--logic-cols);
+  --logic-floor: 18px;
+  --logic-limit: 40px;
+  --nono-cell: var(--logic-cell);
   --nono-band: calc(var(--nono-cell) * 2.6);
   display: grid;
   grid-template-columns: minmax(var(--nono-band), max-content) auto;
@@ -159,6 +149,22 @@
 .nono-cell-filled {
   background: var(--ink);
   border-color: var(--ink);
+}
+
+.sg-logic-area .nono-cell-filled:focus-visible {
+  outline-color: var(--paper);
+}
+
+/* Keep each number on its own line on a low, wide browser. Five 10px
+   numbers and the gaps can still exceed the nominal 2.6-cell band. */
+@media (min-width: 560px) and (max-height: 540px) {
+  .nono-board[data-size='10'] {
+    --nono-gap: 1px;
+  }
+  .nono-colclues .nono-clue {
+    gap: 1px;
+    padding-block: 1px;
+  }
 }
 
 /* A cross is an aid, quiet on purpose — it marks reasoning, not progress (§2). */
@@ -294,32 +300,14 @@
   background: var(--surface-recessed);
 }
 
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. Compact above is
-   untouched; both tiers only raise the ceiling of the board's own clamp.
-   `--nono-band`, the 2.6-cell floor of the clue tracks, is derived from
-   `--nono-cell` and grows with it for free — same for `.nono-glyph`, a plain share of the cell with
-   no clamp of its own. `.nono-clue`'s font is also cell-derived, but its own
-   15px ceiling is already what binds at the base clamp's 40px max, so it
-   holds there rather than shrinking as the cell grows further. */
-
 @media (min-width: 600px) {
   .nono-board {
-    --nono-cell: clamp(
-      18px,
-      calc((100vw - 24px - (var(--nono-size) + 1) * var(--nono-gap)) / (var(--nono-size) + 2.6)),
-      44px
-    );
+    --logic-limit: 44px;
   }
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
   .nono-board {
-    --nono-cell: clamp(
-      18px,
-      calc((100vw - 24px - (var(--nono-size) + 1) * var(--nono-gap)) / (var(--nono-size) + 2.6)),
-      48px
-    );
+    --logic-limit: 48px;
   }
 }

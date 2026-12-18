@@ -15,6 +15,7 @@ import { BestDelta } from '@/ui/components/BestDelta';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { BlockSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -35,6 +36,7 @@ export function BlockResultOverlay({
   const { t } = useSettings();
   // The full board gets its beat before the card covers it (§12).
   const revealed = useResultReveal(session.status === 'over');
+  const resultCard = useResultFocus(revealed);
   const score = session.score;
   const lines = session.linesCleared;
   // The run's facts, once: the share's strings and the Club's figures are
@@ -50,6 +52,7 @@ export function BlockResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('blockOverTitle')}
@@ -91,7 +94,7 @@ export function BlockResultOverlay({
         ) : null}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onNewGame} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onNewGame} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

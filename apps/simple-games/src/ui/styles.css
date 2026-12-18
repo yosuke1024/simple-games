@@ -4,10 +4,26 @@
    A game's own board styles live beside that game (games/<id>/ui/<id>.css,
    imported by its Root), so adding a game changes nothing in this file.
 
-   Palette comes from packages/brand; system fonts only (offline-first). */
+   Palette comes from packages/brand. Only the two Latin display faces are
+   bundled. All supported WebViews read WOFF2, so omit the duplicate WOFFs. */
+
+@font-face {
+  font-family: 'Nunito';
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/nunito/files/nunito-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-weight: 800;
+  font-display: swap;
+  src: url('@fontsource/nunito/files/nunito-latin-800-normal.woff2') format('woff2');
+}
 
 :root {
   /* Series base + the Number Match accent. Source of truth: packages/brand. */
+  color-scheme: light;
   --ink: #232a33;
   --ink-soft: #5c6772;
   --paper: #f3f0e9;
@@ -608,7 +624,16 @@
   --accent-ring-soft: rgba(69, 43, 94, 0.12);
 }
 
+/* The app can still be reading the local settings on the first frame. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --paper: #14171c;
+  }
+}
+
 :root[data-theme='dark'] {
+  color-scheme: dark;
   --ink: #e9e6df;
   --ink-soft: #8b95a3;
   --paper: #14171c;
@@ -1252,6 +1277,17 @@ body {
   height: 100%;
 }
 
+/* Keyboard focus and scrollIntoView should stop clear of both the notch
+   and the web anchor. On a native list there is no banner. */
+:root {
+  scroll-padding-top: env(safe-area-inset-top);
+  scroll-padding-bottom: env(safe-area-inset-bottom);
+}
+
+:root[data-sg-web-ads] {
+  scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom));
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -1269,12 +1305,19 @@ button:disabled {
 /* ---------- screens ---------- */
 
 .screen {
+  --sg-viewport: 100vh;
   height: 100%;
   display: flex;
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+}
+
+@supports (height: 100svh) {
+  .screen {
+    --sg-viewport: 100svh;
+  }
 }
 
 .screen-header {
@@ -1288,10 +1331,19 @@ button:disabled {
 /* While a game's chunk loads, and if it fails (GameLoadingFallback /
    GameErrorBoundary). Centered and quiet; usually never seen at all. */
 .game-load-screen {
+  height: auto;
+  min-height: 100%;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  padding: 24px;
+  gap: 16px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  text-align: center;
+}
+
+.game-load-screen .dialog-actions {
+  justify-content: center;
+  margin-top: 0;
 }
 
 .game-load-text {
@@ -1330,6 +1382,27 @@ button:disabled {
 
 .icon-btn:active {
   background: var(--accent-soft);
+}
+
+/* Keep keyboard focus easy to follow without leaving a ring on touch. */
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.home-chip:focus-visible,
+.game-cell:focus-visible,
+.game-row:focus-visible,
+.home-play-together:focus-visible,
+.action-sheet-action:focus-visible,
+.settings-row:focus-visible,
+.favorite-pick:focus-visible,
+.level-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.segment:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+  border-radius: 9px;
 }
 
 /* The shell's controls in a game's own header (GameHomeActions.tsx): "Add to
@@ -1425,6 +1498,10 @@ button:disabled {
 /* ---------- home ---------- */
 
 .home-screen {
+  /* Let the bottom inset follow the last action even when the menu is
+     taller than the viewport. A fixed-height flex parent lost it on wrap. */
+  height: auto;
+  min-height: 100%;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 
@@ -1504,6 +1581,11 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.illustrated-game-home .home-logo {
+  margin-block: 0;
+  justify-self: center;
+}
+
 .illustrated-game-home .home-tagline,
 .illustrated-game-home .web-beta-notice {
   grid-column: 1 / -1;
@@ -1511,7 +1593,21 @@ button:disabled {
 }
 
 .illustrated-game-home .home-actions {
+  flex-flow: row wrap;
+  justify-content: center;
+  align-content: start;
   gap: 10px;
+}
+
+/* Keep each mode on its own row. Only the last, secondary destinations
+   can share one. A third link wraps as a whole when the labels need it. */
+.illustrated-game-home .home-actions > * {
+  flex: 0 1 100%;
+  min-width: 0;
+}
+
+.illustrated-game-home .home-actions > .segmented {
+  flex-basis: auto;
 }
 
 .illustrated-game-home .btn-big {
@@ -1526,60 +1622,228 @@ button:disabled {
 }
 
 .illustrated-game-home .home-chips {
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  flex: 1 1 min-content;
+  grid-template-columns: none;
+  grid-auto-columns: minmax(110px, 1fr);
+  grid-auto-flow: column;
   margin-top: 4px;
+}
+
+.illustrated-game-home .home-links {
+  flex: 1 1 110px;
+}
+
+.illustrated-game-home .home-links .btn {
+  width: 100%;
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
 }
 
 .illustrated-game-home .home-chip {
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px 6px;
   min-height: 48px;
-  padding: 10px;
+  padding: 8px 6px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
-/* The collection's hero is smaller than a game's. A game home screen carries
-   two buttons under its hero; this one carries the whole collection, and the
-   games have to start above the fold. The size is constant either way — it
-   must not change as the shortcut row appears. */
+.illustrated-game-home .home-actions > p {
+  margin-block: 0;
+}
+
+/* Give the choices the height. Keep the artwork beside the title even on
+   narrow handsets and reserve a whole line for the translated promise. */
+@media (max-width: 519px), (max-height: 760px) {
+  .illustrated-game-home .screen-header {
+    padding: 4px 12px;
+  }
+
+  .screen.illustrated-game-home .home-hero {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 8px 12px;
+    padding: 6px 16px 14px;
+  }
+
+  .illustrated-game-home .game-home-artwork {
+    width: 72px;
+    height: 58px;
+    padding: 1px;
+    border-radius: 14px;
+  }
+
+  .screen.illustrated-game-home .home-title {
+    text-align: start;
+    font-size: clamp(22px, 7vw, 28px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .illustrated-game-home .home-tagline {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .illustrated-game-home .home-actions {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-height: 880px) {
+  .illustrated-game-home .home-actions {
+    gap: clamp(6px, 1vh, 8px);
+  }
+
+  .illustrated-game-home .btn-big {
+    min-height: 52px;
+    padding: 6px 12px;
+    line-height: 1.35;
+    font-size: 16px;
+  }
+
+  .illustrated-game-home .home-chips,
+  .illustrated-game-home .home-links {
+    margin-top: 0;
+  }
+
+  .illustrated-game-home .btn-ghost {
+    min-height: var(--tap-size);
+    padding: 6px 12px;
+    font-size: 16px;
+  }
+}
+
+/* On wide, shallow screens the two columns can start just below the site
+   header. The optional inert wrapper still owns its confirmation dialog's
+   background. Everything stays in one scroll flow, in the original order. */
+@media (min-width: 520px) and (orientation: landscape) {
+  .illustrated-game-home {
+    display: grid;
+    justify-content: center;
+    align-content: start;
+    align-items: start;
+    grid-template-columns: 1fr min(42%, 336px) min(58%, 420px) 1fr;
+    /* The right column may be taller than both left rows combined. Hold
+       the icon row to its own height instead of sharing the excess. */
+    grid-template-rows: auto calc(var(--tap-size) + 8px) auto;
+  }
+
+  .illustrated-game-home > [class$='-home-content'],
+  .illustrated-game-home > div:first-child:not([class]) {
+    display: contents;
+  }
+
+  .illustrated-game-home .screen-header {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .screen.illustrated-game-home .home-hero {
+    grid-column: 2;
+    grid-row: 3;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding-inline: 12px;
+  }
+
+  .screen.illustrated-game-home .home-title {
+    text-align: center;
+    font-size: clamp(22px, 4vw, 32px);
+  }
+
+  .illustrated-game-home .home-actions {
+    grid-column: 3;
+    grid-row: 2 / 4;
+    padding-top: clamp(8px, 4vh, 40px);
+  }
+
+  @media (min-height: 580px) {
+    .illustrated-game-home {
+      grid-template-rows: auto auto auto;
+    }
+
+    .illustrated-game-home .screen-header {
+      grid-column: 2 / -2;
+    }
+
+    .illustrated-game-home .home-actions {
+      grid-row: 3;
+      padding-top: 14px;
+    }
+  }
+
+  @media (max-height: 480px) {
+    .screen.illustrated-game-home .home-hero {
+      grid-template-columns: clamp(44px, 8vw, 64px) minmax(0, 1fr);
+      justify-items: stretch;
+      padding-block: 4px;
+      gap: 8px;
+    }
+
+    .illustrated-game-home .game-home-artwork {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 5 / 4;
+      border-radius: 12px;
+    }
+
+    .screen.illustrated-game-home .home-title {
+      font-size: clamp(19px, 3.7vw, 25px);
+      text-align: start;
+    }
+
+    .illustrated-game-home .home-actions {
+      padding-top: 8px;
+    }
+  }
+}
+
 .collection-intro {
   width: 100%;
 }
 
+/* Keep both actions at their full tap size. The wordmark uses the room
+   beside them; the app's optional tagline has a line of its own. */
 .collection-screen .home-hero {
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 14px;
+  gap: 0 clamp(8px, 2.6vw, 14px);
   width: 100%;
   max-width: 420px;
   margin: 0 auto;
-  padding: 10px 24px 24px;
+  padding: 12px 24px 16px;
   text-align: start;
 }
 
 .collection-screen .home-mark {
-  width: 46px;
-  height: 46px;
-  grid-column: 1;
-  grid-row: 1 / 3;
+  width: clamp(34px, 10vw, 46px);
+  height: clamp(34px, 10vw, 46px);
   margin: 0;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.12));
 }
 
 .collection-screen .home-title {
-  grid-column: 2;
-  font-size: 27px;
-  line-height: 1.15;
+  font-size: clamp(20px, 6.1vw, 27px);
+  font-weight: 800;
+  line-height: 1.3;
   letter-spacing: -0.7px;
   margin: 0;
 }
 
 .collection-screen .home-tagline {
-  grid-column: 2;
-  margin-top: 5px;
+  grid-column: 1 / -1;
   font-size: 12px;
   line-height: 1.4;
+  text-wrap: balance;
+}
+
+@media (max-width: 359px) {
+  .collection-screen .home-hero {
+    padding: 8px 16px 12px;
+  }
 }
 
 .home-tagline {
@@ -1697,6 +1961,11 @@ button:disabled {
   text-underline-offset: 2px;
 }
 
+.brand-link[aria-disabled='true'] {
+  text-decoration: none;
+  cursor: default;
+}
+
 /* Web-build display ad (docs/ADS_POLICY.md「Web 版」— WebAdSlot renders null
    on the native app). Fixed height from mount so a loading, failing, or
    offline ad never moves the game list — the .banner-slot idea applied to
@@ -1783,11 +2052,9 @@ button:disabled {
    on a phone (Google: at most 90dp or 15% of the screen height, at least
    50dp); the slot starts at 64 and only grows to the ad's height, so a board
    sized against this worst case never changes size when an ad loads
-   (docs/ADS_POLICY.md「バナー広告の仕様」). Its position can still move, as
-   that policy accepts: a column centred above the slot rises by half the
-   growth (13px at most), a bottom-aligned one, such as the controls right
-   above the slot, by all of it (26px), in any game, read or not. The
-   bottom inset is in it because the slot's margin takes it. Games read
+   (docs/ADS_POLICY.md「バナー広告の仕様」). On play screens the space
+   between controls and slot takes up that growth. The bottom inset is
+   included because the slot's margin takes it. Games read
    `var(--sg-app-banner-reserve, 0px)` — Brick Breaker, Sky Fighter and
    Bubble Pop, whose budgets count what holds the bottom on every screen,
    take the bottom inset instead when there is no slot — and nothing changes
@@ -1867,14 +2134,12 @@ button:disabled {
   color: var(--ink-soft);
 }
 
-.game-category > .home-section-label,
 .game-favorites > .home-section-label {
   display: flex;
   align-items: center;
   gap: 14px;
 }
 
-.game-category > .home-section-label::after,
 .game-favorites > .home-section-label::after {
   content: '';
   flex: 1;
@@ -1882,18 +2147,27 @@ button:disabled {
   background: var(--line);
 }
 
-.game-category > .category-heading,
+.category-heading-row,
 .home-club > .category-heading {
-  display: block;
   margin-bottom: 4px;
 }
 
-.game-category > .category-heading::after {
-  display: none;
+.category-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.category-heading-row .category-heading {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .category-toggle {
   display: flex;
+  scroll-margin-top: 4px;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -1951,11 +2225,12 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 4px 16px;
-  margin-bottom: -24px;
+  gap: 4px 8px;
+  margin-inline-start: auto;
 }
 
 .category-actions button {
+  min-width: 44px;
   min-height: 44px;
   padding: 6px 0;
   border: 0;
@@ -1966,11 +2241,76 @@ button:disabled {
   cursor: pointer;
 }
 
+.category-actions .category-index-toggle {
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+}
+
+/* The index is part of the page only on request. No permanent bar above
+   the games and no floating control over a tile, banner or safe area. */
+#category-index:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 6px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  scroll-margin-block: 8px;
+}
+
+#category-index button,
+.collection-top {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.3;
+  border-radius: 10px;
+}
+
+#category-index button {
+  flex-direction: column;
+  min-height: 64px;
+  padding: 6px 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#category-index button:hover,
+#category-index button:active {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+@media (min-width: 700px) {
+  #category-index:not([hidden]) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.collection-top {
+  align-self: center;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 6px 12px;
+}
+
+.collection-top svg {
+  font-size: 18px;
+}
+
+.collection-top:hover,
 .category-toggle:hover,
 .category-actions button:hover {
   color: var(--ink);
 }
 
+#category-index button:focus-visible,
+.collection-top:focus-visible,
 .category-toggle:focus-visible,
 .category-actions button:focus-visible {
   outline: 2px solid var(--accent);
@@ -1978,13 +2318,20 @@ button:disabled {
   border-radius: 4px;
 }
 
-/* The Club House's one slot: cached club doors fold under the same kind of
-   heading as the game categories. No cards, remote counts, or activity badges. */
-.home-club {
+/* Keep the two ways to play together close, with the same gutters as the
+   games below. Joined clubs always have the full column for their names. */
+.home-multiplayer {
+  display: grid;
+  gap: 6px;
   width: 100%;
   max-width: 420px;
-  margin: 0 auto 20px;
+  margin: 0 auto 4px;
   padding: 0 24px;
+}
+
+.home-club {
+  min-width: 0;
+  grid-column: 1 / -1;
 }
 
 .home-club-open {
@@ -2047,10 +2394,8 @@ button:disabled {
   flex-direction: column;
   gap: 2px;
   width: 100%;
-  max-width: 420px;
   min-height: var(--tap-size);
-  margin: 0 auto 20px;
-  padding: 4px 24px;
+  padding: 4px 0;
   text-align: start;
   color: var(--ink-soft);
   font-size: 13px;
@@ -2058,6 +2403,24 @@ button:disabled {
 
 .home-play-together-title {
   font-weight: 700;
+}
+
+.home-play-together-title,
+.home-play-together-body {
+  text-wrap: balance;
+}
+
+:root:lang(ja) .collection-screen .home-tagline,
+:root:lang(ko) .home-play-together-title,
+:root:lang(ko) .home-play-together-body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* Prefer phrase boundaries where the browser can identify them. */
+:root:lang(ja) .home-play-together-title,
+:root:lang(ja) .home-play-together-body {
+  word-break: auto-phrase;
 }
 
 /* A line glyph in front of the Club House and Nearby titles, in the same soft
@@ -2195,9 +2558,8 @@ button:disabled {
    or two of body, and one row of buttons — the type a step below the shelves'
    own, tight padding, and the recessed surface rather than the raised one the
    tiles use, so it sits behind the games rather than competing with them for
-   the tap. Measured at 320px it is 157px in English and Japanese and 196px in
-   Spanish, the longest of the fourteen; the first row of tiles is on screen in
-   all of them. */
+   the tap. Check with the site's own header and a full-height anchor:
+   together they can take over a quarter of a small phone's screen. */
 .app-store-card {
   /* The blocks below are 420px wide with 24px gutters, so their content
      column is 48px narrower than the block. This card IS its own surface —
@@ -2251,22 +2613,127 @@ button:disabled {
   font-size: 15px;
 }
 
-/* The search field the header turns into (issue #122, CollectionHomeScreen).
-   The app's only text input, which is why every reset here is spelled out:
-   `button` has a global reset above and `input` never needed one until now.
+@media (max-width: 599px) {
+  .collection-screen .home-hero {
+    padding-block: 6px 8px;
+  }
+  .app-store-card {
+    margin-bottom: 8px;
+    padding: 8px 10px;
+  }
+  .app-store-card-title {
+    margin-bottom: 2px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .app-store-card-body {
+    margin-bottom: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .app-store-card-store {
+    padding-block: 8px;
+    font-size: 14px;
+  }
+  .home-multiplayer {
+    /* The second title is a sentence in several languages. */
+    grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+    column-gap: 18px;
+  }
+  .home-play-together {
+    min-width: 0;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .home-club + .home-play-together,
+  .home-play-together:only-child {
+    grid-column: 1 / -1;
+  }
+  .home-play-together-body {
+    padding-inline-start: 0;
+    font-size: 12px;
+  }
+  .home-play-together-title {
+    align-items: flex-start;
+    gap: 6px;
+    text-wrap: balance;
+  }
+  .home-play-together + .home-play-together {
+    position: relative;
+  }
+  .home-play-together + .home-play-together::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: -9px;
+    top: 6px;
+    bottom: 6px;
+    width: 1px;
+    background: var(--line);
+  }
+}
 
-   `font-size: 16px` is not a style choice — iOS Safari zooms the page when a
+/* A sticky field belongs to its results. Stop before the web display
+   unit and the footer, including when the query has no matches. */
+.game-search-pane {
+  flex: none;
+}
+
+.game-search-pane + .web-ad-slot {
+  margin-top: 16px;
+}
+
+/* Only while filtering: leave the query and the way back within reach
+   without a second scroller or a persistent header on the normal home. */
+.game-search-header {
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 2;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  background: var(--paper);
+}
+
+/* On an edge-to-edge phone, keep the scrolling rows out of the status
+   bar above these sticky headers. The site menu can still scroll away. */
+.game-search-header::before,
+.settings-screen > .screen-header::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: var(--paper);
+  pointer-events: none;
+}
+
+.game-search-input {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.game-search-clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 18px;
+}
+
+#game-search-results .game-cell {
+  scroll-margin-top: 80px;
+}
+
+/* `font-size: 16px` is not a style choice — iOS Safari zooms the page when a
    field smaller than that takes focus, and there is no way back out of that
    zoom from inside the app. `user-select: text` undoes the body's
    `user-select: none`, which otherwise reaches into the field and takes the
    caret's selection with it on WebKit.
 
-   The browser's own search decorations are removed rather than styled: they
-   differ per WebView, and the way out of search is the arrow beside the
-   field, the same control on every platform. */
+   Replace the WebView's tiny cancel cross with a full-size clear button.
+   The arrow beside the field leaves search. */
 .game-search-field {
-  flex: 1;
-  min-width: 0;
+  display: block;
+  width: 100%;
   height: var(--tap-size);
   padding: 0 14px;
   border: 1px solid var(--line);
@@ -2279,6 +2746,10 @@ button:disabled {
   user-select: text;
   -webkit-appearance: none;
   appearance: none;
+}
+
+.game-search-field:not(:placeholder-shown) {
+  padding-right: var(--tap-size);
 }
 
 /* The field is focused from the moment it appears, so this is its normal
@@ -2391,6 +2862,9 @@ button:disabled {
 .game-cell .game-tile {
   width: 100%;
   height: 94px;
+  /* The box has an explicit size in every layout. Skip offscreen SVG
+     painting without hiding the focusable tile or its text. */
+  content-visibility: auto;
   border-radius: 12px;
   background-image: radial-gradient(ellipse at 25% 0, rgba(255, 255, 255, 0.12), transparent 75%);
 }
@@ -2409,6 +2883,71 @@ button:disabled {
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: break-word;
+}
+
+/* A 320px phone gets a little more usable card width and a shorter
+   illustration. Keep labels, wrapping and touch targets intact. */
+@media (max-width: 359px) {
+  .game-favorites,
+  .game-recent,
+  .game-sections,
+  .home-multiplayer,
+  .more-from-pixapps {
+    padding-inline: 16px;
+  }
+
+  .app-store-card {
+    width: calc(100% - 32px);
+  }
+
+  .game-cell .game-tile {
+    height: 76px;
+  }
+
+  .game-cell-title {
+    min-height: 40px;
+  }
+}
+
+/* Keep the first row in sight even in a narrow split view. The controls
+   keep their full tap areas and longer action labels can still wrap. */
+@media (max-width: 319px) {
+  .collection-screen .home-hero {
+    padding: 4px 10px 6px;
+    gap: 4px;
+  }
+
+  .collection-screen .home-mark {
+    width: 30px;
+    height: 30px;
+  }
+
+  .collection-screen .home-title {
+    font-size: 18px;
+  }
+
+  .collection-screen .home-header-actions {
+    gap: 0;
+  }
+
+  .game-favorites,
+  .game-recent,
+  .game-sections,
+  .home-multiplayer,
+  .more-from-pixapps {
+    padding-inline: 10px;
+  }
+
+  .app-store-card {
+    width: calc(100% - 20px);
+    padding: 6px 8px;
+  }
+
+  .category-toggle,
+  .category-heading-row,
+  .category-actions {
+    gap: 4px;
+  }
 }
 
 .game-cell > .beta-badge {
@@ -2456,13 +2995,49 @@ button:disabled {
   margin: 0 0 2px;
 }
 
-/* The Favorites picker in Settings: every game as a pressed/unpressed star
-   (SettingsScreen.tsx). Two columns rather than a column of rows — thirty
-   games as full-width rows would be three screens of scrolling, and the star
-   is the only thing to the right of each name. */
+.settings-favorites {
+  flex: none;
+  margin-top: 12px;
+  /* A filtered row can disappear in the same frame as the keystroke.
+     Keep the input in place instead of following a removed match. */
+  overflow-anchor: none;
+}
+
+.settings-section-heading {
+  margin: 0;
+}
+
+.settings-disclosure {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.settings-disclosure[aria-expanded='true'] .settings-row-chevron {
+  transform: rotate(90deg);
+}
+
+.settings-filter {
+  position: sticky;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + var(--settings-bar));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 0;
+  background: var(--paper);
+}
+
+.settings-filter .settings-feedback {
+  flex: 0 0 100%;
+}
+
+.settings-filter > button svg {
+  transform: rotate(-90deg);
+}
+
 .favorite-picker {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
   gap: 8px;
 }
 
@@ -2474,6 +3049,7 @@ button:disabled {
    reader already has in mind, and the tile was decoration charging rent. */
 .favorite-pick {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   min-height: var(--tap-size);
@@ -2524,6 +3100,14 @@ button:disabled {
   color: var(--ink-soft);
 }
 
+.purchase-benefits {
+  padding-inline-start: 1.4em;
+}
+
+.purchase-benefits li + li {
+  margin-top: 4px;
+}
+
 /* The one line Backup & Restore says after an attempt (issue #160). Reads as
    a result rather than as more explanation — same size as the notes above it,
    full ink instead of soft — because it is the only trace a restore leaves on
@@ -2540,7 +3124,21 @@ button:disabled {
 /* ---------- game ---------- */
 
 .game-screen {
+  /* Stable height available for play, before the game's own controls. Budget
+     the tallest banner up front so a size callback never rescales a board. */
+  --sg-play-bottom: var(--sg-app-banner-reserve, env(safe-area-inset-bottom));
+  --sg-play-height: calc(
+    var(--sg-viewport) - var(--sg-play-top, env(safe-area-inset-top)) - var(--sg-play-bottom)
+  );
   overflow: hidden;
+}
+
+:root[data-sg-web-ads] .game-screen {
+  --sg-play-bottom: calc(116px + env(safe-area-inset-bottom));
+  /* A board is a fixed viewport. The auto-height rule for the long
+     collection and settings lists let the last controls grow under the
+     anchor. Keep their scroll area above the reservation instead. */
+  height: 100%;
 }
 
 .game-content {
@@ -2549,11 +3147,16 @@ button:disabled {
   flex: 1;
   min-height: 0;
   position: relative;
+  /* A game can put scrolling on its own board or hand instead. The fixed
+     ad slot always follows this area, even on the shortest displays. */
+  overflow: auto;
 }
 
 /* `inert` needs a 2022-era WebView (Chromium 102). The attribute selector
    matches regardless, so older engines still get the part that matters on a
    touch screen: nothing behind a result dialog reacts to a tap. */
+.settings-screen[inert],
+.collection-screen[inert],
 .game-content[inert] {
   pointer-events: none;
   user-select: none;
@@ -2564,6 +3167,13 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   padding: 8px 12px;
+}
+
+/* Keep the 48px controls and reclaim only the space around them. */
+@media (max-height: 700px) {
+  .game-topbar {
+    padding-block: 4px;
+  }
 }
 
 .game-status {
@@ -2667,6 +3277,16 @@ button:disabled {
   margin-bottom: env(safe-area-inset-bottom);
 }
 
+/* Keep the game's controls still even if a banner arrives mid-gesture.
+   The slot stays anchored at the bottom and takes up its real height.
+   A taller-than-expected slot can still grow without overlapping play. */
+.game-screen .banner-slot {
+  margin-top: max(
+    0px,
+    var(--sg-app-banner-reserve) - env(safe-area-inset-bottom) - var(--sg-slot-height)
+  );
+}
+
 /* ---------- overlays & dialogs ---------- */
 
 .overlay {
@@ -2688,8 +3308,14 @@ button:disabled {
      A dialog can exceed the viewport easily: it is max-height 80vh, and the
      web-ads reservation adds 164px of padding on top of that. */
   justify-content: flex-start;
-  padding: 24px;
+  /* A fixed overlay does not inherit the screen's safe area or the space
+     reserved for the native banner. Keep buttons above both, even when
+     the ad loads after the dialog. The web anchor overrides the bottom. */
+  padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
+    calc(24px + var(--sg-app-banner-reserve, env(safe-area-inset-bottom)))
+    calc(24px + env(safe-area-inset-left));
   overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 20;
 }
 
@@ -2711,11 +3337,121 @@ button:disabled {
   max-width: 360px;
   max-height: 80vh;
   overflow-y: auto;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 359px), (max-height: 480px) {
+  .dialog {
+    padding: 16px;
+  }
+}
+
+/* A single translated action can be longer than the whole dialog at
+   larger text sizes. Let its flex item break at the available width. */
+.overlay-review .dialog {
+  overflow-wrap: anywhere;
+}
+
+/* Settings and Club only. Use the spare horizontal space when a browser
+   banner or a landscape notch leaves little room for the explanation. */
+@media (max-height: 480px) {
+  .dialog-review {
+    max-width: 560px;
+    max-height: 100%;
+    padding-block: 12px;
+  }
+
+  .dialog-review .dialog-title {
+    margin-bottom: 4px;
+    font-size: 18px;
+  }
+
+  .dialog-review .dialog-body {
+    margin-bottom: 6px;
+  }
+}
+
+/* Keep the entire ad reservation and safe areas. On short landscape
+   screens give the two choices their own column alongside the warning. */
+@media (max-height: 380px) {
+  .overlay-review {
+    padding-top: calc(8px + env(safe-area-inset-top));
+  }
+
+  :root[data-sg-web-ads] .overlay-review {
+    padding-bottom: calc(124px + env(safe-area-inset-bottom));
+  }
+
+  .dialog-review {
+    padding-block: 10px;
+    max-width: 640px;
+  }
+
+  .dialog-review .settings-restore-file {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+}
+
+@media (max-height: 380px) and (min-width: 610px) {
+  /* A font-relative basis lets large type push the choices below the
+     message before a button would need to break into many short lines. */
+  .dialog-review {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+
+  .dialog-review .dialog-message {
+    min-width: 0;
+    flex: 2 1 19em;
+  }
+
+  .dialog-review .dialog-body {
+    margin-bottom: 0;
+  }
+
+  .dialog-review .dialog-actions {
+    min-width: 0;
+    flex: 1 1 11em;
+    flex-direction: column;
+    margin-top: 0;
+  }
+
+  .dialog-review .dialog-actions .btn {
+    width: 100%;
+    padding-inline: 8px;
+  }
+}
+
+.settings-restore-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.settings-restore-file span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .dialog-title {
   margin: 0 0 8px;
   font-size: 20px;
+}
+
+.overlay-review .dialog-title:focus-visible {
+  outline: 2px solid var(--ink-soft);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .dialog-body {
@@ -2726,9 +3462,14 @@ button:disabled {
 
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 8px;
+}
+
+.dialog-actions .btn {
+  max-width: 100%;
 }
 
 /* The sheet a long press opens on a game tile (GameActionSheet.tsx). It is a
@@ -2797,13 +3538,15 @@ button:disabled {
 /* Three-way choices (the review question) stack; every option reads whole. */
 .dialog-actions-column {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
   margin-top: 12px;
 }
 
 .result-facts {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 8px 24px;
   margin: 12px 0 16px;
 }
 
@@ -2881,6 +3624,39 @@ button:disabled {
    nothing (the global rule below). */
 .overlay-result .dialog {
   animation: result-in 0.26s ease-out;
+  overscroll-behavior: contain;
+}
+
+/* On short screens keep the facts close to the next action and leave the
+   action's hit area intact. A long result still scrolls as a single card. */
+@media (max-height: 700px) {
+  .overlay-result .dialog {
+    padding: 16px;
+  }
+
+  .overlay-result .result-facts {
+    margin-block: 10px 12px;
+    gap: 6px 16px;
+  }
+
+  .overlay-result .result-share {
+    margin-top: 6px;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 520px) {
+  .overlay-result .dialog {
+    max-width: 540px;
+  }
+
+  .overlay-result .result-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
+  }
+
+  .overlay-result .result-actions > * {
+    min-width: 0;
+  }
 }
 
 @keyframes result-in {
@@ -2910,23 +3686,41 @@ button:disabled {
   font-weight: 600;
 }
 
-/* ---------- toast ---------- */
+/* A hint goes between Back and Retry, in the same space as the mode.
+   An overlay at a fixed height could mask both the recommended square
+   and the controls needed to play it, for up to eight seconds. Keep the
+   original status in the accessibility tree and in the grid so a short
+   message never pulls the board upwards. A long translation can wrap. */
+.game-notice-bar {
+  display: grid;
+  grid-template-columns: var(--tap-size) minmax(0, 1fr) var(--tap-size);
+  justify-items: center;
+  flex-shrink: 0;
+}
 
-.toast {
-  position: absolute;
-  left: 50%;
-  bottom: 140px;
-  transform: translateX(-50%);
-  background: var(--ink);
-  color: var(--paper);
-  padding: 10px 18px;
-  border-radius: 18px;
-  font-size: 14px;
-  box-shadow: var(--shadow);
-  z-index: 15;
-  width: max-content;
-  max-width: calc(100vw - 32px);
+.game-notice-bar > div {
+  grid-area: 1 / 2;
+  min-width: 0;
+}
+
+.game-notice-bar .toast {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
   text-align: center;
+}
+
+.game-notice-bar .toast + div {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 400px) {
+  .game-notice-bar {
+    padding-inline: 6px;
+  }
 }
 
 .game-screen {
@@ -2936,17 +3730,39 @@ button:disabled {
 /* ---------- tutorial ---------- */
 
 .tutorial-screen {
+  height: auto;
+  min-height: 100%;
   padding-bottom: calc(24px + env(safe-area-inset-bottom));
 }
 
+.tutorial-screen .screen-header {
+  /* The title stays put when the last step moves Start to the primary button. */
+  min-height: calc(var(--tap-size) + 24px);
+}
+
+.tutorial-screen .screen-header h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tutorial-start {
+  min-height: var(--tap-size);
+  min-width: var(--tap-size);
+  padding: 6px 8px;
+  margin-right: -8px;
+  font-size: 15px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
 .tutorial-card {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 0 32px;
+  padding: 8px 24px 20px;
   text-align: center;
 }
 
@@ -2969,6 +3785,7 @@ button:disabled {
 .tutorial-title {
   margin: 0;
   font-size: 24px;
+  overflow-wrap: anywhere;
 }
 
 .tutorial-body {
@@ -2976,6 +3793,7 @@ button:disabled {
   color: var(--ink-soft);
   font-size: 16px;
   max-width: 340px;
+  overflow-wrap: anywhere;
 }
 
 .tutorial-example {
@@ -2993,11 +3811,16 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 24px;
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  padding: 0 20px;
 }
 
 .tutorial-actions .btn-primary {
-  min-width: 180px;
+  min-width: min(180px, 58%);
+  overflow-wrap: anywhere;
 }
 
 /* A full-width primary (btn-big — Hanoi Towers, Invaders and their batch)
@@ -3008,8 +3831,69 @@ button:disabled {
   min-width: 0;
 }
 
-.tutorial-actions > * + .btn-big {
-  margin-left: 12px;
+@media (max-height: 700px), (max-width: 359px) {
+  .tutorial-screen {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .tutorial-screen .screen-header {
+    min-height: calc(var(--tap-size) + 8px);
+    padding-block: 4px;
+  }
+  .tutorial-card {
+    gap: 10px;
+    padding: 4px 16px 14px;
+  }
+  .tutorial-title {
+    font-size: 21px;
+    line-height: 1.35;
+  }
+  .tutorial-actions {
+    padding-inline: 16px;
+  }
+  .tutorial-actions .btn {
+    min-height: var(--tap-size);
+    padding: 8px 12px;
+    font-size: 16px;
+  }
+  .tutorial-screen .home-links .btn {
+    min-height: var(--tap-size);
+    padding-block: 6px;
+    font-size: 15px;
+  }
+}
+
+/* Only tutorials whose figures work side by side with the copy opt in.
+   Keep all steps and the action row in the same order through a rotation. */
+@media (min-width: 560px) and (max-height: 520px) {
+  .tutorial-card-wide {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, max-content);
+    align-content: center;
+    justify-items: center;
+    max-width: 850px;
+    width: 100%;
+    margin-inline: auto;
+    gap: 8px 16px;
+    padding-block: 4px 10px;
+  }
+  .tutorial-card-wide > .tutorial-step-count,
+  .tutorial-card-wide > .tutorial-title,
+  .tutorial-card-wide > .tutorial-body {
+    grid-column: 2;
+  }
+  .tutorial-card-wide > :nth-child(2) {
+    grid-area: 1 / 1 / 4 / 2;
+    margin: 0;
+    min-height: 0;
+    max-width: 100%;
+  }
+  .tutorial-card-wide > .tutorial-example {
+    width: clamp(116px, 44vh, 210px);
+  }
+  .tutorial-card-wide > .tutorial-body {
+    line-height: 1.4;
+  }
 }
 
 /* ---------- settings ---------- */
@@ -3019,13 +3903,100 @@ button:disabled {
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 
+.settings-screen {
+  --settings-bar: calc(var(--tap-size) + 24px);
+  height: auto;
+  min-height: 100%;
+}
+
+/* Keep Back within reach as the site header and the footer scroll away.
+   The same document scrolls the list on phones with or without a banner.
+   A second overflow container would keep the search box from sticking. */
+.settings-screen > .screen-header h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.settings-screen > .screen-header .icon-btn-placeholder {
+  flex: 0 100 var(--tap-size);
+  min-width: 0;
+}
+
+.settings-screen > .screen-header {
+  position: sticky;
+  z-index: 2;
+  top: env(safe-area-inset-top);
+  background: var(--paper);
+}
+
+@media (max-height: 480px) {
+  .settings-screen {
+    --settings-bar: calc(var(--tap-size) + 8px);
+  }
+
+  .settings-screen > .screen-header {
+    padding-block: 4px;
+  }
+}
+
+/* A landscape keyboard may leave only a hand's width of usable height.
+   Keep the same tap targets with less space between the two fixed rows. */
+@media (max-height: 240px) {
+  .settings-screen > .screen-header {
+    padding-block: 0;
+  }
+
+  .settings-screen .settings-filter {
+    padding-block: 2px;
+  }
+}
+
 .settings-list {
-  flex: 1;
-  overflow-y: auto;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   padding: 0 16px;
   gap: 4px;
+}
+
+/* The fieldset locks the actual inputs together while their backing
+   records are being replaced. Keep its default border and minimum
+   content width from changing the form at narrow sizes. */
+fieldset.settings-list {
+  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.settings-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings-column > * {
+  flex: none;
+}
+
+.settings-list button,
+.settings-list select,
+.settings-list input,
+.settings-favorites > section {
+  scroll-margin-top: var(--settings-bar);
+}
+
+.settings-list .favorite-pick {
+  scroll-margin-top: calc(var(--settings-bar) + var(--tap-size) + 16px);
+}
+
+.settings-list > * {
+  flex-shrink: 0;
 }
 
 .settings-row {
@@ -3044,6 +4015,8 @@ button:disabled {
 }
 
 .settings-row-label {
+  min-width: 0;
+  overflow-wrap: break-word;
   font-weight: 600;
 }
 
@@ -3060,14 +4033,311 @@ button:disabled {
   border-color: transparent;
 }
 
-.settings-select {
-  font: inherit;
+/* A native select opens the system picker and handles focus and keys.
+   Its single-line rendering can cut off the current choice at large text
+   sizes. Mirror that label in a wrapping row over the same hit area. */
+.settings-language {
+  position: relative;
+  min-width: min(132px, 100%);
+  max-width: 100%;
+}
+
+.settings-language-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 8px 10px;
   min-height: var(--tap-size);
+}
+
+.settings-language-value svg {
+  flex: none;
+  transform: rotate(90deg);
+}
+
+.settings-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.settings-language:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+/* A long label can share a row only if the entire control fits too. */
+.settings-choice {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.settings-choice .segmented {
+  flex: none;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.settings-choice .segment {
+  flex: 1 0 auto;
+  min-width: 44px;
+  max-width: 100%;
+  padding-inline: 8px;
+}
+
+@media (max-width: 359px) {
+  .settings-choice .segment {
+    padding-inline: 5px;
+  }
+}
+
+.settings-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.settings-panel .settings-row {
+  min-height: 52px;
+  gap: 8px;
+  padding-block: 6px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.settings-panel .settings-row:first-child {
+  border-radius: 13px 13px 0 0;
+}
+
+.settings-panel .settings-row:last-child {
+  border-radius: 0 0 13px 13px;
+}
+
+.settings-panel .settings-row + .settings-row {
+  border-top: 1px solid var(--line);
+}
+
+.settings-about-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.settings-screen .settings-row[aria-disabled='true'] {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.settings-screen button.settings-row:active:not(:disabled, [aria-disabled='true']) {
+  background: var(--accent-soft);
+}
+
+.settings-screen .settings-disclosure:active :is(.settings-row-detail, .settings-row-count) {
+  color: var(--ink);
+}
+
+.settings-screen .settings-row-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.settings-screen .settings-row-label > svg {
+  flex: none;
+  font-size: 20px;
+  color: var(--accent);
+}
+
+.settings-screen .settings-row-chevron {
+  flex: none;
+}
+
+.settings-main .settings-row-label > svg {
+  color: var(--ink-soft);
+}
+
+.settings-screen .toggle-track:not(.on) {
+  box-shadow: inset 0 0 0 1px var(--ink-soft);
+}
+
+.settings-screen .toggle-track:not(.on) .toggle-thumb {
+  background: var(--ink-soft);
+}
+
+.settings-row-count,
+.settings-row-detail {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.settings-row-detail {
+  font-size: 13px;
+  margin-top: 2px;
+  text-wrap: pretty;
+}
+
+.settings-games .settings-group,
+.settings-game-fallback {
+  margin: 0;
+  padding: 14px 0 0;
+  gap: 6px;
+}
+
+.settings-game-fallback {
+  min-height: 126px;
+}
+
+.settings-game-unit .settings-group + .settings-game-fallback {
+  display: none;
+}
+
+.settings-screen .settings-group-title {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 15px;
+}
+
+.settings-column > .settings-group {
+  margin-top: 14px;
+}
+
+.settings-backup .settings-group {
+  margin: 12px 4px;
+}
+
+/* The right column follows the last preference in tab order. At tablet
+   widths, keep room for three unbroken game names in the picker. */
+@media (min-width: 960px) {
+  .settings-screen > .screen-header {
+    padding-inline: max(16px, (100% - 976px) / 2);
+  }
+
+  .settings-screen fieldset.settings-list {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 40px;
+    max-width: 1008px;
+  }
+
+  .settings-column {
+    flex: 1 1 0%;
+  }
+
+  .settings-column:first-child {
+    flex-grow: 1.2;
+  }
+
+  .settings-column > .settings-group:first-child {
+    margin-top: 0;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 959px) {
+  .settings-screen > .screen-header {
+    padding-inline: max(16px, (100% - 608px) / 2);
+  }
+}
+
+.settings-screen .settings-reset {
+  margin-top: 16px;
+}
+
+.settings-reset .settings-feedback {
+  margin-top: 8px;
+}
+
+@media (min-width: 960px) {
+  .settings-screen .settings-reset {
+    margin-top: 8px;
+  }
+
+  .settings-screen .settings-row-static {
+    min-height: 40px;
+  }
+
+  .settings-screen .brand-footer {
+    padding-block: 8px;
+  }
+}
+
+.settings-screen .settings-row-danger .settings-row-label {
+  color: #a34628;
+}
+
+/* Both confirmations in Settings are destructive. Keep white text
+   readable against their button in either system theme. */
+.settings-screen + .overlay .btn-danger {
+  background: #a34628;
+}
+
+:root[data-theme='dark'] .settings-screen .settings-row-danger .settings-row-label {
+  color: var(--warn);
+}
+
+.settings-screen .settings-row-danger .settings-row-label > svg {
+  color: inherit;
+}
+
+.settings-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  scroll-margin: var(--settings-bar, 0px) 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--accent-soft);
+}
+
+.settings-feedback .settings-status {
+  margin: 0;
+}
+
+/* A failed pin inserts a single retry after its tile. Fill the other
+   columns on that row, keeping the order and position of every tile. */
+.collection-screen .game-grid {
+  grid-auto-flow: row dense;
+}
+
+.game-grid > .home-pin-failure {
+  grid-column: 1 / -1;
+  width: min(100%, 460px);
+  margin-bottom: 0;
+}
+
+.home-pin-failure {
+  width: min(100% - 32px, 420px);
+  margin: 0 auto 12px;
+  overflow-wrap: anywhere;
+}
+
+.settings-feedback .btn {
+  width: auto;
+  flex: 0 0 auto;
+  max-width: 60%;
+  padding-inline: 8px;
+  color: var(--accent);
 }
 
 .segmented {
@@ -3091,6 +4361,7 @@ button:disabled {
 }
 
 .toggle-track {
+  flex: none;
   width: 48px;
   height: 28px;
   border-radius: 999px;
@@ -3118,28 +4389,114 @@ button:disabled {
   transform: translateX(20px);
 }
 
+/* In a forced palette the thumb and track would both become Canvas.
+   Use the user's own system colours, retaining the position cue. */
+@media (forced-colors: active) {
+  .settings-screen .toggle-track {
+    forced-color-adjust: none;
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+    background: Canvas;
+  }
+
+  .settings-screen .toggle-track:not(.on) {
+    box-shadow: none;
+  }
+
+  .settings-screen .toggle-track:not(.on) .toggle-thumb {
+    background: ButtonText;
+  }
+
+  .settings-screen .toggle-track.on,
+  .settings-screen .segment-active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .settings-screen .toggle-track.on .toggle-thumb {
+    background: HighlightText;
+  }
+
+  .settings-screen .segment-active:focus-visible {
+    outline-color: HighlightText;
+  }
+
+  :is(.collection-screen, .settings-screen, .club-screen, .nearby-browser, .nearby-local) .btn,
+  :is(.collection-screen, .settings-screen, .nearby-local, .nearby-browser) + .overlay .btn,
+  .action-sheet-action {
+    border: 1px solid ButtonText;
+  }
+
+  :is(.collection-screen, .settings-screen, .nearby-local, .nearby-browser) + .overlay .dialog,
+  .club-screen .dialog {
+    outline: 1px solid CanvasText;
+  }
+}
+
 /* ---------- level select ---------- */
 
 .levels-screen {
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 
+/* Only the list scrolls. Keep Back in view even from level 100, with the
+   bottom row above the Web anchor and any home indicator. */
+:root[data-sg-web-ads] .levels-screen,
+:root[data-sg-web-ads] .stats-screen {
+  height: 100%;
+}
+
+.levels-screen .screen-header,
+.stats-screen .screen-header {
+  flex: none;
+  max-width: 800px;
+  width: 100%;
+  margin-inline: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (max-height: 680px) {
+  .levels-screen .screen-header,
+  .stats-screen .screen-header {
+    padding-block: 4px;
+  }
+}
+
 .level-grid-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  scroll-padding-block: 6px;
   padding: 4px 16px 16px;
 }
 
 .level-grid {
+  --level-columns: 5;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(var(--level-columns), minmax(0, 1fr));
   gap: 8px;
   max-width: 440px;
   margin: 0 auto;
 }
 
+/* One hundred levels make ten even rows. Groups with their own headings
+   keep the five-column layout and their own keyboard entry points. */
+@media (min-width: 680px) {
+  .level-grid-scroll > .level-grid {
+    --level-columns: 10;
+    max-width: 760px;
+  }
+}
+
 .level-cell {
   aspect-ratio: 1;
+  min-width: 0;
+  min-height: 54px;
+  width: 100%;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3175,6 +4532,17 @@ button:disabled {
   opacity: 0.85;
 }
 
+.level-cell-current .level-cell-check {
+  color: inherit;
+}
+
+@media (max-height: 820px) {
+  .level-cell {
+    aspect-ratio: auto;
+    padding: 3px 2px;
+  }
+}
+
 .level-cell-locked {
   background: var(--surface-recessed);
 }
@@ -3204,14 +4572,31 @@ button:disabled {
 
 .stats-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 0 16px;
+  padding: 0 16px 8px;
   display: flex;
   flex-direction: column;
   gap: 20px;
   max-width: 480px;
   width: 100%;
   margin: 0 auto;
+}
+
+.stats-body > * {
+  flex: none;
+}
+
+.stats-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.settings-screen .screen-header:focus,
+.home-screen .screen-header:focus,
+.stats-screen .screen-header:focus,
+.levels-screen .screen-header:focus {
+  outline: none;
 }
 
 .stats-title {
@@ -3235,6 +4620,9 @@ button:disabled {
 .stats-row {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  overflow-wrap: anywhere;
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
 }
@@ -3249,8 +4637,31 @@ button:disabled {
 
 .stats-row dd {
   margin: 0;
+  flex: none;
+  max-width: 54%;
+  text-align: end;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-height: 760px), (max-width: 359px) {
+  .stats-body {
+    gap: 14px;
+  }
+
+  .stats-row {
+    padding: 8px 12px;
+  }
+}
+
+@media (min-width: 680px) {
+  .stats-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    max-width: 800px;
+    align-content: start;
+    align-items: start;
+  }
 }
 
 /* ---------- reduced motion ---------- */
@@ -3271,6 +4682,15 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 
+  /* Shortening a transition on * also creates one for inherited text
+     colours. Otherwise each menu level can spend another frame with the
+     previous theme's ink. Keep board transitions on their original path. */
+  :root:not([data-game]) :is(body, #root, .online-session-shell, .online-session-main),
+  :is(.collection-screen, .settings-screen, .club-screen, .nearby-browser, .nearby-local),
+  :is(.collection-screen, .settings-screen, .club-screen, .nearby-browser, .nearby-local) * {
+    transition: none !important;
+  }
+
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
@@ -3283,6 +4703,16 @@ button:disabled {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+}
+
+:root[data-reduced-motion='true']:not([data-game])
+  :is(body, #root, .online-session-shell, .online-session-main),
+:root[data-reduced-motion='true']
+  :is(.collection-screen, .settings-screen, .club-screen, .nearby-browser, .nearby-local),
+:root[data-reduced-motion='true']
+  :is(.collection-screen, .settings-screen, .club-screen, .nearby-browser, .nearby-local)
+  * {
+  transition: none !important;
 }
 
 :root[data-reduced-motion='true'] *::before,
@@ -3452,11 +4882,16 @@ button:disabled {
   .game-favorites,
   .game-recent,
   .game-sections,
+  .game-search-header,
   .collection-screen .home-hero,
-  .home-club,
-  .home-play-together,
+  .home-multiplayer,
   .more-from-pixapps {
     max-width: 700px;
+  }
+
+  .home-multiplayer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
   }
 
   /* The app rows sit two to a line, like the recent rows above. Three would
@@ -3506,7 +4941,7 @@ button:disabled {
 
   /* The picker grows by columns, like the home grid it mirrors. */
   .favorite-picker {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   /* Game chrome follows the content column instead of the viewport edge,
@@ -3523,8 +4958,8 @@ button:disabled {
   .game-favorites,
   .game-recent,
   .game-sections,
-  .home-club,
-  .home-play-together,
+  .game-search-header,
+  .home-multiplayer,
   .more-from-pixapps,
   .collection-screen .home-hero {
     max-width: 940px;
@@ -3536,12 +4971,16 @@ button:disabled {
     align-items: center;
     gap: 32px;
     max-width: 940px;
-    margin: 0 auto 24px;
+    margin: 16px auto;
     padding: 0 24px;
   }
 
   .collection-intro .home-hero {
     padding: 12px 0;
+  }
+
+  .collection-intro .home-hero:only-child {
+    grid-column: 1 / -1;
   }
 
   .collection-intro .app-store-card {
@@ -3564,8 +5003,8 @@ button:disabled {
   .game-favorites,
   .game-recent,
   .game-sections,
-  .home-club,
-  .home-play-together,
+  .game-search-header,
+  .home-multiplayer,
   .more-from-pixapps,
   .collection-intro,
   .collection-screen .home-hero {
@@ -3989,12 +5428,37 @@ button:disabled {
 }
 .online-session-return .btn {
   width: 100%;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: 8px;
-  min-height: 40px;
+  gap: 2px;
+  min-height: var(--tap-size);
+  padding: 4px 8px;
   font-size: 0.8rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.online-session-return strong {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.online-session-return strong span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.online-session-return strong span:last-child {
+  flex-shrink: 0;
+  max-width: 65%;
+}
+.online-session-return .btn > span {
+  grid-area: 2 / 1;
+}
+.online-session-return .btn > span[aria-hidden='true'] {
+  visibility: hidden;
 }
 .online-session-return + .online-session-main .screen {
   padding-top: 0;

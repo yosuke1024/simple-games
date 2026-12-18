@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
+import '@/ui/boards/side-board.css';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { Cascade } from '../components/Cascade';
 import { useChainTerritory } from '../../state/GameContext';
 import { Board } from '../components/Board';
@@ -37,7 +38,10 @@ export function GameScreen() {
   const own = shown.board.reduce((sum, c) => sum + (c.owner === 1 ? c.count : 0), 0);
   const cpu = shown.board.reduce((sum, c) => sum + (c.owner === 2 ? c.count : 0), 0);
   return (
-    <div className="screen game-screen ct-screen">
+    <div
+      className="screen game-screen sg-side-screen ct-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -64,22 +68,24 @@ export function GameScreen() {
               {t('chainTerritoryCpu')} <strong>{cpu}</strong>
             </span>
           </div>
-          <div className="ct-board-wrap">
-            <Board
-              board={session.board}
-              blocked={!!playback || session.turn !== 1}
-              lastCell={session.lastCell}
-              onPlay={(cell) => {
-                if (play(cell)) sounds.select();
-              }}
-            />
-            {playback ? (
-              <Cascade
-                key={session.actions.length}
-                waves={playback.after.waves}
-                durationMs={playback.durationMs}
+          <div className="sg-side-stage">
+            <div className="ct-board-wrap">
+              <Board
+                board={session.board}
+                blocked={!!playback || session.turn !== 1}
+                lastCell={session.lastCell}
+                onPlay={(cell) => {
+                  if (play(cell)) sounds.select();
+                }}
               />
-            ) : null}
+              {playback ? (
+                <Cascade
+                  key={session.actions.length}
+                  waves={playback.after.waves}
+                  durationMs={playback.durationMs}
+                />
+              ) : null}
+            </div>
           </div>
           <p className="ct-status" role="status">
             {t(
@@ -90,19 +96,21 @@ export function GameScreen() {
                   : 'chainTerritoryTurn',
             )}
           </p>
-          <p className="ct-legend">{t('chainTerritoryCapacity')}</p>
-          <div className="action-bar ct-actions">
-            <button
-              type="button"
-              className="action-btn"
-              disabled={!!playback || !session.actions.length}
-              onClick={undo}
-            >
-              <span className="action-icon">
-                <IconUndo />
-              </span>
-              {t('undo')}
-            </button>
+          <div className="ct-footer">
+            <p className="ct-legend">{t('chainTerritoryCapacity')}</p>
+            <div className="action-bar ct-actions">
+              <button
+                type="button"
+                className="action-btn"
+                disabled={!!playback || !session.actions.length}
+                onClick={undo}
+              >
+                <span className="action-icon">
+                  <IconUndo />
+                </span>
+                {t('undo')}
+              </button>
+            </div>
           </div>
         </div>
       </div>

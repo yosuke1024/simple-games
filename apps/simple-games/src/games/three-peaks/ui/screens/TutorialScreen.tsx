@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
-import { IconClose } from '@/ui/components/icons';
+import { TutorialHeader, TutorialClose, TutorialStart } from '@/ui/components/TutorialHeader';
 import { useThreePeaks } from '../../state/GameContext';
 import { ExampleCard } from '../components/CardArtwork';
 export function ThreePeaksTutorialScreen() {
@@ -25,16 +25,15 @@ export function ThreePeaksTutorialScreen() {
   };
   return (
     <div className="screen tutorial-screen tp-tutorial">
-      <header className="screen-header">
-        <h1>{t('howToPlay')}</h1>
-        {tutorialCompleted && (
-          <button type="button" className="icon-btn" aria-label={t('close')} onClick={goHome}>
-            <IconClose />
-          </button>
-        )}
-      </header>
+      <TutorialHeader>
+        {tutorialCompleted ? (
+          <TutorialClose onClick={goHome} />
+        ) : step < 2 ? (
+          <TutorialStart onClick={finish} />
+        ) : null}
+      </TutorialHeader>
       <WebBetaNotice gameId="three-peaks" />
-      <div className="tutorial-card">
+      <div className="tutorial-card" aria-live="polite" aria-atomic="true">
         <div className="tutorial-step-count" aria-hidden="true">
           {steps.map((_, index) => (
             <span key={index} className={`dot ${index === step ? 'dot-active' : ''}`} />

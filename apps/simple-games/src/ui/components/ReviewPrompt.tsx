@@ -13,9 +13,11 @@
  * the next showing's first screen on the feedback offer instead of the
  * question.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { openFeedbackEmail, requestStoreReview, resolveReviewPrompt } from '../../services/review';
 import { useSettings } from '../../state/SettingsContext';
+
+import { useDialogDismiss } from '../useDialogDismiss';
 
 export interface ReviewPromptProps {
   onClose: () => void;
@@ -23,14 +25,18 @@ export interface ReviewPromptProps {
 
 export function ReviewPrompt({ onClose }: ReviewPromptProps) {
   const { locale, t } = useSettings();
+  const card = useDialogDismiss(onClose);
+  const description = useId();
   const [step, setStep] = useState<'ask' | 'feedback'>('ask');
 
   return (
     <div className="overlay" onClick={onClose}>
       <div
+        ref={card}
         className="dialog"
         role="dialog"
         aria-modal="true"
+        aria-describedby={step === 'feedback' ? description : undefined}
         aria-label={t(step === 'ask' ? 'reviewPromptTitle' : 'reviewFeedbackTitle')}
         onClick={(event) => event.stopPropagation()}
       >
@@ -67,7 +73,9 @@ export function ReviewPrompt({ onClose }: ReviewPromptProps) {
         ) : (
           <>
             <h2 className="dialog-title">{t('reviewFeedbackTitle')}</h2>
-            <p className="dialog-body">{t('reviewFeedbackBody')}</p>
+            <p className="dialog-body" id={description}>
+              {t('reviewFeedbackBody')}
+            </p>
             <div className="dialog-actions dialog-actions-column">
               <button
                 type="button"
@@ -79,7 +87,7 @@ export function ReviewPrompt({ onClose }: ReviewPromptProps) {
               >
                 {t('reviewFeedbackAction')}
               </button>
-              <button type="button" className="btn btn-ghost" onClick={onClose}>
+              <button type="button" className="btn btn-ghost" onClick={onClose} autoFocus>
                 {t('close')}
               </button>
             </div>

@@ -38,43 +38,47 @@ export function Table({
   const hand = v.hands[v.handIndex],
     own = hand ? { hand, handCount: v.hands.length, upcard: v.dealer[0]! } : null;
   return (
-    <div className="bj-table">
-      <section className="bj-felt" aria-label={t('blackjackField')}>
+    <div className="sg-table bj-table">
+      <section className="sg-table-felt" aria-label={t('blackjackField')}>
         <Seats {...v} names={names} />
-        <h2 className="bj-heading">{t('blackjackDealer')}</h2>
-        <div className="bj-center">
+        <h2 className="sg-table-heading">{t('blackjackDealer')}</h2>
+        <div className="sg-table-center">
           {v.dealer.map((card) => (
             <Face key={card} card={card} />
           ))}
           {!v.over ? <Back /> : null}
         </div>
-        <p className="bj-note">
+        <p className="sg-table-note">
           {v.over ? t('blackjackTotal', { n: total(v.dealer).value }) : t('blackjackDealerRule')}
         </p>
         {v.over ? <Results view={v} names={names} /> : null}
       </section>
-      <section className="bj-panel" aria-label={t('blackjackHand')}>
+      <section
+        className="sg-table-panel"
+        data-split={v.hands.length > 1 ? v.hands.length : undefined}
+        aria-label={t('blackjackHand')}
+      >
         <Status {...v} names={names} />
         {v.hands.map((h, i) => (
           <div
             className={`bj-player-hand ${!v.over && v.turn === v.you && v.handIndex === i ? 'is-active' : ''}`}
             key={i}
           >
-            <h2 className="bj-heading">
+            <h2 className="sg-table-heading">
               {t('blackjackHandNumber', { n: i + 1 })}
               <small>
                 <HandTotal hand={h} />
               </small>
             </h2>
             <Hand cards={h.cards} />
-            <p className="bj-note">
+            <p className="sg-table-note">
               {h.payout !== null
                 ? t('blackjackNet', { n: h.payout })
                 : t('blackjackStake', { n: h.stake })}
             </p>
           </div>
         ))}
-        <div className="bj-actions">
+        <div className="sg-table-actions">
           <button
             type="button"
             className="btn btn-primary"
@@ -108,7 +112,7 @@ export function Table({
             {t('blackjackSplit')}
           </button>
         </div>
-        <p className="bj-note">{t('blackjackActionsHint')}</p>
+        <p className="sg-table-note">{t('blackjackActionsHint')}</p>
       </section>
     </div>
   );
@@ -118,20 +122,20 @@ export function Results({ view: v, names }: { view: View; names?: readonly strin
     name = useTableNames(v.you, names);
   return (
     <div className="bj-settlement">
-      <p className="bj-note">{t('blackjackDealerTotal', { n: total(v.dealer).value })}</p>
+      <p className="sg-table-note">{t('blackjackDealerTotal', { n: total(v.dealer).value })}</p>
       {v.revealed.map((hands, seat) => (
-        <div className="bj-result-seat" key={seat}>
+        <div className="bj-result-seat" key={seat} data-single={hands.length === 1 || undefined}>
           <strong>{name(seat)}</strong>
           <span>{t('blackjackNet', { n: v.scores[seat]! })}</span>
           {hands.map((h, i) => (
             <div className="bj-result-hand" key={i}>
-              <div className="bj-center">
+              <div className="sg-table-center">
                 {h.cards.map((card) => (
                   <Face card={card} key={card} />
                 ))}
               </div>
               <HandTotal hand={h} />
-              <span>{t('blackjackNet', { n: h.payout ?? 0 })}</span>
+              {hands.length > 1 && <span>{t('blackjackNet', { n: h.payout ?? 0 })}</span>}
             </div>
           ))}
         </div>

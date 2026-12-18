@@ -1,18 +1,12 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-} from 'react';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { sourceSeat, type Action, type Card } from '../../game';
 import { useOldMaid } from '../../state/GameContext';
 import { CardFace, CardBack, cardClass, rankText, SUITS } from '../components/CardFace';
@@ -34,30 +28,6 @@ export function GameScreen() {
   }, [blocked, setPaused]);
   const send = (action: Action) => {
     if (play(action)) sounds.select();
-  };
-  const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
-    if (!keys.includes(event.key)) return;
-    const buttons = Array.from(
-      (event.target as HTMLElement)
-        .closest('.om-hand, .om-draw-hand')
-        ?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
-    );
-    if (!buttons.length) return;
-    const current = buttons.indexOf(document.activeElement as HTMLButtonElement),
-      offset =
-        event.key === 'ArrowLeft'
-          ? -1
-          : event.key === 'ArrowRight'
-            ? 1
-            : event.key === 'ArrowUp'
-              ? -7
-              : 7;
-    buttons[
-      (((Math.max(0, current) + offset) % buttons.length) + buttons.length) % buttons.length
-    ]?.focus();
-    event.preventDefault();
   };
   useGameKeys(
     (e) => {
@@ -96,7 +66,7 @@ export function GameScreen() {
     fn();
   };
   return (
-    <div className="screen game-screen om-screen">
+    <div className="screen game-screen sg-four-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -113,8 +83,7 @@ export function GameScreen() {
           </button>
         </header>
         <div
-          className="om-body"
-          onKeyDown={moveFocus}
+          className="sg-four-body om-body"
           onFocusCapture={(e) => {
             hadHandFocus.current =
               !!handRef.current?.contains(e.target) || !!drawRef.current?.contains(e.target);
@@ -124,14 +93,17 @@ export function GameScreen() {
               hadHandFocus.current = false;
           }}
         >
-          <div className="om-arena">
+          <div className="sg-four-arena">
             <TableSeats
               session={session}
               activeSeat={playback ? session.event.seat : session.turn}
               source={yourTurn && !playback ? source : undefined}
             />
-            <section className="om-table om-draw-table" aria-label={t('oldMaidField')}>
-              <p className="om-table-label">
+            <section
+              className="sg-four-table om-table om-draw-table"
+              aria-label={t('oldMaidField')}
+            >
+              <p className="sg-four-table-label om-table-label">
                 {yourTurn && !playback
                   ? t('oldMaidDrawFrom', { name: seatName(source) })
                   : t('oldMaidTurn', {
@@ -140,6 +112,7 @@ export function GameScreen() {
               </p>
               <div
                 className="om-draw-hand"
+                onKeyDown={moveCardFocus}
                 aria-label={t('oldMaidHiddenHand')}
                 ref={drawRef}
                 style={
@@ -152,7 +125,7 @@ export function GameScreen() {
                   <button
                     type="button"
                     key={index}
-                    className="om-card"
+                    className="sg-four-card om-card"
                     disabled={!yourTurn || !!playback}
                     aria-label={t('oldMaidHiddenCard', {
                       n: index + 1,
@@ -177,7 +150,7 @@ export function GameScreen() {
                 {session.event.cards.map((card) => (
                   <span
                     key={card}
-                    className={`${cardClass(card)} ${playback ? 'om-event-card' : ''}`}
+                    className={`${cardClass(card)} ${playback ? 'sg-four-event-card' : ''}`}
                     role="img"
                     aria-label={cardLabel(card)}
                   >
@@ -188,25 +161,28 @@ export function GameScreen() {
               <p className="om-event-caption">{eventText}</p>
             </section>
           </div>
-          <p className={`om-status ${yourTurn && !playback ? 'is-yours' : ''}`} role="status">
+          <p
+            className={`sg-four-status om-status ${yourTurn && !playback ? 'is-yours' : ''}`}
+            role="status"
+          >
             {playback
               ? eventText
               : yourTurn
                 ? t('oldMaidYourTurn')
                 : t('oldMaidTurn', { name: seatName(session.turn) })}
           </p>
-          <div className="om-hand-heading">
+          <div className="sg-four-hand-heading">
             <strong>{t('oldMaidHand')}</strong>
             <span>{t('oldMaidCards', { n: hand.length })}</span>
           </div>
-          <div className="om-hand" ref={handRef} aria-label={t('oldMaidHand')}>
+          <div className="sg-four-hand om-hand" ref={handRef} aria-label={t('oldMaidHand')}>
             {hand.map((card) => (
               <span className={cardClass(card)} key={card} role="img" aria-label={cardLabel(card)}>
                 <CardFace card={card} />
               </span>
             ))}
           </div>
-          <p className="om-note">{t('oldMaidDrawNote')}</p>
+          <p className="sg-four-note">{t('oldMaidDrawNote')}</p>
         </div>
       </div>
       <BannerSlot />

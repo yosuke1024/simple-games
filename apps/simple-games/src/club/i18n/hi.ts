@@ -21,6 +21,9 @@ export const hi: ClubMessages = {
   clubOwnerUsage: '{max} में से {used} क्लब · हर क्लब में {members} सदस्य',
   clubCreate: 'क्लब बनाएँ',
   clubName: 'क्लब का नाम',
+  clubFilterClubs: 'क्लब के नाम से फ़िल्टर करें',
+  clubNoClubMatch: 'अभी तक लोड हुए क्लबों में कोई मेल नहीं मिला।',
+  clubMoreClubs: 'और क्लब दिखाएँ',
   clubFindClubs: 'क्लब खोजें',
   clubVisibilityPublic: 'सार्वजनिक',
   clubVisibilityPrivate: 'निजी',
@@ -32,6 +35,9 @@ export const hi: ClubMessages = {
   clubJoinRequestsWaiting: 'लंबित जुड़ने के अनुरोध: {n}',
   clubGames: 'इस क्लब के खेल',
   clubGamesAll: 'सभी समर्थित खेल',
+  clubSelectMatches: 'मेल खाने वाले सभी गेम चुनें',
+  clubLeaveDraft: 'बदलाव सहेजे बिना वापस जाएँ?',
+  clubLeaveWithoutSaving: 'बिना सहेजे वापस जाएँ',
   clubGamesSelected: 'खेल चुनें',
   clubSettingsSaved: 'सेटिंग सहेजी गई',
   clubJoinRequests: 'जुड़ने के अनुरोध',
@@ -41,6 +47,8 @@ export const hi: ClubMessages = {
   clubPendingTitle: 'मंज़ूरी की प्रतीक्षा',
   clubPendingHelp:
     'प्रतीक्षा के दौरान आपके परिणाम नहीं भेजे जाते। मालिक का निर्णय जानना चाहें तो यहाँ जाँचें।',
+  clubRequestCancelled: 'अनुरोध रद्द कर दिया गया',
+  clubRequestUntil: '{date} तक मान्य',
   clubCheckRequest: 'अनुरोध जाँचें',
   clubCancelRequest: 'अनुरोध रद्द करें',
   clubRequestRejected: 'मालिक ने यह अनुरोध अस्वीकार किया।',
@@ -52,6 +60,12 @@ export const hi: ClubMessages = {
   clubRecordMedian: 'व्यक्तिगत सर्वश्रेष्ठ का माध्यिका: {value}',
   clubRecordOwnRank: 'सदस्यों के बीच आपका स्थान: #{rank}',
   clubAlbums: 'रिकॉर्ड एल्बम',
+  clubFilterRecords: 'गेम या मोड',
+  clubNoRecordMatch: 'अभी तक लोड किए गए रिकॉर्ड में कोई मेल नहीं मिला।',
+  clubCreateAlbum: 'एल्बम बनाएँ',
+  clubAlbumSelected: '{max} में से {n} चुने गए',
+  clubAlbumsFull: '{max} एल्बम की सीमा पूरी हो गई है।',
+  clubSelectedOnly: 'केवल चुने हुए',
   clubAlbumTitle: 'एल्बम का नाम',
   clubPublishAlbum: 'एल्बम प्रकाशित करें',
   clubAlbumDisclosure:
@@ -64,10 +78,55 @@ export const hi: ClubMessages = {
   clubInviteApprovalBody:
     'इस लिंक से {club} में जुड़ने का अनुरोध किया जा सकता है। मालिक की मंज़ूरी ज़रूरी है।',
   clubSubscriptionExpired:
-    'होस्टिंग की अवधि समाप्त हो गई है। पुराने रिकॉर्ड अब भी देखे या मिटाए जा सकते हैं।',
+    'होस्टिंग की अवधि समाप्त हो गई है। मौजूदा रिकॉर्ड अब भी देखे या मिटाए जा सकते हैं।',
   clubOwnerLimit: 'आपकी योजना की क्लब सीमा पूरी हो गई है।',
   clubOwnerKeyInvalid: 'यह मालिक कुंजी मान्य नहीं है।',
-  clubOwnerExpires: '{date} तक पहुँच',
+  clubOwnerExpires: 'अंतिम तिथि: {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: '{months} महीने का पास',
+  clubPassAdds: '{months} महीने आपकी मौजूदा अंतिम तिथि के बाद जोड़े जाते हैं।',
+  clubPassBuy: '{price} में खरीदें',
+  clubPassWhat: 'अधिकतम {clubs} क्लब, हर क्लब में आपके सहित अधिकतम {members} सदस्य।',
+  clubPassOnce:
+    'एक खरीद से {months} महीने मिलते हैं। यह अपने-आप रिन्यू नहीं होता, और कोई भुगतान अपने-आप नहीं लिया जाता।',
+  clubPassMembers:
+    'सदस्यों को पास की ज़रूरत नहीं है। उनके रोज़ के मुकाबलों की संख्या और उनके विज्ञापन पास पर निर्भर नहीं करते।',
+  clubPassAfter:
+    'अंतिम तिथि के बाद भी आपके क्लब और रिकॉर्ड बने रहते हैं। जब तक आपके सबसे पुराने क्लब में {members} या उससे कम सदस्य हैं, वह मुफ़्त ट्रायल की तरह काम करता रहता है। आपके बाकी क्लबों में कुछ भी नया शुरू नहीं किया जा सकता।',
+  clubPassTermsNote: 'खरीद रद्द करने और रिफ़ंड की जानकारी “उपयोग की शर्तें” में दी गई है।',
+  clubPassEndsSoon: 'आपकी योजना की अवधि {date} को समाप्त होगी।',
+  clubPassEnded: 'आपकी योजना की अवधि {date} को समाप्त हो गई।',
+  clubPassRestoreNote:
+    'अगर आपने पास खरीदा था, तो उसी स्टोर खाते से “पिछली खरीद जाँचें” दबाने पर हो सकता है कि आपको अपना मालिक का स्थान वापस मिल जाए।',
+  clubPassRestoreConfirm:
+    'एक नई मालिक कुंजी जारी की जाएगी। दूसरे डिवाइसों पर और पिछली बैकअप फ़ाइलों में मौजूद कुंजियाँ काम करना बंद कर देंगी। जो कोई भी उसी स्टोर खाते का उपयोग कर सकता है, वह भी इसी तरह मालिक का स्थान अपने नाम कर सकता है।',
+  clubPassRestoreReplace: 'इस डिवाइस पर अभी मौजूद मालिक कुंजी की जगह नई कुंजी आ जाएगी।',
+  clubPassNotFound: 'पिछली खरीद से यहाँ मालिक का स्थान वापस नहीं लाया जा सका।',
+  clubPassRevoked: 'रिफ़ंड की गई या वापस ली गई खरीद से मालिक का स्थान वापस नहीं लाया जा सकता।',
+  clubPassRecoverLimited:
+    'नई कुंजी जारी करने की रोज़ की सीमा पूरी हो गई है। 24 घंटे बाद फिर कोशिश करें।',
+  clubPassProofStale: 'स्टोर ने खरीद का ताज़ा प्रमाण नहीं दिया। बाद में फिर कोशिश करें।',
+  clubPassRecoverUnavailable: 'इस सर्वर पर पिछली खरीद से मालिक का स्थान वापस नहीं लाया जा सकता।',
+  clubPassElsewhere: 'पास की एक पिछली खरीद पहले ही मालिक के किसी दूसरे स्थान पर लागू हो चुकी है।',
+  clubPassElsewhereCheckNote:
+    '“पिछली खरीद जाँचें” से हो सकता है कि आप उस मालिक के स्थान पर लौट जाएँ।',
+  clubPassElsewhereBuyNote:
+    'आप इस स्थान के लिए भी पास खरीद सकते हैं। तब पिछली खरीद से वह स्थान वापस नहीं लाया जा सकेगा, जिस पर वह खरीद लागू हुई थी।',
+  clubPassPendingStore: 'स्टोर में भुगतान या मंज़ूरी पूरी होने की प्रतीक्षा है।',
+  clubPassSaved:
+    'आपकी पास की खरीद स्टोर में पूरी हो गई है। अभी यह पुष्टि नहीं हुई है कि यह लागू हो गई है।',
+  clubPassNotApplied:
+    'यह खरीद इस मालिक के स्थान पर लागू नहीं हुई। फ़िलहाल यह खरीद स्टोर में बनी हुई है।',
+  clubPassStoreUnavailable: 'स्टोर अभी उपलब्ध नहीं है, इसलिए यहाँ पास नहीं खरीदा जा सकता।',
+  clubPassSalesEnded:
+    'पास की बिक्री बंद हो गई है। जो पास आप पहले से खरीद चुके हैं, वह अपनी अंतिम तिथि तक काम करता है।',
+  clubPassWebNote:
+    'पास iOS या Android ऐप के नवीनतम संस्करण में, यह मालिक का स्थान खोलकर खरीदा जा सकता है।',
+  clubPassCheck: 'पिछली खरीद जाँचें',
+  clubPassRestoreAction: 'नई कुंजी जारी करें',
+  clubPassBuyHere: 'इस स्थान के लिए खरीदें',
+  clubPassRetry: 'फिर से कोशिश करें',
   clubNoGames: 'कोई खेल नहीं चुना गया।',
   clubMoreRecords: 'और रिकॉर्ड',
 
@@ -91,6 +150,13 @@ export const hi: ClubMessages = {
   clubDaily: 'रोज़ाना',
   clubJoinAnother: 'दूसरे Club से जुड़ें',
   clubAllClubs: 'सभी Club',
+  clubCopyLink: 'लिंक कॉपी करें',
+  clubCopyCodeManually: 'कोड चुनें और उसे मैन्युअल रूप से कॉपी करें।',
+  clubManualCopy: 'लिंक चुनकर खुद कॉपी करें।',
+  clubLinkUpdated: 'नया लिंक तैयार है',
+  clubDeviceReadError: 'इस डिवाइस पर सेव किए गए क्लब पढ़े नहीं जा सके।',
+  clubRetrySave: 'फिर से सेव करें',
+  clubKeepForRetry: 'यह स्क्रीन छोड़ने से पहले फिर से सेव करें।',
   clubInviteLink: 'आमंत्रण लिंक',
   clubInvitePaste: 'आमंत्रण लिंक यहाँ पेस्ट करें',
   clubNickname: 'उपनाम',
@@ -112,6 +178,7 @@ export const hi: ClubMessages = {
   clubNewLinkTitle: 'नया लिंक बनाएँ?',
   clubNewLinkBody:
     'मौजूदा लिंक काम करना बंद कर देगा। जो लोग पहले से जुड़ चुके हैं वे Club में बने रहेंगे।',
+  clubManageClub: 'क्लब की सेटिंग',
   clubSettings: 'सेटिंग',
   clubDisconnect: 'इस डिवाइस को डिस्कनेक्ट करें',
   clubDisconnectBody:

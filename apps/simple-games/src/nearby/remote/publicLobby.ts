@@ -1,10 +1,11 @@
 import type { NearbyGameId } from '../gameTypes';
 import type { PublicOptions, PublicStatus } from '../remoteGate';
+import type { OnlineRefusal } from '../online';
 import { randomId } from '../native';
 import { matchNotifications } from '../notifications';
 import { INVITATION_MS, RESUME_MS, type Invitation } from './invitation';
 import { createHostIdentity } from './signalCrypto';
-import { PublicRequestError } from './signaling';
+import { ClubStoppedError, PublicRequestError } from './signaling';
 import {
   createExchangeIdentity,
   createGuestIdentity,
@@ -120,6 +121,8 @@ export function currentOnlineNotificationTarget() {
 /** Only waiting-room metadata/one encrypted invitation crosses the directory boundary. */
 export class PublicLobbyClient {
   status: PublicStatus = 'idle';
+  /** Set by the failed status of a ClubStoppedError attempt; kept through the idle of a later close(). */
+  refusal: OnlineRefusal | null = null;
   candidates: PublicCandidate[] = [];
   searchAvailableAt = 0;
   private hosting: Hosting | null = null;
@@ -139,8 +142,13 @@ export class PublicLobbyClient {
   private now() {
     return this.hooks.now?.() ?? Date.now();
   }
-  private change(status: PublicStatus) {
+  private change(status: PublicStatus, refusal: OnlineRefusal | null = null) {
     this.status = status;
+    // idle keeps the reason. While a reason is held, idle comes only from close() (the background,
+    // the host's Ready or Start, a pause, the away timer), which is no new attempt. A successful
+    // search() and joined() also go to idle, but search/join cleared the reason as their first
+    // statement, and a refused join never leaves a reservation for joined() to finish.
+    if (status !== 'idle') this.refusal = status === 'failed' ? refusal : null;
     this.hooks.changed();
   }
   private context(host: boolean) {
@@ -160,6 +168,7 @@ export class PublicLobbyClient {
     return [...value].sort();
   }
   async publish(options: PublicOptions) {
+    this.refusal = null;
     let context = this.context(true);
     if (this.hosting?.parked && this.hosting.parkable) {
       this.hosting.resumeAttempts = 0;
@@ -246,7 +255,7 @@ export class PublicLobbyClient {
     } catch (error) {
       if (generation === this.generation) {
         await this.close().catch(() => undefined);
-        this.change('failed');
+        this.change('failed', error instanceof ClubStoppedError ? error.code : null);
       }
       throw error;
     } finally {
@@ -532,6 +541,7 @@ export class PublicLobbyClient {
     }
   }
   async search(options?: { chatEnabled?: boolean }) {
+    this.refusal = null;
     const context = this.context(false);
     if (this.abort || this.joining || Date.now() < this.searchAvailableAt)
       throw new Error('search-cooldown');
@@ -557,6 +567,7 @@ export class PublicLobbyClient {
     }
   }
   async join(id: string): Promise<{ peerId: string }> {
+    this.refusal = null;
     const context = this.context(false);
     // A search snapshot can expire while its host keeps recruiting. The atomic reserve
     // revalidates this exact lobby's membership, presence and seats; never switch hosts.
@@ -653,7 +664,8 @@ export class PublicLobbyClient {
       throw new Error('reservation-expired');
     } catch (error) {
       if (joining) await this.releaseGuest(joining);
-      if (generation === this.generation) this.change('failed');
+      if (generation === this.generation)
+        this.change('failed', error instanceof ClubStoppedError ? error.code : null);
       throw error;
     } finally {
       clearTimeout(timer);

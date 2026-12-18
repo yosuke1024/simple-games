@@ -24,6 +24,7 @@ const clubLaunch: import('./online').OnlineLaunchContext = {
   gameId: 'yacht',
   accessToken: 'token',
   expires: Date.now() + 300000,
+  clubStoppedText: (l: string) => `stopped ${l}`,
   api: {
     propose: vi.fn(),
     ready: vi.fn(),
@@ -49,6 +50,7 @@ interface FixtureController {
 
 const fixtures = vi.hoisted(() => ({
   controllers: [] as FixtureController[],
+  waitStart: vi.fn<() => Promise<void> | undefined>(),
   saved: [] as Gathering[],
   load: vi.fn(),
   remove: vi.fn(),
@@ -58,6 +60,7 @@ const fixtures = vi.hoisted(() => ({
   platform: 'web' as 'web' | 'android' | 'ios',
   peerChatEnabled: false,
   adsRemoved: false,
+  locale: 'en' as 'en' | 'ja',
   publishPublic: vi.fn(async () => {}),
   createRemote: vi.fn(),
   adapters: [] as GameAdapter[],
@@ -90,7 +93,7 @@ vi.mock('../state/SettingsContext', async () => {
   const { translate } = await import('../i18n');
   return {
     useSettings: () => ({
-      locale: 'en',
+      locale: fixtures.locale,
       settings: { reducedMotion: true },
       t: (key: Parameters<typeof translate>[1], vars?: Parameters<typeof translate>[2]) =>
         translate('en', key, vars),
@@ -99,7 +102,7 @@ vi.mock('../state/SettingsContext', async () => {
 });
 vi.mock('./history', async () => ({
   ...(await vi.importActual<typeof import('./history')>('./history')),
-  loadHistory: fixtures.load,
+  readLocalHistory: fixtures.load,
   deleteGathering: fixtures.remove,
   clearHistory: fixtures.clear,
   blockIdentity: fixtures.block,
@@ -177,6 +180,8 @@ vi.mock('./controller', async () => {
     start = vi.fn(async () => {
       this.state = 'discovering';
       this.changed();
+      const waiting = fixtures.waitStart();
+      if (waiting) await waiting;
     });
     connect = vi.fn(async (_id: string) => this.establish());
     stop = vi.fn(async () => {
@@ -233,6 +238,7 @@ function savedGathering(): Gathering {
 
 beforeEach(() => {
   fixtures.controllers.length = 0;
+  fixtures.waitStart.mockReset();
   fixtures.adapters.length = 0;
   fixtures.createRemote
     .mockReset()
@@ -240,6 +246,7 @@ beforeEach(() => {
   fixtures.platform = 'web';
   fixtures.peerChatEnabled = false;
   fixtures.adsRemoved = false;
+  fixtures.locale = 'en';
   fixtures.block.mockResolvedValue(undefined);
   fixtures.saved = [];
   vi.clearAllMocks();
@@ -535,6 +542,160 @@ describe('Nearby Play user flows', () => {
     expect(screen.queryByText(en.blocked)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: en.blockPlayer })).toBeEnabled();
     expect(screen.getByText('Saved locally')).toBeVisible();
+  });
+
+  it('leaves older saved entries accessible even with a date beyond the device calendar', async () => {
+    fixtures.saved = [{ ...savedGathering(), at: Number.MAX_SAFE_INTEGER, roomName: 'Local room' }];
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: en.history }));
+    fireEvent.click(await screen.findByRole('button', { name: /Local room/ }));
+    expect(screen.getByText('Saved locally')).toBeVisible();
+    expect(fixtures.remove).not.toHaveBeenCalled();
+  });
+
+  it('opens older gatherings on demand and keeps the expanded list after visiting one', async () => {
+    fixtures.saved = Array.from({ length: 42 }, (_, i) => ({
+      ...savedGathering(),
+      id: i.toString(16).padStart(32, '0'),
+      roomName: 'Room ' + (i + 1),
+    }));
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: en.history }));
+    const filter = await screen.findByRole('searchbox');
+    const reads = fixtures.load.mock.calls.length;
+    expect(screen.queryByText('Room 13')).toBeNull();
+    fireEvent.change(filter, { target: { value: 'Room 42' } });
+    expect(screen.getByText('Room 42')).toBeVisible();
+    fireEvent.change(filter, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: en.historyOlder }));
+    const row = () => screen.getByRole('button', { name: /Room 13 / });
+    expect(row()).toHaveFocus();
+    fireEvent.click(row());
+    fireEvent.click(screen.getByRole('button', { name: en.back }));
+    expect(row()).toHaveFocus();
+    expect(fixtures.load).toHaveBeenCalledTimes(reads);
+  });
+
+  it('filters by gathering and game only, restores the list and discloses long history on request', async () => {
+    const entry = savedGathering();
+    fixtures.saved = Array.from({ length: 12 }, (_, index) => ({
+      ...entry,
+      id: index.toString(16).padStart(32, '0'),
+      roomName: index === 11 ? 'Friday night' : 'Lakeside ' + index,
+      messages: Array.from({ length: 60 }, (_, j) => ({
+        ...entry.messages[0]!,
+        id: 'm' + j,
+        text: 'Text number ' + j,
+      })),
+      games: Array.from({ length: 40 }, (_, j) => ({ ...entry.games[0]!, round: j + 1 })),
+    }));
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: en.history }));
+    const filter = () => screen.getByRole('searchbox', { name: en.historyFilter });
+    await screen.findByRole('searchbox');
+    const reads = fixtures.load.mock.calls.length;
+    for (const value of ['Text number', 'Saved host']) {
+      fireEvent.change(filter(), { target: { value } });
+      expect(screen.getByText(en.historyNoMatch)).toBeVisible();
+      expect(screen.queryByRole('button', { name: en.clear })).toBeNull();
+    }
+    fireEvent.change(filter(), { target: { value: 'ｙａｃｈｔ' } });
+    expect(screen.getAllByRole('button', { name: /Lakeside/ })).toHaveLength(11);
+    fireEvent.change(filter(), { target: { value: 'friday' } });
+    const open = () => screen.getByRole('button', { name: /Friday night/ });
+    fireEvent.keyDown(filter(), { key: 'Enter' });
+    expect(open()).toHaveFocus();
+    fireEvent.click(open());
+    expect(screen.queryByText('Text number 0')).toBeNull();
+    expect(screen.getByText('Text number 59')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Yacht · 40' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Yacht · 1' })).toBeNull();
+    for (const key of ['historyEarlierRounds', 'historyEarlierMessages'] as const) {
+      for (let i = 0; i < 10; i++) {
+        const more = screen.queryByRole('button', { name: en[key] });
+        if (!more) break;
+        fireEvent.click(more);
+      }
+    }
+    expect(screen.getByText('Text number 0')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Yacht · 1' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: en.delete }));
+    expect(within(screen.getByRole('alertdialog')).getByText('Friday night')).toBeVisible();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(filter()).toHaveValue('friday');
+    expect(open()).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(filter()).toHaveValue('');
+    expect(screen.getByRole('button', { name: en.clear })).toBeVisible();
+    expect(fixtures.load).toHaveBeenCalledTimes(reads);
+  });
+
+  it('cancels a slow history read and ignores its result on the next visit', async () => {
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+    let finish!: (value: unknown) => void;
+    fixtures.load.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const open = () => fireEvent.click(screen.getByRole('button', { name: en.history }));
+    open();
+    expect(screen.getByRole('status')).toBeVisible();
+    expect(screen.queryByText(en.historyEmpty)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: en.back }));
+    expect(screen.getByRole('textbox', { name: en.name })).toBeEnabled();
+    await act(async () => {
+      open();
+    });
+    await act(async () => finish({ blocked: [], gatherings: [savedGathering()] }));
+    expect(screen.getByText(en.historyEmpty)).toBeVisible();
+    expect(screen.queryByText(/Saved host/)).toBeNull();
+    expect(fixtures.controllers).toHaveLength(0);
+  });
+
+  it('retries a failed history read from the list and never re-reads just to show a deletion', async () => {
+    fixtures.saved = [savedGathering()];
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+    fixtures.load.mockRejectedValueOnce(new Error('read failed'));
+    fireEvent.click(screen.getByRole('button', { name: en.history }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.storageError);
+    expect(screen.queryByText(en.historyEmpty)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Saved host/ }));
+    const reads = fixtures.load.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: en.delete }));
+    await act(async () => {
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: en.delete }),
+      );
+    });
+    expect(fixtures.load).toHaveBeenCalledTimes(reads);
+    expect(screen.getByText(en.historyEmpty)).toBeVisible();
+    expect(fixtures.controllers).toHaveLength(0);
+  });
+
+  it('keeps local history next to Back and returns to the same editable setup with one Back press', async () => {
+    const exit = vi.fn();
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={exit} />);
+    const name = screen.getByRole('textbox', { name: en.name });
+    fireEvent.change(name, { target: { value: '🌻'.repeat(25) } });
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(name, { target: { value: 'Tester' } });
+    expect(name).toHaveAccessibleDescription(en.nameHint);
+    fireEvent.keyDown(window, { key: 'Escape', isComposing: true });
+    expect(exit).not.toHaveBeenCalled();
+    const history = () =>
+      within(screen.getByRole('banner')).getByRole('button', { name: en.history });
+    await act(async () => {
+      fireEvent.click(history());
+    });
+    expect(screen.getByRole('heading', { name: en.history })).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(history()).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: en.name })).toHaveValue('Tester');
+    expect(fixtures.controllers).toHaveLength(0);
   });
 
   it('generates an editable gathering name and keeps it separate from player names', async () => {
@@ -1060,6 +1221,99 @@ describe('Nearby Play user flows', () => {
     expect(activeChanged).toHaveBeenLastCalledWith(false);
   });
 
+  it('keeps a draft safe during composition, validation and a pending send, even for direct submits', async () => {
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+    const controller = hostRoom(true);
+    fireEvent.click(screen.getByRole('button', { name: en.chat }));
+    const draft = screen.getByRole('textbox', { name: en.message });
+    const form = draft.closest('form')!;
+    const send = vi.spyOn(controller.session, 'sendChat');
+    const change = (value: string) => fireEvent.change(draft, { target: { value } });
+    change('🎯'.repeat(161));
+    expect(screen.getByText('161 / 160')).toBeVisible();
+    expect(draft).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.submit(form);
+    expect(send).not.toHaveBeenCalled();
+    change('🎯'.repeat(160));
+    expect(draft).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: en.send })).toBeEnabled();
+    fireEvent.compositionStart(draft);
+    change('いま');
+    fireEvent.submit(form);
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(draft);
+    change(' 今 ');
+    fireEvent.submit(form);
+    expect(send).toHaveBeenCalledExactlyOnceWith('今');
+    change('あとで');
+    fireEvent.submit(form);
+    expect(send).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: en.closeChat }));
+    fireEvent.click(screen.getByRole('button', { name: en.chat }));
+    expect(screen.getByRole('textbox', { name: en.message })).toHaveValue('あとで');
+    act(() => controller.flush());
+    expect(screen.getByRole('button', { name: en.send })).toBeEnabled();
+  });
+
+  it('stops at the chat limit without submitting a message that would close the session', async () => {
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+    const controller = hostRoom(true);
+    const session = controller.session;
+    for (let i = 0; i < 1000; i++)
+      session.messages.push({
+        id: 'message-' + i,
+        sender: 'peer',
+        text: 'Message ' + i,
+        status: 'delivered',
+      });
+    const send = vi.spyOn(session, 'sendChat');
+    fireEvent.click(screen.getByRole('button', { name: en.chat }));
+    expect(screen.getByText(en.chatFull)).toBeVisible();
+    expect(screen.getByText('Message 999')).toBeVisible();
+    expect(screen.queryByText('Message 2')).toBeNull();
+    expect(screen.getAllByRole('article').length).toBeLessThan(30);
+    fireEvent.click(screen.getByRole('button', { name: en.historyEarlierMessages }));
+    expect(screen.getAllByRole('article').length).toBeGreaterThan(30);
+    const input = screen.getByRole('textbox', { name: en.message });
+    fireEvent.change(input, { target: { value: 'Are we there?' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(send).not.toHaveBeenCalled();
+    expect(session.paired).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: en.closeChat }));
+    expect(screen.getByRole('button', { name: en.ready })).toBeEnabled();
+  });
+
+  it('keeps a reader in place while a message arrives and marks it seen only at the tail', async () => {
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+    const controller = hostRoom(true);
+    const inbound = (value: string) =>
+      act(() => {
+        controller.peer.sendChat(value);
+        controller.flush();
+      });
+    inbound('Earlier');
+    fireEvent.click(screen.getByRole('button', { name: en.unreadChat }));
+    const log = screen.getByRole('log');
+    Object.defineProperties(log, { scrollHeight: { value: 880 }, clientHeight: { value: 200 } });
+    log.scrollTop = 350;
+    fireEvent.scroll(log);
+    inbound('Newest');
+    expect(log.scrollTop).toBe(350);
+    const toggle = screen.getByRole('button', { name: en.closeChat });
+    expect(toggle).toHaveAttribute('data-unread', 'true');
+    fireEvent.click(screen.getByRole('button', { name: en.chatLatest }));
+    expect(toggle).toHaveAttribute('data-unread', 'false');
+    expect(log).toHaveFocus();
+    expect(log.scrollTop).toBeGreaterThanOrEqual(680);
+    fireEvent.click(screen.getByRole('button', { name: en.hideChat }));
+    inbound('Do not show');
+    expect(screen.queryByText('Do not show')).toBeNull();
+    expect(toggle).toHaveAttribute('data-unread', 'false');
+    fireEvent.click(screen.getByRole('button', { name: en.showChat }));
+    expect(screen.getByText('Do not show')).toBeVisible();
+    expect(screen.queryByRole('button', { name: en.chatLatest })).toBeNull();
+  });
+
   it('shows a quiet unread mark without replacing the game and does not read chat while hidden', async () => {
     const view = await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
     const controller = hostRoom(true);
@@ -1119,6 +1373,116 @@ describe('Nearby Play user flows', () => {
     });
     expect(screen.getByRole('button', { name: en.unreadChat })).toBeInTheDocument();
     expect(screen.queryByRole('log')).not.toBeInTheDocument();
+  });
+
+  it.each(['Back', 'hidden', 'Escape'])(
+    'stops a local guest search on %s without retaining it like a host',
+    async (how) => {
+      const props = { gameId: 'yacht' as const, onExit: vi.fn(), onActiveChange: vi.fn() };
+      const view = await renderNearby(<NearbyRoot {...props} />);
+      const controller = begin(false);
+      expect(props.onActiveChange).toHaveBeenLastCalledWith(false);
+      const end = controller.stop.getMockImplementation()!;
+      let finish!: () => void;
+      const stopped = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      controller.stop.mockImplementationOnce(async () => {
+        await stopped;
+        await end();
+      });
+      if (how === 'hidden') view.rerender(<NearbyRoot {...props} visible={false} />);
+      else if (how === 'Back') fireEvent.click(screen.getByRole('button', { name: en.back }));
+      else {
+        fireEvent.keyDown(window, { key: 'Escape' });
+        fireEvent.keyDown(window, { key: 'Escape' });
+      }
+      expect(controller.stop).toHaveBeenCalledTimes(1);
+      expect(props.onExit).not.toHaveBeenCalled();
+      await act(async () => {
+        finish();
+        await stopped;
+      });
+      expect(props.onExit).toHaveBeenCalledTimes(how === 'hidden' ? 0 : 1);
+      expect(controller.connect).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    'only retains a local guest after approval (approved=%s)',
+    async (approved) => {
+      const props = { gameId: 'yacht' as const, onExit: vi.fn(), onActiveChange: vi.fn() };
+      const view = await renderNearby(<NearbyRoot {...props} />);
+      const controller = begin(false);
+      fireEvent.click(screen.getByRole('button', { name: /Friday games/ }));
+      if (approved) {
+        act(() => {
+          controller.peer.approve();
+          controller.flush();
+        });
+        act(() => controller.flush());
+      }
+      expect(props.onActiveChange).toHaveBeenLastCalledWith(approved);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: en.back }));
+      });
+      expect(props.onExit).toHaveBeenCalledOnce();
+      view.rerender(<NearbyRoot {...props} visible={false} />);
+      expect(controller.stop).toHaveBeenCalledTimes(approved ? 0 : 1);
+    },
+  );
+
+  it('lets a guest stop searching from outside the list, preserving the form for an explicit retry', async () => {
+    const onExit = vi.fn();
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={onExit} />);
+    const controller = begin(false);
+    const stop = screen.getByRole('button', { name: en.stopSearch });
+    expect(stop.closest('.nearby-scroll')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /Friday games/ }).closest('.nearby-scroll'),
+    ).not.toBeNull();
+    expect(screen.queryByRole('button', { name: en.leave })).toBeNull();
+    await act(async () => {
+      fireEvent.click(stop);
+    });
+    expect(controller.stop).toHaveBeenCalledOnce();
+    expect(onExit).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: en.name })).toHaveValue('  Player  ');
+    expect(screen.getByRole('button', { name: en.search })).toBeEnabled();
+    expect(controller.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('can retry before the stopped permission request returns, ignoring its late failure', async () => {
+    let settle!: (reason: Error) => void;
+    fixtures.waitStart.mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        settle = reject;
+      }),
+    );
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} />);
+    begin(false);
+    const stop = () => screen.getByRole('button', { name: en.stopSearch });
+    const search = () => screen.getByRole('button', { name: en.search });
+    await act(async () => {
+      fireEvent.click(stop());
+    });
+    expect(search()).toBeEnabled();
+    expect(fixtures.controllers).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(search());
+    });
+    expect(fixtures.controllers).toHaveLength(2);
+    await act(async () => {
+      settle(new Error('stale permission failure'));
+    });
+    expect(stop()).toBeEnabled();
+    expect(fixtures.controllers[1]!.stop).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(stop());
+    });
+    expect(search()).toBeEnabled();
+    expect(fixtures.controllers[0]!.stop).toHaveBeenCalledOnce();
+    expect(fixtures.controllers[1]!.stop).toHaveBeenCalledOnce();
   });
 
   it('reports discovery as active without repeated notifications when callbacks change, and clears on unmount', async () => {
@@ -1214,6 +1578,10 @@ describe('Nearby Play user flows', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(en.storageError);
     expect(screen.getByText('Saved locally')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: en.delete })).toBeEnabled();
+    expect(screen.getByRole('alert')).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: en.back }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: /Saved host · Saved guest/ })).toHaveFocus();
     expect(fixtures.saved).toEqual([savedGathering()]);
     expect(fixtures.clear).not.toHaveBeenCalled();
     expect(fixtures.controllers).toHaveLength(0);
@@ -1456,5 +1824,73 @@ describe('Nearby host optional arrival notifications', () => {
     view.unmount();
     await act(async () => {});
     expect(fixtures.notifications.configureNearby).toHaveBeenLastCalledWith({ enabled: false });
+  });
+});
+
+describe('the online start alert', () => {
+  async function refusedStart(refusal: 'club-stopped' | null, error = true) {
+    await renderNearby(<NearbyRoot gameId="yacht" onExit={() => {}} onlineLaunch={clubLaunch} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: en.remotePublicStart }));
+    });
+    const controller = fixtures.controllers.at(-1)!;
+    Object.assign(controller, {
+      onlineRound: {
+        error,
+        paused: false,
+        refusal,
+        resultError: false,
+        resultsBusy: false,
+        ratingUpdates: [],
+        retryResults: vi.fn(),
+        refusalText: (l: string) => (refusal === 'club-stopped' ? `stopped ${l}` : null),
+        context: clubLaunch,
+      },
+    });
+    return controller;
+  }
+  it("shows Club's sentence in the start alert only for a club-stopped refusal", async () => {
+    const controller = await refusedStart('club-stopped');
+    act(() => controller.flush());
+    const alerts = screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped en');
+    expect(alerts).toHaveLength(1);
+    expect(screen.queryByText(en.onlineStartError)).toBeNull();
+  });
+  it('no start alert without a start error, even if a sentence is on offer', async () => {
+    // The stub still offers the sentence; only error may open the alert.
+    const controller = await refusedStart('club-stopped', false);
+    act(() => controller.flush());
+    expect(screen.queryByText('stopped en')).toBeNull();
+    expect(screen.queryByText(en.onlineStartError)).toBeNull();
+    expect(
+      screen
+        .queryAllByRole('alert')
+        .filter((a) => a.textContent === 'stopped en' || a.textContent === en.onlineStartError),
+    ).toHaveLength(0);
+  });
+  it("Club's sentence appears once in the whole screen, in the start alert", async () => {
+    const controller = await refusedStart('club-stopped');
+    act(() => controller.flush());
+    // A pattern, not the exact string: a copy appended to another line counts too.
+    const found = screen.getAllByText(/stopped en/);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toHaveAttribute('role', 'alert');
+  });
+  it('any other start failure still shows onlineStartError', async () => {
+    const controller = await refusedStart(null);
+    act(() => controller.flush());
+    expect(
+      screen.getAllByRole('alert').filter((a) => a.textContent === en.onlineStartError),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/^stopped /)).toBeNull();
+  });
+  it('the start alert follows the device language', async () => {
+    const controller = await refusedStart('club-stopped');
+    fixtures.locale = 'ja';
+    act(() => controller.flush());
+    const found = screen.getAllByText(/stopped ja/);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText(/stopped en/)).toBeNull();
   });
 });

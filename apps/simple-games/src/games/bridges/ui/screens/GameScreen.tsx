@@ -25,7 +25,9 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, colOf, factsOf, rowOf, type BridgesSession, type Hint } from '../../game';
 import { useBridges } from '../../state/GameContext';
 import { BridgesBoard, type BridgesBoardHandle } from '../components/BridgesBoard';
@@ -48,6 +50,7 @@ export function BridgesGameScreen() {
 
   const [selected, setSelected] = useState<number | null>(null);
   const [hint, setHint] = useState<Hint | null>(null);
+  const area = useBoardReveal(hint, '.bg-island-hint, .bg-island-wrong');
   /**
    * What the hint said. It stays under the board, beside the marks it
    * explains, until the next move takes both away — never over the board,
@@ -220,7 +223,7 @@ export function BridgesGameScreen() {
   const split = !finished && facts.allNumbersMet && facts.groups > 1;
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -246,7 +249,7 @@ export function BridgesGameScreen() {
           </button>
         </header>
 
-        <div className="bg-board-scroll">
+        <div className="bg-board-scroll sg-logic-area" ref={area}>
           <BridgesBoard
             key={sessionEpoch}
             ref={boardRef}
@@ -258,15 +261,15 @@ export function BridgesGameScreen() {
             onDragConnect={onDragConnect}
             onTapWater={onTapWater}
           />
-          {/* The one line under the board (§5, §9): what the hint said, else
-              the note that every number is met but the islands are apart. */}
-          <p className="bg-note" role="status">
-            {message ?? (split ? t('bridgesSplitNote', { groups: facts.groups }) : '')}
-            {hint !== null ? (
-              <span className="visually-hidden"> {hintWhere(session, hint, t)}</span>
-            ) : null}
-          </p>
         </div>
+        {/* The one line under the board (§5, §9): what the hint said, else
+            the note that every number is met but the islands are apart. */}
+        <p className="bg-note sg-logic-note" role="status">
+          {message ?? (split ? t('bridgesSplitNote', { groups: facts.groups }) : '')}
+          {hint !== null ? (
+            <span className="visually-hidden"> {hintWhere(session, hint, t)}</span>
+          ) : null}
+        </p>
 
         <p className="visually-hidden" aria-live="polite">
           {announcement}
@@ -291,9 +294,8 @@ export function BridgesGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <BridgesResultOverlay
         session={session}

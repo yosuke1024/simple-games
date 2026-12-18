@@ -14,7 +14,7 @@ import type {
   PublicReservation,
   PublicCandidate,
 } from './signaling';
-import { PublicRequestError } from './signaling';
+import { ClubStoppedError, PublicRequestError } from './signaling';
 import type { SignalRole } from './signalCrypto';
 import * as signalCrypto from './signalCrypto';
 import { Channel } from '../channel';
@@ -1370,6 +1370,7 @@ function clubLedger(game: 'yacht' | 'ludo', count: number) {
     accessToken: 'token',
     expires: Date.now() + 300000,
     gameId: game,
+    clubStoppedText: () => 'stopped',
     api: {
       propose: async (value) => {
         const old = [...rounds.values()].find(
@@ -1619,5 +1620,29 @@ describe('club member ledger with actual encrypted controllers', () => {
     expect(ledger.balance).toEqual([2, 2]);
     expect(host.onlineRound?.status?.rated).toBe(false);
     expect(host.hostSession!.seats.map((s) => s.control)).toEqual(['human', 'human', 'cpu', 'cpu']);
+  });
+});
+
+describe('club-stopped lobby refusal through the plugin', () => {
+  beforeEach(() => vi.stubGlobal('RTCPeerConnection', FakePeer));
+  it('exposes the lobby client refusal and keeps it through the background close', async () => {
+    nativeState.enabled = true;
+    const bus = publicServer(),
+      host = harness(bus.signal, clubLedger('yacht', 1).contexts[0]);
+    vi.mocked(bus.api.create).mockRejectedValueOnce(new ClubStoppedError());
+    await startHost(host.plugin);
+    expect(host.plugin.publicRefusal).toBeNull();
+    await expect(
+      host.plugin.publishPublic({ seats: [1], humans: 1, chatEnabled: false }),
+    ).rejects.toThrow('public-unavailable');
+    expect(host.plugin.publicStatus).toBe('failed');
+    expect(host.plugin.publicRefusal).toBe('club-stopped');
+    nativeState.listener?.({ isActive: false });
+    await vi.waitFor(() => expect(host.plugin.publicStatus).toBe('idle'));
+    expect(host.plugin.publicRefusal).toBe('club-stopped');
+    nativeState.listener?.({ isActive: true });
+    await host.plugin.publishPublic({ seats: [1], humans: 1, chatEnabled: false });
+    expect(host.plugin.publicStatus).toBe('waiting');
+    expect(host.plugin.publicRefusal).toBeNull();
   });
 });

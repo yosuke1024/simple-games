@@ -6,6 +6,7 @@ import { limitedBody } from './http';
 import {
   onlineContext,
   onlineEnabled,
+  refuseWhenStopped,
   verifyOnlineActor,
   type OnlineContext,
 } from './onlineRoutes';
@@ -128,6 +129,7 @@ export async function publicRoute(
     }
   }
   if (scoped && !context) context = await onlineContext(request, env);
+  if (context && (action === 'create' || action === 'reserve')) refuseWhenStopped(context);
   if (
     !(scoped && action === 'search' && game === null) &&
     (typeof game !== 'string' || !Object.hasOwn(GAME_CAPACITY, game))

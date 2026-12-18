@@ -70,6 +70,13 @@ export const th: Messages = {
   adPrivacyOptions: 'ตัวเลือกความเป็นส่วนตัวของโฆษณา',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'การตั้งค่าแต่ละเกม',
+  settingsSaveFailed: 'ยืนยันไม่ได้ว่าบันทึกการเปลี่ยนแปลงแล้ว',
+  settingsSectionLoadFailed: 'โหลดการตั้งค่านี้ไม่ได้',
+  operationPending: 'กำลังดำเนินการ…',
+  localDataResetDone: 'ลบข้อมูลในเครื่องแล้ว',
+  backupReadFailed: 'ตรวจสอบข้อมูลสำรองนี้ไม่ได้ โปรดลองอีกครั้ง',
+  backupRestoreUnverified: 'ตรวจสอบข้อมูลในอุปกรณ์นี้ไม่ได้ โปรดเก็บไฟล์สำรองไว้',
   backupTitle: 'สำรองและกู้คืนข้อมูล',
   backupBody: 'ย้ายความคืบหน้าไปยังเครื่องอื่น หรือเก็บสำเนาไว้กับตัว',
   backupPrivacyNote:
@@ -108,8 +115,11 @@ export const th: Messages = {
   removeFromFavorites: 'นำออกจากรายการโปรด',
   addToHomeScreen: 'เพิ่มไปยังหน้าจอหลัก',
   searchGames: 'ค้นหาเกม',
+  clearSearch: 'ล้างคำค้นหา',
   searchNoResults: 'ไม่พบเกมที่ตรงกัน',
   expandAllCategories: 'ขยายทั้งหมด',
+  openCategory: 'เปิดหมวดหมู่',
+  backToTop: 'กลับไปด้านบน',
   collapseAllCategories: 'ยุบทั้งหมด',
   categoryNewGames: 'ใหม่',
   categoryLogic: 'ตรรกะ',
@@ -125,6 +135,7 @@ export const th: Messages = {
   learnMore: 'ดูเพิ่มเติม',
 
   // About & open source
+  externalLinksNeedInternet: 'ต้องใช้อินเทอร์เน็ตเพื่อเปิดลิงก์',
   aboutTitle: 'เกี่ยวกับแอป',
   viewSource: 'ดูซอร์สโค้ด',
   reportBug: 'รายงานปัญหา',
@@ -132,11 +143,11 @@ export const th: Messages = {
   viewLicenses: 'ดูสัญญาอนุญาต',
 
   // Ads & support
-  removeAdsTitle: 'ลบโฆษณาแบนเนอร์',
-  adSupportBody: 'ซื้อครั้งเดียวเพื่อลบโฆษณาแบนเนอร์อย่างถาวรและสนับสนุน Simple Games',
-  removeAdsAction: 'ลบโฆษณาแบนเนอร์',
-  adRemovalClubBenefit:
-    'สิทธิประโยชน์จากการซื้อ: ใน Club House แต่ละวัน หากจำนวนแมตช์ที่เหลือน้อยกว่า 5 จะเติมให้เป็น 5 โฆษณาเพื่อรับแมตช์เพิ่มจะไม่ถูกลบ',
+  removeAdsTitle: 'สิทธิประโยชน์จากการซื้อ',
+  adSupportBody: 'ลบโฆษณาแบนเนอร์อย่างถาวร',
+  removeAdsAction: 'สนับสนุน SimpleGames',
+  adRemovalClubBenefit: 'จำนวนแมตช์ที่เล่นได้ต่อวันใน Club House เพิ่มจาก 3 เป็น 5 แมตช์',
+  adRemovalRewardedExclusion: 'โฆษณาแบบให้รางวัลเพื่อเพิ่มจำนวนแมตช์จะไม่ถูกลบ',
   restorePurchase: 'กู้คืนการซื้อ',
   purchaseThanks: 'ลบแบนเนอร์โฆษณาแล้ว ขอบคุณที่สนับสนุน Simple Games',
 

@@ -111,13 +111,20 @@
   cursor: pointer;
   display: block;
   font-family: var(--font-display);
-  box-shadow:
+  box-shadow: var(
+    --sp-card-shadow,
     0 1px 2px rgba(20, 24, 30, 0.24),
-    0 0 0 0.5px rgba(20, 24, 30, 0.08);
+    0 0 0 0.5px rgba(20, 24, 30, 0.08)
+  );
 }
 
 :root[data-theme='dark'] .sp-card {
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+  --sp-card-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+button.sp-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .sp-card-red {
@@ -126,30 +133,6 @@
 
 .sp-card-black {
   color: var(--sp-ink);
-}
-
-/* Keep the larger rank and suit together in the visible corner of each card. */
-.sp-card-index {
-  position: absolute;
-  top: 1px;
-  left: 2px;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 1px;
-  line-height: 1;
-}
-
-.sp-card-rank {
-  font-size: clamp(11px, 3vw, 14px);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-}
-
-.sp-card-index .sp-suit {
-  width: clamp(7px, 2vw, 9px);
-  height: clamp(7px, 2vw, 9px);
 }
 
 .sp-card-middle {
@@ -165,26 +148,9 @@
   height: 42%;
 }
 
-/* The back: a woven diagonal in the title's accent, bordered like a real card
-   back. */
+/* PlayingCardBack supplies the pattern and frame. */
 .sp-card-back {
-  background-color: var(--accent-soft);
-  background-image:
-    repeating-linear-gradient(
-      45deg,
-      var(--accent-ring-soft) 0,
-      var(--accent-ring-soft) 2px,
-      rgba(0, 0, 0, 0) 2px,
-      rgba(0, 0, 0, 0) 5px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      var(--accent-ring-soft) 0,
-      var(--accent-ring-soft) 2px,
-      rgba(0, 0, 0, 0) 2px,
-      rgba(0, 0, 0, 0) 5px
-    );
-  border: 1px solid var(--line);
+  border-color: var(--line);
   cursor: default;
 }
 
@@ -200,10 +166,11 @@ button.sp-card-back {
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
-  font-size: clamp(12px, 3.4vw, 15px);
+  font-size: clamp(14px, 3.8vw, 16px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
+  color: var(--sp-face);
+  z-index: 1;
 }
 
 .sp-slot-empty {
@@ -225,20 +192,19 @@ button.sp-card-back {
 
 /* ---------- stacking ---------- */
 
-/* Margin percentages resolve against column width. A card is 140% as tall:
-   -94% leaves a 46% strip for the larger rank and suit; -118% leaves a
-   smaller face-down sliver. Long columns scroll within the felt. */
+/* Keep the rank and suit exposed above a selected card, and leave a
+   usable strip even in a narrow column. Only the backs can overlap more. */
 .sp-overlap {
-  margin-top: -94%;
+  margin-top: calc(-140% + max(26px, 46%));
 }
 
-.sp-overlap-down {
+.sp-overlap-down,
+.sp-pile .sp-card-back + .sp-overlap {
   margin-top: -118%;
 }
 
-.sp-pile .sp-card-back + .sp-card:not(.sp-overlap) {
-  /* First face-up card over a face-down stack: leave the sliver visible. */
-  margin-top: -118%;
+.sp-pile > button:not(:last-child):not(.sp-dragging) .sg-playing-card-face {
+  clip-path: inset(0 0 75% 0);
 }
 
 /* ---------- selection, destinations, hints (§3, §8, §12) ---------- */
@@ -457,15 +423,14 @@ button.sp-card-back {
 
 /* ---------- wide viewports (issue #93) ----------
 
-   Keep the table and dead-end message aligned at every tier. Seven columns
-   and a tallest starting pile of seven cards need a lower width-to-height
-   cap than the old ten-column layout. The 1.5 factor leaves room for the
-   stock row, six face-down slivers, the face-up card and gaps. */
+   For card width c the two full faces and six backs need
+   (2.8 + 6 × 0.22)c. Budget the bars, felt, row gap and rounding
+   (174px, 186px Wide) and allow longer runs to scroll. */
 
 @media (min-width: 600px) {
   .sp-table,
   .sp-stuck {
-    width: min(100%, 620px);
+    width: min(100%, 620px, max(356px, calc((var(--sg-play-height) - 174px) * 7 / 4.12 + 30px)));
   }
 
   /* .sp-runs is a sub-grid inside .sp-top-row (grid-column: 4 / -1): its own
@@ -482,15 +447,6 @@ button.sp-card-back {
     border-radius: 6px;
   }
 
-  .sp-card-rank {
-    font-size: clamp(14px, 1.8vw, 17px);
-  }
-
-  .sp-card-index .sp-suit {
-    width: clamp(9px, 1.2vw, 11px);
-    height: clamp(9px, 1.2vw, 11px);
-  }
-
   .sp-stock-count {
     font-size: clamp(15px, 2vw, 18px);
   }
@@ -503,8 +459,7 @@ button.sp-card-back {
 
   .sp-table,
   .sp-stuck {
-    width: min(100%, 1000px, calc((100vh - 250px) * 1.5));
-    width: min(100%, 1000px, calc((100svh - 250px) * 1.5));
+    width: min(100%, 1000px, max(374px, calc((var(--sg-play-height) - 186px) * 7 / 4.12 + 48px)));
   }
 
   .sp-table {
@@ -521,21 +476,6 @@ button.sp-card-back {
     border-radius: 8px;
   }
 
-  .sp-card-index {
-    top: 2px;
-    left: 3px;
-    gap: 2px;
-  }
-
-  .sp-card-rank {
-    font-size: clamp(15px, 1.3vw, 22px);
-  }
-
-  .sp-card-index .sp-suit {
-    width: clamp(10px, 0.9vw, 14px);
-    height: clamp(10px, 0.9vw, 14px);
-  }
-
   .sp-stock-count {
     font-size: clamp(16px, 1.5vw, 23px);
   }
@@ -547,11 +487,23 @@ button.sp-card-back {
   }
 }
 
+/* The controls are alongside the felt. Allow 16px padding, a 10px
+   row gap and 1px rounding for a deal with six covered cards. */
+@media (min-width: 560px) and (max-height: 540px) {
+  .sg-pile-screen .sp-table {
+    flex: none;
+    gap: 10px;
+    width: min(100%, clamp(314px, (var(--sg-play-height) - 27px) * 7 / 4.12 + 30px, 560px));
+  }
+
+  .sg-pile-screen .sp-top-row,
+  .sg-pile-screen .sp-runs,
+  .sg-pile-screen .sp-cascades {
+    gap: 5px;
+  }
+}
+
 /* Shared original deck; geometry and touch targets remain game-owned. */
 .sp-figure-card {
   position: relative;
-}
-.sp-stock-count {
-  position: relative;
-  z-index: 1;
 }

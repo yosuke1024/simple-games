@@ -20,15 +20,9 @@ import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import type { ClubConnection } from '@/storage/schemas';
 import type { ClubPlayRequest } from '@/ui/clubBridge';
-import {
-  dateLabel,
-  errorText,
-  factsLine,
-  RankMark,
-  ScreenFrame,
-  useRestoredScroll,
-} from './common';
+import { dateLabel, errorText, factsLine, ScreenFrame, useRestoredScroll } from './common';
 import { challengeTitle } from './ClubScreen';
+import { ResultLine } from './standings';
 
 /**
  * Challenges this session withdrew from (endpoint + challenge id). The server
@@ -87,13 +81,15 @@ export function ChallengeScreen({
   const bodyRef = useRef<HTMLDivElement>(null);
   useRestoredScroll(bodyRef, scrollTop);
   const alive = useRef(true);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const load = async () => {
+  const load = async (afterDelete = false) => {
     const client = createClient(connection.endpoint, connection.memberToken);
     setLoading(true);
     setError(null);
+    setDeleteError(null);
     try {
       const [c, r] = await Promise.all([
         client.challenge(challengeId),
@@ -104,7 +100,10 @@ export function ChallengeScreen({
       setResults(r);
       onRead({ challenge: c, results: r });
     } catch (e) {
-      if (alive.current) setError(errorText(e, t, connection.clubName));
+      if (alive.current) {
+        if (afterDelete) setResults(null);
+        setError(errorText(e, t, connection.clubName));
+      }
     } finally {
       if (alive.current) setLoading(false);
     }
@@ -155,7 +154,8 @@ export function ChallengeScreen({
    */
   const deleteMine = async () => {
     if (!challenge) return;
-    setConfirmDelete(false);
+    setConfirmDelete(null);
+    setDeleteError(null);
     setDeleting(true);
     setError(null);
     try {
@@ -174,9 +174,9 @@ export function ChallengeScreen({
         if (!(e instanceof ClubApiError && e.code === 'not_found')) throw e;
       }
       withdrawn.add(`${connection.endpoint}|${challenge.id}`);
-      if (alive.current) await load();
+      if (alive.current) await load(true);
     } catch (e) {
-      if (alive.current) setError(errorText(e, t, connection.clubName));
+      if (alive.current) setDeleteError(errorText(e, t, connection.clubName));
     } finally {
       if (alive.current) setDeleting(false);
     }
@@ -188,12 +188,32 @@ export function ChallengeScreen({
       onBack={onBack}
       bodyRef={bodyRef}
       t={t}
+      dialog={
+        confirmDelete !== null && (
+          <ConfirmDialog
+            open
+            readFromStart
+            title={t('clubDeleteResultTitle')}
+            body={
+              <>
+                <strong className="club-delete-facts">{confirmDelete}</strong>
+                {t('clubDeleteResultBody')}
+              </>
+            }
+            cancelLabel={t('cancel')}
+            confirmLabel={t('clubDeleteConfirm')}
+            danger
+            onCancel={() => setConfirmDelete(null)}
+            onConfirm={() => void deleteMine()}
+          />
+        )
+      }
     >
       <div className="club-toolbar">
         <button
           type="button"
           className="club-text-btn"
-          disabled={loading}
+          disabled={loading || deleting}
           onClick={() => void load()}
         >
           {t('clubReload')}
@@ -242,59 +262,25 @@ export function ChallengeScreen({
                 : factsLine(challenge.gameId, result.facts, t);
             const own = result.memberId === connection.memberId;
             return (
-              <div
-                className={`settings-row settings-row-static club-line${own ? ' club-own' : ''}`}
+              <ResultLine
                 key={result.memberId}
-              >
-                <span className="settings-row-label">
-                  {rank !== null ? <RankMark rank={rank} t={t} /> : null}
-                  {own ? (
-                    result.nickname
-                  ) : (
-                    <button
-                      type="button"
-                      className="club-name-btn"
-                      onClick={() =>
-                        onOpenMember(
-                          result.memberId,
-                          result.nickname,
-                          bodyRef.current?.scrollTop ?? 0,
-                        )
-                      }
-                    >
-                      {result.nickname}
-                    </button>
-                  )}
-                  {own ? <span className="club-you">{t('clubYou')}</span> : null}
-                </span>
-                <span className="settings-row-value">{facts}</span>
-                {own ? (
-                  // The same quiet word as a ranking row's delete (§16-2): the confirmation is the danger.
-                  <button
-                    type="button"
-                    className="club-text-btn club-quiet-btn"
-                    aria-label={t('clubDeleteRecord')}
-                    disabled={deleting}
-                    onClick={() => setConfirmDelete(true)}
-                  >
-                    {t('clubDeleteConfirm')}
-                  </button>
-                ) : null}
-              </div>
+                nickname={result.nickname}
+                rank={rank}
+                own={own}
+                t={t}
+                facts={facts}
+                daily
+                busy={deleting || loading}
+                error={own ? (deleteError ?? undefined) : undefined}
+                onOpen={() =>
+                  onOpenMember(result.memberId, result.nickname, bodyRef.current?.scrollTop ?? 0)
+                }
+                onDelete={() => setConfirmDelete(facts)}
+              />
             );
           })}
         </>
       ) : null}
-      <ConfirmDialog
-        open={confirmDelete}
-        title={t('clubDeleteResultTitle')}
-        body={t('clubDeleteResultBody')}
-        cancelLabel={t('cancel')}
-        confirmLabel={t('clubDeleteConfirm')}
-        danger
-        onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => void deleteMine()}
-      />
     </ScreenFrame>
   );
 }

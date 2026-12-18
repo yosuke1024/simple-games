@@ -17,7 +17,7 @@
  */
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
-import { IconClose } from '@/ui/components/icons';
+import { TutorialHeader, TutorialClose, TutorialStart } from '@/ui/components/TutorialHeader';
 import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
 import { gameLandingUrl } from '@/ui/landing';
 import { openExternal } from '@/ui/openExternal';
@@ -28,9 +28,7 @@ function Figure({ step }: { step: number }) {
   const points = (y: number, down: boolean) =>
     [0, 1, 2, 3].map((i) => {
       const x = 8 + i * 22;
-      const d = down
-        ? `M${x} ${y}h20L${x + 10} ${y + 34}z`
-        : `M${x} ${y}h20L${x + 10} ${y - 34}z`;
+      const d = down ? `M${x} ${y}h20L${x + 10} ${y + 34}z` : `M${x} ${y}h20L${x + 10} ${y - 34}z`;
       return <path key={i} d={d} className={i % 2 ? 'bk-fig-point-a' : 'bk-fig-point-b'} />;
     });
   return (
@@ -47,7 +45,15 @@ function Figure({ step }: { step: number }) {
           <circle cx="106" cy="10" r="1.8" className="bk-fig-pip" />
           <circle cx="112" cy="16" r="1.8" className="bk-fig-pip" />
           <defs>
-            <marker id="bk-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto">
+            <marker
+              id="bk-arrow"
+              viewBox="0 0 6 6"
+              refX="5"
+              refY="3"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto"
+            >
               <path d="M0 0L6 3L0 6z" className="bk-fig-arrow-head" />
             </marker>
           </defs>
@@ -61,7 +67,15 @@ function Figure({ step }: { step: number }) {
           <rect x="100" y="4" width="12" height="56" rx="3" className="bk-fig-bar" />
           <circle cx="106" cy="16" r="5" className="bk-fig-cpu" />
           <defs>
-            <marker id="bk-arrow2" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto">
+            <marker
+              id="bk-arrow2"
+              viewBox="0 0 6 6"
+              refX="5"
+              refY="3"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto"
+            >
               <path d="M0 0L6 3L0 6z" className="bk-fig-arrow-head" />
             </marker>
           </defs>
@@ -77,7 +91,15 @@ function Figure({ step }: { step: number }) {
           <rect x="102" y="40" width="10" height="4" className="bk-fig-you" />
           <path d="M70 40h24" className="bk-fig-arrow" markerEnd="url(#bk-arrow3)" />
           <defs>
-            <marker id="bk-arrow3" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto">
+            <marker
+              id="bk-arrow3"
+              viewBox="0 0 6 6"
+              refX="5"
+              refY="3"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto"
+            >
               <path d="M0 0L6 3L0 6z" className="bk-fig-arrow-head" />
             </marker>
           </defs>
@@ -88,8 +110,15 @@ function Figure({ step }: { step: number }) {
 }
 
 export function BackgammonTutorialScreen() {
-  const { tutorialCompleted, completeTutorial, startNewGame, resumeGame, canResume, difficulty, goHome } =
-    useBackgammon();
+  const {
+    tutorialCompleted,
+    completeTutorial,
+    startNewGame,
+    resumeGame,
+    canResume,
+    difficulty,
+    goHome,
+  } = useBackgammon();
   const { t, locale } = useSettings();
   const learnMoreUrl = gameLandingUrl('backgammon', locale);
   const [step, setStep] = useState(0);
@@ -116,18 +145,17 @@ export function BackgammonTutorialScreen() {
 
   return (
     <div className="screen tutorial-screen">
-      <header className="screen-header">
-        <h1>{t('howToPlay')}</h1>
+      <TutorialHeader>
         {tutorialCompleted ? (
-          <button type="button" className="icon-btn" aria-label={t('close')} onClick={goHome}>
-            <IconClose />
-          </button>
+          <TutorialClose onClick={goHome} />
+        ) : !lastStep ? (
+          <TutorialStart onClick={finish} />
         ) : null}
-      </header>
+      </TutorialHeader>
 
       <WebBetaNotice gameId="backgammon" />
 
-      <div className="tutorial-card">
+      <div className="tutorial-card" aria-live="polite" aria-atomic="true">
         <div className="tutorial-step-count" aria-hidden="true">
           {steps.map((_, index) => (
             <span key={index} className={`dot ${index === step ? 'dot-active' : ''}`} />

@@ -5,7 +5,15 @@ import { createClient } from '../api/client';
 import { ClubApiError } from '../api/errors';
 import { checkPendingJoin } from '../join';
 import { forgetPendingJoin } from '../storage/connections';
-import { errorText, ScreenFrame } from './common';
+import { ActionFeedback, dateLabel, errorText, ScreenFrame } from './common';
+
+interface Reply {
+  endpoint: string;
+  clubName: string;
+  index: number;
+  text: string;
+  error?: boolean;
+}
 
 /**
  * Requests are read on an explicit check here, and once when the Club House is opened
@@ -18,13 +26,13 @@ export function PendingRequestsScreen({
   onBack,
 }: {
   requests: PendingClubJoin[];
-  onChanged: () => Promise<void>;
-  onJoined: (connection: ClubConnection) => Promise<void>;
+  onChanged: (request: PendingClubJoin) => void;
+  onJoined: (connection: ClubConnection, request: PendingClubJoin) => Promise<void>;
   onBack: () => void;
 }) {
-  const { t } = useSettings();
+  const { t, locale } = useSettings();
   const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [reply, setReply] = useState<Reply | null>(null);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -32,94 +40,118 @@ export function PendingRequestsScreen({
       alive.current = false;
     };
   }, []);
-  const requestError = async (error: unknown, pending: PendingClubJoin) => {
-    if (!alive.current) return;
-    // A bounded server ledger can forget a rejected/expired application.
-    // Keep transport failures retryable, but let an expired receipt leave
-    // this device so the person can submit a fresh request.
-    if (
-      error instanceof ClubApiError &&
-      (error.code === 'unauthorized' || error.code === 'not_found')
-    ) {
-      await forgetPendingJoin(pending.endpoint);
-      await onChanged();
-      setNote(t('clubRequestExpired'));
-    } else {
-      setNote(
-        error instanceof ClubApiError && error.code === 'request_decided'
-          ? t('clubCheckRequest')
-          : errorText(error, t),
-      );
-    }
-  };
-  const check = async (pending: PendingClubJoin) => {
-    setBusy(pending.endpoint);
-    setNote(null);
+
+  const act = async (item: PendingClubJoin, index: number, cancel: boolean) => {
+    if (busy) return;
+    const { endpoint, clubName } = item;
+    setBusy(endpoint);
+    setReply(null);
+    const tell = (text: string, error = false) => {
+      if (alive.current) setReply({ endpoint, clubName, index, text, error });
+    };
     try {
-      const outcome = await checkPendingJoin(pending);
-      if (!alive.current) return;
-      if (outcome.kind === 'approved') {
-        await onJoined(outcome.connection);
-        await forgetPendingJoin(pending.endpoint);
-        await onChanged();
-      } else if (outcome.kind === 'pending') {
-        setNote(t('clubPendingTitle'));
+      let message: string;
+      if (cancel) {
+        try {
+          await createClient(endpoint).cancelJoinRequest(item.requestToken);
+          message = t('clubRequestCancelled');
+        } catch (error) {
+          // A bounded server ledger can forget an expired application.
+          if (
+            !(error instanceof ClubApiError) ||
+            (error.code !== 'unauthorized' && error.code !== 'not_found')
+          )
+            throw error;
+          message = t('clubRequestExpired');
+        }
       } else {
-        await forgetPendingJoin(pending.endpoint);
-        await onChanged();
-        setNote(t(outcome.reason === 'rejected' ? 'clubRequestRejected' : 'clubRequestExpired'));
+        const outcome = await checkPendingJoin(item);
+        if (!alive.current) return;
+        if (outcome.kind === 'approved') {
+          await onJoined(outcome.connection, item);
+          return;
+        }
+        if (outcome.kind === 'pending') return tell(t('clubPendingTitle'));
+        message = t(outcome.reason === 'rejected' ? 'clubRequestRejected' : 'clubRequestExpired');
       }
-    } catch (error) {
-      await requestError(error, pending);
-    } finally {
-      if (alive.current) setBusy(null);
-    }
-  };
-  const cancel = async (pending: PendingClubJoin) => {
-    setBusy(pending.endpoint);
-    setNote(null);
-    try {
-      await createClient(pending.endpoint).cancelJoinRequest(pending.requestToken);
       if (!alive.current) return;
-      await forgetPendingJoin(pending.endpoint);
-      await onChanged();
+      await forgetPendingJoin(item);
+      if (!alive.current) return;
+      onChanged(item);
+      tell(message);
     } catch (error) {
-      await requestError(error, pending);
+      if (error instanceof ClubApiError && error.code === 'request_decided')
+        tell(t('clubCheckRequest'));
+      else tell(errorText(error, t), true);
     } finally {
       if (alive.current) setBusy(null);
     }
   };
+
+  const cards = requests.map((request, index) => {
+    const title = 'club-request-' + index;
+    const end = dateLabel(request.expiresAt, locale);
+    const waiting = busy === request.endpoint;
+    return (
+      <section
+        key={request.endpoint}
+        className="club-managed-card club-pending-card"
+        aria-labelledby={title}
+      >
+        <h2 id={title}>{request.clubName}</h2>
+        <p>{request.nickname}</p>
+        {end ? (
+          <p className="club-quiet">
+            <time dateTime={request.expiresAt}>{t('clubRequestUntil', { date: end })}</time>
+          </p>
+        ) : null}
+        <div className="club-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            aria-describedby={title}
+            aria-disabled={busy !== null}
+            onClick={() => void act(request, index, false)}
+          >
+            {t('clubCheckRequest')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            aria-describedby={title}
+            aria-disabled={busy !== null}
+            onClick={() => void act(request, index, true)}
+          >
+            {t('clubCancelRequest')}
+          </button>
+        </div>
+        {waiting ? (
+          <p className="club-quiet" role="status">
+            {t('clubLoading')}
+          </p>
+        ) : null}
+        {reply?.endpoint === request.endpoint ? (
+          <ActionFeedback success={!reply.error}>{reply.text}</ActionFeedback>
+        ) : null}
+      </section>
+    );
+  });
+  // A closed request leaves one acknowledgement at the same position.
+  // Keep only the display name here, never the receipt or its token.
+  if (reply && !requests.some((item) => item.endpoint === reply.endpoint)) {
+    cards.splice(
+      reply.index,
+      0,
+      <section key="closed" className="club-managed-card">
+        <h2>{reply.clubName}</h2>
+        <ActionFeedback success={!reply.error}>{reply.text}</ActionFeedback>
+      </section>,
+    );
+  }
   return (
     <ScreenFrame title={t('clubJoinRequests')} onBack={onBack} t={t}>
       <p className="club-disclosure">{t('clubPendingHelp')}</p>
-      {requests.length === 0 ? <p className="club-quiet">{t('clubNothingYet')}</p> : null}
-      {requests.map((request) => (
-        <section key={request.endpoint} className="club-managed-card">
-          <h2>{request.clubName}</h2>
-          <p>{request.nickname}</p>
-          <div className="club-actions">
-            <button
-              className="btn btn-primary"
-              disabled={busy !== null}
-              onClick={() => void check(request)}
-            >
-              {t('clubCheckRequest')}
-            </button>
-            <button
-              className="btn btn-ghost"
-              disabled={busy !== null}
-              onClick={() => void cancel(request)}
-            >
-              {t('clubCancelRequest')}
-            </button>
-          </div>
-        </section>
-      ))}
-      {note ? (
-        <p className="club-note" role="status">
-          {note}
-        </p>
-      ) : null}
+      {cards.length === 0 ? <p className="club-quiet">{t('clubNothingYet')}</p> : cards}
     </ScreenFrame>
   );
 }

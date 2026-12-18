@@ -12,35 +12,6 @@
 
 /* ---------- board ---------- */
 
-/* The board takes what is left and scrolls when it will not fit: in the app
-   at 360×640 (a 37px notch, a 24px bottom inset) the 8×8 and the 10×10 are
-   336px tall over a box of 296px under the 64px banner strip and 270px under
-   a 90px one, where the 6×6's 271px does not fit either (docs/KAKURO_RULES.md
-   §13). The pad below it keeps its natural height. The 24px the cell
-   arithmetic subtracts is spent once, by .kakuro-body — this element adds
-   none of its own, so the two cannot drift apart into 48px (they had: 12px a
-   side here as well, hidden while the board was centred by
-   `justify-content`, which let it hang 12px into each side's padding).
-
-   The board is centred by auto margins rather than `align-items` /
-   `justify-content: center`: a centred board taller than the box overflows
-   up as much as down, and what is above the top is out of the scroll's reach
-   (22px at 360×640, 35px under a 90px strip — more than half the top row).
-   Auto margins centre it the same way while it fits and fall to zero when it
-   does not, so it overflows only down, where the scroll reaches. `safe
-   center` says the same, but needs Chromium 115. */
-.kakuro-board-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  padding: 8px 0 12px;
-}
-
-.kakuro-board-scroll > .kakuro-board {
-  margin: auto;
-}
-
 /*
   THE 320px MEASUREMENT (docs/KAKURO_RULES.md §13)
 
@@ -82,24 +53,25 @@
   13.1px — above the square's midline of 14.25px. Two two-digit sums fit,
   with room, at 320px. 11.4px is small: it is a shade over the 10px ceiling
   Sudoku sets for a pencil mark, and about what a newspaper prints a Kakuro
-  clue at. It is legible arithmetic, not a proven-legible screenshot — §13
-  also asks for static mocks at 320 / 360 / 420 in both themes, and that gate
-  is still owed.
+  clue at. See §13 for the 320 / 360 / 420 browser checks in both themes.
 
   Below 26px the board scrolls instead of shrinking, because a clue too small
   to read is worse than a board that moves — and 26px is where the pair would
-  drop under 10.4px, which is pencil-mark size for text that IS the puzzle. No
-  supported width reaches it: 28.5px is the tightest case.
+  drop under 10.4px, which is pencil-mark size for text that IS the puzzle. The height
+  cap below never makes a square smaller than the 320px measurement.
 */
 .kakuro-board {
   --kakuro-line: 1px;
+  --kakuro-max: 44px;
+  --kakuro-lines: calc((var(--kakuro-size) + 1) * var(--kakuro-line));
+  /* Preserve the 320px clue measurement even under a tall banner. */
   --kakuro-cell: clamp(
     26px,
-    calc(
-      (100vw - 24px - 2 * var(--kakuro-line) - (var(--kakuro-size) - 1) * var(--kakuro-line)) /
-        var(--kakuro-size)
-    ),
-    44px
+    calc((var(--logic-width) - var(--kakuro-lines)) / var(--kakuro-size)),
+    min(
+      var(--kakuro-max),
+      max(28.5px, (var(--digit-side) - var(--kakuro-lines)) / var(--kakuro-size))
+    )
   );
   display: grid;
   grid-template-columns: repeat(var(--kakuro-size), var(--kakuro-cell));
@@ -249,23 +221,23 @@
   left: 8%;
 }
 
-/* Both runs of the selected square light up with it, clue squares included
-   (§4) — the break in the middle is what says where a run stops. */
+/* Tint the ground only. The diagonal between two sums must survive
+   selection, a broken run and hints. */
 .kakuro-clue-active {
-  background: var(--accent-ring-soft);
+  background-color: var(--accent-ring-soft);
   color: var(--accent);
 }
 
 /* A run this square carries is broken (§5). The clue changes colour with the
    digits, because what is torn is the run, not one square (§13). */
 .kakuro-clue-broken {
-  background: var(--warn-soft);
+  background-color: var(--warn-soft);
   color: var(--warn);
 }
 
 /* A run the hint is reasoning from (§6). */
 .kakuro-clue-hint {
-  background: var(--accent-soft);
+  background-color: var(--accent-soft);
   color: var(--accent);
 }
 
@@ -294,17 +266,6 @@
 }
 
 /* ---------- digit pad ---------- */
-
-/* Board above, pad below, and the 12px on each side that the cell arithmetic
-   is measured against. */
-.kakuro-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 4px 12px 10px;
-}
 
 /* Nine keys at every size, because the digits are 1–9 at every size (§3).
    NO REMAINING COUNT (§4, §14): Sudoku and Futoshiki can print one because
@@ -468,49 +429,17 @@
   transition: none;
 }
 
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. Compact above,
-   including THE 320px MEASUREMENT, is untouched; both tiers only raise the
-   ceiling of the board's own clamp, and give the pad the same wider column as
-   the board next to it. `.kakuro-cell`, `.kakuro-clue`, and `.kakuro-notes`
-   are each a share of `--kakuro-cell`, but all three already hold at their own
-   font ceiling (24px / 15px / 10px) at the base clamp's 44px max, so they stay
-   put rather than shrinking as the cell grows further. The pad's own key font
-   (`clamp(15px, 4.5vw, 23px)`) is left as-is, same as Sudoku's digit pad:
-   already flat at its own ceiling by 511px wide, so a bigger pad column does
-   not shrink it. */
-
+/* ---------- wide viewports (issue #93) ---------- */
 @media (min-width: 600px) {
   .kakuro-board {
-    --kakuro-cell: clamp(
-      26px,
-      calc(
-        (100vw - 24px - 2 * var(--kakuro-line) - (var(--kakuro-size) - 1) * var(--kakuro-line)) /
-          var(--kakuro-size)
-      ),
-      48px
-    );
+    --kakuro-max: 48px;
   }
-
   .kakuro-pad {
     width: min(100%, 480px);
   }
 }
-
 @media (min-width: 900px) and (orientation: landscape) {
   .kakuro-board {
-    --kakuro-cell: clamp(
-      26px,
-      calc(
-        (100vw - 24px - 2 * var(--kakuro-line) - (var(--kakuro-size) - 1) * var(--kakuro-line)) /
-          var(--kakuro-size)
-      ),
-      52px
-    );
-  }
-
-  .kakuro-pad {
-    width: min(100%, 480px);
+    --kakuro-max: 52px;
   }
 }

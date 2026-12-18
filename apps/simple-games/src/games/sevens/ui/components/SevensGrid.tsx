@@ -1,6 +1,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { canPlay } from '../../game';
-import { CardFace, cardClass, rankText, SUITS } from './CardFace';
+import { PlayingCardMarker, PLAYING_CARD_SUITS } from '@/ui/cards/PlayingCardFace';
+import { cardClass, rankText, SUITS } from './CardFace';
 export function SevensGrid({
   hand,
   table,
@@ -28,12 +29,12 @@ export function SevensGrid({
             legal = hand.includes(card) && canPlay(card, table);
           return laid ? (
             <span
-              className={`${cardClass(card)} ${lastCards.includes(card) ? 'sv-last-card' : ''} ${lastCards.includes(card) && animate ? 'sv-event-card' : ''}`}
+              className={`${cardClass(card)} ${lastCards.includes(card) ? 'sv-last-card' : ''} ${lastCards.includes(card) && animate ? 'sg-four-event-card' : ''}`}
               key={card}
               role="img"
               aria-label={cardLabel(card)}
             >
-              <CardFace card={card} />
+              <PlayingCardMarker rank={rankText(card)} suit={PLAYING_CARD_SUITS[suit]!} />
             </span>
           ) : legal ? (
             <button

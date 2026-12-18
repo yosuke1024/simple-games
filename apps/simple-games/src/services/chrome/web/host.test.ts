@@ -8,8 +8,15 @@
  * order across a StrictMode double-invoke, so `releaseChrome` is guarded by
  * identity rather than trusting the sequence.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { claimChrome, releaseChrome, resetChromeHostForTesting, setChromeElement } from './host';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  claimChrome,
+  chromeMenuOpen,
+  releaseChrome,
+  resetChromeHostForTesting,
+  setChromeElement,
+  watchForFirstPress,
+} from './host';
 
 function makeHeader(): HTMLElement {
   const header = document.createElement('header');
@@ -30,8 +37,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   resetChromeHostForTesting();
   document.body.replaceChildren();
+  document.body.classList.remove('global-header-no-scroll');
 });
 
 describe('chrome host', () => {
@@ -60,6 +70,68 @@ describe('chrome host', () => {
     const header = makeHeader();
     setChromeElement(header);
     expect(header.parentElement).toBe(host);
+  });
+
+  it('inserts a late header above an active search without moving the field', () => {
+    const screen = document.createElement('div');
+    screen.className = 'screen';
+    const host = makeHost();
+    const field = document.createElement('input');
+    screen.append(host, field);
+    document.body.append(screen);
+    Object.defineProperty(host, 'offsetHeight', { value: 48 });
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    claimChrome(host);
+    field.focus();
+    setChromeElement(makeHeader());
+    expect(field).toHaveFocus();
+    expect(screen).toHaveAttribute('data-sg-chrome-anchored');
+    expect(scroll).toHaveBeenCalledWith(0, 48);
+    releaseChrome(host);
+    expect(screen).not.toHaveAttribute('data-sg-chrome-anchored');
+    claimChrome(host);
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a touch target still before it has focus or active styling', () => {
+    const screen = document.createElement('div');
+    screen.className = 'screen';
+    const host = makeHost();
+    const button = document.createElement('button');
+    screen.append(host, button);
+    document.body.append(screen);
+    Object.defineProperty(host, 'offsetHeight', { value: 48 });
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    watchForFirstPress();
+    claimChrome(host);
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(button).not.toHaveFocus();
+    setChromeElement(makeHeader());
+    expect(scroll).toHaveBeenCalledWith(0, 48);
+    expect(screen).toHaveAttribute('data-sg-chrome-anchored');
+  });
+
+  it('keeps a scrolled list at the same reading position and leaves the first visit alone', () => {
+    const screen = document.createElement('div');
+    screen.className = 'screen';
+    const host = makeHost();
+    screen.append(host);
+    document.body.append(screen);
+    const title = document.createElement('header');
+    title.tabIndex = -1;
+    screen.append(title);
+    title.focus();
+    Object.defineProperty(host, 'offsetHeight', { value: 64 });
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    claimChrome(host);
+    setChromeElement(makeHeader());
+    expect(scroll).not.toHaveBeenCalled();
+    releaseChrome(host);
+    resetChromeHostForTesting();
+    vi.stubGlobal('scrollY', 145);
+    claimChrome(host);
+    setChromeElement(makeHeader());
+    expect(scroll).toHaveBeenCalledWith(0, 209);
   });
 
   it('hands the header to the next screen without duplicating it', () => {
@@ -107,6 +179,11 @@ describe('chrome host', () => {
     const host = makeHost();
     const drawer = document.createElement('div');
     drawer.className = 'global-header-drawer open';
+    const toggle = document.createElement('button');
+    toggle.className = 'global-header-burger open';
+    toggle.setAttribute('aria-expanded', 'true');
+    header.appendChild(toggle);
+    document.body.classList.add('global-header-no-scroll');
     document.body.appendChild(drawer);
     const dropdown = document.createElement('div');
     dropdown.className = 'global-header-dropdown open';
@@ -118,6 +195,9 @@ describe('chrome host', () => {
 
     expect(drawer.classList.contains('open')).toBe(false);
     expect(drawer.getAttribute('aria-hidden')).toBe('true');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).not.toHaveClass('open');
+    expect(document.body).not.toHaveClass('global-header-no-scroll');
     expect(dropdown.classList.contains('open')).toBe(false);
   });
 
@@ -136,5 +216,8 @@ describe('chrome host', () => {
     claimChrome(second);
 
     expect(drawer.classList.contains('open')).toBe(true);
+    expect(chromeMenuOpen()).toBe(true);
+    releaseChrome(second);
+    expect(chromeMenuOpen()).toBe(false);
   });
 });

@@ -43,80 +43,6 @@
   --ot-verge: var(--paper);
 }
 
-/* ---------- the board's size (§11「寸法」) ----------
-   The board is as wide as min(100%, 360px, usable height × 9/16), the usable
-   height being the screen less everything stacked with it: the top bar (64),
-   the race row (28), the gaps (24) and — when shown — the button row (56),
-   the notch (.screen's top padding), on the web the 116px kept for the
-   anchor ad, in the app the native banner's worst case
-   (`--sg-app-banner-reserve`, ui/styles.css), and with neither (the app with
-   ads removed, the web without ads) the bottom inset, which the play screen
-   then keeps clear itself (ui/styles.css). §11 records what was checked. */
-
-.ot-screen {
-  --ot-chrome: 116px;
-  /* With neither the strip nor the reservation: the bottom inset. */
-  --ot-reserve: env(safe-area-inset-bottom, 0px);
-  /* The notch and, in the app, the native banner's worst case. */
-  --ot-edges: calc(env(safe-area-inset-top, 0px) + var(--sg-app-banner-reserve, 0px));
-}
-
-.ot-screen.ot-buttons {
-  --ot-chrome: 172px;
-}
-
-@media (any-pointer: coarse) {
-  .ot-screen {
-    --ot-chrome: 172px;
-  }
-}
-
-/* The strip's worst case in --ot-edges already holds the inset under it.
-   Before the web's rule, so that one still wins should both attributes ever
-   be set together, as it did before this rule existed. */
-:root[data-sg-app-banner] .ot-screen {
-  --ot-reserve: 0px;
-}
-
-:root[data-sg-web-ads] .ot-screen {
-  --ot-reserve: 116px;
-}
-
-.ot-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
-}
-
-.ot-board {
-  width: min(
-    100%,
-    360px,
-    calc((100vh - var(--ot-chrome) - var(--ot-reserve) - var(--ot-edges)) * 0.5625)
-  );
-  line-height: 0;
-}
-
-@supports (height: 100svh) {
-  .ot-board {
-    width: min(
-      100%,
-      360px,
-      calc((100svh - var(--ot-chrome) - var(--ot-reserve) - var(--ot-edges)) * 0.5625)
-    );
-  }
-}
-
-/* The collection's board frame (§11「見た目」), the lift first: a --line step
-   under the card, the paper rim and its hairline, then the soft accent glow.
-   box-shadow takes no room, so the width formula above and the table of sizes
-   in §11 stand as they were; the rim and the lift fit in .ot-body's 12px
-   side padding and the 8px gap to the buttons. */
 .ot-canvas {
   display: block;
   width: 100%;
@@ -326,4 +252,20 @@
     0 0 0 3px var(--paper),
     0 0 0 4px var(--line),
     0 8px 18px var(--accent-ring-soft);
+}
+
+@media (min-width: 480px) and (max-height: 600px) {
+  .ot-screen .ot-race-row {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .ot-screen .ot-state {
+    max-width: 42%;
+    white-space: normal;
+    line-height: 1.15;
+    font-size: 12px;
+  }
+  .ot-screen .ot-pad {
+    margin-top: 20px;
+  }
 }

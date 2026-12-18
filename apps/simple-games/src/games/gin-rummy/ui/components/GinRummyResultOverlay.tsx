@@ -10,6 +10,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { YOU, type GinRummySession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -33,6 +34,7 @@ export function GinRummyResultOverlay({
   const { t } = useSettings();
   // The last settled hand gets its beat before the card covers it (§11.2).
   const revealed = useResultReveal(session.status !== 'playing' && lastResult !== null);
+  const resultCard = useResultFocus(revealed);
   const mine = lastResult?.mine ?? 0;
   const theirs = lastResult?.theirs ?? 0;
   // The match's facts, once: the share's strings and the Club's figures are
@@ -55,6 +57,7 @@ export function GinRummyResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${won ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -87,7 +90,7 @@ export function GinRummyResultOverlay({
         </p>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRematch} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

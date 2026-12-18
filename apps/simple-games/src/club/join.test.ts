@@ -33,6 +33,35 @@ const urls = (f: ReturnType<typeof vi.fn>) =>
   );
 
 describe('joinOrRestore', () => {
+  it('will not join again if an existing membership cannot be checked', async () => {
+    const f = vi.fn();
+    const kv = await kvWithDeparted();
+    vi.spyOn(kv, 'get').mockRejectedValueOnce(new Error('temporarily blocked'));
+    await expect(
+      joinOrRestore(
+        { endpoint: E, inviteToken: null, nickname: 'Ken', allowPending: true },
+        kv,
+        asFetch(f),
+      ),
+    ).rejects.toMatchObject({ operation: 'read' });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('checks all three paths in one device read before a new join', async () => {
+    const f = vi
+      .fn()
+      .mockResolvedValue(reply(201, { club: CLUB, member: ME, memberToken: 'fresh' }));
+    const kv = createMemoryKV();
+    const reads = vi.spyOn(kv, 'get');
+    await joinOrRestore(
+      { endpoint: E, inviteToken: null, nickname: 'Ken', allowPending: true },
+      kv,
+      asFetch(f),
+    );
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(urls(f)).toEqual(['POST /api/v1/join']);
+  });
+
   it('with nothing departed it is an ordinary join', async () => {
     const f = vi
       .fn()

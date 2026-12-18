@@ -14,6 +14,11 @@
  * (ui/styles.css), read from computed style and re-read when the theme
  * changes — the canvas follows dark mode exactly like the DOM around it.
  */
+import { useBoardDrag } from '@/ui/boards/useBoardDrag';
+import { useGameKeys } from '@/ui/useGameKeys';
+import { useSteeringKeys } from '@/ui/boards/useSteeringKeys';
+import { useRunRef } from '@/ui/boards/useRunRef';
+import { createBoardFrames } from '@/ui/boards/createBoardFrames';
 import { useCallback, useEffect, useRef, type PointerEvent } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
@@ -164,6 +169,7 @@ export interface BoardHud {
 }
 
 export interface BrickBoardProps {
+  enabled: boolean;
   level: number;
   /** Fired exactly once, when the run settles (§2). */
   onRunEnd: (outcome: RunOutcome, seconds: number) => void;
@@ -175,6 +181,7 @@ export interface BrickBoardProps {
 }
 
 export function BrickBoard({
+  enabled,
   level,
   onRunEnd,
   onBookSeconds,
@@ -182,9 +189,8 @@ export function BrickBoard({
   ariaLabel,
 }: BrickBoardProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef<GameState>(createInitialState(BOARD_SEED, level));
+  const stateRef = useRunRef<GameState>(() => createInitialState(BOARD_SEED, level));
   const draggingRef = useRef(false);
-  const keysRef = useRef({ left: false, right: false });
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   reducedRef.current = reduced;
@@ -200,6 +206,7 @@ export function BrickBoard({
   const runMsRef = useRef(0);
   const bookedSecondsRef = useRef(0);
   const endedRef = useRef(false);
+  const wakeRef = useRef<(() => void) | null>(null);
 
   const flushSeconds = useCallback(() => {
     const whole = Math.floor(runMsRef.current / 1000);
@@ -218,62 +225,59 @@ export function BrickBoard({
     return Math.min(1, Math.max(0, ratio)) * BOARD_WIDTH;
   }, []);
 
+  const wake = useCallback(() => {
+    if (!endedRef.current) wakeRef.current?.();
+  }, []);
+  const keysRef = useSteeringKeys(canvasRef, false, enabled, wake);
+
   const launch = useCallback(() => {
     const before = stateRef.current;
     stateRef.current = launchBall(before);
-    if (stateRef.current !== before) sounds.select();
-  }, []);
+    if (stateRef.current !== before) {
+      sounds.select();
+      wake();
+    }
+  }, [stateRef, wake]);
+
+  useGameKeys((event) => {
+    if (
+      (event.key !== ' ' && event.code !== 'Space') ||
+      event.target instanceof HTMLButtonElement ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      document.hidden
+    )
+      return false;
+    if (!event.repeat) launch();
+    return true;
+  }, enabled);
 
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLCanvasElement>) => {
+      if (stateRef.current.status !== 'playing') return false;
       draggingRef.current = true;
       stateRef.current = setPaddleCenterX(stateRef.current, toLogicalX(event.clientX));
       launch();
-      // Capture is an improvement (a finger sliding off the canvas keeps
-      // steering), never a precondition — it throws if the pointer is already
-      // gone, and losing the paddle to that would be absurd.
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        // Steering still works from the events we do get.
-      }
     },
-    [toLogicalX, launch],
+    [stateRef, toLogicalX, launch],
   );
 
   const onPointerMove = useCallback(
     (event: PointerEvent<HTMLCanvasElement>) => {
-      if (!draggingRef.current) return;
+      if (!draggingRef.current || stateRef.current.status !== 'playing') return;
       stateRef.current = setPaddleCenterX(stateRef.current, toLogicalX(event.clientX));
+      wake();
     },
-    [toLogicalX],
+    [stateRef, toLogicalX, wake],
   );
 
   const onPointerUp = useCallback(() => {
     draggingRef.current = false;
-  }, []);
+    wake();
+  }, [wake]);
 
-  // Keyboard play for the web build: arrows or A/D steer, space launches (§3).
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowLeft' || event.code === 'KeyA') keysRef.current.left = true;
-      if (event.key === 'ArrowRight' || event.code === 'KeyD') keysRef.current.right = true;
-      if (event.key === ' ' || event.code === 'Space') {
-        event.preventDefault();
-        launch();
-      }
-    };
-    const onKeyUp = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowLeft' || event.code === 'KeyA') keysRef.current.left = false;
-      if (event.key === 'ArrowRight' || event.code === 'KeyD') keysRef.current.right = false;
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, [launch]);
+  const drag = useBoardDrag(onPointerDown, onPointerMove, onPointerUp, onPointerUp);
 
   useEffect(() => {
     // The status row is real even where canvas is not (jsdom): publish the
@@ -350,8 +354,6 @@ export function BrickBoard({
     };
     publishHud(stateRef.current);
 
-    let rafId: number | null = null;
-    let lastTime: number | null = null;
     let accumulator = 0;
 
     const settle = (state: GameState) => {
@@ -370,12 +372,7 @@ export function BrickBoard({
       }
     };
 
-    const frame = (now: number) => {
-      rafId = requestAnimationFrame(frame);
-      if (lastTime === null) lastTime = now;
-      const dt = Math.min(now - lastTime, MAX_FRAME_DT_MS);
-      lastTime = now;
-
+    const { start, stop, frame } = createBoardFrames(MAX_FRAME_DT_MS, (dt) => {
       const state = stateRef.current;
       const dir = (keysRef.current.left ? -1 : 0) + (keysRef.current.right ? 1 : 0);
       if (dir !== 0 && !draggingRef.current) {
@@ -430,6 +427,7 @@ export function BrickBoard({
         }
       } else {
         // Reduced motion: no fade, but the break still sounds.
+        breaking.length = 0;
         for (let i = 0; i < current.bricks.length; i++) {
           if (prevAlive[i] && !current.bricks[i]!.alive) sounds.select();
         }
@@ -442,20 +440,14 @@ export function BrickBoard({
       // A settled run stops the loop after its final frame (battery, §12).
       if (current.status !== 'playing' && breaking.length === 0) {
         settle(current);
-        stop();
+        return false;
       }
-    };
-
-    const start = () => {
-      if (rafId !== null || endedRef.current) return;
-      lastTime = null;
-      rafId = requestAnimationFrame(frame);
-    };
-    const stop = () => {
-      if (rafId === null) return;
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    };
+      return (
+        breaking.length > 0 ||
+        current.balls.some((ball) => ball.status === 'launched') ||
+        (dir !== 0 && !draggingRef.current)
+      );
+    });
 
     // Backgrounding stops the loop and books the seconds played so far — the
     // OS can kill the app without another event (§9).
@@ -463,11 +455,12 @@ export function BrickBoard({
       if (document.hidden) {
         stop();
         flushSeconds();
-      } else {
+      } else if (!endedRef.current) {
         start();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
+    wakeRef.current = start;
     if (!document.hidden) start();
 
     // Dev-only seam: the review harness's browser pane never fires
@@ -479,6 +472,7 @@ export function BrickBoard({
     }
 
     return () => {
+      wakeRef.current = null;
       stop();
       flushSeconds();
       document.removeEventListener('visibilitychange', onVisibility);
@@ -494,19 +488,18 @@ export function BrickBoard({
     };
     // A new level or retry remounts this component (key includes the nonce),
     // so the loop's lifetime is exactly one attempt.
-  }, [flushSeconds]);
+  }, [flushSeconds, keysRef, stateRef]);
 
   return (
     <canvas
       ref={canvasRef}
+      tabIndex={0}
+      aria-keyshortcuts="ArrowLeft ArrowRight Space"
       className="bb-canvas"
       style={{ aspectRatio: `${BOARD_WIDTH} / ${BOARD_HEIGHT}` }}
       role="img"
       aria-label={ariaLabel}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      {...drag}
     />
   );
 }

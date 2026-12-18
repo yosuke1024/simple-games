@@ -19,6 +19,7 @@
 import { useEffect } from 'react';
 import type { GameDefinition } from '../../app/registry';
 import { useSettings } from '../../state/SettingsContext';
+import { useDialogKeys } from '../useDialogDismiss';
 import { GameTile } from './GameTile';
 import { IconAddToHome, IconStar } from './icons';
 
@@ -97,22 +98,14 @@ export function GameActionSheet({
     return release;
   }, [game, openedMidPress]);
 
-  // Escape closes, as it does for any dialog. Registered on the window rather
-  // than the card so it works before focus has reached anything inside.
-  useEffect(() => {
-    if (!game) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [game, onClose]);
+  const card = useDialogKeys(onClose, game !== null);
 
   if (!game) return null;
 
   return (
     <div className="overlay" onClick={onClose}>
       <div
+        ref={card}
         className="dialog action-sheet"
         role="dialog"
         aria-modal="true"

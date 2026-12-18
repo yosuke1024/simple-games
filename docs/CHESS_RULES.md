@@ -487,6 +487,11 @@ scaffold の `stats` / `flags` に `saveGame` と `prefs` を足した。デイ�
 `ui/components/ChessBoard.tsx`、駒は `ChessPiece.tsx`、昇格は `PromotionPicker.tsx`、結果は `ResultOverlay.tsx`、
 CSS は `ui/chess.css`(接頭辞 `ch-`)。
 
+- **2026-12-18 の寸法更新**: 1 人用の盤は列の実幅を上限とし、上下の安全領域と広告の予約を除いた
+  `--sg-play-height` から 200px(高さ 700px 以下では余白を詰めて 160px)を引く。
+  低い横画面では手番と操作を盤の横に置き、必要なときは盤の列だけをスクロールする。
+  下限 288px、上限 420 / 560px は維持する。バナーが 64px から 90px に伸びても、盤の位置と大きさは
+  変えず、下の余白で吸収する。以下の `--ch-chrome` の合計と計測は初期版の記録。
 - 盤は Checkers と同じ 8×8 のボタン盤(64 個の `button`)。上から、ヘッダ(Home・「You play White / Black」・↻)、
   手番行、盤、Undo。盤の一辺は Nested Tic-Tac-Toe と同じ式(列の幅 − 16px × 2、高さ − `--ch-chrome`、上限 420px
   (600px 以上の幅で 560px)、下限 8 × 36px)で、`--ch-chrome` はネイティブ 264px・Web(広告の予約 116px)316px。

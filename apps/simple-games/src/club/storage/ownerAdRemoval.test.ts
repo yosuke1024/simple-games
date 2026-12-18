@@ -24,6 +24,7 @@ import {
   clearManagedOwnerAdRemoval,
   loadManagedOwner,
   saveManagedOwner,
+  snapshotManagedOwner,
   saveVerifiedManagedOwner,
 } from './connections';
 
@@ -214,6 +215,15 @@ describe('managed owner ad-removal cache', () => {
     );
   });
 
+  it.each(['{"schemaVersion":1,', '{"schemaVersion":2,"connections":[]}'])(
+    'does not take undecodable data for a fresh owner device: %s',
+    async (stored) => {
+      const memory = createMemoryKV({ [STORAGE_KEYS.club]: stored });
+      expect(await snapshotManagedOwner(memory)).toBeNull();
+      await expect(saveManagedOwner(owner, memory)).rejects.toThrow('owner_key_not_saved');
+      expect(await memory.get(STORAGE_KEYS.club)).toBe(stored);
+    },
+  );
   it('does not overwrite unknown credentials when an owner update cannot read storage', async () => {
     const memory = createMemoryKV(cached({ ...owner, adRemoval: benefit() }));
     await initAdRemoval(memory);

@@ -1,4 +1,5 @@
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -25,7 +26,7 @@ export function BunnyHomeScreen() {
         <p className="home-tagline">{t('tagline')}</p>
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <button type="button" className="btn btn-primary btn-big" onClick={startRun}>
           {t('bunnyStartRun')}
           {stats.bestScore > 0 ? (
@@ -47,7 +48,7 @@ export function BunnyHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
     </div>
   );
 }

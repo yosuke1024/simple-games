@@ -8,68 +8,68 @@ Nearby Play は下表の KV / Preferences に保存しない。専用 native plu
 ではこのファイルも消す。アプリのバックアップ／復元には含めない。
 詳細: [nearby-multiplayer.md](nearby-multiplayer.md)、[backup.md](backup.md)。
 
-| キー            | 内容                                                                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sg.settings`   | 共有設定(言語 / テーマ / 音 / 振動 / Reduced Motion)                                                                                                                                                                                 |
-| `sg.iap`        | 広告削除購入状態のローカルキャッシュ                                                                                                                                                                                                 |
-| `sg.review`     | ストアレビュー導線の状態(完了数 / 表示回数 / 解決済みフラグ)                                                                                                                                                                         |
-| `sg.recent`     | 「最近遊んだ」のゲーム id(新しい順・最大 2 件)                                                                                                                                                                                       |
-| `sg.categoryDisclosure` | 閉じたカテゴリのidと、閉じる時点のゲームid一覧(schemaVersion 1)。全開が既定。バックアップ・ローカルデータ削除の対象。 |
-| `sg.favorites`  | 「お気に入り」に固定したゲーム id(**留めた順**・上限は実質なし)                                                                                                                                                                      |
-| `sg.club`       | Club House の接続(Club ごとの endpoint / メンバートークン / ニックネーム。**バックアップに運ばない**・ローカルデータ削除で消える。[club.md](club.md) §4-1)                                                                           |
-| `sg.clubOutbox` | Club House の未送信の結果(約 100 件・統合のあと古い順に捨てる。ランキング・デイリー・旧形式の 3 種の要素。**バックアップに運ばない**・ローカルデータ削除で消える。club.md §4-2)                                                      |
-| `sd.*`          | Sudoku(saveGame / saveDaily / saveFree / stats / progress / flags / prefs)                                                                                                                                                           |
-| `so.*`          | Solitaire(saveGame / saveDaily / stats / flags / prefs)                                                                                                                                                                              |
-| `ms.*`          | Minesweeper(saveGame / saveDaily / stats / flags / prefs)                                                                                                                                                                            |
-| `ng.*`          | Nonogram(saveGame / saveDaily / saveFree / stats / progress / flags / prefs)                                                                                                                                                         |
-| `mj.*`          | Mahjong Solitaire(saveGame / saveDaily / stats / progress / flags。**prefs なし**)                                                                                                                                                   |
-| `tk.*`          | Takuzu(saveGame / saveDaily / saveFree / stats / progress / flags / prefs — prefs はフリープレイのティアだけ)                                                                                                                        |
-| `ft.*`          | Futoshiki(saveGame / saveDaily / saveFree / stats / progress / flags / prefs)                                                                                                                                                        |
-| `kk.*`          | Kakuro(saveGame / saveDaily / saveFree / stats / progress / flags / prefs)                                                                                                                                                           |
-| `nm.*`          | Number Match(saveGame / saveDaily / saveFree / stats / progress / flags / prefs — prefs はフリープレイのティアだけ)                                                                                                                  |
-| `ws.*`          | Water Sort(saveGame / saveDaily / saveFree / stats / progress / flags / prefs — prefs はフリープレイのティアだけ)                                                                                                                    |
-| `sp.*`          | Sliding Puzzle(saveGame / saveDaily / stats / progress / flags)                                                                                                                                                                      |
-| `mm.*`          | Memory Match(saveGame / saveDaily / stats / flags)                                                                                                                                                                                   |
-| `bb.*`          | Brick Breaker(stats / progress / flags。**saveGame なし** — 下記)                                                                                                                                                                    |
-| `sf.*`          | Sky Fighter(stats / progress / flags。**saveGame なし** — 下記)                                                                                                                                                                      |
-| `tm.*`          | 2048(saveGame / stats / flags。デイリーもレベル進行もない)                                                                                                                                                                           |
-| `bp.*`          | Block Puzzle(saveGame / stats / flags。同上)                                                                                                                                                                                         |
-| `ld.*`          | Ludo(saveGame / stats / flags / prefs。統計は難易度別。デイリーが無いので 1 枠)                                                                                                                                                      |
-| `cg.*`          | Crown Grid(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。issue #194)                                                                                                                                |
-| `np.*`          | Number Path(同上の 5 キー)                                                                                                                                                                                                           |
-| `sr.*`          | Shape Regions(同上の 5 キー)                                                                                                                                                                                                         |
-| `yt.*`          | Yacht(saveGame / stats / flags。難易度もデイリーもないので prefs なし。issue #197)                                                                                                                                                   |
-| `mc.*`          | Mancala(saveGame / stats / flags / prefs — prefs は先攻の選択だけ。統計は難易度別)                                                                                                                                                   |
-| `dm.*`          | Dominoes(saveGame / stats / flags。先攻は牌で決まるので prefs なし)                                                                                                                                                                  |
-| `hb.*`          | Hit & Blow(saveGame / stats / flags / prefs — prefs は最後に選んだ難易度だけ)                                                                                                                                                        |
-| `db.*`          | Dots and Boxes(saveGame / stats / flags / prefs — prefs は最後に選んだ盤サイズだけ。統計はサイズ別)                                                                                                                                  |
-| `bn.*`          | Binary Balance(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。issue #210)                                                                                                                            |
-| `s6.*`          | Sudoku 6×6(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度とミスの即時表示)                                                                                                                                |
-| `br.*`          | Box Regions(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ)                                                                                                                                           |
-| `ub.*`          | Unblock Puzzle(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。Web 先行公開のベータのキー — 下記)                                                                                                     |
-| `sn.*`          | Snake(saveGame / stats / flags / prefs — prefs は最後に選んだ速度だけ。デイリーなし。同上)                                                                                                                                           |
-| `lp.*`          | Loop Puzzle(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。同上)                                                                                                                                     |
-| `bg.*`          | Bridges(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。同上)                                                                                                                                         |
-| `pg.*`          | Peg Solitaire(saveGame / stats / flags / prefs — prefs は最後に選んだ盤だけ。デイリーなし。同上)                                                                                                                                     |
-| `ch.*`          | Chess(saveGame / stats / flags / prefs — saveGame は着手リスト(1 スロット、`MAX_PLIES` 12,700)、prefs は先後だけ。統計は難易度別と合計時間。デイリーなし。Web 先行公開のベータのキー — 下記)                                         |
-| `gs.*`          | Gem Swap(saveGame / stats / flags / prefs — saveGame は seed・色数・成立した入れ替えの列(最大 30)で、盤面は保存せず再生する。prefs は色数だけ。デイリーなし。同上)                                                                   |
-| `pn.*`          | Pipe Link(saveGame / saveDaily / stats / flags / prefs — 中断は 2 スロット独立、prefs は最後に選んだ難易度だけ。同上)                                                                                                                |
-| `bo.*`          | Bounce Up(stats / flags / prefs — prefs は足場の幅だけ。**saveGame なし**(ランの途中保存を作らない)・デイリーなし。同上)                                                                                                             |
-| `ep.*`          | Echo Pads(saveGame / saveDaily / progress / stats / flags / prefs — 中断は 2 スロット独立で run の位置だけ(列は seed から作り直す)、progress はレベルごとのクリアと次の attempt・今日のデイリーの attempt、prefs は Pace だけ。同上) |
-| `ot.*`          | Road Weave(旧 Overtake。progress / stats / flags / prefs — progress は開放の最前線、prefs は操作の形(Drag / Buttons)だけ。途中保存なし・デイリーなし。Web 先行公開のベータのキー — 下記)                                             |
-| `tg.*`          | Make the Target(saveGame / saveDaily / stats / flags / prefs — 中断は 2 スロット独立、prefs は最後に選んだ難易度だけ。同上)                                                                                                          |
-| `nt.*`          | Nested Tic-Tac-Toe(saveGame / stats / flags / prefs — prefs は先後だけ。統計は難易度別。デイリーなし。同上)                                                                                                                          |
-| `sc.*`          | Scopa(saveGame / stats / flags。**prefs なし** — 難易度は 1 段階、配り手はシードと交代で決まり、覚える設定が無い。デイリーなし。同上)                                                                                                |
-| `tn.*`          | Tangram(saveGame / saveDaily / progress / stats / flags / prefs — 中断は 2 スロット独立、progress は図形ごとの最短秒と各ティアの最後の図形、prefs は最後のティアだけ。同上)                                                          |
-| `ck.*`          | Checkers(saveGame / stats / flags / prefs。統計は難易度別)                                                                                                                                                                           |
-| `rv.*`          | Reversi(saveGame / stats / flags / prefs。統計は難易度別)                                                                                                                                                                            |
-| `c4.*`          | Connect Four(saveGame / stats / flags / prefs。同上)                                                                                                                                                                                 |
-| `gm.*`          | Gomoku(saveGame / stats / flags / prefs。同上)                                                                                                                                                                                       |
-| `ss.*`          | Spider Solitaire(spiderette.saveGame / spiderette.saveDaily / spiderette.stats / flags / prefs、旧 saveGame / saveDaily / stats は保管・バックアップ専用)                                                                            |
-| `fc.*`          | FreeCell(saveGame / saveDaily / stats / flags。**prefs なし**)                                                                                                                                                                       |
-| `ht.*`          | Hearts(saveGame / stats / flags / prefs。統計は難易度別)                                                                                                                                                                             |
-| `gr.*`          | Gin Rummy(saveGame / stats / flags / prefs。同上)                                                                                                                                                                                    |
-| `bh.*`          | Bunny Hop(stats / flags。**saveGame なし** — 下記)                                                                                                                                                                                   |
+| キー                    | 内容                                                                                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sg.settings`           | 共有設定(言語 / テーマ / 音 / 振動 / Reduced Motion)                                                                                                                                                                                 |
+| `sg.iap`                | 広告削除購入状態のローカルキャッシュ                                                                                                                                                                                                 |
+| `sg.review`             | ストアレビュー導線の状態(完了数 / 表示回数 / 解決済みフラグ)                                                                                                                                                                         |
+| `sg.recent`             | 「最近遊んだ」のゲーム id(新しい順・最大 2 件)                                                                                                                                                                                       |
+| `sg.categoryDisclosure` | 閉じたカテゴリのidと、閉じる時点のゲームid一覧(schemaVersion 1)。全開が既定。バックアップ・ローカルデータ削除の対象。                                                                                                                |
+| `sg.favorites`          | 「お気に入り」に固定したゲーム id(**留めた順**・上限は実質なし)                                                                                                                                                                      |
+| `sg.club`               | Club House の参加中・切断済みの接続、申請、契約キー、オンライン用の鍵など。**本人が書き出すバックアップに含む**。資格・同意などの除外は [backup.md](backup.md) を参照。ローカルデータ削除で消える。                                  |
+| `sg.clubOutbox`         | Club House の未送信の結果(約 100 件・統合のあと古い順に捨てる。ランキング・デイリー・旧形式の 3 種の要素。**バックアップに運ばない**・ローカルデータ削除で消える。club.md §4-2)                                                      |
+| `sd.*`                  | Sudoku(saveGame / saveDaily / saveFree / stats / progress / flags / prefs)                                                                                                                                                           |
+| `so.*`                  | Solitaire(saveGame / saveDaily / stats / flags / prefs)                                                                                                                                                                              |
+| `ms.*`                  | Minesweeper(saveGame / saveDaily / stats / flags / prefs)                                                                                                                                                                            |
+| `ng.*`                  | Nonogram(saveGame / saveDaily / saveFree / stats / progress / flags / prefs)                                                                                                                                                         |
+| `mj.*`                  | Mahjong Solitaire(saveGame / saveDaily / stats / progress / flags。**prefs なし**)                                                                                                                                                   |
+| `tk.*`                  | Takuzu(saveGame / saveDaily / saveFree / stats / progress / flags / prefs — prefs はフリープレイのティアだけ)                                                                                                                        |
+| `ft.*`                  | Futoshiki(saveGame / saveDaily / saveFree / stats / progress / flags / prefs)                                                                                                                                                        |
+| `kk.*`                  | Kakuro(saveGame / saveDaily / saveFree / stats / progress / flags / prefs)                                                                                                                                                           |
+| `nm.*`                  | Number Match(saveGame / saveDaily / saveFree / stats / progress / flags / prefs — prefs はフリープレイのティアだけ)                                                                                                                  |
+| `ws.*`                  | Water Sort(saveGame / saveDaily / saveFree / stats / progress / flags / prefs — prefs はフリープレイのティアだけ)                                                                                                                    |
+| `sp.*`                  | Sliding Puzzle(saveGame / saveDaily / stats / progress / flags)                                                                                                                                                                      |
+| `mm.*`                  | Memory Match(saveGame / saveDaily / stats / flags)                                                                                                                                                                                   |
+| `bb.*`                  | Brick Breaker(stats / progress / flags。**saveGame なし** — 下記)                                                                                                                                                                    |
+| `sf.*`                  | Sky Fighter(stats / progress / flags。**saveGame なし** — 下記)                                                                                                                                                                      |
+| `tm.*`                  | 2048(saveGame / stats / flags。デイリーもレベル進行もない)                                                                                                                                                                           |
+| `bp.*`                  | Block Puzzle(saveGame / stats / flags。同上)                                                                                                                                                                                         |
+| `ld.*`                  | Ludo(saveGame / stats / flags / prefs。統計は難易度別。デイリーが無いので 1 枠)                                                                                                                                                      |
+| `cg.*`                  | Crown Grid(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。issue #194)                                                                                                                                |
+| `np.*`                  | Number Path(同上の 5 キー)                                                                                                                                                                                                           |
+| `sr.*`                  | Shape Regions(同上の 5 キー)                                                                                                                                                                                                         |
+| `yt.*`                  | Yacht(saveGame / stats / flags。難易度もデイリーもないので prefs なし。issue #197)                                                                                                                                                   |
+| `mc.*`                  | Mancala(saveGame / stats / flags / prefs — prefs は先攻の選択だけ。統計は難易度別)                                                                                                                                                   |
+| `dm.*`                  | Dominoes(saveGame / stats / flags。先攻は牌で決まるので prefs なし)                                                                                                                                                                  |
+| `hb.*`                  | Hit & Blow(saveGame / stats / flags / prefs — prefs は最後に選んだ難易度だけ)                                                                                                                                                        |
+| `db.*`                  | Dots and Boxes(saveGame / stats / flags / prefs — prefs は最後に選んだ盤サイズだけ。統計はサイズ別)                                                                                                                                  |
+| `bn.*`                  | Binary Balance(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。issue #210)                                                                                                                            |
+| `s6.*`                  | Sudoku 6×6(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度とミスの即時表示)                                                                                                                                |
+| `br.*`                  | Box Regions(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ)                                                                                                                                           |
+| `ub.*`                  | Unblock Puzzle(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。Web 先行公開のベータのキー — 下記)                                                                                                     |
+| `sn.*`                  | Snake(saveGame / stats / flags / prefs — prefs は最後に選んだ速度だけ。デイリーなし。同上)                                                                                                                                           |
+| `lp.*`                  | Loop Puzzle(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。同上)                                                                                                                                     |
+| `bg.*`                  | Bridges(saveGame / saveDaily / stats / flags / prefs — prefs は最後に選んだ難易度だけ。同上)                                                                                                                                         |
+| `pg.*`                  | Peg Solitaire(saveGame / stats / flags / prefs — prefs は最後に選んだ盤だけ。デイリーなし。同上)                                                                                                                                     |
+| `ch.*`                  | Chess(saveGame / stats / flags / prefs — saveGame は着手リスト(1 スロット、`MAX_PLIES` 12,700)、prefs は先後だけ。統計は難易度別と合計時間。デイリーなし。Web 先行公開のベータのキー — 下記)                                         |
+| `gs.*`                  | Gem Swap(saveGame / stats / flags / prefs — saveGame は seed・色数・成立した入れ替えの列(最大 30)で、盤面は保存せず再生する。prefs は色数だけ。デイリーなし。同上)                                                                   |
+| `pn.*`                  | Pipe Link(saveGame / saveDaily / stats / flags / prefs — 中断は 2 スロット独立、prefs は最後に選んだ難易度だけ。同上)                                                                                                                |
+| `bo.*`                  | Bounce Up(stats / flags / prefs — prefs は足場の幅だけ。**saveGame なし**(ランの途中保存を作らない)・デイリーなし。同上)                                                                                                             |
+| `ep.*`                  | Echo Pads(saveGame / saveDaily / progress / stats / flags / prefs — 中断は 2 スロット独立で run の位置だけ(列は seed から作り直す)、progress はレベルごとのクリアと次の attempt・今日のデイリーの attempt、prefs は Pace だけ。同上) |
+| `ot.*`                  | Road Weave(旧 Overtake。progress / stats / flags / prefs — progress は開放の最前線、prefs は操作の形(Drag / Buttons)だけ。途中保存なし・デイリーなし。Web 先行公開のベータのキー — 下記)                                             |
+| `tg.*`                  | Make the Target(saveGame / saveDaily / stats / flags / prefs — 中断は 2 スロット独立、prefs は最後に選んだ難易度だけ。同上)                                                                                                          |
+| `nt.*`                  | Nested Tic-Tac-Toe(saveGame / stats / flags / prefs — prefs は先後だけ。統計は難易度別。デイリーなし。同上)                                                                                                                          |
+| `sc.*`                  | Scopa(saveGame / stats / flags。**prefs なし** — 難易度は 1 段階、配り手はシードと交代で決まり、覚える設定が無い。デイリーなし。同上)                                                                                                |
+| `tn.*`                  | Tangram(saveGame / saveDaily / progress / stats / flags / prefs — 中断は 2 スロット独立、progress は図形ごとの最短秒と各ティアの最後の図形、prefs は最後のティアだけ。同上)                                                          |
+| `ck.*`                  | Checkers(saveGame / stats / flags / prefs。統計は難易度別)                                                                                                                                                                           |
+| `rv.*`                  | Reversi(saveGame / stats / flags / prefs。統計は難易度別)                                                                                                                                                                            |
+| `c4.*`                  | Connect Four(saveGame / stats / flags / prefs。同上)                                                                                                                                                                                 |
+| `gm.*`                  | Gomoku(saveGame / stats / flags / prefs。同上)                                                                                                                                                                                       |
+| `ss.*`                  | Spider Solitaire(spiderette.saveGame / spiderette.saveDaily / spiderette.stats / flags / prefs、旧 saveGame / saveDaily / stats は保管・バックアップ専用)                                                                            |
+| `fc.*`                  | FreeCell(saveGame / saveDaily / stats / flags。**prefs なし**)                                                                                                                                                                       |
+| `ht.*`                  | Hearts(saveGame / stats / flags / prefs。統計は難易度別)                                                                                                                                                                             |
+| `gr.*`                  | Gin Rummy(saveGame / stats / flags / prefs。同上)                                                                                                                                                                                    |
+| `bh.*`                  | Bunny Hop(stats / flags。**saveGame なし** — 下記)                                                                                                                                                                                   |
 
 `cg.*` から `br.*` までの 11 本は Web 版で先行公開していたタイトルで、**2026-10-02 に
 正式収録してスキーマを凍結した**(`docs/WEB_VERSION.md`「先行公開」)。キーの一覧は
@@ -186,16 +186,17 @@ Draw 1/3 の `so.prefs` を持ち、Memory Match はレベル進行も個別設�
   - 読み出しも同じ列に載る(自分の書き込みが読める)。キーどうしは独立なので、
     遅い 1 レコードが他を待たせることはない。
 - 「ローカルデータ削除」は `sg.*` と全ゲームのキーを消す。
-- **バックアップが運ぶ / 運ばないの線引きは、このキー表の上に引かれている**
-  (issue #160、全文は [backup.md](backup.md))。運ぶのは全ゲームのキーと
-  `sg.settings` / `sg.favorites` / `sg.recent`。運ばないのは `sg.iap`
-  (platform-owned な entitlement。ファイルはコピーできる)、`sg.review`
-  (このインストールでの導線の間隔)、`sg.club` / `sg.clubOutbox`
-  (メンバートークンは端末の秘密で、未送信の結果は特定の Club 宛て。
-  `src/backup/keys.test.ts` が名指しで確かめる)。
+- `checkedRecord` はクラブの鍵や接続を書き換える前に、データがない場合と読み取り・形式の
+  エラーを区別する。エラーなら既存の値を既定値で上書きしない。読み取り・更新・保存結果の
+  確認までを削除と同じキー別の列で行う。通常のゲームの `loadRecord` の扱いは変えない。
+- **バックアップで移すキー**は全ゲームのキーと `sg.settings` / `sg.favorites` /
+  `sg.categoryDisclosure` / `sg.recent` / `sg.club`。古いファイルに `sg.club` が
+  なければ今の端末の接続を残す。ストアの購入状態 `sg.iap`、端末のレビュー導線 `sg.review`、
+  未送信の結果 `sg.clubOutbox` は移さない。詳しくは [backup.md](backup.md) を参照。
   **どちらかに載っていない共有キーがあると `src/backup/keys.test.ts` が落ちる** ——
   新しい `sg.*` を足すときは、運ぶかどうかを決めるまで通らない。
-- **バックアップ層はレコードの中身を解釈しない。** 復元は各レコードの `SchemaDef`
+- **各レコードの持ち主が形式を検証する。** Club の検証には `backup/owners.ts` で
+  オーナー特典・オンライン同意・確認中の広告受付を取り除く処理を含む。復元は各レコードの `SchemaDef`
   を通すので、古いバックアップはそのゲーム自身の migration を通って入る。
   生の文字列を読み書きする `loadRaw` / `saveRaw` も他の操作と同じ直列化キューに
   載るため、飛んでいた保存が復元の後から着地することはない。

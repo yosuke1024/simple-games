@@ -20,7 +20,8 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/turn-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { BLACK, canUndo, cpuColorOf } from '../../game';
 import { useGomoku } from '../../state/GameContext';
 import { useGomokuSelection } from '../useGomokuSelection';
@@ -96,7 +97,7 @@ export function GomokuGameScreen() {
         : t('gomokuYourTurn');
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-turn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -128,16 +129,18 @@ export function GomokuGameScreen() {
           </button>
         </header>
 
-        <div className="gm-body">
-          <GomokuBoard
-            board={session.board}
-            playerColor={session.playerColor}
-            pending={pending}
-            playing={playersTurn}
-            lastMove={lastMove}
-            winningLine={session.winningLine}
-            onPoint={onPoint}
-          />
+        <div className="gm-body sg-turn-body">
+          <div className="sg-turn-stage">
+            <GomokuBoard
+              board={session.board}
+              playerColor={session.playerColor}
+              pending={pending}
+              playing={playersTurn}
+              lastMove={lastMove}
+              winningLine={session.winningLine}
+              onPoint={onPoint}
+            />
+          </div>
           {/* One line, always present, so the board never jumps (§10). */}
           <p className="gm-turn-line" role="status">
             {turnLine}
@@ -157,9 +160,8 @@ export function GomokuGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <GomokuResultOverlay
         session={session}

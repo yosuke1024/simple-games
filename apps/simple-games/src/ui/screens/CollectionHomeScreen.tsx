@@ -56,17 +56,31 @@
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SERIES_NAME } from '@simple-games/brand';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react';
 import {
   getCollapsedCategories,
+  subscribeCategories,
   toggleCategory,
   setAllCategoriesCollapsed,
   CLUB_DISCLOSURE_ID,
   toggleClubDisclosure,
 } from '../../app/categoryDisclosure';
-import { getFavoriteGames, toggleFavoriteGame } from '../../app/favoriteGames';
+import {
+  getFavoriteShelf,
+  subscribeFavoriteShelf,
+  toggleFavoriteGame,
+} from '../../app/favoriteGames';
 import { availableGames, findAvailableGame } from '../../app/gameChannel';
-import { searchGames } from '../../app/gameSearch';
+import { searchChoice, searchGames } from '../../app/gameSearch';
 import { getRecentGames } from '../../app/recentGames';
 import {
   GAME_CATEGORIES,
@@ -79,9 +93,15 @@ import {
   requestHomeShortcut,
 } from '../../services/homeShortcut/homeShortcut';
 import { useSettings } from '../../state/SettingsContext';
+import { preventRepeatActivation } from '../keyboard';
+import { focusTitle, navigateTitles } from '../titleNavigation';
 import { BrandFooter } from '../components/BrandFooter';
 import { GameActionSheet } from '../components/GameActionSheet';
+import { SaveFailure } from '../components/SettingsFeedback';
+import { ListSearchInput } from '../components/ListSearchInput';
 import { GameTile } from '../components/GameTile';
+import { useTileArtwork, type WatchTile } from './useTileArtwork';
+import { useTilePress } from './useTilePress';
 import { FindOpponentButton } from '../components/FindOpponentButton';
 import {
   IconBack,
@@ -96,6 +116,9 @@ import {
   IconGamepad,
   IconPencil,
   IconHistory,
+  IconIndex,
+  IconTop,
+  IconClose,
 } from '../components/icons';
 import { GameBetaBadge } from '../components/GameBetaBadge';
 import { OnlineBetaMark, ONLINE_BETA_LABEL } from '../components/OnlineBetaMark';
@@ -103,6 +126,8 @@ import { MoreFromPixApps } from '../components/MoreFromPixApps';
 import { WebAdSlot } from '../components/WebAdSlot';
 import { WebAppStoreCard } from '../components/WebAppStoreCard';
 import { WebChromeSlot } from '../components/WebChromeSlot';
+
+import { doorTo, restoreCollectionPlace, tilePlace, type CollectionPlace } from './collectionPlace';
 
 const CATEGORY_ICONS = {
   logic: IconLogic,
@@ -113,243 +138,58 @@ const CATEGORY_ICONS = {
   drills: IconPencil,
 } satisfies Record<GameCategoryId, typeof IconLogic>;
 
-/**
- * How long a press has to last before it means "the menu" instead of "open
- * the game". The same 450ms Minesweeper's board uses for its own long press:
- * long enough not to fire while tapping, short enough not to feel stuck.
- */
-export const GAME_MENU_PRESS_MS = 450;
-
-/**
- * How far the finger may travel in that time and still mean "hold". A thumb
- * resting on a tile drifts a few pixels; a finger on its way to scrolling the
- * grid is far past this inside the first frames, long before the threshold.
- *
- * The distance has to be measured here because the browser's own answer is
- * too tight to use. The collection is the one long-press surface that lives
- * inside a page that scrolls (Minesweeper's board, the other one, does not),
- * and iOS WebKit hands a touch to its scroller — firing `pointercancel` — as
- * soon as it has travelled about ten pixels, whether or not the page then
- * scrolls at all. Ten pixels is less than a thumb drifts while holding still,
- * so a press that obeys that event dies for a reason the player cannot see:
- * measured in the iOS simulator, a hold drifting twelve pixels was cancelled
- * at 381ms, and the same hold drifting a little slower reached 450ms and
- * opened the sheet. That race is the "some tiles open the menu, some do
- * nothing" this screen was reported for — it is per press, not per game.
- */
-export const GAME_MENU_MOVE_PX = 24;
-
-/**
- * And how far the page may move under the finger in that time. The budget
- * above has to be generous enough to outlast iOS giving up on the pointer,
- * and generous enough leaves room for a genuine, very slow drag — measured on
- * an Android emulator, an inch-by-inch scroll of fifty-odd pixels over a
- * second and a bit was still inside it. The list moving is the thing that
- * says "this was a scroll" outright, so it ends the press on its own, with
- * only enough slack to absorb the first pixels a scroller takes for itself
- * when it decides the touch is its own.
- */
-export const GAME_MENU_SCROLL_PX = 8;
-
-/**
- * The door to a game that can take the focus right now, for `closeMenu`'s
- * effect when the tile the sheet was opened from has gone. A game has its tile
- * in its own category and at most one more (its shelf tile when pinned, else
- * its recent row), and the category tile stays in the DOM while its category
- * is closed (`.game-grid[hidden]` is `display: none`). A `focus()` on it does
- * nothing, and the focus falls to `<body>`.
- *
- * So a tile that is drawn wins, wherever it is. When the only one left is
- * behind a closed heading, the heading is the door: its toggle is one Enter
- * away from that tile, and it is in the reading order where the tile would be.
- * Closed is read from the `hidden` attribute, not from layout, which is also
- * what lets jsdom see it.
- */
-function doorTo(gameId: GameId): HTMLElement | null {
-  const tiles = Array.from(document.querySelectorAll<HTMLElement>(`[data-game-id="${gameId}"]`));
-  const drawn = tiles.find((tile) => tile.closest('[hidden]') === null);
-  if (drawn) return drawn;
-  const closed = tiles[0]?.closest('[hidden]');
-  if (!closed?.id) return null;
-  return document.querySelector<HTMLElement>(`[aria-controls="${closed.id}"]`);
-}
+export { GAME_MENU_PRESS_MS, GAME_MENU_MOVE_PX, GAME_MENU_SCROLL_PX } from './useTilePress';
 
 interface GameButtonProps {
   game: GameDefinition;
-  className: string;
-  onOpen: (gameId: GameId) => void;
-  onMenu: (game: GameDefinition, trigger: HTMLElement | null, midPress: boolean) => void;
-  children: ReactNode;
+  watch?: WatchTile;
+  className: 'game-cell' | 'game-row';
+  onOpen: (gameId: GameId, button: HTMLButtonElement) => void;
+  press: ReturnType<typeof useTilePress>;
 }
 
-/**
- * A tile. A tap opens the game; a long press, a right-click, or the keyboard's
- * context-menu key opens the sheet instead (issue #109).
- *
- * What ends a press before the threshold is the finger *moving*: this is a
- * page that scrolls, so travel past `GAME_MENU_MOVE_PX`, or the list itself
- * sliding past `GAME_MENU_SCROLL_PX`, is somebody scrolling it — the second
- * because the first has to be loose enough to catch a slow drag that scrolls
- * without ever leaving the tile. A touch `pointercancel` is not that, whatever
- * it looks like — on iOS it arrives while the finger is still down and still
- * on the tile — so it is recorded rather than obeyed, and the touch stream
- * that keeps flowing past it
- * (`touchmove` right through to `touchend`, both watched below) is what
- * decides. A mouse or a pen has no such stream behind its cancel, so for those
- * a cancel still ends the press, as it always has (issue #120).
- *
- * What a cancel does mean, on any pointer, is that no click follows it — so a
- * sheet opened after one is told it did not open mid-press, and the guard in
- * `GameActionSheet` stays down instead of waiting to swallow a click that is
- * never coming.
- *
- * The press is armed from `touchstart` as well as `pointerdown`; for a finger
- * the first of the two to arrive wins. On iOS a tile past the first screen
- * can get its touch events without any `pointerdown` at all (the window
- * listener in `CollectionHomeScreen` is what normally prevents that, and
- * says why) — the touch stream is the one iOS always delivers, so it can
- * arm the press on its own. The mouse and the pen still have only
- * `pointerdown`.
- *
- * The click that ends an uncancelled long press is not suppressed here.
- * `GameActionSheet` swallows it, and it is the only place that can: by the
- * time that click is dispatched the sheet's full-screen backdrop is over this
- * button, so the click lands on the backdrop — never on the tile — and a guard
- * here would sit unreachable while the one case that matters went unhandled.
- */
-function GameButton({ game, className, onOpen, onMenu, children }: GameButtonProps) {
+/** A tap opens the title. The same long-press and context menu behaviour
+ * applies to every shelf, including search results. */
+const GameButton = memo(function GameButton({
+  game,
+  className,
+  onOpen,
+  press,
+  watch,
+}: GameButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const timerRef = useRef<number | null>(null);
-  /** Where the press landed — the point every later position is measured from. */
-  const originRef = useRef<{ x: number; y: number } | null>(null);
-  /** Whether the browser has disowned this press, and with it the click. */
-  const cancelledRef = useRef(false);
-  /** The scroll watch belonging to the press in flight, while there is one. */
-  const scrollWatchRef = useRef<(() => void) | null>(null);
-
-  const clearTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    if (scrollWatchRef.current !== null) {
-      window.removeEventListener('scroll', scrollWatchRef.current, true);
-      scrollWatchRef.current = null;
-    }
-  }, []);
-
-  const clearIfTravelled = useCallback(
-    (x: number, y: number) => {
-      const origin = originRef.current;
-      if (origin === null) return;
-      if (Math.hypot(x - origin.x, y - origin.y) > GAME_MENU_MOVE_PX) clearTimer();
-    },
-    [clearTimer],
-  );
-
-  /** Start the press clock at a point; `x`/`y` are where the finger landed. */
-  const arm = useCallback(
-    (x: number, y: number) => {
-      originRef.current = { x, y };
-      cancelledRef.current = false;
-      // The page itself is this screen's scroller, so its own offset is what
-      // moves. Captured, because that event is dispatched at the document:
-      // the window is on its way down to it either way, which a listener
-      // waiting to be bubbled to is not.
-      const from = window.scrollY;
-      const watch = () => {
-        if (Math.abs(window.scrollY - from) > GAME_MENU_SCROLL_PX) clearTimer();
-      };
-      scrollWatchRef.current = watch;
-      window.addEventListener('scroll', watch, true);
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null;
-        onMenu(game, buttonRef.current, !cancelledRef.current);
-      }, GAME_MENU_PRESS_MS);
-    },
-    [clearTimer, game, onMenu],
-  );
-
-  // A tile can be unmounted mid-press — pinning a game rebuilds the shelf
-  // above it — and a timer that fired afterwards would open a sheet nobody
-  // asked for.
-  useEffect(() => clearTimer, [clearTimer]);
+  const [ready, setReady] = useState(!watch);
+  useLayoutEffect(() => {
+    if (!ready && watch && buttonRef.current) return watch(buttonRef.current, () => setReady(true));
+  }, [ready, watch]);
 
   return (
     <button
       ref={buttonRef}
       type="button"
       className={className}
-      // Which game this door leads to, for the one caller that has to find a
-      // door again after the one it was holding disappeared (`doorTo`).
       data-game-id={game.id}
-      onPointerDown={(event) => {
-        // Only the primary button arms the press. A right-click has its own
-        // doorway below, and arming here as well would open the sheet twice.
-        if (event.button > 0) return;
-        clearTimer();
-        arm(event.clientX, event.clientY);
-      }}
-      // A finger's other way in. On a tile past the first screen iOS raises
-      // no `pointerdown` at all (see above), so the touch arms the press when
-      // nothing has; when both arrive, `pointerdown` comes first and this is
-      // a no-op.
-      onTouchStart={(event) => {
-        if (timerRef.current !== null) return;
-        const touch = event.touches[0];
-        if (touch) arm(touch.clientX, touch.clientY);
-      }}
-      onPointerMove={(event) => clearIfTravelled(event.clientX, event.clientY)}
-      // The same question asked of the touch stream, which outlives the
-      // `pointercancel` that iOS raises partway through a hold.
-      onTouchMove={(event) => {
-        const touch = event.touches[0];
-        if (touch) clearIfTravelled(touch.clientX, touch.clientY);
-      }}
-      onPointerUp={clearTimer}
-      // A touch that ends after its own cancel raises no `pointerup`, so this
-      // is what stands down a press the finger has already let go of.
-      onTouchEnd={clearTimer}
-      // The system taking the touch outright (a call, a system gesture) —
-      // unlike `pointercancel`, this really is the end of it.
-      onTouchCancel={clearTimer}
-      onPointerLeave={(event) => {
-        // A mouse leaving the button abandons the press. A touch raises this
-        // only once the press is over or cancelled, and obeying it there would
-        // undo everything above.
-        if (event.pointerType !== 'touch') clearTimer();
-      }}
-      onPointerCancel={(event) => {
-        cancelledRef.current = true;
-        if (event.pointerType !== 'touch') clearTimer();
-      }}
-      onContextMenu={(event) => {
-        // A right-click, and the keyboard's own menu key (Shift+F10): the
-        // browser raises this same event for both, so the mouse route and one
-        // keyboard route cost a few lines between them.
-        event.preventDefault();
-        // A press still armed here is the primary button raising the menu —
-        // macOS ctrl+click — and, unlike a right-click, a click follows it
-        // (the shape MinesBoard answers too). The sheet is told, so its guard
-        // swallows that one click instead of letting it close the sheet the
-        // instant it opens. A right-click and the menu key arm no press, and
-        // the guard stays down for them (issue #120).
-        const midPress = timerRef.current !== null;
-        clearTimer();
-        onMenu(game, buttonRef.current, midPress);
-      }}
-      onClick={() => {
-        clearTimer();
-        onOpen(game.id);
+      {...press.events}
+      onClick={(event) => {
+        press.cancel();
+        onOpen(game.id, event.currentTarget);
       }}
     >
-      {children}
+      <GameTile game={game} draw={ready || !watch} />
+      <span className={`${className}-title`}>{game.title}</span>
+      <GameBetaBadge game={game} />
+      {className === 'game-row' && (
+        <span className="game-row-chevron" aria-hidden="true">
+          <IconChevronRight />
+        </span>
+      )}
     </button>
   );
-}
+});
 
 export interface CollectionHomeScreenProps {
   onOpenGame: (gameId: GameId) => void;
+  returnPlace?: RefObject<CollectionPlace | null>;
   onOpenSettings: () => void;
   onFindOpponent?: () => void;
   nearbyActive?: boolean;
@@ -381,6 +221,7 @@ export interface CollectionHomeScreenProps {
 
 export function CollectionHomeScreen({
   onOpenGame,
+  returnPlace,
   onOpenSettings,
   onFindOpponent,
   nearbyActive = false,
@@ -396,9 +237,16 @@ export function CollectionHomeScreen({
    * recent row this one changes while the screen is open: the sheet below
    * pins and unpins, and the shelf has to move under it.
    */
-  const [collapsedCategories, setCollapsedCategories] = useState(getCollapsedCategories);
+  const collapsedCategories = useSyncExternalStore(subscribeCategories, getCollapsedCategories);
+  const [indexOpen, setIndexOpen] = useState(false);
+  const indexButton = useRef<HTMLButtonElement>(null);
+  const destination = useRef<GameCategoryId | null>(null);
   const clubCollapsed = collapsedCategories.some((entry) => entry.id === CLUB_DISCLOSURE_ID);
-  const [favoriteIds, setFavoriteIds] = useState<readonly GameId[]>(getFavoriteGames);
+  const { favoriteIds, retryFavorites } = useSyncExternalStore(
+    subscribeFavoriteShelf,
+    getFavoriteShelf,
+  );
+  const [pinTarget, setPinTarget] = useState<GameDefinition | null>(null);
   const [menuGame, setMenuGame] = useState<GameDefinition | null>(null);
   /** Where the sheet was opened from, so closing it hands focus back. */
   const menuTriggerRef = useRef<{ element: HTMLElement | null; gameId: GameId } | null>(null);
@@ -414,11 +262,65 @@ export function CollectionHomeScreen({
    */
   const [query, setQuery] = useState<string | null>(null);
   const searching = query !== null;
-  const openSearch = useCallback(() => setQuery(''), []);
+  const openSearch = useCallback(() => {
+    setIndexOpen(false);
+    setQuery('');
+  }, []);
   const closeSearch = useCallback(() => setQuery(null), []);
 
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const searchFieldRef = useRef<HTMLInputElement>(null);
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
+  const allToggleRef = useRef<HTMLButtonElement>(null);
+
+  const artwork = useTileArtwork();
+  const dismissIndex = useCallback(() => {
+    if (indexButton.current?.getAttribute('aria-expanded') !== 'true') return false;
+    setIndexOpen(false);
+    indexButton.current.focus();
+    return true;
+  }, []);
+
+  // Measure only when the index itself changes. Both closing the index
+  // and opening a folded row can move the destination before paint.
+  useLayoutEffect(() => {
+    if (indexOpen) {
+      document.getElementById('category-index')?.scrollIntoView?.({ block: 'nearest' });
+    } else if (destination.current) {
+      const heading = document.querySelector<HTMLElement>(
+        `[aria-controls="category-${destination.current}-games"]`,
+      );
+      destination.current = null;
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: 'start' });
+      artwork.reveal();
+    }
+  }, [indexOpen, artwork]);
+
+  // Restore before paint. Taking this place once also keeps unrelated visits
+  // (a launch URL, for instance) from jumping to an old tile.
+  useLayoutEffect(() => {
+    if (!returnPlace?.current) return;
+    const place = returnPlace.current;
+    if (!dismissReviewPrompt) returnPlace.current = null;
+    restoreCollectionPlace(
+      place,
+      searchButtonRef.current,
+      settingsButtonRef.current,
+      clubConnections,
+    );
+    if (window.scrollY > 0) artwork.reveal();
+  }, [returnPlace, dismissReviewPrompt, artwork, clubConnections]);
+
+  const openTile = useCallback(
+    (gameId: GameId, button: HTMLButtonElement) => {
+      if (returnPlace) {
+        returnPlace.current = searching ? { kind: 'search' } : tilePlace(gameId, button);
+      }
+      onOpenGame(gameId);
+    },
+    [onOpenGame, returnPlace, searching],
+  );
 
   /**
    * Readable from the hardware-back listener below, which is registered once
@@ -446,15 +348,57 @@ export function CollectionHomeScreen({
    * been anywhere yet and the focus belongs to the document.
    */
   const returnFocus = useRef(false);
-  useEffect(() => {
+  const searchOrigin = useRef<CollectionPlace | null>(null);
+  useLayoutEffect(() => {
     if (searching) {
       returnFocus.current = true;
-      searchFieldRef.current?.focus();
+      const input = searchFieldRef.current;
+      input?.focus();
+      if (
+        import.meta.env.MODE === 'web' &&
+        input &&
+        document.documentElement.hasAttribute('data-sg-web-ads')
+      ) {
+        // A landscape keyboard can leave only one row above the anchor.
+        // Scroll the site header away if it is still hiding that row.
+        const reveal = () => {
+          if (
+            document.activeElement !== input ||
+            window.innerHeight > 284 ||
+            (window.visualViewport?.scale ?? 1) !== 1
+          )
+            return;
+          const bar = input.closest('header');
+          if (bar && bar.getBoundingClientRect().top > 0) bar.scrollIntoView({ block: 'start' });
+        };
+        reveal();
+        window.addEventListener('resize', reveal);
+        return () => window.removeEventListener('resize', reveal);
+      }
     } else if (returnFocus.current) {
       returnFocus.current = false;
-      searchButtonRef.current?.focus();
+      if (searchOrigin.current) {
+        restoreCollectionPlace(
+          searchOrigin.current,
+          searchButtonRef.current,
+          settingsButtonRef.current,
+        );
+        searchOrigin.current = null;
+      } else searchButtonRef.current?.focus();
     }
   }, [searching]);
+
+  // Return to the first match without dropping a sticky field away from
+  // the keyboard when the site menu is already scrolled out of sight.
+  useLayoutEffect(() => {
+    if (query === null || window.scrollY <= 0) return;
+    const host =
+      import.meta.env.MODE === 'web'
+        ? searchFieldRef.current?.closest('.screen')?.querySelector<HTMLElement>('.sg-web-chrome')
+        : null;
+    const top = host?.offsetHeight ?? 0;
+    if (window.scrollY > top) window.scrollTo(0, top);
+  }, [query]);
 
   /**
    * Android's hardware back, for the collection itself. It lives here rather
@@ -486,47 +430,12 @@ export function CollectionHomeScreen({
       if (dismissReview) dismissReview();
       else if (menuOpenRef.current) setMenuGame(null);
       else if (searchingRef.current) closeSearch();
-      else void CapacitorApp.minimizeApp().catch(() => CapacitorApp.exitApp());
+      else if (!dismissIndex()) void CapacitorApp.minimizeApp().catch(() => CapacitorApp.exitApp());
     });
     return () => {
       void handle.then((h) => h.remove()).catch(() => undefined);
     };
-  }, [closeSearch]);
-
-  /**
-   * A passive, do-nothing touch listener on the window for as long as this
-   * screen is mounted. It changes nothing about what the page does with a
-   * touch — it changes what iOS does with one before the page hears of it.
-   *
-   * WebKit on iOS decides per region whether a touch has listeners waiting
-   * for it, and the region it draws for a listener is the box of the element
-   * the listener hangs on. Every handler in this app hangs on React's root,
-   * and `#root` is `height: 100%` — one viewport tall — with the collection
-   * overflowing it. Measured on an iPhone 11 on iOS 26.6: a press on a tile
-   * inside that first viewport-height of the document raised `pointerdown`
-   * within about 16ms; a press on a tile below it never raised one (eighteen
-   * presses at page-y ≤ 883 all had it, five at page-y ≥ 975 had none, on an
-   * 896px viewport), and the touch events it did raise came late enough that
-   * a 450ms hold counted from them felt like well over a second. That is the
-   * "only the tiles on the first screen work" the bug was reported as — the
-   * boundary moved with the favourites shelf, because the shelf is what
-   * decides which tiles fit on the first screen. With one touch listener on
-   * the window, whose region is the whole document, every press at every
-   * scroll offset raised `pointerdown` in 12–19ms and the sheet opened at
-   * 450ms (thirty-one presses, page-y up to 2724). The iOS 26.4 simulator
-   * never dropped a `pointerdown`, so none of this shows there.
-   *
-   * Passive, so it can never be the reason a scroll waits on the page; and
-   * only while the home is mounted, because it is the one screen whose
-   * content reaches past the root's box. `GameButton` still arms from
-   * `touchstart` when `pointerdown` does not come, for whatever WebKit does
-   * next.
-   */
-  useEffect(() => {
-    const listen = () => {};
-    window.addEventListener('touchstart', listen, { capture: true, passive: true });
-    return () => window.removeEventListener('touchstart', listen, { capture: true });
-  }, []);
+  }, [closeSearch, dismissIndex]);
 
   const openMenu = useCallback(
     (game: GameDefinition, trigger: HTMLElement | null, midPress: boolean) => {
@@ -537,6 +446,7 @@ export function CollectionHomeScreen({
     [],
   );
 
+  const tilePress = useTilePress(openMenu);
   const closeMenu = useCallback(() => setMenuGame(null), []);
 
   /**
@@ -567,10 +477,33 @@ export function CollectionHomeScreen({
   // the browser's shelves and nowhere on the app's, however it got into a
   // record — the ids in those records are already filtered the same way.
   const games = availableGames();
+  const shelves = searching
+    ? []
+    : GAME_CATEGORIES.map((category) => ({
+        category,
+        shelf: games.filter((game) => game.category === category.id),
+        collapsed: collapsedCategories.find((entry) => entry.id === category.id),
+      })).filter(({ shelf }) => shelf.length > 0);
+  const withClubs = clubConnections.length > 0;
+  const canExpand = (withClubs && clubCollapsed) || shelves.some(({ collapsed }) => collapsed);
+  const canCollapse = (withClubs && !clubCollapsed) || shelves.some(({ collapsed }) => !collapsed);
+  const visibleTitles = shelves.reduce(
+    (n, item) => n + (item.collapsed ? 0 : item.shelf.length),
+    0,
+  );
+  function foldAll(collapse: boolean) {
+    setIndexOpen(false);
+    setAllCategoriesCollapsed(collapse, withClubs);
+  }
   const byId = (id: GameId) => findAvailableGame(id);
   const isDefined = (game: GameDefinition | undefined): game is GameDefinition =>
     game !== undefined;
 
+  const pinFailure = retryFavorites ? (
+    <div key="pin-failure" className="home-pin-failure">
+      <SaveFailure retry={retryFavorites} label={t('favoritesHeading')} />
+    </div>
+  ) : null;
   const favorites = favoriteIds.map(byId).filter(isDefined);
   const pinned = new Set(favoriteIds);
   // Read once per mount, not live: the shell remounts this screen on the way
@@ -600,83 +533,116 @@ export function CollectionHomeScreen({
 
   /** The list the search mode shows: every game until something is typed. */
   const results = query === null ? null : searchGames(query);
+  // Keep the retry next to the affected tile, even at the end of a long
+  // grid. When the tile is hidden or this is a new visit, put it by the shelf.
+  const inlineRetry =
+    pinFailure &&
+    pinTarget &&
+    (results
+      ? results.some((game) => game.id === pinTarget.id)
+      : shelves.some((row) => !row.collapsed && row.category.id === pinTarget.category));
+
+  function renderGrid(list: readonly GameDefinition[]) {
+    const cells = list.map((game) => renderButton(game));
+    if (inlineRetry && pinFailure) {
+      const index = list.findIndex((game) => game.id === pinTarget.id);
+      if (index !== -1) cells.splice(index + 1, 0, pinFailure);
+    }
+    return cells;
+  }
+
+  // Even the shortest row is over 128px tall. At most two columns on
+  // phones, five on larger screens. Draw at least one full viewport now,
+  // including a result promoted to the first row as the query changes.
+  let eager = Math.ceil(window.innerHeight / 128) * (window.innerWidth < 600 ? 2 : 5);
+  function renderButton(
+    game: GameDefinition,
+    className: GameButtonProps['className'] = 'game-cell',
+  ) {
+    return (
+      <GameButton
+        key={game.id}
+        game={game}
+        className={className}
+        onOpen={openTile}
+        watch={eager-- > 0 ? undefined : artwork.watch}
+        press={tilePress}
+      />
+    );
+  }
 
   return (
-    <div className="screen home-screen collection-screen">
-      {/* Web build only — the shared PixApps header (docs/WEB_VERSION.md
+    <>
+      <div
+        className="screen home-screen collection-screen"
+        onKeyDownCapture={preventRepeatActivation}
+        onFocus={(event) => artwork.reveal(event.target)}
+        inert={menuGame !== null || !!dismissReviewPrompt}
+        onKeyDown={(event) => {
+          if (menuGame || dismissReviewPrompt) return;
+          navigateTitles(event, (button) => {
+            const game = findAvailableGame(button.dataset.gameId ?? '');
+            if (game) {
+              searchOrigin.current = tilePlace(game.id, button);
+              openSearch();
+            }
+          });
+          if (
+            event.key === 'Escape' &&
+            (searching || indexOpen) &&
+            !event.defaultPrevented &&
+            !event.nativeEvent.isComposing &&
+            event.keyCode !== 229
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (searching) closeSearch();
+            else dismissIndex();
+          }
+        }}
+      >
+        {/* Web build only — the shared PixApps header (docs/WEB_VERSION.md
           「サイトクローム」). Renders nothing on the native app, which has no
           site to return to. */}
-      <WebChromeSlot />
+        <WebChromeSlot />
 
-      {/* One header, two shapes. Searching, it is the field and the way back
-          out of it; otherwise it is the pair of actions that has always been
-          there plus the one that opens the field. The settings gear keeps the
-          far edge it has always had, so the new action arrives beside it
-          rather than moving it. */}
-      {query !== null ? (
-        <header className="screen-header" role="search">
-          <button type="button" className="icon-btn" aria-label={t('back')} onClick={closeSearch}>
-            <IconBack />
-          </button>
-          {/*
-            The app's only text field. It is `type="search"` for what that
-            tells the platform (and its keyboard), but the browser's own
-            decorations are reset in styles.css so it draws the same on every
-            WebView; the way out is the arrow beside it, not a clear button
-            inside it. Escape is the keyboard's version of that arrow — it is
-            handled here rather than on the window so it can never reach past
-            the field to something else that is listening (`GameActionSheet`
-            closes on Escape too, and while it is open the focus is inside it).
+        {query !== null && results !== null ? (
+          <div className="game-search-pane">
+            <header className="screen-header game-search-header" role="search">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('back')}
+                onClick={closeSearch}
+              >
+                <IconBack />
+              </button>
+              <ListSearchInput
+                label={t('searchGames')}
+                resultLabel={t('gamesHeading')}
+                fieldRef={searchFieldRef}
+                controls="game-search-results"
+                query={query}
+                count={results.length}
+                onChange={setQuery}
+                onSubmit={() => {
+                  if (!results.length || menuGame || dismissReviewPrompt) return;
+                  const match = searchChoice(query, results);
+                  if (match) {
+                    if (returnPlace) returnPlace.current = { kind: 'search' };
+                    onOpenGame(match.id);
+                  } else {
+                    // Let the player choose between several partial matches.
+                    focusTitle(
+                      document.querySelector<HTMLElement>('#game-search-results .game-cell'),
+                    );
+                  }
+                }}
+              />
+            </header>
 
-            `autoCapitalize` and the rest are off because what goes in here is
-            matched against a title, character for character, and a keyboard
-            that helpfully capitalises or corrects the first word is a
-            keyboard filling the field with something the player did not type.
-          */}
-          <input
-            ref={searchFieldRef}
-            type="search"
-            className="game-search-field"
-            value={query}
-            placeholder={t('searchGames')}
-            aria-label={t('searchGames')}
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            enterKeyHint="done"
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') closeSearch();
-            }}
-          />
-        </header>
-      ) : (
-        <header className="screen-header">
-          <span className="icon-btn-placeholder" />
-          <div className="home-header-actions">
-            <button
-              ref={searchButtonRef}
-              type="button"
-              className="icon-btn"
-              aria-label={t('searchGames')}
-              onClick={openSearch}
-            >
-              <IconSearch />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t('settings')}
-              onClick={onOpenSettings}
-            >
-              <IconGear />
-            </button>
-          </div>
-        </header>
-      )}
-
-      {/* Searching replaces the body outright — hero, both shelves and the
+            {!inlineRetry && pinFailure}
+            {/* Searching replaces the body outright — hero, both shelves and the
           six sections — with one flat list of what matches. That is the
           "simplified categories" the mode is for: the same games in the same
           order, with the headings and the shortcuts taken away, because
@@ -685,40 +651,26 @@ export function CollectionHomeScreen({
 
           With nothing typed it is every game, which is why opening search
           never shows an empty screen and clearing the field goes back to all
-          thirty rather than to the empty state below. */}
-      {results !== null ? (
-        <nav className="game-sections" aria-label={t('gamesHeading')}>
-          {results.length > 0 ? (
-            <div className="game-grid">
-              {results.map((game) => (
-                <GameButton
-                  key={game.id}
-                  game={game}
-                  className="game-cell"
-                  onOpen={onOpenGame}
-                  onMenu={openMenu}
-                >
-                  <GameTile game={game} />
-                  <span className="game-cell-title">{game.title}</span>
-                  <GameBetaBadge game={game} />
-                </GameButton>
-              ))}
-            </div>
-          ) : (
-            /* One quiet line, and no suggestions, no "did you mean", no
+          titles instead of the empty state below. */}
+            <nav id="game-search-results" className="game-sections" aria-label={t('gamesHeading')}>
+              {results.length > 0 ? (
+                <div className="game-grid">{renderGrid(results)}</div>
+              ) : (
+                /* One quiet line, and no suggestions, no "did you mean", no
                offer of something else to play. `role="status"` is what makes
                it reach a screen reader at all: nothing else about the page
                changes when the last match disappears. */
-            <p className="game-search-empty" role="status">
-              {t('searchNoResults')}
-            </p>
-          )}
-        </nav>
-      ) : (
-        <>
-          <div className="collection-intro">
-            <div className="home-hero">
-              {/*
+                <p className="game-search-empty" role="status">
+                  {t('searchNoResults')}
+                </p>
+              )}
+            </nav>
+          </div>
+        ) : (
+          <>
+            <div className="collection-intro">
+              <header className="home-hero screen-header">
+                {/*
               The collection mark, drawn to match assets/icon.svg (the launcher
               icon), public/favicon.svg and the hero on the PixApps page — same
               geometry, same colours, so the app opens on the icon that was
@@ -729,18 +681,41 @@ export function CollectionHomeScreen({
               It replaced a ▦ glyph, which registry.ts also hands to Nonogram: the
               collection and one of the games were wearing the same face.
             */}
-              <svg className="home-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-                <rect width="64" height="64" rx="14" fill="#232a33" />
-                <rect x="13" y="13" width="17" height="17" rx="4" fill="#fffdf8" />
-                <rect x="34" y="13" width="17" height="17" rx="4" fill="#fffdf8" />
-                <rect x="13" y="34" width="17" height="17" rx="4" fill="#fffdf8" />
-                <rect x="34" y="34" width="17" height="17" rx="4" fill="#8b95a3" />
-              </svg>
-              <h1 className="home-title">{SERIES_NAME}</h1>
-              {taglineIsTrue ? <p className="home-tagline">{t('tagline')}</p> : null}
-            </div>
+                <svg className="home-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                  <rect width="64" height="64" rx="14" fill="#232a33" />
+                  <rect x="13" y="13" width="17" height="17" rx="4" fill="#fffdf8" />
+                  <rect x="34" y="13" width="17" height="17" rx="4" fill="#fffdf8" />
+                  <rect x="13" y="34" width="17" height="17" rx="4" fill="#fffdf8" />
+                  <rect x="34" y="34" width="17" height="17" rx="4" fill="#8b95a3" />
+                </svg>
+                <h1 className="home-title">{SERIES_NAME}</h1>
+                <div className="home-header-actions">
+                  <button
+                    ref={searchButtonRef}
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('searchGames')}
+                    onClick={openSearch}
+                  >
+                    <IconSearch />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('settings')}
+                    ref={settingsButtonRef}
+                    onClick={() => {
+                      if (returnPlace) returnPlace.current = { kind: 'settings' };
+                      onOpenSettings();
+                    }}
+                  >
+                    <IconGear />
+                  </button>
+                </div>
+                {taglineIsTrue ? <p className="home-tagline">{t('tagline')}</p> : null}
+              </header>
 
-            {/* Browser only, and only while there is a store to reach — the card
+              {/* Browser only, and only while there is a store to reach — the card
               answers both for itself, and renders nothing at all otherwise, so
               the app build has no gap where it would have been
               (WebAppStoreCard.tsx).
@@ -752,229 +727,259 @@ export function CollectionHomeScreen({
               been here before. Above them it is at a fixed place on every
               visit, which is also what lets it stay small: nothing has to
               compete for a first glance it already has. */}
-            <WebAppStoreCard />
-          </div>
+              <WebAppStoreCard />
+            </div>
 
-          {/* The shelf the player arranged, above the one the shell keeps. Same
+            {!inlineRetry && pinFailure}
+            {/* The shelf the player arranged, above the one the shell keeps. Same
               grid as the category sections, because it is the same kind of thing:
               a shelf of titles, in an order somebody chose. */}
-          {favorites.length > 0 ? (
-            <nav className="game-favorites" aria-labelledby="home-favorites-heading">
-              <h2 className="home-section-label" id="home-favorites-heading">
-                {t('favoritesHeading')}
-              </h2>
-              <div className="game-grid">
-                {favorites.map((game) => (
-                  <GameButton
-                    key={game.id}
-                    game={game}
-                    className="game-cell"
-                    onOpen={onOpenGame}
-                    onMenu={openMenu}
-                  >
-                    <GameTile game={game} />
-                    <span className="game-cell-title">{game.title}</span>
-                    <GameBetaBadge game={game} />
-                  </GameButton>
-                ))}
-              </div>
-            </nav>
-          ) : null}
+            {favorites.length > 0 ? (
+              <nav className="game-favorites" aria-labelledby="home-favorites-heading">
+                <h2 className="home-section-label" id="home-favorites-heading">
+                  {t('favoritesHeading')}
+                </h2>
+                <div className="game-grid">{favorites.map((game) => renderButton(game))}</div>
+              </nav>
+            ) : null}
 
-          {recent.length > 0 ? (
-            <nav className="game-recent" aria-labelledby="home-recent-heading">
-              <h2 className="home-section-label home-heading-with-icon" id="home-recent-heading">
-                <IconHistory className="home-heading-icon" />
-                {t('recentHeading')}
-              </h2>
-              {recent.map((game) => (
-                <GameButton
-                  key={game.id}
-                  game={game}
-                  className="game-row"
-                  onOpen={onOpenGame}
-                  onMenu={openMenu}
-                >
-                  <GameTile game={game} />
-                  <span className="game-row-title">{game.title}</span>
-                  <GameBetaBadge game={game} />
-                  <span className="game-row-chevron" aria-hidden="true">
-                    <IconChevronRight />
-                  </span>
-                </GameButton>
-              ))}
-            </nav>
-          ) : null}
+            {recent.length > 0 ? (
+              <nav className="game-recent" aria-labelledby="home-recent-heading">
+                <h2 className="home-section-label home-heading-with-icon" id="home-recent-heading">
+                  <IconHistory className="home-heading-icon" />
+                  {t('recentHeading')}
+                </h2>
+                {recent.map((game) => renderButton(game, 'game-row'))}
+              </nav>
+            ) : null}
 
-          {/* Each cached club has a direct door in the existing Club House slot.
+            {/* Each cached club has a direct door in the existing Club House slot.
               Folding keeps a long membership list out of the game shelves;
               it uses the same local layout record as the category headings.
               Nothing about displaying or folding these doors starts a request. */}
-          {clubConnections.length > 0 ? (
-            <section className="home-club" aria-labelledby="home-club-heading">
-              <h2 className="home-section-label category-heading" id="home-club-heading">
-                <button
-                  type="button"
-                  className="category-toggle"
-                  aria-expanded={!clubCollapsed}
-                  aria-controls="home-club-doors"
-                  onClick={() => setCollapsedCategories(toggleClubDisclosure())}
-                >
-                  <IconPeople className="home-entry-icon" />
-                  <span className="category-name">{t('clubEntry')}</span>
-                  <span className="category-rule" aria-hidden="true" />
-                  <IconChevronRight className="category-chevron" />
-                </button>
-              </h2>
-              <div id="home-club-doors" hidden={clubCollapsed}>
-                {clubConnections.map((club) => (
-                  <div className="home-club-row" key={club.endpoint}>
-                    <button
-                      type="button"
-                      className="home-club-open"
-                      onClick={() => onOpenClub('home', club.endpoint, 'records')}
-                    >
-                      <span className="home-club-names">{club.clubName}</span>
-                      <span className="game-row-chevron" aria-hidden="true">
-                        <IconChevronRight />
-                      </span>
-                    </button>
-                    {clubPlayAvailable && (
-                      <button
-                        type="button"
-                        className="home-club-play"
-                        aria-label={`${t('clubPlayShortcut')} ${ONLINE_BETA_LABEL} · ${club.clubName}`}
-                        onClick={() => onOpenClub('home', club.endpoint, 'play')}
-                      >
-                        {t('clubPlayShortcut')}
-                        <OnlineBetaMark />
-                      </button>
-                    )}
-                  </div>
-                ))}
-                <div className="home-club-links">
-                  <button
-                    type="button"
-                    className="home-club-join"
-                    onClick={() => onOpenClub('home')}
-                  >
-                    {t('clubOverview')}
-                  </button>
-                  <button
-                    type="button"
-                    className="home-club-join"
-                    onClick={() => onOpenClub('join')}
-                  >
-                    {t('clubJoinNew')}
-                  </button>
-                </div>
-              </div>
-            </section>
-          ) : (
-            <button
-              type="button"
-              className="home-play-together"
-              onClick={() => onOpenClub('discover')}
-            >
-              <span className="home-play-together-title home-entry-title">
-                <IconPeople className="home-entry-icon" />
-                {t('clubEntry')}
-              </span>
-              <span className="home-play-together-body">{t('playTogetherBody')}</span>
-            </button>
-          )}
-
-          <FindOpponentButton onFindOpponent={onFindOpponent} active={nearbyActive} />
-
-          {/* One landmark for the whole list, headed sections inside: six category
-              navs would drown the landmark list, while the headings still let a
-              reader (or a screen-reader's heading jump) skip a shelf at a time.
-              Sections come from GAME_CATEGORIES; a game is listed under the one
-              category it names in the registry, in registry order. */}
-          <nav className="game-sections" aria-label={t('gamesHeading')}>
-            <div className="category-actions">
-              <button
-                type="button"
-                onClick={() =>
-                  setCollapsedCategories(
-                    setAllCategoriesCollapsed(false, clubConnections.length > 0),
-                  )
-                }
-              >
-                {t('expandAllCategories')}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setCollapsedCategories(
-                    setAllCategoriesCollapsed(true, clubConnections.length > 0),
-                  )
-                }
-              >
-                {t('collapseAllCategories')}
-              </button>
-            </div>
-            {GAME_CATEGORIES.map((category) => {
-              const shelf = games.filter((game) => game.category === category.id);
-              if (shelf.length === 0) return null;
-              const collapsed = collapsedCategories.find((entry) => entry.id === category.id);
-              const hasNewGames =
-                collapsed && shelf.some((game) => !collapsed.gameIds.includes(game.id));
-              const gridId = `category-${category.id}-games`;
-              const CategoryIcon = CATEGORY_ICONS[category.id];
-              return (
-                <div
-                  key={category.id}
-                  className={`game-category${collapsed ? ' is-collapsed' : ''}`}
-                >
-                  <h2 className="home-section-label category-heading">
+            <div className="home-multiplayer">
+              {clubConnections.length > 0 ? (
+                <section className="home-club" aria-labelledby="home-club-heading">
+                  <h2 className="home-section-label category-heading" id="home-club-heading">
                     <button
                       type="button"
                       className="category-toggle"
-                      aria-label={`${t(category.headingKey)} ${shelf.length}${hasNewGames ? ` ${t('categoryNewGames')}` : ''}`}
-                      aria-expanded={!collapsed}
-                      aria-controls={gridId}
-                      onClick={() => setCollapsedCategories(toggleCategory(category.id))}
+                      aria-expanded={!clubCollapsed}
+                      aria-controls="home-club-doors"
+                      onClick={toggleClubDisclosure}
                     >
-                      <CategoryIcon className="home-heading-icon" />
-                      <span className="category-name">{t(category.headingKey)}</span>
-                      <span className="category-count">{shelf.length}</span>
-                      {hasNewGames && <span className="category-new">{t('categoryNewGames')}</span>}
+                      <IconPeople className="home-entry-icon" />
+                      <span className="category-name">{t('clubEntry')}</span>
                       <span className="category-rule" aria-hidden="true" />
                       <IconChevronRight className="category-chevron" />
                     </button>
                   </h2>
-                  <div id={gridId} className="game-grid" hidden={!!collapsed}>
-                    {shelf.map((game) => (
-                      <GameButton
-                        key={game.id}
-                        game={game}
-                        className="game-cell"
-                        onOpen={onOpenGame}
-                        onMenu={openMenu}
-                      >
-                        <GameTile game={game} />
-                        <span className="game-cell-title">{game.title}</span>
-                        <GameBetaBadge game={game} />
-                      </GameButton>
+                  <div id="home-club-doors" hidden={clubCollapsed}>
+                    {clubConnections.map((club) => (
+                      <div className="home-club-row" key={club.endpoint}>
+                        <button
+                          type="button"
+                          className="home-club-open"
+                          data-home-door="records"
+                          onClick={() => onOpenClub('home', club.endpoint, 'records')}
+                        >
+                          <span className="home-club-names">{club.clubName}</span>
+                          <span className="game-row-chevron" aria-hidden="true">
+                            <IconChevronRight />
+                          </span>
+                        </button>
+                        {clubPlayAvailable && (
+                          <button
+                            type="button"
+                            className="home-club-play"
+                            data-home-door="play"
+                            aria-label={`${t('clubPlayShortcut')} ${ONLINE_BETA_LABEL} · ${club.clubName}`}
+                            onClick={() => onOpenClub('home', club.endpoint, 'play')}
+                          >
+                            {t('clubPlayShortcut')}
+                            <OnlineBetaMark />
+                          </button>
+                        )}
+                      </div>
                     ))}
+                    <div className="home-club-links">
+                      <button
+                        type="button"
+                        className="home-club-join"
+                        data-home-door="club"
+                        onClick={() => onOpenClub('home')}
+                      >
+                        {t('clubOverview')}
+                      </button>
+                      <button
+                        type="button"
+                        className="home-club-join"
+                        data-home-door="join"
+                        onClick={() => onOpenClub('join')}
+                      >
+                        {t('clubJoinNew')}
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </nav>
+                </section>
+              ) : (
+                <button
+                  type="button"
+                  className="home-play-together"
+                  data-home-door="club"
+                  onClick={() => onOpenClub('discover')}
+                >
+                  <span className="home-play-together-title home-entry-title">
+                    <IconPeople className="home-entry-icon" />
+                    {t('clubEntry')}
+                  </span>
+                  <span className="home-play-together-body">{t('playTogetherBody')}</span>
+                </button>
+              )}
 
-          {/* PixApps' other apps (issue #276): after the last shelf, so a
+              <FindOpponentButton onFindOpponent={onFindOpponent} active={nearbyActive} />
+            </div>
+
+            {/* One landmark for the whole list, headed sections inside: six category
+              navs would drown the landmark list, while the headings still let a
+              reader (or a screen-reader's heading jump) skip a shelf at a time.
+              Sections come from GAME_CATEGORIES; a game is listed under the one
+              category it names in the registry, in registry order. */}
+            <nav className="game-sections" aria-label={t('gamesHeading')}>
+              {shelves.map(({ category, shelf, collapsed }, index) => {
+                const hasNewGames =
+                  collapsed && shelf.some((game) => !collapsed.gameIds.includes(game.id));
+                const gridId = `category-${category.id}-games`;
+                const CategoryIcon = CATEGORY_ICONS[category.id];
+                return (
+                  <div
+                    key={category.id}
+                    className={`game-category${collapsed ? ' is-collapsed' : ''}`}
+                  >
+                    <div className="category-heading-row">
+                      <h2 className="home-section-label category-heading">
+                        <button
+                          type="button"
+                          className="category-toggle"
+                          aria-label={`${t(category.headingKey)} ${shelf.length}${hasNewGames ? ` ${t('categoryNewGames')}` : ''}`}
+                          aria-expanded={!collapsed}
+                          aria-controls={gridId}
+                          onClick={() => {
+                            setIndexOpen(false);
+                            toggleCategory(category.id);
+                          }}
+                        >
+                          <CategoryIcon className="home-heading-icon" />
+                          <span className="category-name">{t(category.headingKey)}</span>
+                          <span className="category-count">{shelf.length}</span>
+                          {hasNewGames && (
+                            <span className="category-new">{t('categoryNewGames')}</span>
+                          )}
+                          <span className="category-rule" aria-hidden="true" />
+                          <IconChevronRight className="category-chevron" />
+                        </button>
+                      </h2>
+                      {index === 0 && (
+                        <div className="category-actions">
+                          {canExpand && canCollapse && (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                // This button goes away when everything is open.
+                                if (document.activeElement === event.currentTarget) {
+                                  allToggleRef.current?.focus({ preventScroll: true });
+                                }
+                                foldAll(false);
+                              }}
+                            >
+                              {t('expandAllCategories')}
+                            </button>
+                          )}
+                          <button
+                            ref={allToggleRef}
+                            type="button"
+                            onClick={() => foldAll(canCollapse)}
+                          >
+                            {t(canCollapse ? 'collapseAllCategories' : 'expandAllCategories')}
+                          </button>
+                          {visibleTitles > 10 && (
+                            <button
+                              type="button"
+                              ref={indexButton}
+                              className="category-index-toggle"
+                              title={t('openCategory')}
+                              aria-label={t('openCategory')}
+                              aria-controls="category-index"
+                              aria-expanded={indexOpen}
+                              onClick={() => setIndexOpen(!indexOpen)}
+                            >
+                              {indexOpen ? <IconClose /> : <IconIndex />}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {index === 0 && (
+                      <div
+                        id="category-index"
+                        role="group"
+                        aria-label={t('openCategory')}
+                        hidden={!indexOpen}
+                      >
+                        {indexOpen &&
+                          shelves.map((row) => {
+                            const JumpIcon = CATEGORY_ICONS[row.category.id];
+                            return (
+                              <button
+                                key={row.category.id}
+                                type="button"
+                                onClick={() => {
+                                  destination.current = row.category.id;
+                                  if (row.collapsed) toggleCategory(row.category.id);
+                                  setIndexOpen(false);
+                                }}
+                              >
+                                <JumpIcon className="home-heading-icon" />
+                                {t(row.category.headingKey)}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    )}
+                    <div id={gridId} className="game-grid" hidden={!!collapsed}>
+                      {!collapsed && renderGrid(shelf)}
+                    </div>
+                  </div>
+                );
+              })}
+            </nav>
+
+            {visibleTitles + favorites.length > 10 && (
+              <button
+                type="button"
+                className="collection-top"
+                onClick={() => {
+                  setIndexOpen(false);
+                  searchButtonRef.current?.focus({ preventScroll: true });
+                  if (window.scrollY > 0) window.scrollTo(0, 0);
+                }}
+              >
+                <IconTop />
+                {t('backToTop')}
+              </button>
+            )}
+
+            {/* PixApps' other apps (issue #276): after the last shelf, so a
               player meets them only after every game, and inside this branch,
               so a search never shows them. A section and not a nav: it is not
               a way around this screen, so the navigation landmarks stay the
               three game lists. It renders nothing offline
               (MoreFromPixApps.tsx). */}
-          <MoreFromPixApps />
-        </>
-      )}
+            <MoreFromPixApps />
+          </>
+        )}
 
-      {/* Web build only — the home display unit (docs/ADS_POLICY.md「Web 版」).
+        {/* Web build only — the home display unit (docs/ADS_POLICY.md「Web 版」).
           Renders nothing on the native app, whose only ad surface stays the
           anchored banner inside each game (BannerSlot). Kept outside the game
           list and far from anything tappable toward a game.
@@ -983,16 +988,26 @@ export function CollectionHomeScreen({
           slot to open the search and mounting it again to close it would ask
           AdSense for a fresh impression every time somebody looked something
           up. The slot stays put and the results appear above it. */}
-      <WebAdSlot />
+        <WebAdSlot />
 
-      <BrandFooter />
+        <BrandFooter />
+      </div>
 
       <GameActionSheet
         game={menuGame}
         isFavorite={menuGame !== null && pinned.has(menuGame.id)}
         openedMidPress={menuMidPress}
         onToggleFavorite={() => {
-          if (menuGame) setFavoriteIds(toggleFavoriteGame(menuGame.id));
+          if (menuGame) {
+            // A pinned Recent row moves to Favorites. An unpinned tile may
+            // return to Recent. Both are next to the shelf.
+            const from = menuTriggerRef.current?.element;
+            const atTop =
+              from?.closest('.game-recent') ||
+              (from?.closest('.game-favorites') && getRecentGames().includes(menuGame.id));
+            setPinTarget(atTop ? null : menuGame);
+            toggleFavoriteGame(menuGame.id);
+          }
           closeMenu();
         }}
         // Android only, and only when the launcher already answered "yes" at
@@ -1013,6 +1028,6 @@ export function CollectionHomeScreen({
         }
         onClose={closeMenu}
       />
-    </div>
+    </>
   );
 }

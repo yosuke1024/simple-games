@@ -15,7 +15,7 @@ const { networkPlugin } = vi.hoisted(() => ({
 
 vi.mock('@capacitor/network', () => ({ Network: networkPlugin }));
 
-import { initNetwork, isOnline, setOnlineForTesting } from './network';
+import { initNetwork, isOnline, setOnlineForTesting, subscribeOnline } from './network';
 
 beforeEach(() => {
   networkPlugin.getStatus.mockReset();
@@ -80,10 +80,17 @@ describe('tracking live status changes', () => {
     );
     const [, onStatusChange] = networkPlugin.addListener.mock.calls[0]!;
 
+    const notify = vi.fn();
+    const stop = subscribeOnline(notify);
+    onStatusChange({ connected: true });
     onStatusChange({ connected: true });
     expect(isOnline()).toBe(true);
+    expect(notify).toHaveBeenCalledOnce();
+    expect(networkPlugin.addListener).toHaveBeenCalledOnce();
+    stop();
 
     onStatusChange({ connected: false });
     expect(isOnline()).toBe(false);
+    expect(notify).toHaveBeenCalledOnce();
   });
 });

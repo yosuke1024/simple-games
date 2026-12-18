@@ -24,6 +24,7 @@
  * (docs/OFFLINE_POLICY.md).
  */
 import './admax.css';
+import './shortViewport.css';
 import { isAdRemovalActive } from '../../../monetization/adRemoval';
 import { isOnline } from '../../network';
 import {

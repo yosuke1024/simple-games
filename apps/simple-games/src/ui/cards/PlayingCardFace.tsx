@@ -30,6 +30,25 @@ function Suit({
     <path d={paths[suit]} transform={`translate(${x} ${y}) scale(${scale})`} fill="currentColor" />
   );
 }
+/** One public index for a narrow board cell, e.g. one of 13 columns.
+ * At this scale a full card would reduce the ranks to a few pixels.
+ * Playable cards in the hand still use the complete face. */
+export function PlayingCardMarker({ rank, suit }: { rank: string; suit: PlayingCardSuit }) {
+  return (
+    <svg
+      className="sg-playing-card-marker"
+      viewBox="0 0 54 76"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <text className="sg-card-index" x="27" y="30" textAnchor="middle">
+        {rank}
+      </text>
+      <Suit suit={suit} x={27} y={54} scale={1.6} />
+    </svg>
+  );
+}
+
 /** Decorative face; the enclosing control owns its translated accessible name. */
 export function PlayingCardFace({
   rank,

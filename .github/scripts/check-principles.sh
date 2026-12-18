@@ -1077,6 +1077,136 @@ printf '%s\n' '        // capTextZoom(getResources().getConfiguration());' | gre
 [ -z "$missing" ] && [ -z "$hits" ] && [ -z "$dead" ] \
   && ok "Android の文字の倍率の上限(MainActivity の形・上限 100%・ほかに倍率を決める経路なし、自己検査 $(( ${#probe_zoom_bad[@]} + ${#probe_plugin_bad[@]} + 2 )) 本)"
 
+# 10. 課金の商品 ID・ストア呼び出しの置き場所・自動更新の語 ----------------------------
+# 約束(docs/PRODUCT_PRINCIPLES.md、docs/architecture/managed-clubs.md §9: 売る物は広告削除と
+# Club House の 12 か月パスの 2 つ、どちらも 1 回きりの購入)のうち、grep で見える次の 3 つを見る。
+# どれもテストと __fixtures__/ は対象外(テストは ID や呼び出しを直接書いて確かめる)。
+# a. 商品 ID の文字列リテラル('remove_ads' / 'club_pass_12m' を引用符で囲んだ形)は、それぞれ
+#    1 ファイル 1 行(adRemoval.ts と club/pass/native/storeCalls.ts の定数)にだけある。
+#    散文やコメントの裸の ID は拾わない。
+# b. ストアの商品を名指す呼び出しと項目は、広告削除の購入(monetization/nativeStore.ts)と
+#    パスの購入(club/pass/native/storeCalls.ts)の 2 ファイルにだけある。拾う書き方は、名前の
+#    すぐ後に丸括弧が続く呼び出し(purchaseProduct( / getProducts( / getProduct()と、
+#    productIdentifier を含む書き方だけ。p.purchaseProduct?.( や p['purchaseProduct']( のような書き方と、
+#    承認・消費・購入一覧の呼び出しは拾わない。2 ファイルの中でどの ID を渡すかは見ない。
+# c. 自動更新(サブスクリプション)の購入形の語がない: 単語の SUBS、引用符で囲んだ subs、
+#    billingPlanType。これ以外の書き方の自動更新は見えない。
+id_literal="['\"\`](remove_ads|club_pass_12m)['\"\`]"
+ads_allowed="^apps/simple-games/src/monetization/adRemoval\\.ts:[0-9]+:.*['\"\`]remove_ads['\"\`]"
+pass_allowed="^apps/simple-games/src/club/pass/native/storeCalls\\.ts:[0-9]+:.*['\"\`]club_pass_12m['\"\`]"
+store_call_pattern='purchaseProduct\(|getProducts\(|getProduct\(|productIdentifier'
+store_ads_file='^apps/simple-games/src/monetization/nativeStore\.ts:[0-9]+:'
+store_pass_file='^apps/simple-games/src/club/pass/native/storeCalls\.ts:[0-9]+:'
+subs_pattern="(^|[^A-Za-z0-9_])SUBS([^A-Za-z0-9_]|\$)|['\"\`]subs['\"\`]|billingPlanType"
+billing_excluded='\.test\.tsx?:|/__fixtures__/'
+# 標準入力の grep -rn 形式の行から、テストと __fixtures__/ を落とす。
+billing_filter() { grep -vE "$billing_excluded" || true; }
+# 標準入力の行のうち、許された 2 行(それぞれもう一方の ID を含まない)を除いた ID リテラル。
+billing_id_offenders() {
+  local lines allowed
+  lines="$(grep -E "$id_literal" || true)"
+  allowed="$(printf '%s\n' "$lines" | grep -E "$ads_allowed" | grep -vF club_pass_12m || true)"
+  allowed="${allowed}${allowed:+$'\n'}$(printf '%s\n' "$lines" | grep -E "$pass_allowed" | grep -vF remove_ads || true)"
+  printf '%s\n' "$lines" | grep -vxF "$allowed" | grep -v '^$' || true
+}
+# 標準入力の行のうち、許された 2 ファイルの外にあるストア呼び出し。
+store_call_offenders() {
+  grep -E "$store_call_pattern" | grep -vE "$store_ads_file" | grep -vE "$store_pass_file" || true
+}
+billing_lines="$(grep -rnE --include='*.ts' --include='*.tsx' "${id_literal}|${store_call_pattern}|${subs_pattern}" "${src_dirs[@]}" 2>/dev/null | billing_filter)"
+id_hits="$(printf '%s\n' "$billing_lines" | billing_id_offenders)"
+# 許された 2 ファイルにそれぞれちょうど 1 行。0 行なら探す場所が外れている(空振りにしない)。
+ads_count="$(printf '%s\n' "$billing_lines" | grep -E "$ads_allowed" | grep -cvF club_pass_12m || true)"
+pass_count="$(printf '%s\n' "$billing_lines" | grep -E "$pass_allowed" | grep -cvF remove_ads || true)"
+[ "$ads_count" = 1 ] || id_hits="${id_hits}${id_hits:+$'\n'}adRemoval.ts の 'remove_ads' が ${ads_count} 行です(1 行のはず)"
+[ "$pass_count" = 1 ] || id_hits="${id_hits}${id_hits:+$'\n'}club/pass/native/storeCalls.ts の 'club_pass_12m' が ${pass_count} 行です(1 行のはず)"
+[ -n "$id_hits" ] && report "商品 ID の文字列が定められた 2 行の外にあります(§10 a)" "$id_hits"
+store_hits="$(printf '%s\n' "$billing_lines" | store_call_offenders)"
+# 許された 2 ファイルにはそれぞれ呼び出しがある。0 行なら探す場所が外れている(空振りにしない)。
+store_lines="$(printf '%s\n' "$billing_lines" | grep -E "$store_call_pattern" || true)"
+printf '%s\n' "$store_lines" | grep -qE "$store_ads_file" \
+  || store_hits="${store_hits}${store_hits:+$'\n'}monetization/nativeStore.ts にストア呼び出しが見つかりません(探す場所が外れています)"
+printf '%s\n' "$store_lines" | grep -qE "$store_pass_file" \
+  || store_hits="${store_hits}${store_hits:+$'\n'}club/pass/native/storeCalls.ts にストア呼び出しが見つかりません(探す場所が外れています)"
+[ -n "$store_hits" ] && report "ストアの商品を名指す呼び出しが定められた 2 ファイルの外にあります(§10 b)" "$store_hits"
+subs_hits="$(printf '%s\n' "$billing_lines" | grep -E "$subs_pattern" || true)"
+[ -n "$subs_hits" ] && report "自動更新(サブスクリプション)の購入形があります(§10 c)" "$subs_hits"
+
+# 自己検査(§1・§8 と同じ理由): 既知の違反行を拾い、例外が広がらず、落とすべき行だけを落とす。
+probe_id_bad=(
+  "apps/simple-games/src/monetization/x.ts:1:const id = 'club_pass_12m';"
+  'apps/simple-games/src/ui/y.ts:1:"remove_ads"'
+  'apps/simple-games/src/club/pass/native/storeCallsExtra.ts:1:'"'club_pass_12m'"
+  "apps/simple-games/src/club/ui/a.tsx:1:// see club/pass/native/storeCalls.ts 'club_pass_12m'"
+  'apps/simple-games/src/monetization/adRemoval.ts:40:const other = `club_pass_12m`;'
+  "apps/simple-games/src/club/pass/native/storeCalls.ts:30:const id = 'remove_ads';"
+)
+probe_store_bad=(
+  'apps/simple-games/src/club/ui/a.tsx:1:      p.purchaseProduct({'
+  'apps/simple-games/src/club/pass/native/flow.ts:1:  const all = await plugin.getProducts({'
+  'apps/simple-games/src/monetization/adRemoval.ts:1:  plugin.getProduct({'
+  'apps/simple-games/src/ui/x.ts:1:  if (item.productIdentifier === id) return;'
+  'apps/simple-games/src/monetization/nativeStore2.ts:1:  plugin.purchaseProduct({'
+  'apps/simple-games/src/club/pass/native/storeCalls.tsx:1:  plugin.purchaseProduct({'
+  'apps/simple-games/src/x/monetization/nativeStore.ts:1:  plugin.getProduct({'
+)
+probe_subs_bad=(
+  "apps/simple-games/src/club/x.ts:1:productType: 'subs'"
+  'apps/simple-games/src/club/x.ts:1:productType : "subs"'
+  'apps/simple-games/src/club/x.ts:1:const t = `subs`;'
+  'apps/simple-games/src/club/x.ts:1:PURCHASE_TYPE.SUBS'
+  "apps/simple-games/src/club/x.ts:1:PURCHASE_TYPE['SUBS']"
+  'apps/simple-games/src/club/x.ts:1:SUBS'
+  'apps/simple-games/src/club/x.ts:1:billingPlanType: 1'
+)
+probe_subs_clean=(
+  "apps/simple-games/src/club/x.ts:1:const SUBSCRIBERS = 1;"
+  "apps/simple-games/src/club/x.ts:1:const label = 'subscription';"
+  'apps/simple-games/src/club/x.ts:1:const subs = list.length;'
+)
+probe_dropped=(
+  "apps/simple-games/src/a.test.ts:1:'club_pass_12m'"
+  "apps/simple-games/src/club/pass/native/__fixtures__/wire.ts:12:'club_pass_12m'"
+)
+dead=""
+for probe in "${probe_id_bad[@]}"; do
+  [ -n "$(printf '%s\n' "$probe" | billing_filter | billing_id_offenders)" ] \
+    || dead="${dead}検出できません: ${probe}"$'\n'
+done
+for probe in "${probe_store_bad[@]}"; do
+  [ -n "$(printf '%s\n' "$probe" | billing_filter | store_call_offenders)" ] \
+    || dead="${dead}検出できません: ${probe}"$'\n'
+done
+for probe in "${probe_subs_bad[@]}"; do
+  printf '%s\n' "$probe" | billing_filter | grep -qE "$subs_pattern" \
+    || dead="${dead}検出できません: ${probe}"$'\n'
+done
+for probe in "${probe_subs_clean[@]}"; do
+  printf '%s\n' "$probe" | grep -qE "$subs_pattern" \
+    && dead="${dead}自動更新でない行を拾っています: ${probe}"$'\n'
+done
+for probe in "${probe_dropped[@]}"; do
+  [ -z "$(printf '%s\n' "$probe" | billing_filter)" ] \
+    || dead="${dead}テストを落とせていません: ${probe}"$'\n'
+done
+for probe in \
+  "apps/simple-games/src/monetization/adRemoval.ts:33:export const AD_REMOVAL_PRODUCT_ID = 'remove_ads';" \
+  "apps/simple-games/src/club/pass/native/storeCalls.ts:21:export const CLUB_PASS_PRODUCT_ID = 'club_pass_12m';"; do
+  [ -z "$(printf '%s\n' "$probe" | billing_filter | billing_id_offenders)" ] \
+    || dead="${dead}許された行を拾っています: ${probe}"$'\n'
+done
+for probe in \
+  'apps/simple-games/src/monetization/nativeStore.ts:217:        plugin.purchaseProduct({' \
+  'apps/simple-games/src/club/pass/native/storeCalls.ts:110:  if (item.productIdentifier !== CLUB_PASS_PRODUCT_ID) return null;'; do
+  [ -z "$(printf '%s\n' "$probe" | billing_filter | store_call_offenders)" ] \
+    || dead="${dead}許された行を拾っています: ${probe}"$'\n'
+done
+printf '%s\n' 'apps/simple-games/src/monetization/nativeStore.ts:225:  // the remove_ads purchase' \
+  | grep -qE "$id_literal" && dead="${dead}コメントの裸の ID を拾っています"$'\n'
+[ -n "$dead" ] && report "§10 の検査パターンが壊れています(ガードが no-op です)" "$dead"
+[ -z "$id_hits" ] && [ -z "$store_hits" ] && [ -z "$subs_hits" ] && [ -z "$dead" ] \
+  && ok "課金の商品 ID の行・ストア呼び出しの置き場所・自動更新の語(自己検査 $(( ${#probe_id_bad[@]} + ${#probe_store_bad[@]} + ${#probe_subs_bad[@]} + ${#probe_subs_clean[@]} + ${#probe_dropped[@]} + 5 )) 本)"
+
 if [ "$fail" -ne 0 ]; then
   printf '\n原則ガードが失敗しました。実装を直すか、約束そのものを変えるなら docs/ の該当\n'
   printf 'ポリシーとこのスクリプトを同じ PR で意図的に更新してください。\n'

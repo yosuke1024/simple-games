@@ -285,30 +285,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ac33775419ecfe8ed69cde90dfd8ca4e03b1bd9d38e2bb8cc34818b1bef1da27",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:59cf41cc4af96f7f241ba49c014b7e5b080506c6ea38ccca555e8a40ea80f3e5",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:fccec425faa2cbe798bb57c71eddce96aebecff8fcefaaa2ac68caf303a00adc",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ac33775419ecfe8ed69cde90dfd8ca4e03b1bd9d38e2bb8cc34818b1bef1da27",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:4b6d1cd5671379985b1e6b584ad2eaf460b96b207ad7cdd9153ce731a3c82cf1",
@@ -386,6 +362,36 @@
         "target": "sha256:4558c466dc4e2f95a277dc194375cb5b80d406aa8063051a84d17c3b61ebf70d",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:17248c4f2ab46b5456009a5bf5caa783e04309b6f12fa5609d003d3d275f9e37",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:ae7d96372940370349682363374ed6bc594ce10f74c4e7c95042c11263d557a6",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:5ccc3bc2b95d044d7b80b0e1bb3aa1607aa003b58892cff0ebae39946db6d632",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:5a2f9feb9f6a20cad95c4bd3094b62433e51f882ed5609c11a1278f5a6e3fe30",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:ca4d300baeb4cf9612e44f1449659aaa04e6666211c29a9f0cadf1dc1d23e447",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "th": {
@@ -653,30 +659,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ac85cdc16e1794f26bc10bb477914decae3f0a11dca4584cc88c56ee1f3b5006",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:8df06a6c9cae5f2dfd6d671cbc2c0574f328012ba639da78451991973b1bc15c",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:9452100e8185eb606b53a7d1512887bd3703a35955a066db984ccc566724c3c7",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ac85cdc16e1794f26bc10bb477914decae3f0a11dca4584cc88c56ee1f3b5006",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:525c7fea084bd2e8fa945a4a05f34afeee66b7b0203652fefe1755eeeaf7e123",
@@ -754,6 +736,36 @@
         "target": "sha256:e4d9818c5dfa07d7e102397fc329e8ef43865ebe185c226244bad4df183bb29d",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:dafacdfc2ab64f4567d469e1b56e1697ce672258cff61c110ca7828a46089872",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:f1f294cafad71df3a29826da4ae196e4d9507cf6b1fda9d47ac7321a1db54f6b",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:93d5ce6eb1780c3d2a30e82ca1c33269491bf58caf0199a4fc150fe20885bd55",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:d23438133283dbe73f4e4537815453f474e49b255d6e674d0125b6b928e4e3bd",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:97d61c0fb052c0f4d87d12bd013b887b8aae8f92798cac53e0abee10da6895b0",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "id": {
@@ -1021,30 +1033,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:e3c1f486588a4ed304a91b50f897c78ab9133f1af34894236c88bb3a4f94bb20",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:d84ca2dd32fc61d78d8910850bfce971d7c3546bb2c9851a549e8595d564cdf1",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:29cc5331aed77ce473e00d768491320262d6e27cc9d24d5da6b9cd00570dad22",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:e3c1f486588a4ed304a91b50f897c78ab9133f1af34894236c88bb3a4f94bb20",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:fc94f3c189c3c834cdc5455a70b6a1ca160163f6c11ee3ebe7df0b849ae39219",
@@ -1122,6 +1110,36 @@
         "target": "sha256:f4526de41c72190953ed14ab428fba8e5e12e7ddced8b1b4fbc29a8349107914",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:8b8760d4f8146a8e0d964b6c569f4502b34506a598427af8bc5841e027e0375a",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:3ff2bb5448719fbbe73713528afc2b642344834e0170af1374e02b31e0a22e93",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:3874a80dce14eae3a3852f174b809fe83ef67b092e627970ba1aee740a41d36e",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:6cd8764734151707d282c0405a61a85f9b4ffdbfddb4584320aa73da6f896efb",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:4cef5aab2588757c35bfb95b6b82b684455ae2c3aba6b4df54d16dba8f7dd110",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "vi": {
@@ -1389,30 +1407,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:411251d33f6729d458655210a030dcdd6264060e5d69d60a1bb194e5a99ad6df",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:bf965d4c30610256876f7e21c02613551deb597dd0301170bfae983b3b488a7f",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:872d9cf1252427be288a3a4aac6acb11c20f27e5748a18309e4ce821b1824fe8",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:411251d33f6729d458655210a030dcdd6264060e5d69d60a1bb194e5a99ad6df",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:2655fd5cfe11476d9ed636adf9938736b7a75e6b9cfa47730a9346ca08eaac4b",
@@ -1490,6 +1484,36 @@
         "target": "sha256:966754fe18ecd978aacd6b1e41f9df9e9e5bd8ebec8d0f5ef302309e455b7179",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:8b3b06de39bc57e2c6f885aaf38dae3e81993f427d76d2ff4ef61bf419f2961d",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:1fe85b3ce3a156d545796330c8e52898bada2f50f260d64a8f16094bc2c3234a",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:59005e5e409bfc1b6aab9390e01682d7297b511d4b4b4466a27294f252d251d9",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:1d0d524c6cdbe234f3b0dc5a38a61bb28fae58d9e98c8d1ccf0bb29a38e09360",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:24cd6780c6020cf35832ebbe39398f37ba07de28ed9e40d9e4ebf5e1ddddcd2a",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "ko": {
@@ -1757,30 +1781,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:f5a6f0c3392b4f88be25bb32e2dccd6696c97a498a0c3c75364a50ccd1c62767",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:82675e857eff6b4eb716b08ef2b74460404ddb6b88c6eaec1ee3ceec766ecdff",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:ea7dcea64bc098c66a2dc4802d2b57f2271213c2d4ce916cb05ad12a9f45c1a9",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:f5a6f0c3392b4f88be25bb32e2dccd6696c97a498a0c3c75364a50ccd1c62767",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:3a5a9a0ef850a92bade1ac5e4cb8d03efc58b66e67057395c285c361396444cc",
@@ -1858,6 +1858,36 @@
         "target": "sha256:c2e80d7acaceb2b2dff2daccf9cda227280c4d8f67db94ad0f7e83a26b6b306e",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:9d8c7439b01ad51bf1c660a60574abfadf4adb53efb08757936442ce73562412",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:a0d959e2525289183aef20e9bcb9b1897156a3707a9b7a4454329cdca99f7ff3",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:e9626527441211055086985297dc355c48aea7e0dcecaed41af213e56cd0dabf",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:32103f593792a74332cac2a392f0426b2587353e183f71d75e18de657e18ddd6",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:f46b96c89169abbf450cb9f8b36a5a2b14a0303c60baa5296ee27b9ef3e13d90",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "zh-hans": {
@@ -2125,30 +2155,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:486f4d2cbbd9998d6084a1516ad191d1bb23aaed47090798ed3c3cc68ab2fe49",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:92ea1ad03ae298469062cfe27a68de8716519e47b7b44e281219d98a39245c29",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:0278671491af335cc7a0250c71f71e6c1f201ff45322023844cea3e8fb9edbab",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:486f4d2cbbd9998d6084a1516ad191d1bb23aaed47090798ed3c3cc68ab2fe49",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:201bd9fc2339c7c72aadbd48cdfd3e92f7a2e1d2c1978532f223817e2ef513fc",
@@ -2226,6 +2232,36 @@
         "target": "sha256:351a59f20df28983371f91efef69a35d13259d51de4b44ece307267010d06467",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:5ba8217cb06e1b36b0daedd77bf214ff8e2e57e8eec7f0e9523ab67862c3df49",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:01f8b5cd9eeabf8f28baaa99a00035805c3e7db2d9c15d8824f141daabadb20f",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:5388e08094636ed3f9865fea196e9e3586e8165191c8770b8f87c204e9b8a3f8",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:140c24d6a374a7af417fd002031b5e5c52780f9861b7540946d79df6bbd3df0c",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:15d5a85e5d1a78699357f9918482c0ea9ce09004395a559b258293bbb146bc05",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "zh-hant": {
@@ -2493,30 +2529,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:19563e6be8368f0b180c2d439a9e4ba63ae23c61adae744eabbad7eef62988b0",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:e5185633e839839a59b9df4adb339c99eb2a8cf874c978750d4ece128b7c86bf",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:09aac2502d9e9ebed63fd48e8d3b6d36b8e02c597b56c3eb8dda839e92e36686",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:19563e6be8368f0b180c2d439a9e4ba63ae23c61adae744eabbad7eef62988b0",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:3ae32c294e9fb672699186c380286f5ab22f664f31a507632eda0d8c76969821",
@@ -2594,6 +2606,36 @@
         "target": "sha256:27e63587deacd83675024a05af89704c3670409e10ff69685b3b723c53689003",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:eadb9e622c06803f37e4036353dc5dd89f58eea1226bf5b84c62d05b448422bd",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:2bf1d5a4112a295c832b5cf90a6dd4545264a069127c01e1b334a22550e65418",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:b8e83fd553ec99decc77e59d83f538503faefaf76c153605427ade1a86824e19",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:62975ce91b2c657e8c65c3ca269d93ebe30076062b45446e3009cdc227fa427a",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:15d5a85e5d1a78699357f9918482c0ea9ce09004395a559b258293bbb146bc05",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "es": {
@@ -2861,30 +2903,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:1600cea867f459b9d2f7b7d645ead46be3b19f6ef1c1ff8a45fb4614b19c8605",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:3b15d5444ed1499ae409017caf11cdbfe6de4b4cf25ffade14bed7db9189c90a",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:b67dab06d98aebbc985b9c9ca4970e768324160d32ff29ec520968c1680b5a39",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:1600cea867f459b9d2f7b7d645ead46be3b19f6ef1c1ff8a45fb4614b19c8605",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:82713f6d2cb9db5476ab3867e86e473258cdde099658a1e40d994422ebb033c2",
@@ -2962,6 +2980,36 @@
         "target": "sha256:5d10d043fc4956f7d4e2980ca65da146ab3db34cf2343952f6b90edb43eb5e68",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:a2f570f7ea5782d5921f29fd6c9bb7788c9185166b7372bc0849eab2236b94ff",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:fbe514d29ccc1418e4facff00362b3106096a285986330829edcdf5488edb2e9",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:ca629d7757b91d2b8b902f5fc05de2dd0c2643f9b54bcedfb3ea046e6b4c808a",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:4e8e742c15cccae51c07c9c7d7e172b90c39b1ec916213407fc72fc374b4f9c4",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:cb3ed8337cee71c75f5bebb401c077201a6c43cd8ce7d15356abada7dc7b0ac5",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "pt-br": {
@@ -3229,30 +3277,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:31d40b35ac07b53148958a859867a98312381b951e75a397ada9c5e5bbcbcea7",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:7bb36b4bb1ca51cb79175c1aed4f1350e40864ab1c246f5fc207d5ed1cfb0ee8",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:1785b79b93114121d6762c8bc9a07f8009d1ffc014d2629706a2799b7080f67e",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:31d40b35ac07b53148958a859867a98312381b951e75a397ada9c5e5bbcbcea7",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:d7762b712fbe7e42b7ba74a12fdc27ffaf903a1813fc6d9e8af77ead64fc05ae",
@@ -3330,6 +3354,36 @@
         "target": "sha256:926afd6655761820693763ae6ed7bf57b45e4e444633f3723b2ea7269b8d53a4",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:7411b361ea788c5d4d8815d2e3971a6281095369f63b935f9e6c270c7fd8e7b6",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:144b5da056e8431b117be6af1d1680e2cba3fc753d0564a3580f7e47cad5a532",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:74d3a6b287c43e94dfe1ee023d0b07225226a84e4734df5367a4c8ddf3b5cabc",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:e1b81abefb24db7b938adceb7787e1dd6c4bfe99f1650f75e6e211b128b84452",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:898af5d89697cab2d477e80abfb0490ff4441e8da0546137bca73ac520b78de4",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "fr": {
@@ -3597,30 +3651,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:fcc2e23ccf3f8b9b5808c5b252bf2cc3625e03d736f0d838fd9c170845f12249",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:64741a19fd3213ec19c8e609dca17906641d3145eecd5a705bc584886e99df0d",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:a89bcc086085c36b28aa42ea09a47dd0050409e8c5067420401ad633cb586aa3",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:bf0e22432d3817728fb62cc01027f8bf07bda15b9f3be6780c9eee5781f2044a",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:c42b53cffe9b062c613716b0055e91612291fb69ed73ac5c769a42e6b5d5b8aa",
@@ -3698,6 +3728,36 @@
         "target": "sha256:354f6a2de2e28c50bfa17dbc082211b3590280a7e4444fa32385514b3702e00a",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:95a18c67f1eda9c42a6e675569d256581b337465cfeb7ecb85708f47cec4adf8",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:10a16f93001431de0868fbab552268ec156b700ed9c5f541b138c0703ad85c6c",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:02401f4ad0d5a8d2480abf3aca477ec43ea65a18e8a79c3e255b94f2c3621450",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:56d6bdecd6415a7d2e049d22261f9ae0ce4b86e33193b4c5209d5554407451b2",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:489ca3b060b976b186fbd4b8bc33042a49d470090bd675faf61c24dc70991b81",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "de": {
@@ -3965,30 +4025,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:96c06aa8614fe81c9186faf658d40529fa6068d2a1ef034b83016dec5b69a006",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:53b060dd24ab0902366af0c98be90fb528df3f6db2baacf25acd22bd1ea1cb7a",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:4a372ba2bb3e313b491229a68bee70b44acefd21ab0e5ef8ab857f5a87e0c341",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:96c06aa8614fe81c9186faf658d40529fa6068d2a1ef034b83016dec5b69a006",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:da3ed1401a9ff0010cff6be59e4630d5f5be1ae01f34aa858c87764acd902dec",
@@ -4066,6 +4102,36 @@
         "target": "sha256:22368aac8da521612331b8fc8d11ac151b66a218ae4aa74faa58e69c33740947",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:05b03f27d96ad60880e6c9afa55388f4474b5dc7244d6a2a1cd31a9581e5b273",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:fb7afcece16e509db706bfea45e939c011408bf1602bbf87919ed6d320004727",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:b4804ca14af086cbfdd1345eef8f68ebabc1a4a07bae82fbb2068465f0e3a26d",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:fe9de9a24da09351786d049524c5810512f5d209a0a8e58d434c85566c12dbae",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:c4fe9a83a790ed1b2f8d48a6d7f41f17cf5031de1e72aef93900f8a0a9e1fc42",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     },
     "tr": {
@@ -4333,30 +4399,6 @@
         "reviewedOn": "2026-11-25",
         "by": "claude-blind-agent"
       },
-      "removeAdsTitle": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ca1c806c826c5ee3d0d22f22988d1ccb19d8ac42fb57909332bf4075e8b49546",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adSupportBody": {
-        "source": "sha256:d142276a6e51a299cce254b6c777402dec35c7d622b89757a615c5d7038fdbcf",
-        "target": "sha256:fb417a6682a3f1e94adfadd83db19589a16618d59161612da540c6f4fb07e5bc",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "adRemovalClubBenefit": {
-        "source": "sha256:2a5eda1acc51f932a49ce132920781a569ba28946d9aaf4890449eb5bad16025",
-        "target": "sha256:a661b5fcfb305e03ef7115470de0a5d89a74963f6f2fd9c4fe96edad5adc5826",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
-      "removeAdsAction": {
-        "source": "sha256:e4038ee308c2d343801411a0fe8205b5f406683b5d88689489ee069123beaac2",
-        "target": "sha256:ca1c806c826c5ee3d0d22f22988d1ccb19d8ac42fb57909332bf4075e8b49546",
-        "reviewedOn": "2026-12-02",
-        "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
-      },
       "clubOnlineDaily": {
         "source": "sha256:65c2a073893bb7fd0c8a132af4a8c7fe622a87d260300f15b2ed12ac063cd1c3",
         "target": "sha256:71f3acd12fb051801a326b039bebe44f5b31c9eb57508888d6cd9c4fc41e90d4",
@@ -4434,6 +4476,36 @@
         "target": "sha256:d6733b65b1c8825d898c8b011b2fd139578d921688cfbac0089d52d437c64a7b",
         "reviewedOn": "2026-12-02",
         "by": "source-blind AI; author approved 2026-12-02; 1.9.0 translation-review-evidence.json"
+      },
+      "removeAdsTitle": {
+        "source": "sha256:95eddb2d5aeb4fcb31f29922ab5b39051107248f63c15ec6dce3d57f9eff21c9",
+        "target": "sha256:5b5a3e71f2c1032d57c291959564376106a2816e885dbae701db14f382fbf11d",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adSupportBody": {
+        "source": "sha256:2d2a747c282ed32b6f3010c0d4de74946fc9e573167dcc0a847fb5369fa6092b",
+        "target": "sha256:ff16e623ce91d5599db4f92cb6639dd54ec3c4a7c66191a57eb6c6b324e191a8",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalClubBenefit": {
+        "source": "sha256:cd42d9112aa96169edae3b8d18ab4af63e280d564f76144b99339f042cd1e8dd",
+        "target": "sha256:5c08722de43ad14b963af3ce8d1a02328f8a906509532c19a66f7f243c0c651c",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "adRemovalRewardedExclusion": {
+        "source": "sha256:a86c1cae71be573df896882f0ddaf9c2da9aa6f5df19079365177f6a81abe73d",
+        "target": "sha256:83d934c53cc517f54f0e31abb4ceec5a9d2170db01c1a7d4eea4d827dd9ee89f",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
+      },
+      "removeAdsAction": {
+        "source": "sha256:55eb0cf0d472acfdcf959647dd6ce837f4e9b21141fcc8d59a28ead9fe28b3e2",
+        "target": "sha256:0533ed4448ecab0dc000d19f5e53d42e2fdc59602a160cbe75ed79eaf99ad94e",
+        "reviewedOn": "2026-12-03",
+        "by": "source-blind bt191 agents; author explicitly approved 2026-12-03; 1.9.1 translation-review-evidence.json"
       }
     }
   }

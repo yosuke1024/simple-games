@@ -85,6 +85,13 @@ export const en = {
   adPrivacyOptions: 'Ad Privacy Options',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Game settings',
+  settingsSaveFailed: 'Could not confirm this change was saved.',
+  settingsSectionLoadFailed: 'Could not load these settings.',
+  operationPending: 'Working…',
+  localDataResetDone: 'Local data deleted.',
+  backupReadFailed: 'Could not check this backup. Please try again.',
+  backupRestoreUnverified: 'Could not verify the data on this device. Keep your backup.',
   backupTitle: 'Backup & Restore',
   backupBody: 'Move your progress to another device, or keep a copy of it.',
   backupPrivacyNote:
@@ -136,10 +143,13 @@ export const en = {
   // placeholder — because all three are asking the same question. The empty
   // state says only that nothing matched: no suggestions, no alternatives.
   searchGames: 'Search games',
+  clearSearch: 'Clear search',
   searchNoResults: 'No games match.',
   // Section headings on the collection home, one per GameCategoryId
   // (app/registry.ts GAME_CATEGORIES)
   expandAllCategories: 'Expand all',
+  openCategory: 'Open a category',
+  backToTop: 'Back to top',
   collapseAllCategories: 'Collapse all',
   categoryNewGames: 'New',
   categoryLogic: 'Logic',
@@ -155,6 +165,7 @@ export const en = {
   learnMore: 'Learn More',
 
   // About & open source
+  externalLinksNeedInternet: 'Links need internet access',
   aboutTitle: 'About',
   viewSource: 'View Source Code',
   reportBug: 'Report a Bug',
@@ -162,11 +173,11 @@ export const en = {
   viewLicenses: 'View Licenses',
 
   // Ads & support (quiet, never a popup)
-  removeAdsTitle: 'Remove banner ads',
-  adSupportBody: 'A one-time purchase permanently removes banner ads and supports Simple Games.',
-  removeAdsAction: 'Remove banner ads',
-  adRemovalClubBenefit:
-    'Purchase benefit: Club House refills a balance below 5 to 5 each day. Reward ads for extra matches are not removed.',
+  removeAdsTitle: 'Purchase benefits',
+  adSupportBody: 'Permanently removes banner ads.',
+  removeAdsAction: 'Support SimpleGames',
+  adRemovalClubBenefit: 'Daily matches in Club House increase from 3 to 5.',
+  adRemovalRewardedExclusion: 'Reward ads for extra matches are not removed.',
   restorePurchase: 'Restore Purchase',
   purchaseThanks: 'Banner ads are removed. Thank you for supporting Simple Games.',
 

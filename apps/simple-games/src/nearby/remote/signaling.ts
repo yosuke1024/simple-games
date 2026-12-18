@@ -1,4 +1,4 @@
-import type { OnlineCredentials } from '../online';
+import type { OnlineCredentials, OnlineRefusal } from '../online';
 import { isNearbyGameId } from '../../app/nearbyGameIds';
 import { PROTOCOL_VERSION } from '../session';
 import { REMOTE_SIGNAL_ORIGIN } from '../../app/remoteLinkFormat';
@@ -310,6 +310,28 @@ export class PublicRequestError extends Error {
     super('public-temporarily-unavailable');
   }
 }
+/** The Club lobby service refused because the Club is stopped (HTTP 403, error club-stopped).
+ *  The message stays public-unavailable so every reader of the message is unchanged; it is not a
+ *  PublicRequestError, so it is never retried. */
+export class ClubStoppedError extends Error {
+  constructor(readonly code: OnlineRefusal = 'club-stopped') {
+    super('public-unavailable');
+  }
+}
+async function clubStoppedBody(response: Response): Promise<boolean> {
+  const raw = await response.text().catch(() => '');
+  if (!raw || raw.length > 512) return false;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return (
+      !!value &&
+      typeof value === 'object' &&
+      (value as { error?: unknown }).error === 'club-stopped'
+    );
+  } catch {
+    return false;
+  }
+}
 const lobbyPath = (game: string, id: string, reservation?: string) => {
   if (!/^[a-z][a-z-]{1,40}$/.test(game) || !hex(id, 32) || (reservation && !hex(reservation, 32)))
     throw new Error('invalid-lobby');
@@ -328,6 +350,7 @@ async function publicRequest(
   if (signal?.aborted) abort.abort();
   signal?.addEventListener('abort', cancel, { once: true });
   const timer = setTimeout(cancel, 10000);
+  let answered = false;
   try {
     const response = await fetch(SIGNAL_ORIGIN + path, {
       method,
@@ -357,6 +380,9 @@ async function publicRequest(
             : 0;
         throw new PublicRequestError(Math.max(0, delay));
       }
+      answered = true;
+      if (accessToken && response.status === 403 && (await clubStoppedBody(response)))
+        throw new ClubStoppedError();
       throw new Error('public-unavailable');
     }
     const raw = await response.text();
@@ -367,6 +393,7 @@ async function publicRequest(
     return value as Record<string, unknown>;
   } catch (error) {
     if (
+      !answered &&
       !signal?.aborted &&
       (abort.signal.aborted ||
         error instanceof TypeError ||

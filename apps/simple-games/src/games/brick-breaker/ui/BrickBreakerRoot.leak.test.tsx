@@ -48,7 +48,7 @@ it('stops the game loop and listeners when unmounted mid-play', async () => {
       // The dev seam appears only after the loop effect passed the canvas
       // guard — without it this test would silently be testing nothing.
       expect('__bbFrame' in window).toBe(true);
-      // The loop is live now (the canvas stub let it start). Give it a beat.
+      await user.keyboard(' ');
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       });

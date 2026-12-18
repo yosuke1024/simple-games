@@ -22,6 +22,7 @@ import type {
 } from './onlineTypes';
 import type { VerifiedReward } from './rewardVerification';
 import { PurchaseLedger, type PurchaseRefresh } from './purchaseLedger';
+import { PassBudget, passCallKind } from './passBudget';
 import type { VerifiedPurchase } from './purchaseVerification';
 
 interface AccountRow {
@@ -77,6 +78,7 @@ const reject = (code: string, status = 400): never => {
  */
 export class OnlineLedger extends DurableObject<Env> {
   private purchases: PurchaseLedger;
+  private passBudget: PassBudget;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     for (const sql of [
@@ -105,6 +107,7 @@ export class OnlineLedger extends DurableObject<Env> {
     ])
       ctx.storage.sql.exec(sql);
     this.purchases = new PurchaseLedger(ctx.storage.sql, env);
+    this.passBudget = new PassBudget(ctx.storage.sql);
   }
   private row<T>(sql: string, ...bindings: SqlStorageValue[]): T | undefined {
     return this.ctx.storage.sql.exec(sql, ...bindings).toArray()[0] as unknown as T | undefined;
@@ -438,6 +441,12 @@ export class OnlineLedger extends DurableObject<Env> {
         }
         if (action === 'balance')
           return json({ v: 1, account: this.account(String(body.accountId), now) });
+        if (action === 'pass-budget') {
+          if (!passCallKind(body.kind)) return failure('body', 400);
+          return this.passBudget.charge(body.kind, now)
+            ? json({ allowed: true })
+            : failure('budget', 429);
+        }
         if (action === 'purchase-prepare') {
           const accountId = String(body.accountId);
           const account = this.account(accountId, now);
@@ -830,6 +839,7 @@ export class OnlineLedger extends DurableObject<Env> {
           )
             return json(this.roundResponse(round, actor.memberId));
           if (round.state.status !== 'pending') return failure('round-state', 409);
+          if (body.clubStopped === true) return failure('club-stopped', 403);
           if (round.members.some((m) => !round.state.ready.includes(m.memberId)))
             return failure('not-ready', 409);
           const activeIds = new Set(body.activeIds as string[]);

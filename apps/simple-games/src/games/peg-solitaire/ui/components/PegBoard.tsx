@@ -295,6 +295,7 @@ export const PegBoard = memo(function PegBoard({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
+      onLostPointerCapture={onPointerCancel}
       onKeyDown={onKeyDown}
       onFocus={onFocus}
     >

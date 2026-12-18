@@ -13,7 +13,7 @@
  * export, the real validation and the real store, because a test that mocked
  * those would be testing this file's own idea of them.
  */
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,13 +29,16 @@ vi.mock('../openExternal', () => ({ openExternal: vi.fn() }));
 vi.mock('../../backup/file', () => ({
   currentPlatform: vi.fn(() => 'web'),
   saveBackupFile: vi.fn(),
+}));
+vi.mock('../../backup/picker', () => ({
   pickBackupFile: vi.fn(),
 }));
 
 import { getFavoriteGames, resetFavoriteGamesForTesting } from '../../app/favoriteGames';
 import { resetRecentGamesForTesting } from '../../app/recentGames';
 import { resetAdRemovalForTesting } from '../../monetization/adRemoval';
-import { pickBackupFile, saveBackupFile } from '../../backup/file';
+import { saveBackupFile } from '../../backup/file';
+import { pickBackupFile } from '../../backup/picker';
 import { SettingsProvider } from '../../state/SettingsContext';
 import { loadRaw, saveRaw } from '../../storage/repo';
 import { settingsSchema, STORAGE_KEYS } from '../../storage/schemas';
@@ -58,8 +61,8 @@ function pickedFile(text: string): File {
   return { size: text.length, text: () => Promise.resolve(text) } as unknown as File;
 }
 
-function renderSettings(onBeforeRestore?: () => Promise<void>) {
-  return render(
+function renderSettings(onBeforeRestore?: () => Promise<void>, expanded = true) {
+  const view = render(
     <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
       <SettingsScreen
         onBack={() => undefined}
@@ -68,6 +71,8 @@ function renderSettings(onBeforeRestore?: () => Promise<void>) {
       />
     </SettingsProvider>,
   );
+  if (expanded) fireEvent.click(screen.getByRole('button', { name: 'Backup & Restore' }));
+  return view;
 }
 
 const exportButton = () => screen.getByRole('button', { name: 'Export Backup' });
@@ -90,6 +95,23 @@ afterEach(() => {
 });
 
 describe('what the section says', () => {
+  it('keeps file actions and their warnings together until requested', async () => {
+    const user = userEvent.setup();
+    renderSettings(undefined, false);
+    const row = screen.getByRole('button', { name: 'Backup & Restore' });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Export Backup' })).toBeNull();
+    expect(screen.queryByText(/never uploads it/)).toBeNull();
+    await user.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/never uploads it/)).toBeVisible();
+    expect(exportButton()).toBeVisible();
+    expect(restoreButton()).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(row).toHaveFocus();
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('says what a backup is for, and that nothing is uploaded', () => {
     renderSettings();
     expect(screen.getByText(/Move your progress to another device/)).toBeInTheDocument();
@@ -114,6 +136,48 @@ describe('what the section says', () => {
 });
 
 describe('exporting', () => {
+  it('reports unavailable storage and allows a fresh export', async () => {
+    const { preferencesKVWithReadStatus } = await import('../../storage/kv');
+    const get = vi
+      .spyOn(preferencesKVWithReadStatus, 'get')
+      .mockRejectedValueOnce(new Error('busy'));
+    const user = userEvent.setup();
+    renderSettings();
+    try {
+      await user.click(exportButton());
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'The backup file could not be created.',
+      );
+      expect(saveBackupFile).not.toHaveBeenCalled();
+      await user.click(exportButton());
+      await waitFor(() => expect(saveBackupFile).toHaveBeenCalledOnce());
+      expect(screen.queryByRole('status')).toBeNull();
+    } finally {
+      get.mockRestore();
+    }
+  });
+
+  it('never opens the share sheet after leaving Settings mid-export', async () => {
+    const { preferencesKVWithReadStatus } = await import('../../storage/kv');
+    let release!: () => void;
+    const paused = new Promise<null>((resolve) => {
+      release = () => resolve(null);
+    });
+    const get = vi.spyOn(preferencesKVWithReadStatus, 'get').mockReturnValueOnce(paused);
+    const user = userEvent.setup();
+    const { unmount } = renderSettings();
+    try {
+      await user.click(exportButton());
+      await waitFor(() => expect(get).toHaveBeenCalled());
+      unmount();
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(saveBackupFile).not.toHaveBeenCalled();
+    } finally {
+      get.mockRestore();
+    }
+  });
+
   it('hands the platform a dated file holding what is stored', async () => {
     await saveRaw(SUDOKU_PROGRESS, JSON.stringify({ schemaVersion: 2, highestUnlocked: 9 }));
 
@@ -160,6 +224,86 @@ describe('exporting', () => {
 });
 
 describe('restoring', () => {
+  it.each([true, false])(
+    'follows backup feedback only while still at the action (scrolled away %s)',
+    async (moved) => {
+      let reject!: (error: Error) => void;
+      vi.mocked(pickBackupFile).mockReturnValueOnce(
+        new Promise((_, fail) => {
+          reject = fail;
+        }),
+      );
+      renderSettings();
+      const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+      const scroll = vi.fn(() => {
+        vi.stubGlobal('scrollY', 600);
+      });
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+        configurable: true,
+        value: scroll,
+      });
+      vi.useFakeTimers();
+      try {
+        vi.stubGlobal('scrollY', 500);
+        const opener = restoreButton();
+        // Chromium blurs the opener when disabled. jsdom can only blur
+        // a button before the click disables it.
+        opener.focus();
+        opener.blur();
+        fireEvent.click(opener);
+        expect(document.body).toHaveFocus();
+        if (moved) vi.stubGlobal('scrollY', 0);
+        act(() => {
+          vi.advanceTimersByTime(450);
+        });
+        expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible();
+        expect(scroll).toHaveBeenCalledTimes(moved ? 0 : 1);
+        await act(async () => reject(new Error('interrupted picker')));
+        expect(screen.getByRole('status')).toHaveTextContent('Could not check this backup.');
+        expect(scroll).toHaveBeenCalledTimes(moved ? 0 : 2);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+        if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
+        else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
+    },
+  );
+
+  it('can cancel a stalled picker and ignores a late file after another attempt', async () => {
+    let finish!: (file: File) => void;
+    vi.mocked(pickBackupFile).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderSettings();
+    await user.click(restoreButton());
+    const signal = vi.mocked(pickBackupFile).mock.calls[0]?.[0];
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(signal?.aborted).toBe(true);
+    expect(restoreButton()).toHaveFocus();
+    await user.click(exportButton());
+    await waitFor(() => expect(saveBackupFile).toHaveBeenCalledOnce());
+    await act(async () => {
+      finish(pickedFile(backupText()));
+    });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('reports a failed picker as temporary and leaves the file chooser usable', async () => {
+    vi.mocked(pickBackupFile).mockRejectedValueOnce(new Error('blocked'));
+    const user = userEvent.setup();
+    renderSettings();
+    await user.click(restoreButton());
+    expect(await screen.findByRole('status')).toHaveTextContent('Could not check this backup.');
+    await user.click(restoreButton());
+    expect(pickBackupFile).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('waits for a retained peer session to stop before applying a confirmed restore', async () => {
     await saveRaw(SUDOKU_PROGRESS, JSON.stringify({ schemaVersion: 2, highestUnlocked: 40 }));
     vi.mocked(pickBackupFile).mockResolvedValue(
@@ -181,11 +325,33 @@ describe('restoring', () => {
     expect(stop).not.toHaveBeenCalled();
     await user.click(within(confirm).getByRole('button', { name: 'Restore Backup' }));
     await waitFor(() => expect(stop).toHaveBeenCalledOnce());
+    expect(screen.getByRole('combobox')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset Local Data' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Club House' })).toBeDisabled();
     expect(await loadRaw(SUDOKU_PROGRESS)).toContain('"highestUnlocked":40');
     release();
     await waitFor(async () =>
       expect(await loadRaw(SUDOKU_PROGRESS)).toContain('"highestUnlocked":3'),
     );
+  });
+
+  it('identifies the selected file without including its contents or a path in the confirmation', async () => {
+    const text = backupText({ appVersion: 'not-a-label', data: {} });
+    const file = { ...pickedFile(text), name: 'folder/test\\my-copy (2).json' } as File;
+    vi.mocked(pickBackupFile).mockResolvedValue(file);
+    const user = userEvent.setup();
+    renderSettings();
+    await user.click(restoreButton());
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveAccessibleDescription(/my-copy \(2\)\.json/);
+    expect(confirm).not.toHaveTextContent('not-a-label');
+    expect(confirm).not.toHaveTextContent('folder');
+    expect(confirm).toHaveTextContent(file.size + ' B');
+    expect(confirm).toHaveTextContent('It cannot be undone.');
+    expect(within(confirm).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(restoreButton()).toHaveFocus();
   });
 
   it('asks once, naming the day the backup was taken, before it writes', async () => {
@@ -202,6 +368,7 @@ describe('restoring', () => {
 
     const confirm = await screen.findByRole('alertdialog');
     expect(within(confirm).getByText(/September 8, 2026/)).toBeInTheDocument();
+    expect(confirm).toHaveTextContent(/\d:\d\d/);
     // Read, validated, and still not applied.
     expect(await loadRaw(SUDOKU_PROGRESS)).toContain('"highestUnlocked":40');
 
@@ -244,6 +411,9 @@ describe('restoring', () => {
 
     const user = userEvent.setup();
     renderSettings();
+    await user.click(screen.getByRole('button', { name: 'Favorites' }));
+    const sudoku = screen.getByRole('button', { name: /^Sudoku$/ });
+    expect(sudoku).toHaveAttribute('aria-pressed', 'false');
     await user.click(restoreButton());
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
@@ -252,10 +422,8 @@ describe('restoring', () => {
     );
 
     await waitFor(() => expect(getFavoriteGames()).toEqual(['sudoku', 'hearts']));
-    expect(screen.getByRole('button', { name: /^Sudoku$/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(sudoku).toBeInTheDocument();
+    expect(sudoku).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('does nothing at all when the picker is dismissed', async () => {

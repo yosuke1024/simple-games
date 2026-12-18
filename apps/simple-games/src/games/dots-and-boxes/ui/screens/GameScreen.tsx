@@ -16,7 +16,8 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/turn-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, countBoxes, CPU, PLAYER } from '../../game';
 import { useDotsAndBoxes } from '../../state/GameContext';
 import { BoxMark, DotsAndBoxesBoard } from '../components/DotsAndBoxesBoard';
@@ -98,7 +99,7 @@ export function DotsAndBoxesGameScreen() {
         : t('dotsAndBoxesYourTurn');
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-turn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -131,13 +132,15 @@ export function DotsAndBoxesGameScreen() {
           </button>
         </header>
 
-        <div className="db-body">
-          <DotsAndBoxesBoard
-            board={session.board}
-            playersTurn={playersTurn}
-            lastMove={session.lastMove}
-            onEdge={onEdge}
-          />
+        <div className="db-body sg-turn-body">
+          <div className="sg-turn-stage">
+            <DotsAndBoxesBoard
+              board={session.board}
+              playersTurn={playersTurn}
+              lastMove={session.lastMove}
+              onEdge={onEdge}
+            />
+          </div>
           {/* One line, always present, so the board never jumps (§10). */}
           <p className="db-turn-line" role="status">
             {turnLine}
@@ -157,9 +160,8 @@ export function DotsAndBoxesGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <DotsAndBoxesResultOverlay
         session={session}

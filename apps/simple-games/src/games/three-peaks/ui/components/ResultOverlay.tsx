@@ -1,6 +1,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { remaining, type Session } from '../../game';
 export function ThreePeaksResultOverlay({
@@ -18,6 +19,7 @@ export function ThreePeaksResultOverlay({
 }) {
   const { t } = useSettings();
   const revealed = useResultReveal(session.status !== 'playing');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
   const won = session.status === 'won';
   const title = t(won ? 'threePeaksWon' : 'threePeaksStuck');
@@ -27,6 +29,7 @@ export function ThreePeaksResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${won ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -48,7 +51,7 @@ export function ThreePeaksResultOverlay({
             className="btn btn-primary"
             onClick={onUndo}
             disabled={!session.actions.length}
-            autoFocus
+            data-result-focus
           >
             {t('undo')}
           </button>

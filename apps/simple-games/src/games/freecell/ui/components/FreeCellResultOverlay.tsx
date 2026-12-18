@@ -12,6 +12,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type FreeCellSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -34,6 +35,7 @@ export function FreeCellResultOverlay({
   const { t } = useSettings();
   // The completed foundations get their beat before the card covers them (§12).
   const revealed = useResultReveal(session.status === 'won');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   // The run's facts, once: the share's strings and the Club's figures are
@@ -48,6 +50,7 @@ export function FreeCellResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('fcWonTitle')}
@@ -108,7 +111,7 @@ export function FreeCellResultOverlay({
 
         <div className="result-actions">
           {session.mode === 'free' ? (
-            <button type="button" className="btn btn-primary" onClick={onNewDeal} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onNewDeal} data-result-focus>
               {t('fcNewDeal')}
             </button>
           ) : null}
@@ -116,7 +119,7 @@ export function FreeCellResultOverlay({
             type="button"
             className={`btn ${session.mode === 'free' ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={session.mode !== 'free'}
+            data-result-focus={session.mode !== 'free'}
           >
             {t('tryAgain')}
           </button>

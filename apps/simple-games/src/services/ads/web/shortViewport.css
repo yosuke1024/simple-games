@@ -1,0 +1,97 @@
+/* At this height a keyboard can leave just one 48px row above the
+   anchor. Let the page heading scroll away. Keep the full 116px and
+   the safe area in the shell. Loaded with the web anchor only. */
+@media (max-height: 284px) {
+  :root[data-sg-web-ads] .settings-screen > .screen-header {
+    position: relative;
+  }
+  :root[data-sg-web-ads] .settings-screen .settings-list {
+    --settings-bar: 0px;
+  }
+  :root[data-sg-web-ads] :is(.settings-screen .settings-filter, .game-search-header) {
+    padding-block: 0;
+  }
+  :root[data-sg-web-ads] :is(.settings-list .favorite-pick, #game-search-results .game-cell) {
+    scroll-margin-top: 0;
+  }
+}
+
+/* On a narrow split screen, let the field scroll away too. */
+@media (max-height: 284px) and (max-width: 519px) {
+  :root[data-sg-web-ads] :is(.settings-screen .settings-filter, .game-search-header) {
+    position: relative;
+  }
+}
+
+/* On a landscape phone, keep the query beside its matches. Keep the
+   site's header, footer, notices and ad units on their own full row. */
+@media (max-height: 284px) and (min-width: 520px) {
+  :root[data-sg-web-ads] :is(.game-search-pane, #settings-favorites:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+  :root[data-sg-web-ads] .game-search-pane > .home-pin-failure {
+    grid-column: 1 / -1;
+  }
+  :root[data-sg-web-ads] :is(.settings-screen .settings-filter, .game-search-header) {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  :root[data-sg-web-ads] #settings-favorites .favorite-picker:empty {
+    display: none;
+  }
+  :root[data-sg-web-ads] #game-search-results {
+    grid-column: 2;
+    padding-inline: 6px;
+  }
+  :root[data-sg-web-ads] #game-search-results .game-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+    gap: 8px;
+  }
+  :root[data-sg-web-ads] #game-search-results .game-cell {
+    flex-direction: row;
+    align-items: center;
+    min-height: var(--tap-size);
+    padding: 0 5px;
+    border-radius: 12px;
+  }
+  :root[data-sg-web-ads] #game-search-results .game-cell-title {
+    min-height: 0;
+    padding: 5px;
+    overflow-wrap: anywhere;
+  }
+  :root[data-sg-web-ads] #game-search-results .game-tile {
+    display: none;
+  }
+  :root[data-sg-web-ads] #game-search-results .beta-badge {
+    position: static;
+  }
+}
+
+/* A keyboard can shrink the whole browser, leaving just one row above
+   the web ad. Share its width with Back instead of clipping the form. */
+@media (max-height: 256px) {
+  :root[data-sg-web-ads] .screen.club-screen {
+    flex-direction: row;
+    justify-content: center;
+  }
+  :root[data-sg-web-ads] .club-screen > .screen-header {
+    width: 36%;
+    max-width: 320px;
+    min-width: var(--tap-size);
+    padding: 0;
+    gap: 2px;
+    margin: 0;
+    overflow-y: auto;
+    align-items: safe center;
+  }
+  :root[data-sg-web-ads] .club-screen > .screen-header .icon-btn-placeholder {
+    display: none;
+  }
+  :root[data-sg-web-ads] .club-screen > .club-body {
+    min-width: 0;
+    margin-inline: 0;
+    padding: 0 8px;
+  }
+}

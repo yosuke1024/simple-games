@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
-import { IconClose } from '@/ui/components/icons';
+import { TutorialHeader, TutorialClose, TutorialStart } from '@/ui/components/TutorialHeader';
 import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
 import { usePaddleRally } from '../../state/GameContext';
 function Figure({ step }: { step: number }) {
@@ -72,16 +72,15 @@ export function TutorialScreen() {
   };
   return (
     <div className="screen tutorial-screen">
-      <header className="screen-header">
-        <h1>{t('howToPlay')}</h1>
+      <TutorialHeader>
         {tutorialCompleted ? (
-          <button type="button" className="icon-btn" aria-label={t('close')} onClick={goHome}>
-            <IconClose />
-          </button>
+          <TutorialClose onClick={goHome} />
+        ) : step < 2 ? (
+          <TutorialStart onClick={finish} />
         ) : null}
-      </header>
+      </TutorialHeader>
       <WebBetaNotice gameId="paddle-rally" />
-      <div className="tutorial-card">
+      <div className="tutorial-card" aria-live="polite" aria-atomic="true">
         <div className="tutorial-step-count" aria-hidden="true">
           {[0, 1, 2].map((i) => (
             <span key={i} className={`dot ${i === step ? 'dot-active' : ''}`} />

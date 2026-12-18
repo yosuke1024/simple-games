@@ -10,6 +10,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { DominoesSession } from '../../game';
 import type { Stats } from '../../storage/schemas';
@@ -30,6 +31,7 @@ export function DominoesResultOverlay({
   const { t } = useSettings();
   // The final line gets its beat before the card covers it (§11).
   const revealed = useResultReveal(session.status !== 'playing');
+  const resultCard = useResultFocus(revealed);
   // The player's own points exist only when they won: the card shows the
   // winner's score, or the pips of a loss / draw (§4). A lost match is sent as
   // `played` — a figure the card never showed is not sent (club.md §5-5).
@@ -73,6 +75,7 @@ export function DominoesResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${won ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -89,7 +92,7 @@ export function DominoesResultOverlay({
         </p>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRematch} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

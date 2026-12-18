@@ -9,6 +9,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { LEVEL_COUNT } from '../../game/levels';
 import type { LastResult } from '../../state/GameContext';
@@ -30,6 +31,7 @@ export function BubbleResultOverlay({
   // The emptied board — or the one that crossed the line — gets its beat
   // before the card covers it (docs/BUBBLE_POP_RULES.md §12).
   const revealed = useResultReveal(result !== null);
+  const resultCard = useResultFocus(revealed);
   if (!revealed || result === null) return null;
 
   const cleared = result.outcome === 'cleared';
@@ -45,6 +47,7 @@ export function BubbleResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${cleared ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -63,7 +66,12 @@ export function BubbleResultOverlay({
 
         <div className="result-actions">
           {hasNextLevel ? (
-            <button type="button" className="btn btn-primary" onClick={onNextLevel} autoFocus>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onNextLevel}
+              data-result-focus
+            >
               {t('nextLevel')}
             </button>
           ) : null}
@@ -71,7 +79,7 @@ export function BubbleResultOverlay({
             type="button"
             className={`btn ${hasNextLevel ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={!hasNextLevel}
+            data-result-focus={!hasNextLevel}
           >
             {t('tryAgain')}
           </button>

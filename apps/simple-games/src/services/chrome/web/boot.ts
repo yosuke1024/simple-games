@@ -13,7 +13,7 @@
  * the header simply does not appear, and because it sits in the document
  * flow rather than over it, its absence leaves no gap to explain.
  */
-import type { Locale } from '../../../i18n';
+import { translate, type Locale } from '../../../i18n';
 import { isOnline } from '../../network';
 import { setChromeElement } from './host';
 // Imported here rather than from ui/styles.css so it rides this web-only
@@ -90,7 +90,7 @@ function ensurePlaceholder(): void {
   document.body.appendChild(placeholder);
 }
 
-function injectScript(onBuilt: (header: HTMLElement) => void): void {
+function injectScript(locale: Locale, onBuilt: (header: HTMLElement) => void): void {
   if (document.querySelector(`script[src="${HEADER_SCRIPT_SRC}"]`)) return;
   const script = document.createElement('script');
   script.src = HEADER_SCRIPT_SRC;
@@ -98,8 +98,30 @@ function injectScript(onBuilt: (header: HTMLElement) => void): void {
   // parsed (it only defers to DOMContentLoaded while readyState is
   // 'loading'), so by `load` the header element exists.
   script.addEventListener('load', () => {
+    // The site's script sets the page language to the header language.
+    // Only its own two surfaces use that language. The player may even
+    // have changed the app's language while the script was in flight.
+    document.documentElement.lang = document.getElementById('root')?.lang || locale;
     const header = document.querySelector<HTMLElement>(HEADER_SELECTOR);
-    if (header) onBuilt(header);
+    if (!header) return;
+    const language = headerLocale(locale);
+    header.lang = language;
+    const drawer = document.querySelector<HTMLElement>('.global-header-drawer');
+    const toggle = header.querySelector<HTMLButtonElement>('.global-header-burger');
+    if (drawer && toggle) {
+      drawer.lang = language;
+      // The full-screen drawer sits above its own toggle. Keep a way out
+      // inside its focus trap, even with no keyboard or browser history.
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'sg-chrome-close';
+      close.textContent = translate(language, 'close');
+      close.onclick = () => {
+        if (drawer.classList.contains('open')) toggle.click();
+      };
+      drawer.prepend(close);
+    }
+    onBuilt(header);
   });
   script.addEventListener('error', () => {
     // Same as offline: no header, no retry, nothing said to the player.
@@ -110,14 +132,9 @@ function injectScript(onBuilt: (header: HTMLElement) => void): void {
 /**
  * Called once per page load, after the first render (main.tsx).
  *
- * The locale is passed in rather than read from the DOM because
- * SettingsContext writes <html lang> from an effect — reading it here would
- * race the first commit. It is also read only once: changing the language in
- * Settings later does not rebuild the header. That is invisible today
- * because every label and status in the header is the same string in ja and
- * en (all fifteen pairs — they are product names and English loanwords), so
- * a locale change has nothing to redraw. **If the header ever gains a string
- * that differs between the two, this needs to become a subscription.**
+ * Use the initial locale for the site's own header and drawer, including
+ * the close button. They live for the whole visit. The app's document
+ * language follows changes in Settings independently of the site.
  */
 export function initWebChrome(locale: Locale): void {
   if (!isOnline()) return;
@@ -144,7 +161,7 @@ export function initWebChrome(locale: Locale): void {
       stylesReady = true;
       publishWhenReady();
     });
-    injectScript((built) => {
+    injectScript(locale, (built) => {
       header = built;
       publishWhenReady();
     });

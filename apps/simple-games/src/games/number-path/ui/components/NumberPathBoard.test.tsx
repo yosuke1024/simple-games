@@ -245,6 +245,35 @@ describe('a tap (§4)', () => {
 });
 
 describe('a stroke (§4, §5)', () => {
+  it('walks the last sample even if a fast swipe ends before the next move event', () => {
+    const { cells, onTrace, onTap } = renderBoard();
+    giveCellsALayout();
+    const origin = cells[START]!;
+    press(origin, START);
+    release(origin, THIRD);
+    fireEvent.click(origin, { detail: 1 });
+    expect(traces(onTrace)).toEqual([[[START, SECOND, THIRD], true]]);
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
+  it('keeps the first finger in control, and stops on loss of capture', () => {
+    const { cells, onTrace } = renderBoard();
+    giveCellsALayout();
+    const origin = cells[START]!;
+    press(origin, START);
+    fireEvent.pointerDown(cells[FOURTH]!, {
+      button: 0,
+      pointerId: 2,
+      pointerType: 'touch',
+      isPrimary: false,
+      ...pointAt(FOURTH),
+    });
+    dragTo(origin, SECOND);
+    fireEvent.lostPointerCapture(origin, { pointerId: 1 });
+    dragTo(origin, THIRD);
+    expect(traces(onTrace)).toEqual([[[START, SECOND], true]]);
+  });
+
   it('traces the cell it began on and every cell it reaches, in order', () => {
     const { cells, onTrace, onTap } = renderBoard();
     giveCellsALayout();

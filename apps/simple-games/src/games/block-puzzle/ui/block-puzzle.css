@@ -58,7 +58,7 @@
    the action bar. The tray sits under the board because that is where the
    hand is: a piece is carried upward onto the board, never down across it. */
 .bp-body {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -70,30 +70,18 @@
 
 /* ---------- board ---------- */
 
-/* The board is square and as wide as the screen honestly allows. Eight cells
-   across is the constraint that matters: at the narrowest phone the series
-   supports (360dp) a cell lands near 42px rather than the 44px floor (§12),
-   which is as close as an eight-wide board can come without running off the
-   screen — and it is not the target that decides the game. A drag starts on a
-   tray piece, and those are comfortably above the floor.
-
-   The height budget is spelled out rather than guessed at as a fraction of
-   the screen: the top bar (64), the tray (96 plus its gap), the action bar
-   (76), this element's padding (12), and the reserved banner (64,
-   ADS_POLICY). Naming them is what keeps the cells as large as they can
-   honestly be. In the app the banner term is the native strip's worst case
-   instead (`--sg-app-banner-reserve`, ui/styles.css: 90px and the bottom
-   inset) and the notch (.screen's top padding) is counted too, against the
-   measured rest of the column — 257px (top bar 64, padding 12, gap 14, tray
-   90, action bar 77): on the Android emulator at 360×640 the board rose 12px
-   over the top bar with the 64px slot and 25px with a 90px one, and the tray
-   ran into the action bar (§12). The web build keeps its budget as it was. */
+/* Height outside the square: 64px header, 12px padding, 14px gap, 90px
+   tray and 77px Undo. The tray stays large enough to pick up a piece. */
+.bp-screen {
+  --bp-chrome: 257px;
+  --bp-cap: 420px;
+}
 .bp-board {
-  --bp-chrome: calc(326px + env(safe-area-inset-bottom, 0px));
+  flex: none;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   gap: 2px;
-  width: min(100%, 420px, calc(100vh - var(--bp-chrome)));
+  width: min(100%, var(--bp-cap), max(184px, var(--sg-play-height) - var(--bp-chrome)));
   aspect-ratio: 1;
   padding: 4px;
   border-radius: var(--radius);
@@ -109,10 +97,6 @@
     0 8px 18px var(--accent-ring-soft);
   /* A drag must not become a page scroll (§12). */
   touch-action: none;
-}
-
-:root[data-sg-app-banner] .bp-board {
-  --bp-chrome: calc(257px + env(safe-area-inset-top, 0px) + var(--sg-app-banner-reserve));
 }
 
 /* An empty cell is a recess in the tray, not a button that wants pressing:
@@ -292,7 +276,8 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  width: min(100%, 420px);
+  width: min(100%, var(--bp-cap));
+  flex: none;
   touch-action: none;
 }
 
@@ -504,44 +489,41 @@
   transition: none;
 }
 
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. Compact above is
-   untouched; Medium and Wide only raise the board and tray caps. The height
-   budget named in the comment on .bp-board (top bar, tray, action bar, this
-   element's padding, the reserved banner) does not change with viewport
-   width, so the same calc() carries over unchanged at both tiers — only the
-   px cap grows. The tray's cap tracks the board's cap so three pieces on
-   offer never read wider than the board they are aimed at. */
-
 @media (min-width: 600px) {
-  .bp-board {
-    width: min(100%, 480px, calc(100vh - var(--bp-chrome)));
-  }
-
-  @supports (height: 100svh) {
-    .bp-board {
-      width: min(100%, 480px, calc(100svh - var(--bp-chrome)));
-    }
-  }
-
-  .bp-tray {
-    width: min(100%, 480px);
+  .bp-screen {
+    --bp-cap: 480px;
   }
 }
-
 @media (min-width: 900px) and (orientation: landscape) {
-  .bp-board {
-    width: min(100%, 520px, calc(100vh - var(--bp-chrome)));
+  .bp-screen {
+    --bp-cap: 520px;
   }
-
-  @supports (height: 100svh) {
-    .bp-board {
-      width: min(100%, 520px, calc(100svh - var(--bp-chrome)));
-    }
+}
+@media (max-height: 700px) {
+  .bp-screen {
+    --bp-chrome: 211px;
   }
-
+  .bp-body {
+    gap: 10px;
+  }
+  .bp-slot {
+    min-height: 76px;
+    padding: 5px;
+  }
+  .bp-piece {
+    max-width: 64px;
+  }
+}
+@media (min-width: 520px) and (max-height: 560px) {
+  /* A dragged piece sits one row above the finger. Reserve the ninth
+     row under the board for the fingertip, even over a bottom ad. */
+  .bp-screen .bp-board {
+    --bp-side: min(100% - 20px, (var(--sg-play-height) - 16px) * 8 / 9);
+    width: var(--bp-side);
+    margin-bottom: calc(var(--bp-side) / 8);
+  }
   .bp-tray {
-    width: min(100%, 520px);
+    padding-inline: 6px;
+    gap: 6px;
   }
 }

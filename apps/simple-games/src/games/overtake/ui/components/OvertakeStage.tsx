@@ -32,6 +32,7 @@
  * before any race step read it leaves a click that is that one step too, and
  * a cancelled press leaves no mark behind.
  */
+import { useRunRef } from '@/ui/boards/useRunRef';
 import {
   forwardRef,
   useCallback,
@@ -206,7 +207,7 @@ export const OvertakeStage = forwardRef<StageHandle, OvertakeStageProps>(functio
 ) {
   const course = useMemo(() => courseFor(level), [level]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const raceRef = useRef<RaceState>(createRace(level));
+  const raceRef = useRunRef<RaceState>(() => createRace(level));
   const heldRef = useRef<Held>(freshHeld());
   const statusRef = useRef(status);
   statusRef.current = status;
@@ -229,7 +230,7 @@ export const OvertakeStage = forwardRef<StageHandle, OvertakeStageProps>(functio
   });
 
   /** The car's own lateral target, logical px — where a fresh steer starts from. */
-  const carTarget = useCallback(() => raceRef.current.player.target / SUB, []);
+  const carTarget = useCallback(() => raceRef.current.player.target / SUB, [raceRef]);
 
   // The provider's status, applied to the race: a start, a resume, a pause.
   // Leaving `running` drops every held input (§2) and draws the stopped board.
@@ -246,7 +247,7 @@ export const OvertakeStage = forwardRef<StageHandle, OvertakeStageProps>(functio
       dropHeld(heldRef.current);
     }
     drawRef.current();
-  }, [status]);
+  }, [raceRef, status]);
 
   useImperativeHandle(
     handleRef,
@@ -435,7 +436,7 @@ export const OvertakeStage = forwardRef<StageHandle, OvertakeStageProps>(functio
         delete w.__otState;
       }
     };
-  }, [course]);
+  }, [course, raceRef]);
 
   // The loop: requestAnimationFrame only while the race runs (§11).
   const running = status === 'running';
@@ -451,7 +452,7 @@ export const OvertakeStage = forwardRef<StageHandle, OvertakeStageProps>(functio
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [running]);
+  }, [raceRef, running]);
 
   // ---------- the board ----------
 

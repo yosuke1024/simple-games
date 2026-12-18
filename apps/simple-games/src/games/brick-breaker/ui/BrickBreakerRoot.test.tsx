@@ -150,8 +150,7 @@ describe('playing', () => {
       expect(steered).toBeCloseTo(200);
 
       // The system takes the gesture away mid-drag — a call, a system
-      // gesture, a pinch — the same as onPointerUp (BrickBoard.tsx wires
-      // onPointerCancel={onPointerUp}), so dragging must end here too.
+      // gesture, a pinch — dragging must end here too.
       fireEvent.pointerCancel(canvas, { pointerId: 1 });
 
       // A stray move with no pointerDown behind it must not still be

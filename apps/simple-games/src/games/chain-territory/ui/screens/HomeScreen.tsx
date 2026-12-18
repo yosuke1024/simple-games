@@ -1,6 +1,7 @@
 import { PlayTogetherButton, type PlayTogetherProps } from '@/ui/components/PlayTogetherButton';
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
@@ -39,7 +40,7 @@ export function HomeScreen(together: PlayTogetherProps = {}) {
           <p className="home-tagline">{t('tagline')}</p>
           <WebBetaNotice gameId="chain-territory" />
         </div>
-        <div className="home-actions">
+        <GameHomeMenu>
           <p className="ct-choose">{t('difficulty')}</p>
           {MODES.map((mode) => (
             <button
@@ -70,7 +71,7 @@ export function HomeScreen(together: PlayTogetherProps = {}) {
               {t('howToPlay')}
             </button>
           </div>
-        </div>
+        </GameHomeMenu>
       </div>
       <ConfirmDialog
         open={pending !== null}

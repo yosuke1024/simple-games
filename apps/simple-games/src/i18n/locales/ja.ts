@@ -70,6 +70,14 @@ export const ja: Messages = {
   adPrivacyOptions: '広告のプライバシー設定',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'ゲームごとの設定',
+  settingsSaveFailed: '変更を保存できたか確認できませんでした。',
+  settingsSectionLoadFailed: '設定を読み込めませんでした。',
+  operationPending: '処理中…',
+  localDataResetDone: 'この端末のデータを削除しました。',
+  backupReadFailed: 'バックアップを確認できませんでした。もう一度お試しください。',
+  backupRestoreUnverified:
+    'この端末のデータを確認できませんでした。バックアップは保管しておいてください。',
   backupTitle: 'バックアップと復元',
   backupBody: '進行データを別の端末へ移したり、手元に控えを残したりできます。',
   backupPrivacyNote:
@@ -108,8 +116,11 @@ export const ja: Messages = {
   removeFromFavorites: 'お気に入りから外す',
   addToHomeScreen: 'ホーム画面に追加',
   searchGames: 'ゲームを検索',
+  clearSearch: '検索欄をクリア',
   searchNoResults: '一致するゲームはありません。',
   expandAllCategories: 'すべて開く',
+  openCategory: 'カテゴリを開く',
+  backToTop: '先頭へ戻る',
   collapseAllCategories: 'すべて閉じる',
   categoryNewGames: '新着',
   categoryLogic: 'ロジック',
@@ -125,6 +136,7 @@ export const ja: Messages = {
   learnMore: '詳しく見る',
 
   // About & open source
+  externalLinksNeedInternet: 'リンクは接続時のみ',
   aboutTitle: 'このアプリについて',
   viewSource: 'ソースコードを見る',
   reportBug: '不具合を報告',
@@ -132,11 +144,11 @@ export const ja: Messages = {
   viewLicenses: 'ライセンスを見る',
 
   // Ads & support
-  removeAdsTitle: 'バナー広告を非表示',
-  adSupportBody: '一度の購入でバナー広告を永久に非表示にし、Simple Gamesを支援できます。',
-  removeAdsAction: 'バナー広告を非表示',
-  adRemovalClubBenefit:
-    '購入特典：Club Houseでは毎日、残り5回未満なら5回に補充。回数追加のリワード広告は非表示の対象外です。',
+  removeAdsTitle: '購入特典',
+  adSupportBody: 'バナー広告を永久に非表示にします。',
+  removeAdsAction: 'SimpleGamesを応援',
+  adRemovalClubBenefit: 'Club Houseで日次対戦可能数が3回から5回になります。',
+  adRemovalRewardedExclusion: '回数追加のリワード広告は非表示の対象外です。',
   restorePurchase: '購入を復元',
   purchaseThanks: 'バナー広告は削除されています。Simple Games を支援いただきありがとうございます。',
 

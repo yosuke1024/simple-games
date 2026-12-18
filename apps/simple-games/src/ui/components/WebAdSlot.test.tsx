@@ -6,7 +6,7 @@
  * (.github/scripts/check-dist-ads-separation.sh). The web-mode rendering
  * itself is AdUnit's own test file plus a `pnpm dev:web` session.
  */
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setWebAdsConfigForTesting } from '../../services/ads/web/config';
 import { WebAdSlot } from './WebAdSlot';
@@ -81,5 +81,26 @@ describe('WebAdSlot in the web-mode bundle', () => {
     const { container } = render(<WebModeAdSlot />);
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('keeps the game list mounted when the display module itself cannot load', async () => {
+    vi.doMock('../../services/ads/web/AdUnit', () => {
+      throw new Error('offline');
+    });
+    try {
+      const { config, WebModeAdSlot } = await loadWebAdSlot();
+      config.setWebAdsConfigForTesting({ testMode: true });
+      const { container } = render(
+        <>
+          <button>Sudoku</button>
+          <WebModeAdSlot />
+        </>,
+      );
+      await act(async () => vi.dynamicImportSettled());
+      expect(container.querySelector('button')).toHaveTextContent('Sudoku');
+      expect(container.querySelector('.web-ad-slot')).toBeEmptyDOMElement();
+    } finally {
+      vi.doUnmock('../../services/ads/web/AdUnit');
+    }
   });
 });

@@ -1,5 +1,7 @@
+import { useLevelList } from '@/ui/useLevelList';
 import { useSettings } from '@/state/SettingsContext';
-import { IconBack, IconCheck } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
+import { IconCheck } from '@/ui/components/icons';
 import { LEVEL_COUNT } from '../../game/levels';
 import { useBrickBreaker } from '../../state/GameContext';
 
@@ -11,6 +13,7 @@ import { useBrickBreaker } from '../../state/GameContext';
 export function BrickLevelSelectScreen() {
   const { goHome, startLevel, progress } = useBrickBreaker();
   const { t } = useSettings();
+  const { listRef, gridKeys } = useLevelList();
   // highestUnlocked can be LEVEL_COUNT + 1 once the run is fully cleared
   // (statsLogic.ts); the grid only ever has LEVEL_COUNT cells to address, so
   // the "current" marker stays on the last one. Cleared is read off the real
@@ -27,6 +30,8 @@ export function BrickLevelSelectScreen() {
           key={level}
           type="button"
           className={`level-cell ${level === highest ? 'level-cell-current' : ''}`}
+          tabIndex={level === highest ? 0 : -1}
+          aria-current={level === highest ? 'step' : undefined}
           aria-label={t('modeLevel', { n: level })}
           onClick={() => startLevel(level)}
         >
@@ -50,16 +55,12 @@ export function BrickLevelSelectScreen() {
 
   return (
     <div className="screen levels-screen">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('levelSelect')}</h1>
-        <span className="icon-btn-placeholder" />
-      </header>
+      <GameSectionHeader onBack={goHome}>{t('levelSelect')}</GameSectionHeader>
 
-      <div className="level-grid-scroll">
-        <div className="level-grid">{cells}</div>
+      <div className="level-grid-scroll" ref={listRef}>
+        <div className="level-grid" {...gridKeys}>
+          {cells}
+        </div>
       </div>
     </div>
   );

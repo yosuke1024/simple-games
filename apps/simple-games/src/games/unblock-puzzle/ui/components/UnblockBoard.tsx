@@ -252,6 +252,8 @@ export const UnblockBoard = memo(function UnblockBoard({
     (event: ReactPointerEvent<HTMLDivElement>) => {
       const drag = dragRef.current;
       if (drag === null || drag.pointerId !== event.pointerId) return;
+      // The final sample of a short swipe can arrive in pointerup.
+      onGridPointerMove(event);
       dragRef.current = null;
       setDragView(null);
       if (!drag.moved) return;
@@ -260,7 +262,7 @@ export const UnblockBoard = memo(function UnblockBoard({
       const to = Math.min(drag.max, Math.max(drag.min, drag.from + steps));
       if (to !== drag.from) onSlide(drag.block, to);
     },
-    [onSlide],
+    [onGridPointerMove, onSlide],
   );
 
   /**
@@ -336,6 +338,7 @@ export const UnblockBoard = memo(function UnblockBoard({
         onPointerMove={onGridPointerMove}
         onPointerUp={onGridPointerUp}
         onPointerCancel={onGridPointerCancel}
+        onLostPointerCapture={onGridPointerCancel}
         onContextMenu={(event) => event.preventDefault()}
       >
         {Array.from({ length: BOARD_SIZE * BOARD_SIZE }, (_, cell) => {

@@ -323,7 +323,12 @@ describe('the stylesheet’s own rules (docs/MAZE_ESCAPE_RULES.md「Visual prese
     // on each side. All read from the stylesheet, so a layout change is noticed.
     const css = withoutComments(gameCss);
     const bodies = [...css.matchAll(/\.me-body\s*\{([^}]*)\}/g)].map((match) => match[1]!);
-    const maxWidths = bodies.flatMap((body) => /max-width:\s*(\d+)px/.exec(body)?.[1] ?? []);
+    const maxWidths = bodies.flatMap(
+      (body) => /max-width:\s*(?:clamp\()?(\d+)px/.exec(body)?.[1] ?? [],
+    );
+    const landscape = [...css.matchAll(/--me-landscape-board:\s*clamp\((\d+)px/g)].map((m) =>
+      Number(m[1]),
+    );
     const paddings = bodies.flatMap((body) => {
       const shorthand = /(?:^|[\s;])padding:\s*([^;]+);/.exec(body)?.[1]?.trim().split(/\s+/);
       const inline = /padding-inline:\s*(\d+)px/.exec(body)?.[1];
@@ -332,10 +337,9 @@ describe('the stylesheet’s own rules (docs/MAZE_ESCAPE_RULES.md「Visual prese
     const border = /border:\s*(\d+)px/.exec(rule('.me-board {'))?.[1];
     expect(maxWidths.length, 'the .me-body max-widths').toBeGreaterThan(0);
     expect(border, 'the board’s border width').toBeDefined();
-    const inner =
-      Math.min(...maxWidths.map(Number)) -
-      2 * Math.max(...paddings.map(parseFloat)) -
-      2 * Number(border);
+    expect(landscape.length).toBeGreaterThan(0);
+    const portrait = Math.min(...maxWidths.map(Number)) - 2 * Math.max(...paddings.map(parseFloat));
+    const inner = Math.min(portrait, ...landscape) - 2 * Number(border);
 
     // The ring's outer stroke, in viewBox units from the viewBox's edge: the
     // margin, the gap between the cell's edge and the circle, less half the

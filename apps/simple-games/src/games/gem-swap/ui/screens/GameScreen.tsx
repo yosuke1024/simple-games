@@ -39,7 +39,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { canUndo, isAdjacent, playbackIntervalMs, swapsLeft } from '../../game';
 import { useGemSwap } from '../../state/GameContext';
@@ -257,7 +257,7 @@ export function GemSwapGameScreen() {
   const shownSelection = over ? null : selected;
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -306,9 +306,8 @@ export function GemSwapGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <GemSwapResultOverlay
         result={replay === null ? lastResult : null}

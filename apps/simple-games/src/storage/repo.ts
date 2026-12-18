@@ -1,9 +1,9 @@
 /**
- * Load/save helpers on top of the KV store. Loads and saves never throw;
+ * Load/save helpers on top of the KV store. Ordinary loads and saves never throw;
  * corrupt or missing data falls back to the schema default.
  */
 import type { KVStore } from './kv';
-import { preferencesKV } from './kv';
+import { preferencesKV, preferencesKVWithReadStatus } from './kv';
 import type { SchemaDef } from './schemas';
 
 /**
@@ -133,6 +133,83 @@ export async function saveRecord<T>(
 }
 
 /**
+ * For explicit preferences such as pins. The normal adapter tolerates a
+ * refused write, so check the stored text before releasing this key to a
+ * later change. After an unreadable start, merge just the user's changes
+ * with the original in this same queue. Return the verified preference or
+ * null on failure. Ordinary game saves still make no additional reads.
+ */
+export async function savePreference<T>(
+  def: SchemaDef<T>,
+  value: T,
+  merge?: (stored: T) => T,
+  kv: KVStore = preferencesKV,
+): Promise<T | null> {
+  try {
+    const reader = kv === preferencesKV ? preferencesKVWithReadStatus : kv;
+    if (merge) return await checkedRecord(def, merge, reader);
+    const payload = JSON.stringify(value);
+    return await enqueue(def.key, async () => {
+      await kv.set(def.key, payload);
+      return (await reader.get(def.key)) === payload ? value : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** No raw I/O errors, payload or key name crosses the UI boundary. */
+export class RecordAccessError extends Error {
+  constructor(readonly operation: 'read' | 'save') {
+    super(operation);
+  }
+}
+
+/**
+ * Explicit changes where "none saved" and "couldn't read" have different
+ * consequences. For example, starting from an empty set of credentials
+ * can lose access to every previous membership. A null update only reads.
+ * The read, synchronous update and check share the same queue as Reset.
+ */
+export function checkedRecord<T>(
+  def: SchemaDef<T>,
+  update: ((value: T) => T) | null,
+  kv: KVStore = preferencesKVWithReadStatus,
+  // Only for the owner benefit: a refusal takes effect even if the read
+  // fails, a grant only after read-back. Neither may race a queued reset.
+  hooks?: { beforeRead: () => void; afterWrite: (record: T) => void },
+): Promise<T> {
+  return enqueue(def.key, async () => {
+    hooks?.beforeRead();
+    let raw: string | null;
+    let current: T;
+    try {
+      raw = await kv.get(def.key);
+      const decoded = raw === null ? def.defaultValue() : def.validate(JSON.parse(raw));
+      if (decoded === null) throw new RecordAccessError('read');
+      current = decoded;
+    } catch {
+      throw new RecordAccessError('read');
+    }
+    if (!update) return current;
+    // Preserve domain errors such as the connection limit.
+    const next = update(current);
+    if (next === current) return current;
+    try {
+      const payload = JSON.stringify(next);
+      if (!hooks && payload === raw) return next;
+      await kv.set(def.key, payload);
+      if ((await kv.get(def.key)) !== payload) throw new RecordAccessError('save');
+    } catch {
+      // A refused write and a write we couldn't confirm use the same recovery.
+      throw new RecordAccessError('save');
+    }
+    hooks?.afterWrite(next);
+    return next;
+  });
+}
+
+/**
  * Changes a record in one queued operation, including its read. Separate
  * `loadRecord` / `saveRecord` calls leave a gap where Reset Local Data can
  * delete the key before the stale value is written back, or another update
@@ -240,5 +317,19 @@ export async function clearLocalData(
   kv: KVStore = preferencesKV,
 ): Promise<void> {
   for (const key of keys) noteRemoval(key);
-  await Promise.all(keys.map((key) => enqueue(key, () => kv.remove(key))));
+  // The adapter tolerates a refused removal. Check inside the same queue so
+  // a later preference change cannot be mistaken for a failed deletion.
+  // Keep Settings locked until even the slowest removal has returned.
+  const reader = kv === preferencesKV ? preferencesKVWithReadStatus : kv;
+  const results = await Promise.allSettled(
+    keys.map((key) =>
+      enqueue(key, async () => {
+        await kv.remove(key);
+        return (await reader.get(key)) === null;
+      }),
+    ),
+  );
+  if (results.some((result) => result.status === 'rejected' || !result.value)) {
+    throw new Error('Could not verify local data reset');
+  }
 }

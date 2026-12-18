@@ -317,6 +317,8 @@ describe('playing (§3, §4)', () => {
     fireEvent.click(cellAt(index));
     fireEvent.click(padKey(answer));
     expect(cellAt(index).querySelector('.s6-notes')).toHaveTextContent(String(answer));
+    expect(cellAt(index)).toHaveAccessibleName(new RegExp(`Notes, ${answer}`));
+    expect(padKey(answer)).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
     fireEvent.click(padKey(answer));
@@ -337,6 +339,10 @@ describe('playing (§3, §4)', () => {
     expect(cellAt(14)).toHaveAttribute('aria-pressed', 'true');
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(cellAt(15)).toHaveAttribute('aria-pressed', 'true');
+    expect(cellAt(15)).toHaveFocus();
+    expect(document.querySelectorAll('.s6-cell[tabindex="0"]')).toHaveLength(1);
+    fireEvent.keyDown(window, { key: 'ArrowRight', repeat: true });
+    expect(cellAt(15)).toHaveFocus();
 
     const empty = [...givens].findIndex((character) => character === '.');
     fireEvent.click(cellAt(empty));

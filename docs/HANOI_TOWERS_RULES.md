@@ -27,7 +27,8 @@ keeps the selection. Disk numbers, width and position distinguish the disks
 without relying on colour. All three pegs are keyboard-focusable buttons. Left
 and right arrows move focus; Enter or Space activates, and repeated activation
 keys are ignored. Number keys 1–3 activate the corresponding peg. Escape cancels
-selection. Ctrl/Cmd+Z is the same unlimited Undo available on screen.
+selection and clears the invalid destination message. Ctrl/Cmd+Z is the
+same unlimited Undo available on screen.
 
 Undo is the help for this completely visible puzzle. It is free during play and
 on the result card; no hint solver completes the reasoning for the player. Undo

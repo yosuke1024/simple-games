@@ -33,7 +33,8 @@ import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useReducedMotion } from '@/ui/useReducedMotion';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, geometryOf, jumpBetween, jumpsFrom, pegCount, type Jump } from '../../game';
 import { usePegSolitaire } from '../../state/GameContext';
 import { PegBoard } from '../components/PegBoard';
@@ -219,7 +220,7 @@ export function PegSolitaireGameScreen() {
       : t('pegSolitairePegsLeft', { count: pegCount(session.pegs) });
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -236,7 +237,7 @@ export function PegSolitaireGameScreen() {
           </button>
         </header>
 
-        <div className="pg-body">
+        <div className="pg-body sg-logic-port">
           <PegBoard
             key={`${kind}-${round}`}
             session={session}
@@ -248,11 +249,11 @@ export function PegSolitaireGameScreen() {
             onDrop={onDrop}
             boardRef={setBoardElement}
           />
-          {/* One line, always there, so the board never jumps (§5). */}
-          <p className="pg-status" role="status">
-            {status}
-          </p>
         </div>
+        {/* One line, always there, so the board never jumps (§5). */}
+        <p className="pg-status sg-logic-note" role="status">
+          {status}
+        </p>
 
         <div className="action-bar pg-actions">
           <button
@@ -267,9 +268,8 @@ export function PegSolitaireGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <PegResultOverlay
         session={session}

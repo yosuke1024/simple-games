@@ -140,6 +140,7 @@ const strokeMarks = (onStroke: Mock): Mark[] => onStroke.mock.calls.map((call) =
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -426,6 +427,26 @@ describe('the right button (§3, issue #112)', () => {
  * to leave the same crosses behind.
  */
 describe('the right drag (§3, issue #130)', () => {
+  it('crosses through the release point when a drag finishes between samples', () => {
+    const { cells, onCross, onStroke } = renderBoard();
+    giveCellsALayout();
+    const origin = cells[indexAt(2, 1)]!;
+    rightPress(origin, 2, 1);
+    release(origin, 2, 3);
+    contextMenu(origin, { button: 2 });
+    expect(strokeCells(onStroke)).toEqual([indexAt(2, 1), indexAt(2, 2), indexAt(2, 3)]);
+    expect(onCross).not.toHaveBeenCalled();
+  });
+
+  it('stops the long press on early loss of capture', () => {
+    vi.useFakeTimers();
+    const { cells, onCross } = renderBoard();
+    fireEvent.pointerDown(cells[1]!, { button: 0, pointerType: 'touch', pointerId: 1 });
+    fireEvent.lostPointerCapture(cells[1]!, { pointerId: 1 });
+    vi.advanceTimersByTime(LONG_PRESS_MS + 1);
+    expect(onCross).not.toHaveBeenCalled();
+  });
+
   it('crosses every cell of the run, and paints none of them (Windows order)', () => {
     const { cells, onPaint, onCross, onStroke } = renderBoard();
     giveCellsALayout();

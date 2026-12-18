@@ -13,6 +13,7 @@ import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import type { ShareDetail } from '@/services/share/message';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type MinesweeperSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -36,6 +37,7 @@ export function MinesResultOverlay({
   const { t } = useSettings();
   // The finished board — cleared or blown — gets its beat before the card covers it (§12).
   const revealed = useResultReveal(session.status !== 'playing');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   const won = session.status === 'won';
@@ -58,6 +60,7 @@ export function MinesResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${won ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -97,7 +100,7 @@ export function MinesResultOverlay({
         ) : null}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
             {t('tryAgain')}
           </button>
           {canStartNew ? (

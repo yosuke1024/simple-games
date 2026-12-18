@@ -19,6 +19,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -55,7 +56,7 @@ export function SnakeHomeScreen() {
         <WebBetaNotice gameId="snake" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         {canResume && session ? (
           <>
             <button type="button" className="btn btn-primary btn-big" onClick={resumeRun}>
@@ -116,7 +117,7 @@ export function SnakeHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={confirmNew}

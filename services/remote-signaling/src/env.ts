@@ -26,6 +26,11 @@ export interface Env {
   ONLINE_CLUB_ORIGINS?: string;
   CLUB_VERIFICATION_SECRET?: string;
   ONLINE_ERASURE_SECRET?: string;
+  /** '1' serves the club's pass lookups; anything else, or a missing value, turns them off. */
+  PASS_VERIFICATION_ENABLED?: string;
+  /** Dedicated club lookup key; never equal to SIGNING_SECRET, CLUB_VERIFICATION_SECRET or
+   * ONLINE_ERASURE_SECRET. */
+  PASS_VERIFICATION_SECRET?: string;
   ADMOB_ANDROID_REWARDED_UNIT?: string;
   ADMOB_IOS_REWARDED_UNIT?: string;
   ADMOB_TEST_ANDROID_REWARDED_UNIT?: string;

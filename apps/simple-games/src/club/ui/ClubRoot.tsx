@@ -18,13 +18,26 @@
  * a rename, a removal — is written back into that step's lists
  * (`patchClubData`), so the Club screen shows it as it comes back.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { App as CapacitorApp } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
+import { ClubNavigation } from './navigation';
 import { useSettings } from '@/state/SettingsContext';
-import type { ClubConnection, PendingClubJoin } from '@/storage/schemas';
+import type { ClubConnection, ManagedClubOwner, PendingClubJoin } from '@/storage/schemas';
 import type { ClubInvite, ClubRootProps } from '@/ui/clubBridge';
-import { IconChevronRight } from '@/ui/components/icons';
+import {
+  IconAdd,
+  IconChevronRight,
+  IconGear,
+  IconHistory,
+  IconPeople,
+  IconSearch,
+} from '@/ui/components/icons';
 import { OnlineBetaMark, ONLINE_BETA_LABEL } from '@/ui/components/OnlineBetaMark';
 import { PRIVATE_CLUBS_ENABLED, MANAGED_CLUB_ORIGIN } from '@/ui/clubFeatures';
 import {
@@ -33,19 +46,24 @@ import {
   admitPendingJoin,
   departClubConnection,
   forgetPendingJoin,
-  loadClubConnections,
+  readMemberships,
+  readClubOverview,
+  loadManagedOwner,
   summarize,
   updateClubName,
   updateNickname,
   loadPendingJoins,
   savePendingJoin,
+  subscribeManagedOwner,
 } from '../storage/connections';
 import type { OwnerSpace } from '../api/managed';
-import { DirectoryScreen } from './DirectoryScreen';
+import { DirectoryScreen, type DirectoryView } from './DirectoryScreen';
 import { ManagedScreen } from './ManagedScreen';
+import { OwnerExpiryLine } from './OwnerExpiryLine';
+import { expiryNotice, formatEndDate, noticeDateFromCopy, noticeKey } from '../pass/notice';
 import { PendingRequestsScreen } from './PendingRequestsScreen';
 import { ClubManagementScreen } from './ClubManagementScreen';
-import { RecordBookScreen } from './RecordBookScreen';
+import { RecordBookScreen, type RecordBookView } from './RecordBookScreen';
 import { AlbumsScreen } from './AlbumsScreen';
 import { checkPendingJoin } from '../join';
 import { PUBLIC_CLUB_ENDPOINT } from '../public';
@@ -53,7 +71,7 @@ import { dropOutboxFor } from '../storage/outbox';
 import { ChallengeScreen, type ChallengeRead } from './ChallengeScreen';
 import type { Member, MembersPage, RankingSummary } from '../api/types';
 import { ClubScreen, type ClubData, type ClubPanel } from './ClubScreen';
-import { ScreenFrame } from './common';
+import { ClubLink, ScreenFrame } from './common';
 import { JoinScreen } from './JoinScreen';
 import { MemberScreen } from './MemberScreen';
 import { MembersScreen } from './MembersScreen';
@@ -61,7 +79,7 @@ import { RankingScreen, type RankingRead } from './RankingScreen';
 import './club.css';
 import { onlineAvailable } from '../online/api';
 import { useOnline } from '../online/useOnline';
-import { onlineGeneration, readOnlineIdentity } from '../online/storage';
+import { onlineGeneration } from '../online/storage';
 import {
   OnlineBalance,
   OnlineClubScreen,
@@ -115,13 +133,14 @@ type Screen =
       endpoint?: string;
       clubName?: string;
     }
-  | { kind: 'directory' }
+  | { kind: 'directory'; view?: DirectoryView }
   | { kind: 'managed' }
   | { kind: 'pending' }
   | { kind: 'manage'; endpoint: string }
   | { kind: 'albums'; connection: ClubConnection }
   | {
       kind: 'records';
+      view?: RecordBookView;
       connection?: ClubConnection;
       managed?: { origin: string; owner: OwnerSpace; token: string };
     }
@@ -170,7 +189,65 @@ function rootFor(connections: readonly ClubConnection[], online = false): Screen
   return [{ kind: 'all' }];
 }
 
-export function ClubRoot({
+/** The same destinations on both entry screens, in the same order. */
+function ClubChoices({
+  joinedPublic,
+  invite,
+  pending,
+  push,
+}: {
+  joinedPublic: boolean;
+  invite: boolean;
+  pending: boolean;
+  push: (next: Screen) => void;
+}) {
+  const { t } = useSettings();
+  const link = (title: string, Icon: typeof IconPeople, next: Screen) => (
+    <ClubLink icon={<Icon />} title={title} onOpen={() => push(next)} />
+  );
+  const canJoin = PRIVATE_CLUBS_ENABLED || MANAGED_CLUB_ORIGIN;
+  if (joinedPublic && !canJoin && !pending) return null;
+  return (
+    <div className="club-choices">
+      {joinedPublic
+        ? null
+        : link(t('clubJoinPublic'), IconPeople, { kind: 'join', invite: null, publicClub: true })}
+      {canJoin
+        ? link(t(invite ? 'clubJoinWithLink' : 'clubJoinAnother'), IconAdd, {
+            kind: 'join',
+            invite: null,
+          })
+        : null}
+      {MANAGED_CLUB_ORIGIN ? (
+        <>
+          {link(t('clubFindClubs'), IconSearch, { kind: 'directory' })}
+          {link(t('clubOwnerSpace'), IconGear, { kind: 'managed' })}
+        </>
+      ) : null}
+      {pending ? link(t('clubJoinRequests'), IconHistory, { kind: 'pending' }) : null}
+    </div>
+  );
+}
+
+export function ClubRoot(props: ClubRootProps) {
+  const [stack, setStack] = useState<Screen[]>([]);
+  const top = stack.at(-1);
+  const panel = top?.kind === 'club' && top.panel !== 'none' ? top.panel : undefined;
+  return (
+    <ClubNavigation
+      depth={stack.length + Number(!!panel)}
+      page={panel ?? top?.kind ?? ''}
+      tab={top?.kind === 'club' ? (top.tab ?? 'records') : undefined}
+      onBack={props.onBack}
+    >
+      <ClubPages {...props} stack={stack} setStack={setStack} />
+    </ClubNavigation>
+  );
+}
+
+function ClubPages({
+  stack,
+  setStack,
   onlineGame,
   onlineEndpoint,
   clubEndpoint,
@@ -183,13 +260,21 @@ export function ClubRoot({
   onBack,
   onPlayChallenge,
   onConnectionsChanged,
-}: ClubRootProps) {
-  const { t } = useSettings();
+}: ClubRootProps & { stack: Screen[]; setStack: Dispatch<SetStateAction<Screen[]>> }) {
+  const { t, locale } = useSettings();
   const onlineEnabled = onlineAvailable() && onPlayOnline !== undefined;
-  const online = useOnline(onlineEnabled, onlineSessionActive);
   const [connections, setConnections] = useState<ClubConnection[] | null>(null);
+  const online = useOnline(onlineEnabled && connections !== null, onlineSessionActive);
   const [pending, setPending] = useState<PendingClubJoin[]>([]);
-  const [stack, setStack] = useState<Screen[]>([]);
+  const [readError, setReadError] = useState(false);
+  const [readAttempt, setReadAttempt] = useState(0);
+  /** The device copy of the owner state: where the expiry notice reads its date (storage only). */
+  const [ownerCopy, setOwnerCopy] = useState<ManagedClubOwner | null>(null);
+  /**
+   * Counts the reads of the device copy. Reads of the stored owner run in the order
+   * they were asked for, so only the last one asked may set the copy.
+   */
+  const ownerReads = useRef(0);
   const alive = useRef(true);
 
   /** The door that opened the Club decides the first screen (club.md §9「入口」). */
@@ -268,15 +353,19 @@ export function ClubRoot({
       }
       if (!alive.current) return;
       if (outcome.kind === 'approved') {
-        const next = await admitPendingJoin(outcome.connection).catch(() => null);
+        const next = await admitPendingJoin(outcome.connection, request).catch(() => null);
         if (!alive.current) return;
         if (next === null) continue;
         apply(next);
         admitted = { connection: outcome.connection, count: next.length };
         changed = true;
       } else if (outcome.kind === 'closed') {
-        await forgetPendingJoin(request.endpoint);
-        changed = true;
+        try {
+          await forgetPendingJoin(request);
+          changed = true;
+        } catch {
+          // Its receipt stays available on the next open.
+        }
       }
     }
     if (!alive.current) return;
@@ -301,41 +390,47 @@ export function ClubRoot({
 
   useEffect(() => {
     alive.current = true;
-    void Promise.all([
-      loadClubConnections(),
-      loadPendingJoins(),
-      onlineEnabled && onlineGame ? readOnlineIdentity().catch(() => undefined) : undefined,
-    ])
-      .catch(() => [[], [], undefined] as [ClubConnection[], PendingClubJoin[], undefined])
-      .then(([loaded, requests, identity]) => {
-        if (!alive.current) return;
+    const ownerRead = ++ownerReads.current;
+    let closed = false;
+    void readClubOverview(onlineEnabled && !!onlineGame).then(
+      ({ connections: loaded, pending: requests, lastClub, owner }) => {
+        if (closed) return;
         setConnections(loaded);
         setPending(requests);
-        const first = firstScreens(loaded, requests, identity?.lastClubEndpoint);
+        if (ownerRead === ownerReads.current) setOwnerCopy(owner);
+        const first = firstScreens(loaded, requests, lastClub);
         setStack(first);
         // Opening the Club House is the person's own action, so it is also when a
         // request they sent is asked about (once — never on a timer): an approved one
         // becomes the membership without a second press of Check request.
         if (requests.length > 0) void settlePending(requests, first);
-      });
+      },
+      () => {
+        if (!closed) setReadError(true);
+      },
+    );
     return () => {
+      closed = true;
       alive.current = false;
     };
     // The door that opened the Club decides the first screen, once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [readAttempt]);
 
   const top = stack[stack.length - 1];
 
   /** The stack with its top step changed in place (a panel, a chip, the lists read): never a new step. */
-  const replaceTop = useCallback((change: (screen: Screen) => Screen) => {
-    setStack((current) => {
-      const last = current[current.length - 1];
-      if (last === undefined) return current;
-      const next = change(last);
-      return next === last ? current : [...current.slice(0, -1), next];
-    });
-  }, []);
+  const replaceTop = useCallback(
+    (change: (screen: Screen) => Screen) => {
+      setStack((current) => {
+        const last = current[current.length - 1];
+        if (last === undefined) return current;
+        const next = change(last);
+        return next === last ? current : [...current.slice(0, -1), next];
+      });
+    },
+    [setStack],
+  );
 
   /**
    * What a screen above changed on the server (one of the viewer's rows deleted, a
@@ -505,36 +600,34 @@ export function ClubRoot({
     } else {
       setStack((current) => current.slice(0, -1));
     }
-  }, [top, stack.length, onBack, replaceTop]);
-
-  // ONE listener while mounted; it always reaches the latest stepBack.
-  const backRef = useRef(stepBack);
-  backRef.current = stepBack;
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const handle = CapacitorApp.addListener('backButton', () => backRef.current());
-    return () => {
-      void handle.then((h) => h.remove()).catch(() => undefined);
-    };
-  }, []);
+  }, [top, stack.length, onBack, replaceTop, setStack]);
 
   const apply = (next: ClubConnection[]) => {
     setConnections(next);
     onConnectionsChanged(next.map(summarize));
   };
 
-  const joined = async (connection: ClubConnection) => {
+  const joined = async (connection: ClubConnection, request?: PendingClubJoin) => {
     if (!alive.current) return;
-    const next = await addClubConnection(connection);
-    if (!alive.current) return;
+    const next = request
+      ? await admitPendingJoin(connection, request)
+      : await addClubConnection(connection);
+    if (!alive.current || !next) return;
     apply(next);
+    setPending((current) => current.filter((item) => item.endpoint !== connection.endpoint));
     const club: Screen = {
       kind: 'club',
       endpoint: connection.endpoint,
       panel: 'none',
       ...(onlineGame ? { tab: 'play' as const } : {}),
     };
-    setStack(onlineEnabled || next.length >= 2 ? [{ kind: 'all' }, club] : [club]);
+    setStack((current) =>
+      current === stack
+        ? onlineEnabled || next.length >= 2
+          ? [{ kind: 'all' }, club]
+          : [club]
+        : current,
+    );
   };
 
   const refreshPending = async () => {
@@ -545,7 +638,7 @@ export function ClubRoot({
     await savePendingJoin(request);
     if (!alive.current) return;
     await refreshPending();
-    setStack([{ kind: 'all' }, { kind: 'pending' }]);
+    setStack((current) => (current === stack ? [{ kind: 'all' }, { kind: 'pending' }] : current));
   };
 
   const openManagedClub = async (connection: ClubConnection) => {
@@ -561,10 +654,10 @@ export function ClubRoot({
 
   const disconnect = async (endpoint: string) => {
     const connection = connections?.find((c) => c.endpoint === endpoint);
-    // Losing the network must never prevent a local disconnect or stop sending.
-    if (onlineEnabled && connection) void online.client.revoke(connection).catch(() => undefined);
     // The credentials stay as a departed entry: joining again returns the same member (§4-1).
     const next = await departClubConnection(endpoint);
+    // Losing the network must never prevent a local disconnect or stop sending.
+    if (onlineEnabled && connection) void online.client.revoke(connection).catch(() => undefined);
     // Nothing could send them any more (club.md §4-2).
     await dropOutboxFor(endpoint);
     apply(next);
@@ -575,15 +668,86 @@ export function ClubRoot({
 
   const push = (screen: Screen) => setStack((current) => [...current, screen]);
 
+  /**
+   * The device copy was written or cleared: read it again, so a later end date, a
+   * refused key or a replaced key takes the notice away. A local read only, never a
+   * request.
+   */
+  const refreshOwnerCopy = () => {
+    const read = ++ownerReads.current;
+    void loadManagedOwner()
+      .then((copy) => {
+        if (alive.current && read === ownerReads.current) setOwnerCopy(copy);
+      })
+      .catch(() => undefined);
+  };
+
+  // Every verified write of the stored owner is read again while the Club House is
+  // open, whoever wrote it: a check of earlier purchases started on an owner screen
+  // that has since gone, even one of an earlier Club House, replaces the key the
+  // notice is dated by. Reading the copy tells no one, so this never feeds itself.
+  const refreshOwnerRef = useRef(refreshOwnerCopy);
+  refreshOwnerRef.current = refreshOwnerCopy;
+  useEffect(() => subscribeManagedOwner(() => refreshOwnerRef.current()), []);
+
+  // The owner's expiry notice (managed-clubs.md chapter 9 「期限のお知らせ」), dated by
+  // the device copy. Read at render: a boundary crossed while a screen is open shows
+  // on the next render, with no timer of its own.
+  const noticeDate = noticeDateFromCopy(ownerCopy, MANAGED_CLUB_ORIGIN);
+  const notice = expiryNotice(noticeDate, Date.now());
+  const noticeLine =
+    notice && noticeDate ? (
+      <OwnerExpiryLine
+        text={t(noticeKey(notice), { date: formatEndDate(noticeDate, locale) })}
+        onOpen={() => push({ kind: 'managed' })}
+      />
+    ) : null;
+  // The first screen is the only step of the stack, and only the one rootFor gives:
+  // a door that opens on a pushed step (a Club, a match, joining, the owner screen)
+  // shows nothing on that step, unless it is a Club this device owns (below); after
+  // Back from it the first screen is the only step again and shows the notice. An
+  // invite to a Club already joined opens that Club alone, which is the first screen
+  // only when it is the only Club.
+  const atRoot = stack.length === 1 && (stack[0]!.kind !== 'club' || connections?.length === 1);
+  /**
+   * A Club this device owns on the official Managed service shows the notice at its
+   * top at any depth. The copy records no Club, so an owner connection left from an
+   * earlier key shows the current key's date (the canon's accepted limit).
+   */
+  const ownedManaged = (connection: ClubConnection) =>
+    connection.role === 'owner' &&
+    MANAGED_CLUB_ORIGIN !== null &&
+    connection.endpoint.startsWith(`${MANAGED_CLUB_ORIGIN}/clubs/`);
+
   if (connections === null || top === undefined) {
     return (
-      <ScreenFrame title="" onBack={onBack} t={t}>
-        <p className="club-quiet">{t('clubLoading')}</p>
+      <ScreenFrame title={readError ? t('clubDiscoverTitle') : ''} onBack={onBack} t={t}>
+        {readError ? (
+          <>
+            <p role="alert" className="club-note club-note-error">
+              {t('clubDeviceReadError')}
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setReadError(false);
+                setReadAttempt((n) => n + 1);
+              }}
+            >
+              {t('clubReload')}
+            </button>
+          </>
+        ) : (
+          <p role="status" className="club-quiet">
+            {t('clubLoading')}
+          </p>
+        )}
       </ScreenFrame>
     );
   }
 
-  const joinedPublic = (connections ?? []).some((c) => c.endpoint === PUBLIC_CLUB_ENDPOINT);
+  const joinedPublic = connections.some((c) => c.endpoint === PUBLIC_CLUB_ENDPOINT);
 
   switch (top.kind) {
     case 'discover':
@@ -594,45 +758,16 @@ export function ClubRoot({
           onBack={stack.length > 1 ? stepBack : onBack}
           t={t}
         >
+          {atRoot ? noticeLine : null}
           <p className="club-quiet">
             {t(PRIVATE_CLUBS_ENABLED ? 'clubDiscoverBody' : 'clubDiscoverBodyPublic')}
           </p>
-          {/* Already in the Public Club House (reached over it from the home's "Join a
-              new Club House"): no second offer to join it, as on All Clubs, and the
-              invite link becomes the first way in. */}
-          {joinedPublic ? null : (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => push({ kind: 'join', invite: null, publicClub: true })}
-            >
-              {t('clubJoinPublic')}
-            </button>
-          )}
-          {PRIVATE_CLUBS_ENABLED || MANAGED_CLUB_ORIGIN ? (
-            <button
-              type="button"
-              className={joinedPublic ? 'btn btn-primary' : 'btn btn-ghost'}
-              onClick={() => push({ kind: 'join', invite: null })}
-            >
-              {t('clubJoinWithLink')}
-            </button>
-          ) : null}
-          {MANAGED_CLUB_ORIGIN ? (
-            <>
-              <button className="btn btn-ghost" onClick={() => push({ kind: 'directory' })}>
-                {t('clubFindClubs')}
-              </button>
-              <button className="btn btn-ghost" onClick={() => push({ kind: 'managed' })}>
-                {t('clubOwnerSpace')}
-              </button>
-            </>
-          ) : null}
-          {pending.length > 0 ? (
-            <button className="btn btn-ghost" onClick={() => push({ kind: 'pending' })}>
-              {t('clubJoinRequests')}
-            </button>
-          ) : null}
+          <ClubChoices
+            joinedPublic={joinedPublic}
+            invite
+            pending={pending.length > 0}
+            push={push}
+          />
         </ScreenFrame>
       );
 
@@ -643,6 +778,7 @@ export function ClubRoot({
           onBack={stepBack}
           t={t}
         >
+          {atRoot ? noticeLine : null}
           {onlineEnabled ? (
             <>
               <p className="club-quiet">{t('clubOnlineLead')}</p>
@@ -683,39 +819,12 @@ export function ClubRoot({
               ) : null}
             </div>
           ))}
-          {connections.some((c) => c.endpoint === PUBLIC_CLUB_ENDPOINT) ? null : (
-            <button
-              type="button"
-              className="btn btn-ghost club-join-another"
-              onClick={() => push({ kind: 'join', invite: null, publicClub: true })}
-            >
-              {t('clubJoinPublic')}
-            </button>
-          )}
-          {PRIVATE_CLUBS_ENABLED || MANAGED_CLUB_ORIGIN ? (
-            <button
-              type="button"
-              className="btn btn-ghost club-join-another"
-              onClick={() => push({ kind: 'join', invite: null })}
-            >
-              {t('clubJoinAnother')}
-            </button>
-          ) : null}
-          {MANAGED_CLUB_ORIGIN ? (
-            <>
-              <button className="btn btn-ghost" onClick={() => push({ kind: 'directory' })}>
-                {t('clubFindClubs')}
-              </button>
-              <button className="btn btn-ghost" onClick={() => push({ kind: 'managed' })}>
-                {t('clubOwnerSpace')}
-              </button>
-            </>
-          ) : null}
-          {pending.length > 0 ? (
-            <button className="btn btn-ghost" onClick={() => push({ kind: 'pending' })}>
-              {t('clubJoinRequests')}
-            </button>
-          ) : null}
+          <ClubChoices
+            joinedPublic={joinedPublic}
+            invite={connections.length === 0}
+            pending={pending.length > 0}
+            push={push}
+          />
         </ScreenFrame>
       );
 
@@ -739,15 +848,19 @@ export function ClubRoot({
       return MANAGED_CLUB_ORIGIN ? (
         <DirectoryScreen
           origin={MANAGED_CLUB_ORIGIN}
+          view={top.view}
           onBack={stepBack}
           connections={connections}
           pending={pending}
-          onJoin={(club) => {
-            if (connections.some((c) => c.endpoint === club.endpoint))
-              push({ kind: 'club', endpoint: club.endpoint, panel: 'none' });
-            else if (pending.some((request) => request.endpoint === club.endpoint))
-              push({ kind: 'pending' });
-            else push({ kind: 'join', invite: null, endpoint: club.endpoint, clubName: club.name });
+          onJoin={(club, view) => {
+            const next: Screen = connections.some((c) => c.endpoint === club.endpoint)
+              ? { kind: 'club', endpoint: club.endpoint, panel: 'none' }
+              : pending.some((request) => request.endpoint === club.endpoint)
+                ? { kind: 'pending' }
+                : { kind: 'join', invite: null, endpoint: club.endpoint, clubName: club.name };
+            // Going back from a preview restores the same public results.
+            // Leaving the directory drops them, including the local filter.
+            setStack((current) => [...current.slice(0, -1), { kind: 'directory', view }, next]);
           }}
         />
       ) : null;
@@ -756,6 +869,7 @@ export function ClubRoot({
         <ManagedScreen
           origin={MANAGED_CLUB_ORIGIN}
           onBack={stepBack}
+          onOwnerSaved={refreshOwnerCopy}
           onOpen={openManagedClub}
           onRecords={(owner, token) =>
             push({ kind: 'records', managed: { origin: MANAGED_CLUB_ORIGIN!, owner, token } })
@@ -766,7 +880,14 @@ export function ClubRoot({
       return (
         <PendingRequestsScreen
           requests={pending}
-          onChanged={refreshPending}
+          onChanged={(request) =>
+            setPending((list) =>
+              list.filter(
+                (item) =>
+                  item.endpoint !== request.endpoint || item.requestId !== request.requestId,
+              ),
+            )
+          }
           onJoined={joined}
           onBack={stepBack}
         />
@@ -779,9 +900,11 @@ export function ClubRoot({
           onBack={stepBack}
           onChanged={() => {
             markStale(connection.endpoint);
-            void loadClubConnections().then((next) => {
-              if (alive.current) apply(next);
-            });
+            void readMemberships()
+              .then(({ connections: next }) => {
+                if (alive.current) apply(next);
+              })
+              .catch(() => undefined);
           }}
         />
       ) : null;
@@ -792,7 +915,15 @@ export function ClubRoot({
           connection={top.connection}
           managed={top.managed}
           onBack={stepBack}
-          onAlbums={(connection) => push({ kind: 'albums', connection })}
+          onOwnerSaved={refreshOwnerCopy}
+          view={top.view}
+          onAlbums={(connection, view) =>
+            setStack((current) => [
+              ...current.slice(0, -1),
+              { ...top, view },
+              { kind: 'albums', connection },
+            ])
+          }
         />
       );
     case 'albums':
@@ -825,6 +956,7 @@ export function ClubRoot({
               else push({ kind: 'join', invite: null, publicClub: true });
             }}
             onLaunch={onPlayOnline}
+            expiryNotice={ownedManaged(connection) ? noticeLine : null}
           />
         );
       return (
@@ -834,6 +966,7 @@ export function ClubRoot({
           }
           key={connection.endpoint}
           connection={connection}
+          expiryNotice={atRoot || ownedManaged(connection) ? noticeLine : null}
           panel={top.panel}
           cached={top.data}
           refresh={top.stale === true}
@@ -863,19 +996,13 @@ export function ClubRoot({
           onAlbums={() => push({ kind: 'albums', connection })}
           onAllClubs={() => push({ kind: 'all' })}
           onDisconnect={() => disconnect(connection.endpoint)}
-          onRenamedMe={(nickname) => {
-            void updateNickname(connection.endpoint, nickname)
-              .then((next) => {
-                if (alive.current) apply(next);
-              })
-              .catch(() => undefined);
+          onRenamedMe={async (nickname) => {
+            const next = await updateNickname(connection.endpoint, nickname);
+            if (alive.current) apply(next);
           }}
-          onAcceptAutoSend={() => {
-            void acceptAutoSend(connection.endpoint)
-              .then((next) => {
-                if (alive.current) apply(next);
-              })
-              .catch(() => undefined);
+          onAcceptAutoSend={async () => {
+            const next = await acceptAutoSend(connection.endpoint);
+            if (alive.current) apply(next);
           }}
           onRenamed={(clubName) => {
             void updateClubName(connection.endpoint, clubName)
@@ -992,7 +1119,13 @@ export function ClubRoot({
             )
           }
           onMode={(paramsKey) =>
-            replaceTop((screen) => (screen.kind === 'ranking' ? { ...screen, paramsKey } : screen))
+            // Only Back from a member reuses the last read. A chip always
+            // asks once, even on A → B → A before B has answered.
+            replaceTop((screen) =>
+              screen.kind === 'ranking'
+                ? { ...screen, paramsKey, read: undefined, scrollTop: undefined }
+                : screen,
+            )
           }
           onChanged={() => markStale(connection.endpoint)}
           onOpenMember={(memberId, nickname, scrollTop) =>

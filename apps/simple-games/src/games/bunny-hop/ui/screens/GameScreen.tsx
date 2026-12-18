@@ -6,6 +6,8 @@
  * cannot: the way back, and the free retry (§8). The score is still here as a
  * labelled value for screen readers, which cannot read a canvas.
  */
+import '@/ui/boards/arcade.css';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
@@ -29,7 +31,10 @@ export function BunnyGameScreen() {
   const settled = lastResult !== null;
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-arcade bh-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={settled}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -55,6 +60,7 @@ export function BunnyGameScreen() {
 
         <div className="game-board-body bh-body">
           <BunnyBoard
+            enabled={!settled}
             key={`${attempt.seed}:${attempt.nonce}`}
             seed={attempt.seed}
             best={stats.bestScore}
@@ -63,12 +69,11 @@ export function BunnyGameScreen() {
             onHudChange={setHud}
             ariaLabel={t('bunnyBoardLabel')}
             jumpLabel={t('bunnyJump')}
+            readyLabel={hud.status === 'ready' ? t('bunnyTapToStart') : undefined}
           />
-          {hud.status === 'ready' ? <p className="bh-hint">{t('bunnyTapToStart')}</p> : null}
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <BunnyResultOverlay result={lastResult} onRunAgain={startRun} onHome={goHome} />
     </div>

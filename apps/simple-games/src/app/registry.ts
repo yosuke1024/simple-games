@@ -398,8 +398,8 @@ export interface GameDefinition {
   unavailableOn?: 'ios';
   /**
    * Loads the game's root component from its own bundled chunk. Roots are
-   * named exports; the shim to `{ default }` is what React.lazy expects
-   * (app/lazyRoots.ts caches the lazy wrapper per game).
+   * named exports. The shim to `{ default }` gives app/lazyRoots.ts the same
+   * shape for every title.
    */
   loadRoot: () => Promise<{ default: ComponentType<GameRootProps> }>;
   /**
@@ -428,7 +428,7 @@ export interface GameDefinition {
    * Loading one pulls the game's chunk — acceptable, because it happens on
    * the settings screen, never on the home.
    */
-  loadSettingsSection?: () => Promise<{ default: ComponentType }>;
+  loadSettingsSection?: (retry?: boolean) => Promise<{ default: ComponentType }>;
   /**
    * Optional: this game can be a Club House challenge (club.md §6). The
    * contract is a zero-import leaf like `storageKeys`, so the Club layer can
@@ -437,6 +437,34 @@ export interface GameDefinition {
    * to all thirty (PRODUCT_PRINCIPLES「Club House」).
    */
   challenge?: GameChallengeContract;
+}
+
+// A browser may cache a failed module request for the life of the page.
+// Only an explicit retry on the Web can request the alternate entry for
+// this settings component. No reload of the app, no automatic retries.
+function settingsSection<K extends string>(
+  name: K,
+  primary: () => Promise<Record<K, ComponentType>>,
+) {
+  let recovered: ComponentType | undefined;
+  return async (retry = false) => {
+    if (recovered) return { default: recovered };
+    try {
+      return { default: (await primary())[name] };
+    } catch (error) {
+      if (import.meta.env.MODE !== 'web' || !retry || navigator.onLine === false) throw error;
+      const alternatives = import.meta.glob<Record<string, ComponentType>>(
+        '../games/*/ui/*SettingsSection.tsx',
+        { query: '?retry' },
+      );
+      const file = Object.keys(alternatives).find((path) => path.endsWith('/' + name + '.tsx'));
+      if (!file) throw error;
+      const section = (await alternatives[file]!())[name];
+      if (!section) throw error;
+      recovered = section;
+      return { default: section };
+    }
+  };
 }
 
 export const GAMES: readonly GameDefinition[] = [
@@ -450,10 +478,10 @@ export const GAMES: readonly GameDefinition[] = [
     loadRoot: () =>
       import('../games/sudoku/ui/SudokuRoot').then((m) => ({ default: m.SudokuRoot })),
     loadStorageSchemas: () => import('../games/sudoku/storage/schemas'),
-    loadSettingsSection: () =>
-      import('../games/sudoku/ui/SudokuSettingsSection').then((m) => ({
-        default: m.SudokuSettingsSection,
-      })),
+    loadSettingsSection: settingsSection(
+      'SudokuSettingsSection',
+      () => import('../games/sudoku/ui/SudokuSettingsSection'),
+    ),
   },
   {
     id: 'solitaire',
@@ -738,10 +766,10 @@ export const GAMES: readonly GameDefinition[] = [
     loadRoot: () =>
       import('../games/futoshiki/ui/FutoshikiRoot').then((m) => ({ default: m.FutoshikiRoot })),
     loadStorageSchemas: () => import('../games/futoshiki/storage/schemas'),
-    loadSettingsSection: () =>
-      import('../games/futoshiki/ui/FutoshikiSettingsSection').then((m) => ({
-        default: m.FutoshikiSettingsSection,
-      })),
+    loadSettingsSection: settingsSection(
+      'FutoshikiSettingsSection',
+      () => import('../games/futoshiki/ui/FutoshikiSettingsSection'),
+    ),
   },
   {
     id: 'kakuro',
@@ -770,10 +798,10 @@ export const GAMES: readonly GameDefinition[] = [
     loadRoot: () =>
       import('../games/kakuro/ui/KakuroRoot').then((m) => ({ default: m.KakuroRoot })),
     loadStorageSchemas: () => import('../games/kakuro/storage/schemas'),
-    loadSettingsSection: () =>
-      import('../games/kakuro/ui/KakuroSettingsSection').then((m) => ({
-        default: m.KakuroSettingsSection,
-      })),
+    loadSettingsSection: settingsSection(
+      'KakuroSettingsSection',
+      () => import('../games/kakuro/ui/KakuroSettingsSection'),
+    ),
   },
   {
     id: 'number-match',
@@ -1041,10 +1069,10 @@ export const GAMES: readonly GameDefinition[] = [
     loadRoot: () =>
       import('../games/sudoku-6x6/ui/Sudoku6x6Root').then((m) => ({ default: m.Sudoku6x6Root })),
     loadStorageSchemas: () => import('../games/sudoku-6x6/storage/schemas'),
-    loadSettingsSection: () =>
-      import('../games/sudoku-6x6/ui/Sudoku6x6SettingsSection').then((m) => ({
-        default: m.Sudoku6x6SettingsSection,
-      })),
+    loadSettingsSection: settingsSection(
+      'Sudoku6x6SettingsSection',
+      () => import('../games/sudoku-6x6/ui/Sudoku6x6SettingsSection'),
+    ),
   },
   {
     // A wide rectangle: the grid is cut into boxes, and the clue marks say

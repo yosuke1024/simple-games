@@ -31,6 +31,7 @@
  * - Coming back from a background or a blur never resumes: only the player
  *   does (§4).
  */
+import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -379,22 +380,16 @@ export function BounceUpProvider({
   // swipe, and one slip must not cost the run; from anything else, this
   // game's home. Registered once, on native only, and the handle goes with
   // the effect (docs/ARCHITECTURE.md「ハードウェア戻るボタン」).
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const backHandle = CapacitorApp.addListener('backButton', () => {
-      if (screen === 'home') {
-        exitToCollection();
-      } else {
-        // Leaving Quick Rules by Back counts as having seen them (issue #142).
-        if (screen === 'tutorial') completeTutorial();
-        if (screen === 'game' && sessionRef.current?.status === 'running') pauseRun();
-        else goHome();
-      }
-    });
-    return () => {
-      void backHandle.then((handle) => handle.remove()).catch(() => undefined);
-    };
-  }, [screen, exitToCollection, goHome, completeTutorial, pauseRun]);
+  useHardwareBackExit(() => {
+    if (screen === 'home') {
+      exitToCollection();
+    } else {
+      // Leaving Quick Rules by Back counts as having seen them (issue #142).
+      if (screen === 'tutorial') completeTutorial();
+      if (screen === 'game' && sessionRef.current?.status === 'running') pauseRun();
+      else goHome();
+    }
+  });
 
   const value = useMemo<BounceUpContextValue>(
     () => ({

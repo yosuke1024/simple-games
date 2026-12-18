@@ -118,6 +118,7 @@ const onlineLaunch: OnlineLaunchContext = {
   gameId: 'yacht',
   accessToken: 'secret',
   expires: Date.now() + 300000,
+  clubStoppedText: () => 'stopped',
   api: {
     propose: vi.fn(),
     ready: vi.fn(),
@@ -355,6 +356,7 @@ describe('multiplayer entrances retain one session', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play a turn' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
     expect(screen.getByRole('button', { name: /Back to multiplayer/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Back to multiplayer/ })).toHaveFocus();
     expect(screen.queryByRole('heading', { name: 'Game home' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Back to multiplayer/ }));
     expect(screen.getByRole('heading', { name: 'chess with someone' })).toBeVisible();
@@ -382,6 +384,7 @@ describe('multiplayer entrances retain one session', () => {
     fireEvent.click(screen.getByRole('button', { name: /Find nearby opponents/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Back to game' }));
     expect(screen.getByRole('button', { name: /Find nearby opponents/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Find nearby opponents/ })).toHaveFocus();
     expect(state.unmounted).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('heading', { name: 'Game home' })).not.toBeInTheDocument();
   });

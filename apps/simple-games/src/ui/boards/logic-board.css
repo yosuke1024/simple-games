@@ -1,0 +1,238 @@
+/* Grid puzzles. The area sizes regular grids directly. The port lets
+   boards with special tracks keep their own sizing arithmetic.
+   Each game supplies the number of cells, frame, gaps and touch limits.
+   The whole board is one non-shrinking item with an accessible origin. */
+.sg-logic-screen .game-topbar,
+.sg-logic-screen .action-bar {
+  flex: none;
+}
+
+.sg-logic-area,
+.sg-logic-port {
+  --logic-available: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+  --logic-width: calc(var(--logic-available) - 24px);
+  min-width: 0;
+}
+
+.sg-logic-area {
+  --logic-height: calc(var(--sg-play-height) - 164px - var(--logic-extra, 0px));
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px 12px;
+}
+
+.sg-logic-area > [role='group'] {
+  --logic-cell: clamp(
+    var(--logic-floor, 34px),
+    min(
+      (var(--logic-width) - var(--logic-edge, 10px)) / var(--logic-cols),
+      (var(--logic-height) - var(--logic-edge, 10px)) / var(--logic-rows)
+    ),
+    var(--logic-limit)
+  );
+  flex: none;
+  /* Centre against the reserved height. Loading the banner should not pull a
+     stroke off course. Negative free space must leave row 1 reachable. */
+  margin-inline: auto;
+  margin-top: max(
+    0px,
+    (var(--logic-height) - var(--logic-cell) * var(--logic-rows) - var(--logic-edge, 10px)) / 2
+  );
+}
+
+.sg-logic-area button:focus-visible,
+.sg-digit-body button:focus-visible {
+  outline: 2px dotted var(--ink);
+  outline-offset: -4px;
+}
+
+.sg-logic-note {
+  flex: none;
+  align-self: center;
+  margin-inline: auto;
+}
+
+/* Kakuro and Futoshiki keep the keys available even when the grid has
+   more rows than fit. Nothing below the board scrolls with a hint. */
+.sg-digit-screen {
+  /* Keep 296px for the largest grid plus the two 6px gutters. */
+  --logic-rail: clamp(252px, min(49vw, 100vw - 308px), 404px);
+}
+.sg-digit-body {
+  --digit-chrome: 240px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 12px 10px;
+}
+.sg-digit-body .sg-logic-port {
+  --digit-side: min(var(--logic-width), var(--sg-play-height) - var(--digit-chrome));
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  padding-block: 8px 12px;
+}
+.sg-digit-body .sg-logic-port > [role='group'] {
+  flex: none;
+  margin: auto;
+}
+.sg-digit-body > [role='group'] {
+  flex: none;
+}
+.sg-digit-screen .action-btn {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-height: 700px) {
+  .sg-logic-area {
+    /* Top 56 + actions 57 + padding 16. */
+    --logic-height: calc(
+      var(--sg-play-height) - 130px - var(--logic-extra-short, var(--logic-extra, 0px))
+    );
+    padding-block: 7px 9px;
+  }
+  .sg-logic-screen .action-bar {
+    padding: 3px 12px 5px;
+  }
+  .sg-logic-screen .action-btn {
+    flex-direction: row;
+    gap: 6px;
+    min-height: 48px;
+  }
+  .sg-digit-body {
+    /* Header 56, actions 57, pad 48, spacing 23. */
+    --digit-chrome: 184px;
+    gap: 6px;
+    padding-block: 0 6px;
+  }
+  .sg-digit-body .sg-logic-port {
+    padding-block: 5px 6px;
+  }
+  .sg-digit-body > [role='group'] button {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 399px) {
+  .sg-digit-screen .action-btn {
+    flex-direction: column;
+    line-height: 1.15;
+    gap: 1px;
+  }
+  .sg-digit-screen .action-icon {
+    display: flex;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 540px) {
+  .sg-logic-screen .game-content {
+    --logic-controls: var(--logic-rail, clamp(212px, 39vw, 340px));
+    --logic-max: 876px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--logic-controls);
+    grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+    width: 100%;
+    max-width: var(--logic-max);
+    margin-inline: auto;
+    overflow: auto;
+  }
+  .sg-logic-screen .sg-logic-port,
+  .sg-logic-screen .sg-logic-area {
+    --logic-width: calc(
+      min(var(--logic-max), var(--logic-available)) - var(--logic-controls) - 24px
+    );
+    --logic-height: calc(var(--sg-play-height) - 12px);
+    grid-area: 1 / 1 / 6 / 2;
+    padding-block: 5px 6px;
+  }
+  .sg-digit-body {
+    display: contents;
+    --digit-chrome: 12px;
+  }
+  .sg-digit-body .sg-logic-port {
+    --logic-width: max(
+      296px,
+      min(var(--logic-max), var(--logic-available)) - var(--logic-controls) - 12px
+    );
+    padding-inline: 6px;
+  }
+  .sg-digit-body > [role='group'] {
+    grid-area: 3 / 2;
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  .sg-digit-screen .action-bar {
+    gap: 4px;
+  }
+  /* The three 7×7 drag boards can keep the 34px cells at 844×390
+     by letting the paper around the grid give up a few pixels. */
+  .sg-logic-area > [role='group'] {
+    --logic-pad: clamp(0px, (var(--logic-height) - 2px - var(--logic-rows) * 34px) / 2, 4px);
+  }
+  .sg-logic-screen .game-topbar {
+    grid-area: 2 / 2;
+    padding-inline: 6px;
+  }
+  .sg-logic-note {
+    grid-area: 3 / 2;
+  }
+  .sg-logic-screen .action-bar {
+    grid-area: 4 / 2;
+    background: none;
+    border: 0;
+    padding: 10px 4px;
+  }
+  .sg-logic-screen .action-btn {
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 560px) and (max-width: 740px) and (max-height: 540px) {
+  /* Short translated labels can be twice as wide as a key. Keep the
+     icon with its label, with two generous targets on each row. */
+  .sg-digit-screen .action-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 4px;
+    gap: 4px;
+  }
+  .sg-digit-screen .action-btn {
+    flex-direction: row;
+    min-height: 44px;
+    gap: 4px;
+    max-width: none;
+    line-height: 1.15;
+  }
+  .sg-digit-screen .action-icon {
+    display: flex;
+  }
+  .sg-digit-body > [role='group'] button {
+    line-height: 1.05;
+  }
+}
+
+@media (min-width: 560px) and (max-width: 740px) and (max-height: 350px) {
+  /* 204px above the web anchor: allow four lines of guidance without
+     moving the grid or pushing the second row of actions off screen. */
+  .sg-digit-screen .game-topbar {
+    padding-block: 0;
+    min-height: 60px;
+  }
+  .sg-digit-screen .toast {
+    font-size: 12.5px;
+    line-height: 1.18;
+  }
+  .sg-digit-body > [role='group'] button {
+    min-height: 44px;
+  }
+}

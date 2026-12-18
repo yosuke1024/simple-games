@@ -79,6 +79,8 @@ export const en = {
   clubOnlineDeletionExpiry: 'Code expires: {time}',
   clubOnlineDeletionCopy: 'Copy code',
   clubOnlineDeletionCopied: 'Code copied',
+  clubMatchPaused:
+    'This Club is not taking new matches right now. Its match rankings and records stay.',
 } as const;
 export type OnlineMessages = Record<keyof typeof en, string>;
 export const ja: OnlineMessages = {
@@ -151,6 +153,7 @@ export const ja: OnlineMessages = {
   clubOnlineDeletionExpiry: 'コードの有効期限：{time}',
   clubOnlineDeletionCopy: 'コードをコピー',
   clubOnlineDeletionCopied: 'コードをコピーしました',
+  clubMatchPaused: 'このクラブは、今は新しい対戦を受け付けていません。対戦順位と記録は残ります。',
 };
 const hi: OnlineMessages = {
   clubOnlinePurchasePending: 'आपकी खरीदारी के लाभ की पुष्टि नहीं हो सकी। बाद में फिर कोशिश करें।',
@@ -226,6 +229,8 @@ const hi: OnlineMessages = {
   clubOnlineDeletionExpiry: 'कोड की समय-सीमा: {time}',
   clubOnlineDeletionCopy: 'कोड कॉपी करें',
   clubOnlineDeletionCopied: 'कोड कॉपी हो गया',
+  clubMatchPaused:
+    'यह क्लब अभी नए मुकाबले स्वीकार नहीं कर रहा है। इसके मुकाबलों की रैंकिंग और रिकॉर्ड बने रहते हैं।',
 };
 const th: OnlineMessages = {
   clubOnlinePurchasePending: 'ยืนยันสิทธิประโยชน์จากการซื้อไม่ได้ โปรดลองอีกครั้งภายหลัง',
@@ -298,6 +303,7 @@ const th: OnlineMessages = {
   clubOnlineDeletionExpiry: 'รหัสหมดอายุ: {time}',
   clubOnlineDeletionCopy: 'คัดลอกรหัส',
   clubOnlineDeletionCopied: 'คัดลอกรหัสแล้ว',
+  clubMatchPaused: 'ขณะนี้คลับนี้ไม่รับการแข่งขันใหม่ อันดับการแข่งขันและสถิติยังคงอยู่',
 };
 const id: OnlineMessages = {
   clubOnlinePurchasePending: 'Manfaat pembelian Anda belum dapat dikonfirmasi. Coba lagi nanti.',
@@ -374,6 +380,8 @@ const id: OnlineMessages = {
   clubOnlineDeletionExpiry: 'Kode kedaluwarsa: {time}',
   clubOnlineDeletionCopy: 'Salin kode',
   clubOnlineDeletionCopied: 'Kode disalin',
+  clubMatchPaused:
+    'Klub ini sedang tidak menerima pertandingan baru. Peringkat pertandingan dan rekor Klub ini tetap ada.',
 };
 const vi: OnlineMessages = {
   clubOnlinePurchasePending: 'Chưa thể xác nhận quyền lợi mua hàng của bạn. Vui lòng thử lại sau.',
@@ -450,6 +458,8 @@ const vi: OnlineMessages = {
   clubOnlineDeletionExpiry: 'Mã hết hạn: {time}',
   clubOnlineDeletionCopy: 'Sao chép mã',
   clubOnlineDeletionCopied: 'Đã sao chép mã',
+  clubMatchPaused:
+    'Câu lạc bộ này hiện không nhận trận đấu mới. Xếp hạng đối kháng và kỷ lục vẫn được giữ lại.',
 };
 const ko: OnlineMessages = {
   clubOnlinePurchasePending: '구매 혜택을 확인하지 못했습니다. 나중에 다시 시도해 주세요.',
@@ -523,6 +533,7 @@ const ko: OnlineMessages = {
   clubOnlineDeletionExpiry: '코드 만료: {time}',
   clubOnlineDeletionCopy: '코드 복사',
   clubOnlineDeletionCopied: '코드를 복사했습니다',
+  clubMatchPaused: '이 클럽은 지금 새 대전을 받지 않습니다. 대전 순위와 기록은 남아 있습니다.',
 };
 const zhHans: OnlineMessages = {
   clubOnlinePurchasePending: '无法确认你的购买权益。请稍后重试。',
@@ -589,6 +600,7 @@ const zhHans: OnlineMessages = {
   clubOnlineDeletionExpiry: '代码有效期至：{time}',
   clubOnlineDeletionCopy: '复制代码',
   clubOnlineDeletionCopied: '已复制代码',
+  clubMatchPaused: '此俱乐部目前不接受新的对战。其对战排名和纪录会保留。',
 };
 const zhHant: OnlineMessages = {
   clubOnlinePurchasePending: '無法確認你的購買權益。請稍後再試。',
@@ -655,6 +667,7 @@ const zhHant: OnlineMessages = {
   clubOnlineDeletionExpiry: '代碼有效期限：{time}',
   clubOnlineDeletionCopy: '複製代碼',
   clubOnlineDeletionCopied: '已複製代碼',
+  clubMatchPaused: '這個俱樂部目前不接受新的對戰。俱樂部的對戰排名和紀錄會保留。',
 };
 const es: OnlineMessages = {
   clubOnlinePurchasePending:
@@ -731,6 +744,8 @@ const es: OnlineMessages = {
   clubOnlineDeletionExpiry: 'El código caduca: {time}',
   clubOnlineDeletionCopy: 'Copiar código',
   clubOnlineDeletionCopied: 'Código copiado',
+  clubMatchPaused:
+    'Este Club no acepta partidas nuevas en este momento. Su clasificación de partidas y sus récords se conservan.',
 };
 const ptBr: OnlineMessages = {
   clubOnlinePurchasePending:
@@ -808,6 +823,8 @@ const ptBr: OnlineMessages = {
   clubOnlineDeletionExpiry: 'O código expira em: {time}',
   clubOnlineDeletionCopy: 'Copiar código',
   clubOnlineDeletionCopied: 'Código copiado',
+  clubMatchPaused:
+    'Este Clube não está aceitando novas partidas no momento. O ranking de partidas e os recordes dele são mantidos.',
 };
 const fr: OnlineMessages = {
   clubOnlinePurchasePending: 'Impossible de confirmer votre avantage d’achat. Réessayez plus tard.',
@@ -884,6 +901,8 @@ const fr: OnlineMessages = {
   clubOnlineDeletionExpiry: 'Expiration du code : {time}',
   clubOnlineDeletionCopy: 'Copier le code',
   clubOnlineDeletionCopied: 'Code copié',
+  clubMatchPaused:
+    'Ce Club n’accepte pas de nouvelles parties pour le moment. Son classement des matchs et ses records sont conservés.',
 };
 const de: OnlineMessages = {
   clubOnlinePurchasePending:
@@ -962,6 +981,8 @@ const de: OnlineMessages = {
   clubOnlineDeletionExpiry: 'Code gültig bis: {time}',
   clubOnlineDeletionCopy: 'Code kopieren',
   clubOnlineDeletionCopied: 'Code kopiert',
+  clubMatchPaused:
+    'Dieser Club nimmt derzeit keine neuen Partien an. Seine Wettkampfrangliste und seine Rekorde bleiben erhalten.',
 };
 const tr: OnlineMessages = {
   clubOnlinePurchasePending: 'Satın alma avantajınız doğrulanamadı. Daha sonra tekrar deneyin.',
@@ -1035,6 +1056,7 @@ const tr: OnlineMessages = {
   clubOnlineDeletionExpiry: 'Kodun son geçerlilik zamanı: {time}',
   clubOnlineDeletionCopy: 'Kodu kopyala',
   clubOnlineDeletionCopied: 'Kod kopyalandı',
+  clubMatchPaused: 'Bu Kulüp şu anda yeni maç kabul etmiyor. Maç sıralaması ve rekorları kalır.',
 };
 declare module '@/i18n/registry' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- feature catalog contribution

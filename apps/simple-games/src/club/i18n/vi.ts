@@ -22,6 +22,9 @@ export const vi: ClubMessages = {
   clubOwnerUsage: '{used}/{max} câu lạc bộ · {members} thành viên mỗi câu lạc bộ',
   clubCreate: 'Tạo câu lạc bộ',
   clubName: 'Tên câu lạc bộ',
+  clubFilterClubs: 'Lọc theo tên CLB',
+  clubNoClubMatch: 'Không có tên phù hợp trong các CLB đã tải.',
+  clubMoreClubs: 'Hiện thêm CLB',
   clubFindClubs: 'Tìm câu lạc bộ',
   clubVisibilityPublic: 'Công khai',
   clubVisibilityPrivate: 'Riêng tư',
@@ -33,6 +36,9 @@ export const vi: ClubMessages = {
   clubJoinRequestsWaiting: 'Yêu cầu tham gia đang chờ: {n}',
   clubGames: 'Trò chơi trong câu lạc bộ',
   clubGamesAll: 'Tất cả trò chơi được hỗ trợ',
+  clubSelectMatches: 'Chọn tất cả trò chơi phù hợp',
+  clubLeaveDraft: 'Quay lại mà không lưu thay đổi?',
+  clubLeaveWithoutSaving: 'Quay lại và không lưu',
   clubGamesSelected: 'Chọn trò chơi',
   clubSettingsSaved: 'Đã lưu cài đặt',
   clubJoinRequests: 'Yêu cầu tham gia',
@@ -42,6 +48,8 @@ export const vi: ClubMessages = {
   clubPendingTitle: 'Đang chờ phê duyệt',
   clubPendingHelp:
     'Kết quả không được gửi trong khi chờ. Bạn có thể kiểm tra quyết định của chủ câu lạc bộ tại đây khi muốn.',
+  clubRequestCancelled: 'Đã hủy yêu cầu',
+  clubRequestUntil: 'Hết hạn {date}',
   clubCheckRequest: 'Kiểm tra yêu cầu',
   clubCancelRequest: 'Hủy yêu cầu',
   clubRequestRejected: 'Chủ câu lạc bộ đã từ chối yêu cầu này.',
@@ -53,6 +61,12 @@ export const vi: ClubMessages = {
   clubRecordMedian: 'Trung vị thành tích tốt nhất: {value}',
   clubRecordOwnRank: 'Thứ hạng của bạn giữa các thành viên: #{rank}',
   clubAlbums: 'Album thành tích',
+  clubFilterRecords: 'Trò chơi hoặc chế độ',
+  clubNoRecordMatch: 'Không có kết quả phù hợp trong các thành tích đã tải.',
+  clubCreateAlbum: 'Tạo album',
+  clubAlbumSelected: 'Đã chọn {n}/{max}',
+  clubAlbumsFull: 'Đã đạt giới hạn {max} album.',
+  clubSelectedOnly: 'Chỉ mục đã chọn',
   clubAlbumTitle: 'Tên album',
   clubPublishAlbum: 'Đăng album',
   clubAlbumDisclosure:
@@ -65,10 +79,60 @@ export const vi: ClubMessages = {
   clubInviteApprovalBody:
     'Liên kết này cho phép yêu cầu tham gia {club}. Chủ câu lạc bộ phải chấp thuận.',
   clubSubscriptionExpired:
-    'Quyền sử dụng dịch vụ lưu trữ đã hết hạn. Vẫn có thể xem hoặc xóa thành tích hiện có.',
+    'Quyền sử dụng dịch vụ hosting đã hết hạn. Vẫn có thể xem hoặc xóa thành tích hiện có.',
   clubOwnerLimit: 'Đã đạt giới hạn câu lạc bộ của gói.',
   clubOwnerKeyInvalid: 'Khóa chủ câu lạc bộ không hợp lệ.',
-  clubOwnerExpires: 'Sử dụng đến {date}',
+  clubOwnerExpires: 'Ngày kết thúc: {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: 'Thẻ {months} tháng',
+  clubPassAdds: '{months} tháng sẽ được cộng thêm sau ngày kết thúc hiện tại của bạn.',
+  clubPassBuy: 'Mua với giá {price}',
+  clubPassWhat:
+    'Tối đa {clubs} câu lạc bộ, mỗi câu lạc bộ tối đa {members} thành viên, bao gồm bạn.',
+  clubPassOnce:
+    'Một lần mua dùng được {months} tháng. Không tự động gia hạn và không tự động trừ tiền.',
+  clubPassMembers:
+    'Thành viên không cần thẻ. Đối với thành viên, số trận đấu mỗi ngày và quảng cáo không phụ thuộc vào thẻ.',
+  clubPassAfter:
+    'Sau ngày kết thúc, các câu lạc bộ và thành tích của bạn vẫn được giữ. Câu lạc bộ cũ nhất của bạn vẫn hoạt động như khi dùng thử miễn phí, miễn là có từ {members} thành viên trở xuống. Không thể bắt đầu điều gì mới trong các câu lạc bộ khác của bạn.',
+  clubPassTermsNote: 'Điều khoản sử dụng có giải thích về việc hoàn tiền và hủy giao dịch mua.',
+  clubPassEndsSoon: 'Thời hạn gói của bạn kết thúc vào {date}.',
+  clubPassEnded: 'Thời hạn gói của bạn đã kết thúc vào {date}.',
+  clubPassRestoreNote:
+    'Nếu bạn đã mua thẻ, “Kiểm tra giao dịch mua trước đây” có thể giúp bạn lấy lại không gian chủ câu lạc bộ bằng cùng tài khoản cửa hàng.',
+  clubPassRestoreConfirm:
+    'Một khóa chủ câu lạc bộ mới sẽ được cấp. Khóa trên các thiết bị khác và trong các tệp sao lưu trước đây sẽ không dùng được nữa. Bất kỳ ai dùng được cùng tài khoản cửa hàng cũng có thể tiếp quản không gian chủ câu lạc bộ theo cách này.',
+  clubPassRestoreReplace: 'Khóa chủ câu lạc bộ hiện có trên thiết bị này sẽ bị thay thế.',
+  clubPassNotFound:
+    'Tại đây, đã không thể lấy lại không gian chủ câu lạc bộ nào từ các giao dịch mua trước đây.',
+  clubPassRevoked:
+    'Giao dịch mua đã được hoàn tiền hoặc đã bị đảo ngược không thể dùng để lấy lại không gian chủ câu lạc bộ.',
+  clubPassRecoverLimited: 'Đã đạt giới hạn số lần cấp khóa mới trong ngày. Hãy thử lại sau 24 giờ.',
+  clubPassProofStale:
+    'Cửa hàng đã không cung cấp bằng chứng mới về giao dịch mua. Hãy thử lại sau.',
+  clubPassRecoverUnavailable:
+    'Trên máy chủ này, không thể dùng giao dịch mua trước đây để lấy lại không gian chủ câu lạc bộ.',
+  clubPassElsewhere:
+    'Một giao dịch mua thẻ trước đây đã được áp dụng cho một không gian chủ câu lạc bộ khác.',
+  clubPassElsewhereCheckNote:
+    '“Kiểm tra giao dịch mua trước đây” có thể đưa bạn trở lại không gian chủ câu lạc bộ đó.',
+  clubPassElsewhereBuyNote:
+    'Bạn cũng có thể mua thẻ cho không gian này. Khi đó, giao dịch mua trước đây sẽ không thể dùng để lấy lại không gian kia.',
+  clubPassPendingStore: 'Đang chờ cửa hàng hoàn tất thanh toán hoặc phê duyệt.',
+  clubPassSaved:
+    'Giao dịch mua thẻ của bạn đã hoàn tất trên cửa hàng. Việc áp dụng vẫn chưa được xác nhận.',
+  clubPassNotApplied:
+    'Giao dịch mua này đã không được áp dụng cho không gian chủ câu lạc bộ này. Hiện tại, giao dịch mua vẫn còn ở cửa hàng.',
+  clubPassStoreUnavailable: 'Hiện không dùng được cửa hàng nên không thể mua thẻ tại đây.',
+  clubPassSalesEnded:
+    'Thẻ không còn được bán nữa. Thẻ bạn đã mua vẫn dùng được đến ngày kết thúc của thẻ.',
+  clubPassWebNote:
+    'Có thể mua thẻ trong ứng dụng iOS hoặc Android phiên bản mới nhất, khi mở không gian chủ câu lạc bộ này.',
+  clubPassCheck: 'Kiểm tra giao dịch mua trước đây',
+  clubPassRestoreAction: 'Cấp khóa mới',
+  clubPassBuyHere: 'Mua cho không gian này',
+  clubPassRetry: 'Thử lại',
   clubNoGames: 'Chưa chọn trò chơi.',
   clubMoreRecords: 'Thành tích khác',
 
@@ -92,6 +156,13 @@ export const vi: ClubMessages = {
   clubDaily: 'Hằng ngày',
   clubJoinAnother: 'Tham gia Club khác',
   clubAllClubs: 'Tất cả Club',
+  clubCopyLink: 'Sao chép liên kết',
+  clubCopyCodeManually: 'Chọn và sao chép mã theo cách thủ công.',
+  clubManualCopy: 'Chọn liên kết rồi sao chép thủ công.',
+  clubLinkUpdated: 'Liên kết mới đã sẵn sàng',
+  clubDeviceReadError: 'Không thể đọc dữ liệu Câu lạc bộ đã lưu trên thiết bị này.',
+  clubRetrySave: 'Thử lưu lại',
+  clubKeepForRetry: 'Hãy thử lưu lại trước khi rời màn hình này.',
   clubInviteLink: 'Liên kết mời',
   clubInvitePaste: 'Dán liên kết mời vào đây',
   clubNickname: 'Biệt danh',
@@ -113,6 +184,7 @@ export const vi: ClubMessages = {
   clubNewLinkTitle: 'Tạo liên kết mới?',
   clubNewLinkBody:
     'Liên kết hiện tại sẽ không dùng được nữa. Những người đã tham gia vẫn ở lại Club.',
+  clubManageClub: 'Cài đặt câu lạc bộ',
   clubSettings: 'Cài đặt',
   clubDisconnect: 'Ngắt kết nối thiết bị này',
   clubDisconnectBody:

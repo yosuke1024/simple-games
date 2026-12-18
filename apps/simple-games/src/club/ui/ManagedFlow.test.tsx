@@ -50,11 +50,23 @@ const reply = (body: unknown, status = 200) =>
     status,
     headers: { 'X-Club-Api': '1', 'Content-Type': 'application/json' },
   });
+// The owner screen reads the pass state after each owner answer it accepts; a fresh
+// Response each time, since a body can be read once.
+const passesUnavailable = () => reply({ error: { code: 'not_found', message: 'missing' } }, 404);
+/** Answers `/managed/passes` as missing and every other request with `rest`. */
+const routed = (rest: (url: string) => Response | Promise<Response>): ReturnType<typeof vi.fn> =>
+  vi.fn((url: string) =>
+    url.endsWith('/managed/passes')
+      ? Promise.resolve(passesUnavailable())
+      : Promise.resolve().then(() => rest(url)),
+  );
 // A plan that is still running whenever the suite runs. This was the fixed
 // date 2026-11-23, and from that day the owner space read the plan as expired
 // (ManagedScreen compares `validUntil` with the real clock) and hid the
 // create form, so the create-a-Club test below failed on every branch.
-const VALID_UNTIL = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+// 90 days, not 30: 30 days sits on the edge of the expiry notice's window
+// (managed-clubs.md chapter 9 「期限のお知らせ」), and these tests are not about it.
+const VALID_UNTIL = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 const owner = {
   owner: { id: 'o_one', plan: 'basic', validUntil: VALID_UNTIL, status: 'active' },
   limits: { maxClubs: 3, maxMembersPerClub: 50 },
@@ -87,14 +99,95 @@ afterEach(() => {
 });
 
 describe('managed Club flows', () => {
+  it('filters only loaded clubs, keeps the next page reachable and restores the search after preview', async () => {
+    const nextClub = {
+      ...metadata,
+      id: 'c_two',
+      endpoint: ORIGIN + '/clubs/c_two',
+      name: 'Thursday',
+    };
+    const fetcher = routed((url) => {
+      if (url.endsWith('/managed/directory'))
+        return reply({ clubs: [metadata], nextCursor: 'next' });
+      if (url.endsWith('/directory?after=next'))
+        return reply({ clubs: [metadata, nextClub], nextCursor: null });
+      if (url.endsWith('/admission'))
+        return reply({
+          ...SETTINGS,
+          club: { id: nextClub.id, name: nextClub.name },
+          memberCount: 1,
+        });
+      throw new Error('unexpected request');
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderRoot();
+    await user.click(await screen.findByRole('button', { name: 'Find a Club' }));
+    const field = await screen.findByRole('searchbox', { name: 'Filter by club name' });
+    fireEvent.change(field, { target: { value: '  ＴＨＵ ' } });
+    expect(screen.getByText(catalogs.en.clubNoClubMatch)).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Show more clubs' }));
+    const preview = await screen.findByRole('button', { name: 'Request to join' });
+    expect(screen.queryByText('Family')).toBeNull();
+    expect(preview).toHaveAccessibleDescription('Thursday');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await user.click(field);
+    await user.keyboard('{Enter}');
+    expect(preview).toHaveFocus();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const body = () => document.querySelector<HTMLElement>('.club-body')!;
+    body().scrollTop = 87;
+    await user.click(preview);
+    await screen.findByRole('textbox', { name: 'Nickname' });
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('searchbox')).toHaveValue('  ＴＨＵ ');
+    expect(body().scrollTop).toBe(87);
+    expect(screen.getByRole('button', { name: 'Request to join' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+    expect(screen.getAllByRole('button', { name: 'Request to join' })).toHaveLength(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await screen.findByRole('button', { name: 'Show more clubs' });
+    expect(screen.queryByText('Thursday')).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps the page and allows retrying the same cursor after a failed append', async () => {
+    let n = 0;
+    const fetcher = routed((url) => {
+      if (url.endsWith('/directory')) return reply({ clubs: [metadata], nextCursor: 'cursor' });
+      if (url.endsWith('/directory?after=cursor') && ++n === 2)
+        return reply({ clubs: [], nextCursor: null });
+      throw new Error('offline');
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderRoot();
+    await user.click(await screen.findByRole('button', { name: 'Find a Club' }));
+    const more = await screen.findByRole('button', { name: 'Show more clubs' });
+    await user.click(more);
+    await screen.findByRole('alert');
+    expect(screen.getByText('Family')).toBeInTheDocument();
+    await user.click(more);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(n).toBe(2);
+    expect(screen.getByText('Family')).toBeInTheDocument();
+  });
+
   it('resumes the owner screen through the managed return entry', async () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: 'owner-token-is-secret' });
-    const fetcher = vi.fn().mockResolvedValue(reply(owner));
+    const fetcher = routed(() => reply(owner));
     vi.stubGlobal('fetch', fetcher);
     renderRoot('managed');
     await screen.findByText('0 of 3 Clubs · 50 members per Club');
-    expect(fetcher).toHaveBeenCalledOnce();
-    expect(fetcher.mock.calls[0]![0]).toBe(`${ORIGIN}/api/v1/managed/owner`);
+    // One owner read, then the one pass read its answer starts, and nothing else, also
+    // once the replies have landed.
+    const expected = [`${ORIGIN}/api/v1/managed/owner`, `${ORIGIN}/api/v1/managed/passes`];
+    await waitFor(() => expect(fetcher.mock.calls.map(([url]) => url)).toEqual(expected));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(expected);
   });
 
   it('ignores a managed return entry when no service is configured', async () => {
@@ -112,7 +205,7 @@ describe('managed Club flows', () => {
     const response = new Promise<Response>((done) => {
       resolve = done;
     });
-    const fetcher = vi.fn().mockReturnValue(response);
+    const fetcher = routed(() => response);
     vi.stubGlobal('fetch', fetcher);
     renderRoot();
     const user = userEvent.setup();
@@ -405,10 +498,38 @@ describe('managed Club flows', () => {
     expect(await loadPendingJoins()).toHaveLength(1);
   });
 
+  it('distinguishes pending requests and shows feedback next to the one checked', async () => {
+    for (let n = 1; n <= 3; n++) {
+      await savePendingJoin({
+        endpoint: E + n,
+        requestId: application.id + n,
+        requestToken: token + n,
+        clubName: 'Friday ' + n,
+        nickname: MEMBER.nickname,
+        createdAt: application.createdAt,
+        expiresAt: application.expiresAt,
+      });
+    }
+    const fetcher = vi.fn().mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('fetch', fetcher);
+    renderRoot();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Join requests' }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+    const button = screen.getAllByRole('button', { name: 'Check request' })[1]!;
+    expect(button).toHaveAccessibleDescription('Friday 2');
+    await user.click(button);
+    const alert = await screen.findByRole('alert');
+    expect(button.closest('section')).toContainElement(alert);
+    expect(alert).toHaveTextContent('Could not reach the Club');
+    expect(await loadPendingJoins()).toHaveLength(3);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
   it('validates an owner key before storing it and never puts it in a URL', async () => {
-    const fetcher = vi
-      .fn()
-      .mockResolvedValue(reply({ error: { code: 'unauthorized', message: 'bad key' } }, 401));
+    const fetcher = routed(() =>
+      reply({ error: { code: 'unauthorized', message: 'bad key' } }, 401),
+    );
     vi.stubGlobal('fetch', fetcher);
     renderRoot();
     const user = userEvent.setup();
@@ -427,6 +548,7 @@ describe('managed Club flows', () => {
     await saveManagedOwner({ origin: ORIGIN, ownerToken: 'owner-token-is-secret' });
     let created = false;
     const fetcher = vi.fn().mockImplementation(async (url: string, options: RequestInit) => {
+      if (url.endsWith('/managed/passes')) return passesUnavailable();
       if (url.endsWith('/managed/owner'))
         return reply({
           ...owner,

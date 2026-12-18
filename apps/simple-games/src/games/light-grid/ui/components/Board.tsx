@@ -17,7 +17,7 @@ export function Board({
   const active = Math.min(focused, session.board.length - 1);
   const affected = hint === null ? [] : neighbours(session.size, hint);
   return (
-    <div className="lg-board-frame">
+    <div className="lg-board-frame" data-size={session.size}>
       <div
         className="lg-column-labels"
         aria-hidden="true"

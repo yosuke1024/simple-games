@@ -12,7 +12,7 @@
  * shake. Selection is the caller's business — this component only reports
  * taps.
  */
-import { memo, type CSSProperties } from 'react';
+import { memo, useId, useMemo, type CSSProperties } from 'react';
 import type { MessageKey, TranslateVars } from '@/i18n';
 import { useSettings } from '@/state/SettingsContext';
 import {
@@ -80,16 +80,36 @@ export const MahjongBoard = memo(function MahjongBoard({
   const removed = removedFlags(session);
   const free = new Set(currentFreeTiles(session));
 
-  const cols = (Math.max(...layout.tiles.map((tile) => tile.x)) + 2) / 2;
-  const rows = (Math.max(...layout.tiles.map((tile) => tile.y)) + 2) / 2;
+  const hintId = useId();
+  // Use the whole layout, including removed tiles. Taking a pair must never
+  // resize the board or move a different tile under the player's finger.
+  const dimensions = useMemo(() => {
+    let x = 0,
+      y = 0,
+      z = 0;
+    for (const tile of layout.tiles) {
+      x = Math.max(x, tile.x);
+      y = Math.max(y, tile.y);
+      z = Math.max(z, tile.z);
+    }
+    return {
+      '--mj-cols': (x + 2) / 2,
+      '--mj-rows': (y + 2) / 2,
+      '--mj-top': z,
+    } as CSSProperties;
+  }, [layout]);
 
   return (
     <div
       className="mj-board"
       role="group"
       aria-label={t('mahjongBoardLabel', { n: remainingCount(session) })}
-      style={{ '--mj-cols': cols, '--mj-rows': rows } as CSSProperties}
+      style={dimensions}
     >
+      <span className="visually-hidden" role="status" aria-atomic="true" id={hintId}>
+        {hintPair &&
+          [t('hint'), ...hintPair.map((i) => faceLabel(t, session.faces[i]!))].join(' · ')}
+      </span>
       {layout.tiles.map((tile, index) => {
         if (removed[index]) return null;
         const face = session.faces[index]!;
@@ -100,11 +120,12 @@ export const MahjongBoard = memo(function MahjongBoard({
             : free.has(index)
               ? t('mahjongTileFree', { tile: name })
               : t('mahjongTileBlocked', { tile: name });
+        const hinted = hintPair?.includes(index);
         const classes = [
           'mj-tile',
           `mj-z${tile.z}`,
           selected === index ? 'mj-selected' : '',
-          hintPair && (hintPair[0] === index || hintPair[1] === index) ? 'mj-hint' : '',
+          hinted ? 'mj-hint' : '',
         ]
           .filter(Boolean)
           .join(' ');
@@ -114,6 +135,8 @@ export const MahjongBoard = memo(function MahjongBoard({
             type="button"
             className={classes}
             aria-label={label}
+            aria-describedby={hinted ? hintId : undefined}
+            disabled={!free.has(index)}
             aria-pressed={selected === index}
             style={{ '--mj-x': tile.x, '--mj-y': tile.y, '--mj-z': tile.z } as CSSProperties}
             onClick={() => onTileTap(index)}

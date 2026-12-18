@@ -7,22 +7,18 @@
 
 /* ---------- board area (§10) ----------
 
-   From the top: the turn line, then the board, centred in what the top bar
-   and the action bar leave. The board's side is the smallest of the column
-   (the viewport less a 16px gutter each side), the height left over
-   (`--nt-chrome`: top bar 64 + turn line 36 + gaps and padding 22 + Undo bar
-   77, rounded up to 200, + the native banner slot's 64 that BannerSlot keeps
-   inside the game content = 264) and a 400px ceiling — never below the floor, though: nine
-   30px cells, the two 3px small-board lines, six 1px cell lines and the 3px
-   frame each side (288px). A screen too short for that scrolls rather than
-   shrinking the cells under a finger (a phone on its side). The height is
-   read from `vh`, then `svh` where the browser knows it. */
+   Solo sizing lives in turn-board.css. The room keeps its original
+   64px allowance and the same minimum and maximum cell sizes. */
 .nt-body {
-  --nt-chrome: 264px;
+  --turn-min: var(--nt-floor);
+  --turn-cap: var(--nt-ceiling);
+  --nt-chrome: 200px;
+  --nt-ceiling: 400px;
   --nt-floor: calc(9 * 30px + 18px);
-  --nt-size: max(
-    min(100vw - 32px, var(--nt-floor)),
-    min(100vw - 32px, 100vh - var(--nt-chrome), 400px)
+  --nt-size: clamp(
+    var(--nt-floor),
+    var(--sg-play-height, var(--sg-viewport) - 64px) - var(--nt-chrome),
+    var(--nt-ceiling)
   );
   flex: 1;
   min-height: 0;
@@ -35,20 +31,10 @@
   padding: 4px 16px 12px;
 }
 
-@supports (height: 100svh) {
+@media (min-width: 600px) {
   .nt-body {
-    --nt-size: max(
-      min(100vw - 32px, var(--nt-floor)),
-      min(100vw - 32px, 100svh - var(--nt-chrome), 400px)
-    );
+    --nt-ceiling: 520px;
   }
-}
-
-/* The web build has no banner slot but keeps 116px at the bottom of every
-   screen for the anchored ad (src/ui/styles.css): 200 + 116. The board gives
-   that height back rather than pushing Undo under it. */
-:root[data-sg-web-ads] .nt-body {
-  --nt-chrome: 316px;
 }
 
 /* Fixed height, whatever it says and in whatever language: two lines'
@@ -77,8 +63,8 @@
   grid-template-rows: repeat(3, 1fr);
   gap: 3px;
   flex-shrink: 0;
-  width: var(--nt-size);
-  height: var(--nt-size);
+  width: min(100%, var(--nt-size));
+  aspect-ratio: 1;
   margin-bottom: auto;
   border: 3px solid var(--ink-soft);
   border-radius: 6px;
@@ -377,30 +363,6 @@
   stroke-width: 1.4;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. Only the board's
-   ceiling grows: on a tablet or a desktop window the board uses the width.
-   The height is read from `svh` here too where the browser knows it — the
-   rule above would otherwise lose to this one and fall back to `vh`. */
-@media (min-width: 600px) {
-  .nt-body {
-    --nt-size: max(
-      min(100vw - 32px, var(--nt-floor)),
-      min(100vw - 32px, 100vh - var(--nt-chrome), 520px)
-    );
-  }
-
-  @supports (height: 100svh) {
-    .nt-body {
-      --nt-size: max(
-        min(100vw - 32px, var(--nt-floor)),
-        min(100vw - 32px, 100svh - var(--nt-chrome), 520px)
-      );
-    }
-  }
 }
 
 /* The early-release note in Quick Rules gets the screen's 16px side gutter, the

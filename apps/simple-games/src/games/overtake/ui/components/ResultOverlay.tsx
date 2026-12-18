@@ -17,6 +17,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { RIVAL_COUNT } from '../../game/constants';
 import type { LastResult } from '../../state/GameContext';
@@ -38,6 +39,7 @@ export function OvertakeResultOverlay({
 }: OvertakeResultOverlayProps) {
   const { t } = useSettings();
   const revealed = useResultReveal(result !== null);
+  const resultCard = useResultFocus(revealed);
   if (!revealed || result === null) return null;
 
   const place = `${result.place}/${RACERS}`;
@@ -50,6 +52,7 @@ export function OvertakeResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${result.cleared ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -69,7 +72,7 @@ export function OvertakeResultOverlay({
 
         <div className="result-actions">
           {hasNext ? (
-            <button type="button" className="btn btn-primary" onClick={onNext} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onNext} data-result-focus>
               {t('nextLevel')}
             </button>
           ) : null}
@@ -77,7 +80,7 @@ export function OvertakeResultOverlay({
             type="button"
             className={`btn ${hasNext ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={!hasNext}
+            data-result-focus={!hasNext}
           >
             {t('tryAgain')}
           </button>

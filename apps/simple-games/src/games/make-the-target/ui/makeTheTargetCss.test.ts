@@ -35,6 +35,12 @@ function rule(selector: string): string {
 }
 
 describe('make-the-target.css against the shared rules', () => {
+  it('keeps the target, tiles and substitution slot together when the log is beside them', () => {
+    expect(rule('.tg-ops-slot')).toContain('height: 100px');
+    expect(rule('.tg-stage')).toContain('display: contents');
+    expect(css).toMatch(/\.tg-stage \{\s*grid-area: 1 \/ 1 \/ 6 \/ 2/);
+  });
+
   it('really hides the bar’s Undo while the panel’s stands in, keeping its place (§3)', () => {
     // Hidden for the eye, the tab order and the a11y tree, with its box kept
     // so the bar does not move.

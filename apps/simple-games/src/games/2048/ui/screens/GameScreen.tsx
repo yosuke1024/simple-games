@@ -19,7 +19,7 @@ import { AnimatedNumber } from '@/ui/components/AnimatedNumber';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, type Direction } from '../../game';
 import { useGame2048 } from '../../state/GameContext';
 import { MergeBoard } from '../components/MergeBoard';
@@ -114,7 +114,7 @@ export function Game2048GameScreen() {
   const over = session.status === 'over';
 
   return (
-    <div className="screen game-screen tm-game-screen">
+    <div className="screen game-screen tm-game-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || announceReached || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -163,9 +163,8 @@ export function Game2048GameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <MergeResultOverlay
         session={session}

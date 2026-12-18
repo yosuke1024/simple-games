@@ -23,10 +23,13 @@
  * (ui/styles.css), read from computed style and re-read when the theme
  * changes — the canvas follows dark mode exactly like the DOM around it.
  */
+import { useRunRef } from '@/ui/boards/useRunRef';
+import { createBoardFrames } from '@/ui/boards/createBoardFrames';
 import { useCallback, useEffect, useRef, type PointerEvent } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useReducedMotion } from '@/ui/useReducedMotion';
+import { useGameKeys } from '@/ui/useGameKeys';
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -274,6 +277,7 @@ export interface BoardHud {
 }
 
 export interface BunnyBoardProps {
+  enabled: boolean;
   /** The track. A new seed remounts the board through the screen's key. */
   seed: string;
   /** The personal best to show beside the run's score; 0 hides it. */
@@ -286,9 +290,11 @@ export interface BunnyBoardProps {
   onHudChange: (hud: BoardHud) => void;
   ariaLabel: string;
   jumpLabel: string;
+  readyLabel?: string;
 }
 
 export function BunnyBoard({
+  enabled,
   seed,
   best,
   onRunEnd,
@@ -296,9 +302,10 @@ export function BunnyBoard({
   onHudChange,
   ariaLabel,
   jumpLabel,
+  readyLabel,
 }: BunnyBoardProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef<GameState>(createInitialState(seed));
+  const stateRef = useRunRef<GameState>(() => createInitialState(seed));
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   reducedRef.current = reduced;
@@ -316,6 +323,7 @@ export function BunnyBoard({
   const runMsRef = useRef(0);
   const bookedSecondsRef = useRef(0);
   const endedRef = useRef(false);
+  const wakeRef = useRef<(() => void) | null>(null);
 
   const flushSeconds = useCallback(() => {
     const whole = Math.floor(runMsRef.current / 1000);
@@ -329,18 +337,21 @@ export function BunnyBoard({
   // Every input path is this one function. Sound and haptics belong to the
   // act of jumping, not to the frame that notices it.
   const doJump = useCallback(() => {
+    if (document.hidden || endedRef.current) return;
     const before = stateRef.current;
     const after = jump(before);
     if (after === before) return;
     stateRef.current = after;
+    wakeRef.current?.();
     if (isGrounded(before)) {
       sounds.select();
       void haptics.tap();
     }
-  }, []);
+  }, [stateRef]);
 
   const onCanvasPointerDown = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
+      if (event.button > 0) return;
       event.preventDefault();
       doJump();
     },
@@ -349,20 +360,13 @@ export function BunnyBoard({
 
   // Keyboard play for the web build (§3). Space and the arrows are the keys a
   // browser also scrolls with, so they are taken here.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat) return;
-      // A focused button handles its own keys; taking them here as well would
-      // jump twice on one press of the space bar.
-      if (event.target instanceof HTMLButtonElement) return;
-      if (event.key === ' ' || event.key === 'ArrowUp' || event.key === 'w') {
-        event.preventDefault();
-        doJump();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [doJump]);
+  useGameKeys((event) => {
+    if (event.target instanceof HTMLButtonElement || event.altKey || event.metaKey || event.ctrlKey)
+      return false;
+    if (![' ', 'ArrowUp', 'w', 'W'].includes(event.key)) return false;
+    if (!event.repeat) doJump();
+    return true;
+  }, enabled);
 
   useEffect(() => {
     // The status row is real even where canvas is not (jsdom): publish the
@@ -454,8 +458,6 @@ export function BunnyBoard({
       onHudChangeRef.current(hud);
     };
 
-    let rafId: number | null = null;
-    let lastTime: number | null = null;
     let accumulator = 0;
 
     const settle = (state: GameState) => {
@@ -470,12 +472,7 @@ export function BunnyBoard({
     let prevMilestones = stateRef.current.milestones;
     let prevCarrots = stateRef.current.carrots;
 
-    const frame = (now: number) => {
-      rafId = requestAnimationFrame(frame);
-      if (lastTime === null) lastTime = now;
-      const dt = Math.min(now - lastTime, MAX_FRAME_DT_MS);
-      lastTime = now;
-
+    const { start, stop, frame } = createBoardFrames(MAX_FRAME_DT_MS, (dt) => {
       if (stateRef.current.status === 'running') {
         runMsRef.current += dt;
         // Capped, not just accumulated: a sustained low frame rate must not
@@ -516,20 +513,10 @@ export function BunnyBoard({
       // A finished run stops the loop after its final frame (battery, §12).
       if (current.status === 'over') {
         settle(current);
-        stop();
+        return false;
       }
-    };
-
-    const start = () => {
-      if (rafId !== null || endedRef.current) return;
-      lastTime = null;
-      rafId = requestAnimationFrame(frame);
-    };
-    const stop = () => {
-      if (rafId === null) return;
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    };
+      return current.status === 'running';
+    });
 
     // Backgrounding stops the loop and books the seconds run so far — the OS
     // can kill the app without another event (§9).
@@ -537,11 +524,12 @@ export function BunnyBoard({
       if (document.hidden) {
         stop();
         flushSeconds();
-      } else {
+      } else if (!endedRef.current) {
         start();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
+    wakeRef.current = start;
     if (!document.hidden) start();
 
     // Dev-only seam: the review harness's browser pane never fires
@@ -553,6 +541,7 @@ export function BunnyBoard({
     }
 
     return () => {
+      wakeRef.current = null;
       stop();
       flushSeconds();
       document.removeEventListener('visibilitychange', onVisibility);
@@ -568,7 +557,7 @@ export function BunnyBoard({
     };
     // A new run remounts this component (the screen's key carries the run's
     // nonce), so the loop's lifetime is exactly one run.
-  }, [flushSeconds]);
+  }, [flushSeconds, stateRef]);
 
   return (
     <>
@@ -576,19 +565,23 @@ export function BunnyBoard({
           the board is a short band on a tall phone, and a thumb should not
           have to find it (§3). */}
       <div className="bh-stage" onPointerDown={onCanvasPointerDown}>
-        <canvas
-          ref={canvasRef}
-          className="bh-canvas"
-          style={{ aspectRatio: `${BOARD_WIDTH} / ${BOARD_HEIGHT}` }}
-          role="img"
-          aria-label={ariaLabel}
-        />
+        <div className="bh-track">
+          {readyLabel ? <p className="bh-hint">{readyLabel}</p> : null}
+          <canvas
+            ref={canvasRef}
+            className="bh-canvas"
+            style={{ aspectRatio: `${BOARD_WIDTH} / ${BOARD_HEIGHT}` }}
+            role="img"
+            aria-label={ariaLabel}
+          />
+        </div>
       </div>
       <button
         type="button"
         className="bh-jump"
         aria-label={jumpLabel}
         onPointerDown={(event) => {
+          if (event.button > 0) return;
           // On the first frame the finger lands, not on the frame it lifts:
           // a runner is judged in tenths of a second (§3).
           event.preventDefault();

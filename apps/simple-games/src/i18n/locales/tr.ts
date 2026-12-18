@@ -70,6 +70,13 @@ export const tr: Messages = {
   adPrivacyOptions: 'Reklam gizlilik seçenekleri',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Oyuna özel ayarlar',
+  settingsSaveFailed: 'Değişikliğin kaydedildiği doğrulanamadı.',
+  settingsSectionLoadFailed: 'Bu ayarlar yüklenemedi.',
+  operationPending: 'İşleniyor…',
+  localDataResetDone: 'Yerel veriler silindi.',
+  backupReadFailed: 'Bu yedek kontrol edilemedi. Lütfen tekrar deneyin.',
+  backupRestoreUnverified: 'Bu cihazdaki veriler doğrulanamadı. Yedeğinizi saklayın.',
   backupTitle: 'Yedekleme ve Geri Yükleme',
   backupBody: 'İlerlemeni başka bir cihaza taşı ya da bir kopyasını sakla.',
   backupPrivacyNote:
@@ -110,8 +117,11 @@ export const tr: Messages = {
   removeFromFavorites: 'Favorilerden çıkar',
   addToHomeScreen: 'Ana ekrana ekle',
   searchGames: 'Oyun ara',
+  clearSearch: 'Aramayı temizle',
   searchNoResults: 'Eşleşen oyun yok.',
   expandAllCategories: 'Tümünü genişlet',
+  openCategory: 'Kategori aç',
+  backToTop: 'Başa dön',
   collapseAllCategories: 'Tümünü daralt',
   categoryNewGames: 'Yeni',
   categoryLogic: 'Mantık',
@@ -127,6 +137,7 @@ export const tr: Messages = {
   learnMore: 'Daha Fazla',
 
   // About & open source
+  externalLinksNeedInternet: 'Bağlantılar için internet gerekir',
   aboutTitle: 'Hakkında',
   viewSource: 'Kaynak Kodu Görüntüle',
   reportBug: 'Hata Bildir',
@@ -134,12 +145,11 @@ export const tr: Messages = {
   viewLicenses: 'Lisansları Görüntüle',
 
   // Ads & support
-  removeAdsTitle: 'Banner reklamları kaldır',
-  adSupportBody:
-    'Tek seferlik satın alma, banner reklamları kalıcı olarak kaldırır ve Simple Games’i destekler.',
-  removeAdsAction: 'Banner reklamları kaldır',
-  adRemovalClubBenefit:
-    'Satın alma avantajı: Club House’ta her gün kalan maç sayısı 5’in altındaysa 5’e tamamlanır. Ek maç sağlayan ödüllü reklamlar kaldırılmaz.',
+  removeAdsTitle: 'Satın alma avantajları',
+  adSupportBody: 'Banner reklamları kalıcı olarak kaldırır.',
+  removeAdsAction: 'SimpleGames’i destekle',
+  adRemovalClubBenefit: 'Club House içindeki günlük maç sayısı 3’ten 5’e çıkar.',
+  adRemovalRewardedExclusion: 'Ek maçlar için izlenen ödüllü reklamlar kaldırılmaz.',
   restorePurchase: 'Satın Almayı Geri Yükle',
   purchaseThanks: "Banner reklamlar kaldırıldı. Simple Games'e destek olduğun için teşekkürler.",
 

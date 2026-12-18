@@ -9,8 +9,10 @@
  * With a level run suspended, a choice asks first (ReplaceRunDialog).
  */
 import { useState } from 'react';
+import { useLevelList } from '@/ui/useLevelList';
 import { useSettings } from '@/state/SettingsContext';
-import { IconBack, IconCheck } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
+import { IconCheck } from '@/ui/components/icons';
 import { isFinished, isUnlocked, LEVELS, PAD_COUNTS } from '../../game';
 import { useEchoPads } from '../../state/GameContext';
 import { ReplaceRunDialog } from '../components/ReplaceRunDialog';
@@ -19,6 +21,7 @@ import { levelDetail, tierName } from '../labels';
 export function EchoPadsLevelsScreen() {
   const { goHome, startLevel, progress, sessions } = useEchoPads();
   const { t } = useSettings();
+  const { listRef, gridKeys } = useLevelList();
   const [pending, setPending] = useState<number | null>(null);
   const current = sessions.level !== null && !isFinished(sessions.level) ? sessions.level : null;
 
@@ -29,20 +32,14 @@ export function EchoPadsLevelsScreen() {
 
   return (
     <div className="screen levels-screen ep-levels">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('levelSelect')}</h1>
-        <span className="icon-btn-placeholder" />
-      </header>
+      <GameSectionHeader onBack={goHome}>{t('levelSelect')}</GameSectionHeader>
 
-      <div className="level-grid-scroll">
+      <div className="level-grid-scroll" ref={listRef}>
         {PAD_COUNTS.map((padCount) => (
           <section key={padCount} className="ep-tier">
             <h2 className="ep-tier-title">{tierName(t, padCount)}</h2>
-            <div className="level-grid">
-              {LEVELS.filter((spec) => spec.padCount === padCount).map((spec) => {
+            <div className="level-grid" {...gridKeys}>
+              {LEVELS.filter((spec) => spec.padCount === padCount).map((spec, index) => {
                 const { level } = spec;
                 if (!isUnlocked(progress, level)) {
                   return (
@@ -70,6 +67,7 @@ export function EchoPadsLevelsScreen() {
                     key={level}
                     type="button"
                     className="level-cell"
+                    tabIndex={index === 0 ? 0 : -1}
                     aria-label={t(
                       cleared ? 'echoPadsLevelCellCleared' : 'echoPadsLevelCell',
                       slots,

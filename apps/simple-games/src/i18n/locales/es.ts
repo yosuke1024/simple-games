@@ -70,6 +70,14 @@ export const es: Messages = {
   adPrivacyOptions: 'Opciones de privacidad de anuncios',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Ajustes por juego',
+  settingsSaveFailed: 'No se pudo confirmar si se guardó el cambio.',
+  settingsSectionLoadFailed: 'No se pudieron cargar estos ajustes.',
+  operationPending: 'Procesando…',
+  localDataResetDone: 'Se han eliminado los datos locales.',
+  backupReadFailed: 'No se pudo comprobar esta copia de seguridad. Vuelve a intentarlo.',
+  backupRestoreUnverified:
+    'No se pudieron verificar los datos de este dispositivo. Conserva tu copia de seguridad.',
   backupTitle: 'Copia de seguridad y restauración',
   backupBody: 'Lleva tu progreso a otro dispositivo o guarda una copia.',
   backupPrivacyNote:
@@ -111,8 +119,11 @@ export const es: Messages = {
   removeFromFavorites: 'Quitar de favoritos',
   addToHomeScreen: 'Agregar a la pantalla de inicio',
   searchGames: 'Buscar juegos',
+  clearSearch: 'Borrar búsqueda',
   searchNoResults: 'Ningún juego coincide.',
   expandAllCategories: 'Expandir todo',
+  openCategory: 'Abrir una categoría',
+  backToTop: 'Volver arriba',
   collapseAllCategories: 'Contraer todo',
   categoryNewGames: 'Nuevo',
   categoryLogic: 'Lógica',
@@ -128,6 +139,7 @@ export const es: Messages = {
   learnMore: 'Más información',
 
   // About & open source
+  externalLinksNeedInternet: 'Los enlaces requieren internet',
   aboutTitle: 'Acerca de',
   viewSource: 'Ver código fuente',
   reportBug: 'Reportar un error',
@@ -135,12 +147,12 @@ export const es: Messages = {
   viewLicenses: 'Ver licencias',
 
   // Ads & support
-  removeAdsTitle: 'Quitar anuncios de banner',
-  adSupportBody:
-    'Una compra única elimina los anuncios de banner de forma permanente y apoya a Simple Games.',
-  removeAdsAction: 'Quitar anuncios de banner',
-  adRemovalClubBenefit:
-    'Ventaja de la compra: en Club House, cada día un saldo inferior a 5 partidas se repone hasta 5. Los anuncios con recompensa para añadir partidas no se eliminan.',
+  removeAdsTitle: 'Ventajas de la compra',
+  adSupportBody: 'Elimina los anuncios de banner de forma permanente.',
+  removeAdsAction: 'Apoyar a SimpleGames',
+  adRemovalClubBenefit: 'Las partidas diarias en Club House aumentan de 3 a 5.',
+  adRemovalRewardedExclusion:
+    'No se eliminan los anuncios con recompensa para obtener partidas adicionales.',
   restorePurchase: 'Restaurar compra',
   purchaseThanks: 'Los anuncios de banner están quitados. Gracias por apoyar Simple Games.',
 

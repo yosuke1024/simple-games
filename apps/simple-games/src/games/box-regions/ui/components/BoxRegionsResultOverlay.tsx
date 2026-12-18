@@ -10,6 +10,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type BoxRegionsSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -32,6 +33,7 @@ export function BoxRegionsResultOverlay({
   const { t } = useSettings();
   // The finished board gets its beat before the card covers it (§13).
   const revealed = useResultReveal(session.status === 'solved');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   // A daily is one board a day: there is no other board to offer (§9).
@@ -52,6 +54,7 @@ export function BoxRegionsResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('boxRegionsSolvedTitle')}
@@ -93,7 +96,7 @@ export function BoxRegionsResultOverlay({
         <div className="result-actions">
           {/* Retry leads and New board follows (§9): the same board again is the
               first offer, a fresh one the second, and the daily has no second. */}
-          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
             {t('tryAgain')}
           </button>
           {canStartNew ? (

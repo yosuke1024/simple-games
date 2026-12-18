@@ -1,6 +1,6 @@
 import type { OnlineLaunchContext, OnlineStatusSnapshot } from '../ui/clubOnlineBridge';
 import { OnlinePlayContext } from '../ui/onlinePlayBridge';
-import { useSettings } from '../state/SettingsContext';
+import { OnlineSessionReturn } from './OnlineSessionReturn';
 /**
  * The collection shell: which surface is on screen — the game list, the
  * shared settings, or one game. Games mount exclusively (battery: an
@@ -38,7 +38,16 @@ import { useSettings } from '../state/SettingsContext';
  */
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useInsertionEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { isManagedOwnerAdRemovalActive } from '../monetization/adRemoval';
 import { markReviewPromptShown, shouldPromptReview } from '../services/review';
 import { releaseSound } from '../services/sound';
@@ -57,6 +66,7 @@ import { GameLoadingFallback } from '../ui/components/GameLoadingFallback';
 import { ReviewPrompt } from '../ui/components/ReviewPrompt';
 import { consumeManagedOwnerReturn } from '../ui/managedOwnerReturn';
 import { CollectionHomeScreen } from '../ui/screens/CollectionHomeScreen';
+import { placeAtDoor, type CollectionPlace } from '../ui/screens/collectionPlace';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import {
   clubConnections,
@@ -98,7 +108,7 @@ import {
 type View =
   | { kind: 'collection' }
   | { kind: 'nearby' }
-  | { kind: 'settings' }
+  | { kind: 'settings'; clubTop?: number }
   | {
       kind: 'game';
       gameId: GameId;
@@ -108,6 +118,7 @@ type View =
     }
   | {
       kind: 'club';
+      settingsTop?: number;
       clubEndpoint?: string;
       clubTab?: 'records' | 'play';
       onlineGame?: NearbyGameId;
@@ -193,7 +204,6 @@ function initialView(): View {
 }
 
 export function App() {
-  const { t } = useSettings();
   const [onlineLaunch, setOnlineLaunch] = useState<OnlineLaunchContext | null>(null);
   const onlineLaunchRef = useRef<OnlineLaunchContext | null>(null);
   const [onlineStatus, setOnlineStatus] = useState<OnlineStatusSnapshot | null>(null);
@@ -255,10 +265,25 @@ export function App() {
    * `onExit` every game is handed — keeps one identity for the shell's life.
    */
   const viewRef = useRef(view);
+  const collectionPlace = useRef<CollectionPlace | null>(null);
+  const pendingClub = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => () => pendingClub.current?.(), []);
   const show = useCallback((next: View) => {
+    pendingClub.current?.();
+    if (viewRef.current.kind === 'collection' && next.kind !== 'collection') {
+      // A tile carries its own anchor. Browser Forward and other exits can
+      // leave the list without a click on a tile.
+      collectionPlace.current ??= { kind: 'scroll', y: window.scrollY };
+    }
     viewRef.current = next;
     setView(next);
   }, []);
+
+  const returningToSettings = view.kind === 'settings' && view.clubTop !== undefined;
+  useLayoutEffect(() => {
+    if (view.kind !== 'collection' && !returningToSettings && window.scrollY !== 0)
+      window.scrollTo(0, 0);
+  }, [view.kind, returningToSettings]);
 
   useEffect(() => {
     if (!nearbyActive) return;
@@ -281,6 +306,12 @@ export function App() {
   }, [nearbyActive, show]);
 
   const goCollection = useCallback(() => show({ kind: 'collection' }), [show]);
+  const backFromClub = useCallback(() => {
+    const current = viewRef.current;
+    if (current.kind !== 'club') return;
+    if (current.settingsTop !== undefined) show({ kind: 'settings', clubTop: current.settingsTop });
+    else goCollection();
+  }, [goCollection, show]);
   const noteNearbyActive = useCallback((active: boolean) => {
     nearbyActiveRef.current = active;
     setNearbyActive(active);
@@ -345,6 +376,7 @@ export function App() {
   }, [show]);
   const findNearbyOpponent = useCallback(() => {
     if (nearbyReset.current || !nearbyDiscoveryAvailable()) return;
+    collectionPlace.current = placeAtDoor('nearby');
     releaseSound();
     if (!nearbyActiveRef.current) {
       onlineLaunchRef.current = null;
@@ -557,15 +589,46 @@ export function App() {
       entry: 'settings' | 'home' | 'join' | 'discover',
       clubEndpoint?: string,
       clubTab?: 'records' | 'play',
+      settingsTop?: number,
     ) => {
-      const pressedOn = viewRef.current;
+      const next: View = { kind: 'club', entry, clubEndpoint, clubTab, settingsTop };
+      // Capture the pressed row while mounted. Only commit it after a
+      // successful entry, so a cancelled or failed import leaves no return.
+      const place =
+        entry === 'settings'
+          ? null
+          : placeAtDoor(clubTab ?? (entry === 'join' ? 'join' : 'club'), connections, clubEndpoint);
+      // Listen only during the import. The site menu lives outside React's
+      // root, and leaving the page should also supersede a pending entry.
+      pendingClub.current?.();
+      const events = [
+        'pointerdown',
+        'click',
+        'keydown',
+        'input',
+        'change',
+        'wheel',
+        'pagehide',
+        'visibilitychange',
+      ];
+      function cancel() {
+        if (pendingClub.current !== cancel) return;
+        pendingClub.current = null;
+        for (const type of events) window.removeEventListener(type, cancel, true);
+      }
+      pendingClub.current = cancel;
+      for (const type of events)
+        window.addEventListener(type, cancel, { capture: true, passive: true });
       void loadClubForEntry().then((module) => {
-        if (!module || viewRef.current !== pressedOn) return;
+        if (pendingClub.current !== cancel) return;
+        cancel();
+        if (!module) return;
+        if (place) collectionPlace.current = place;
         setClubModule(module);
-        show({ kind: 'club', entry, clubEndpoint, clubTab });
+        show(next);
       });
     },
-    [show],
+    [connections, show],
   );
   const openOnlineFromGame = useCallback(() => {
     const current = viewRef.current;
@@ -580,7 +643,10 @@ export function App() {
       show({ kind: 'club', entry: 'home', onlineGame: current.gameId as NearbyGameId });
     });
   }, [show]);
-  const openClubFromSettings = useCallback(() => openClub('settings'), [openClub]);
+  const openClubFromSettings = useCallback(
+    (top: number) => openClub('settings', undefined, undefined, top),
+    [openClub],
+  );
 
   /**
    * `Play` on a Club challenge. The game opens by the ordinary door, recorded
@@ -792,6 +858,10 @@ export function App() {
    */
   useEffect(() => {
     if (!webRoutingEnabled()) return;
+    // Browser restoration uses stale absolute pixels when a new recent row
+    // moves the list. The collection restores its own anchor before paint.
+    const restoration = window.history.scrollRestoration;
+    if (restoration) window.history.scrollRestoration = 'manual';
     const onPopState = () => {
       settleStaleRoute();
       const showing = viewRef.current.kind === 'game' ? viewRef.current.gameId : null;
@@ -809,34 +879,24 @@ export function App() {
       }
     };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      if (restoration) window.history.scrollRestoration = restoration;
+    };
   }, [enterGame, leaveGame, offerReviewIfDue, show]);
 
-  // One accent per title (packages/brand titleAccents): the shell stamps which
-  // game is on screen and styles.css swaps just the accent tokens. The series
-  // base never changes, which is what keeps two games looking like one app.
-  useEffect(() => {
+  // This selector activates the title's styles, including compact headings.
+  // Switch them before child layout effects measure a returning tile. A parent
+  // layout effect is too late and can give the collection a taller header.
+  const styledGame = view.kind === 'game' ? view.gameId : null;
+  useInsertionEffect(() => {
     const root = document.documentElement;
-    if (view.kind === 'game') root.dataset.game = view.gameId;
+    if (styledGame) root.dataset.game = styledGame;
     else delete root.dataset.game;
-  }, [view]);
-
-  // Hardware back for the settings screen. Every other screen owns its own,
-  // and exactly one owner is registered at a time: a game's while it is
-  // mounted, and the collection's otherwise — the collection answers back
-  // with state only it has (whether its search is open, issue #122), so the
-  // branch lives there rather than here (CollectionHomeScreen.tsx). Every
-  // Capacitor `backButton` listener fires, so a second one here would
-  // minimize the app underneath whatever that one just closed. That is why
-  // the review question below is handed to the collection as a way to close
-  // it instead of being given a listener of its own (issue #173).
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform() || view.kind !== 'settings') return;
-    const handle = CapacitorApp.addListener('backButton', goCollection);
     return () => {
-      void handle.then((h) => h.remove()).catch(() => undefined);
+      delete root.dataset.game;
     };
-  }, [goCollection, view.kind]);
+  }, [styledGame]);
 
   const NearbyRoot = nearbyGame || nearbyBrowsing ? getNearbyRoot() : null;
   const nearbyVisible = view.kind === 'nearby';
@@ -855,23 +915,15 @@ export function App() {
             onlineStatus.phase !== 'ended' &&
             !nearbyVisible &&
             nearbyActive && (
-              <aside className="online-session-return" role="status">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    releaseSound();
-                    show({ kind: 'nearby' });
-                  }}
-                >
-                  <strong>
-                    {onlineLaunch.clubName} · {findAvailableGame(onlineLaunch.gameId)?.title}
-                  </strong>
-                  <span>
-                    {t(onlineStatus.needsAttention ? 'onlineArrivalReturn' : 'onlineWaitingReturn')}
-                  </span>
-                </button>
-              </aside>
+              <OnlineSessionReturn
+                clubName={onlineLaunch.clubName}
+                gameTitle={findAvailableGame(onlineLaunch.gameId)?.title ?? onlineLaunch.gameId}
+                needsAttention={onlineStatus.needsAttention}
+                onReturn={() => {
+                  releaseSound();
+                  show({ kind: 'nearby' });
+                }}
+              />
             )}
           <div className="online-session-main">
             {nearbyVisible ? null : renderView()}
@@ -925,7 +977,7 @@ export function App() {
       if (LazyRoot) {
         return (
           <GameErrorBoundary
-            key={gameNonce}
+            key={`${gameId}:${gameNonce}`}
             onExit={exitGame}
             onRetry={() => {
               resetLazyRoot(gameId);
@@ -939,18 +991,16 @@ export function App() {
               setGameNonce((n) => n + 1);
             }}
           >
-            <Suspense fallback={<GameLoadingFallback onExit={exitGame} />}>
-              <LazyRoot
-                onExit={exitGame}
-                entry={view.entry}
-                {...(!nearbyResetting && !(onlineLaunch && nearbyActive) && nearbyAvailable(gameId)
-                  ? {
-                      onPlayTogether: openPlayTogether,
-                      playTogetherActive: nearbyActive,
-                    }
-                  : {})}
-              />
-            </Suspense>
+            <LazyRoot
+              onExit={exitGame}
+              entry={view.entry}
+              {...(!nearbyResetting && !(onlineLaunch && nearbyActive) && nearbyAvailable(gameId)
+                ? {
+                    onPlayTogether: openPlayTogether,
+                    playTogetherActive: nearbyActive,
+                  }
+                : {})}
+            />
           </GameErrorBoundary>
         );
       }
@@ -960,17 +1010,17 @@ export function App() {
         <SettingsScreen
           onBack={backFromSettings}
           onOpenClub={openClubFromSettings}
+          clubTop={view.clubTop}
           onResetNearby={resetNearbyData}
           onBeforeRestore={stopBeforeRestore}
         />
       );
     }
     // The Club view. Its hardware back is the Club screen's own (it registers
-    // the listener while mounted), so the shell adds none here — compare the
-    // settings effect above. Until the layer arrives, the same quiet waiting
+    // the listener while mounted), as in Settings. Until the layer arrives, the same quiet waiting
     // screen a game chunk gets, which owns back for that moment itself.
     if (view.kind === 'club') {
-      if (!clubModule) return <GameLoadingFallback onExit={goCollection} />;
+      if (!clubModule) return <GameLoadingFallback onExit={backFromClub} />;
       return (
         <clubModule.ClubRoot
           // A new invite is a new door: the Club decides its first screen once per mount.
@@ -984,7 +1034,7 @@ export function App() {
           onPlayOnline={launchOnline}
           invite={view.invite}
           focus={view.focus}
-          onBack={goCollection}
+          onBack={backFromClub}
           onPlayChallenge={playChallenge}
           onConnectionsChanged={onClubConnectionsChanged}
         />
@@ -994,6 +1044,7 @@ export function App() {
       <>
         <CollectionHomeScreen
           onOpenGame={openGame}
+          returnPlace={collectionPlace}
           onOpenSettings={openSettings}
           onFindOpponent={
             !nearbyResetting && !(onlineLaunch && nearbyActive) && nearbyDiscoveryAvailable()

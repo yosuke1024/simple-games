@@ -16,6 +16,12 @@ Undo and Hint remain below. The board's height budget includes safe areas and th
 actual native banner reservation; short windows remain scrollable above the ad.
 Rotation changes CSS only and does not recreate the game or clear its history.
 
+2026-12-18. On short landscape phones the board uses the full left column.
+The header, position, direction keys and Undo/Hint occupy the right column,
+keeping the board and all controls on screen together. Both orientations use
+the shared play height, count the bottom inset once and keep a minimum 192px
+board including the border. The four direction keys are at least 44px tall.
+
 `me.saveGame` moves to schema 2 with a bounded `explored` cell list (at most 81).
 Version-1 saves migrate from their validated route, retaining seed, size, history,
 elapsed time, cleared flag and saved time. Already-undone paths cannot be recovered

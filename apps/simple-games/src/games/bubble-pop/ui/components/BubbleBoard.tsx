@@ -19,6 +19,10 @@
  * change (MutationObserver + matchMedia), and setPointerCapture is
  * best-effort.
  */
+import { useGameKeys } from '@/ui/useGameKeys';
+import { useBoardDrag } from '@/ui/boards/useBoardDrag';
+import { useRunRef } from '@/ui/boards/useRunRef';
+import { createBoardFrames } from '@/ui/boards/createBoardFrames';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
@@ -131,6 +135,7 @@ export interface BubbleBoardLabels {
 }
 
 export interface BubbleBoardProps {
+  enabled: boolean;
   level: number;
   /** Fired exactly once, when the run settles. */
   onRunEnd: (outcome: RunOutcome, seconds: number) => void;
@@ -148,6 +153,7 @@ function colorOf(board: Board, cell: Cell): BubbleColor {
 }
 
 export function BubbleBoard({
+  enabled,
   level,
   onRunEnd,
   onBookSeconds,
@@ -155,18 +161,13 @@ export function BubbleBoard({
   labels,
 }: BubbleBoardProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const sessionRef = useRef<BubblePopSession>(createSession(BOARD_SEED, level));
+  const sessionRef = useRunRef<BubblePopSession>(() => createSession(BOARD_SEED, level));
   const phaseRef = useRef<Phase>('idle');
   const draggingRef = useRef(false);
   const angleRef = useRef(0);
   const flightRef = useRef<FlightAnim | null>(null);
   const resolveRef = useRef<ResolveAnim | null>(null);
   const lastAnnouncedCellRef = useRef<string | null>(null);
-  /** Set by the rAF-loop effect below; lets a settled run outside the loop
-   * (the Reduced Motion instant-commit path in `fire`) stop it the same way
-   * the loop stops itself (battery — a settled board has nothing left to draw). */
-  const stopLoopRef = useRef<() => void>(() => undefined);
-
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   reducedRef.current = reduced;
@@ -191,11 +192,19 @@ export function BubbleBoard({
   announceRef.current = announce;
 
   /** Milliseconds visible (bookedRef pattern, docs/GAME_LIFECYCLE.md). */
+  // Thinking time counts even when no pixels change. Never include time
+  // after the last visible interval, or time behind the result card.
+  const visibleSinceRef = useRef<number | null>(null);
   const runMsRef = useRef(0);
   const bookedSecondsRef = useRef(0);
   const endedRef = useRef(false);
+  const wakeRef = useRef<(() => void) | null>(null);
 
   const flushSeconds = useCallback(() => {
+    if (visibleSinceRef.current !== null) {
+      runMsRef.current += Math.max(0, performance.now() - visibleSinceRef.current);
+      visibleSinceRef.current = null;
+    }
     const whole = Math.floor(runMsRef.current / 1000);
     const unbooked = whole - bookedSecondsRef.current;
     if (unbooked > 0) {
@@ -246,7 +255,7 @@ export function BubbleBoard({
     };
     onHudChangeRef.current(next);
     setHud(next);
-  }, [descentEvery]);
+  }, [descentEvery, sessionRef]);
 
   const toBoardPoint = useCallback((clientX: number, clientY: number): GamePoint => {
     const canvas = canvasRef.current;
@@ -275,6 +284,7 @@ export function BubbleBoard({
 
       sounds.select();
       lastAnnouncedCellRef.current = null;
+      wakeRef.current?.();
 
       if (reducedRef.current) {
         // Reduced Motion: land instantly, no shrink/fall/flight to skip.
@@ -284,7 +294,6 @@ export function BubbleBoard({
         publishHud();
         if (nextSession.status !== 'playing') {
           settle(nextSession);
-          stopLoopRef.current();
         }
         return;
       }
@@ -316,85 +325,82 @@ export function BubbleBoard({
       };
       phaseRef.current = 'flying';
     },
-    [publishHud, settle],
+    [publishHud, sessionRef, settle],
   );
 
-  const onPointerDown = useCallback(
-    (event: PointerEvent<HTMLCanvasElement>) => {
-      if (phaseRef.current !== 'idle' || sessionRef.current.status !== 'playing') return;
-      draggingRef.current = true;
-      angleRef.current = angleFromPoint(toBoardPoint(event.clientX, event.clientY));
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        // Aiming still works from the events we do get.
-      }
-    },
-    [toBoardPoint, angleFromPoint],
-  );
+  const aim = (event: PointerEvent<HTMLCanvasElement>) => {
+    angleRef.current = angleFromPoint(toBoardPoint(event.clientX, event.clientY));
+    wakeRef.current?.();
+  };
 
-  const onPointerMove = useCallback(
-    (event: PointerEvent<HTMLCanvasElement>) => {
-      if (!draggingRef.current) return;
-      angleRef.current = angleFromPoint(toBoardPoint(event.clientX, event.clientY));
-    },
-    [toBoardPoint, angleFromPoint],
-  );
-
-  /** A release is the shot: the angle the finger left behind is what fires. */
-  const endDrag = useCallback(() => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    fire(angleRef.current);
-  }, [fire]);
-
-  /**
-   * The browser took the pointer away mid-aim — a notification shade, an
-   * incoming call, a palm. A cancel is not a release (docs/BUBBLE_POP_RULES.md
-   * §4): the aim is dropped and the bubble stays loaded, so the OS never
-   * spends a shot on the player's behalf. Same reading of `pointercancel` as
-   * Spider/Solitaire's drag, where nothing is played either (issue #119).
-   */
+  // An OS cancellation abandons the guide without spending a shot (§4).
   const cancelDrag = useCallback(() => {
-    if (!draggingRef.current) return;
     draggingRef.current = false;
-    // The guide goes with the drag, so the next aim must announce again even
-    // if it lands on the cell this abandoned one last named.
     lastAnnouncedCellRef.current = null;
+    wakeRef.current?.();
   }, []);
+
+  const drag = useBoardDrag(
+    (event) => {
+      if (phaseRef.current !== 'idle' || sessionRef.current.status !== 'playing') return false;
+      draggingRef.current = true;
+      aim(event);
+    },
+    (event) => {
+      if (draggingRef.current) aim(event);
+    },
+    (event) => {
+      if (!draggingRef.current) return;
+      draggingRef.current = false;
+      // A quick flick can end beyond the last pointermove.
+      aim(event);
+      fire(angleRef.current);
+    },
+    cancelDrag,
+  );
 
   const onSwap = useCallback(() => {
     if (phaseRef.current !== 'idle' || sessionRef.current.status !== 'playing') return;
     sessionRef.current = swapNext(sessionRef.current);
     sounds.select();
     publishHud();
-  }, [publishHud]);
+    wakeRef.current?.();
+  }, [publishHud, sessionRef]);
 
-  // Small keyboard alternative to the drag gesture (web build): arrows steer
-  // the aim, space releases it — the same pair Brick Breaker offers for its
-  // paddle, adapted to a continuous-angle aim instead of lateral motion.
-  useEffect(() => {
-    const STEP = (2 * Math.PI) / 180;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (phaseRef.current !== 'idle' || sessionRef.current.status !== 'playing') return;
-      if (event.key === 'ArrowLeft') {
-        draggingRef.current = true;
-        angleRef.current = clampAimAngle(angleRef.current - STEP);
-      } else if (event.key === 'ArrowRight') {
-        draggingRef.current = true;
-        angleRef.current = clampAimAngle(angleRef.current + STEP);
-      } else if (event.key === ' ' || event.code === 'Space') {
-        event.preventDefault();
-        // Space always fires at the current aim, whether or not an arrow
-        // key (or a pointer drag) has run first — it does not require
-        // draggingRef to be set the way endDrag's callers do.
+  useGameKeys((event) => {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      document.hidden ||
+      phaseRef.current !== 'idle' ||
+      sessionRef.current.status !== 'playing'
+    )
+      return false;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      // Space activates a focused Swap button until aiming starts again.
+      if (event.target instanceof HTMLButtonElement)
+        canvasRef.current?.focus({ preventScroll: true });
+      const step = (2 * Math.PI) / 180;
+      draggingRef.current = true;
+      angleRef.current = clampAimAngle(
+        angleRef.current + (event.key === 'ArrowLeft' ? -step : step),
+      );
+      wakeRef.current?.();
+      return true;
+    }
+    if (
+      (event.key === ' ' || event.code === 'Space') &&
+      !(event.target instanceof HTMLButtonElement)
+    ) {
+      if (!event.repeat) {
         draggingRef.current = false;
         fire(angleRef.current);
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [fire]);
+      return true;
+    }
+    return false;
+  }, enabled);
 
   useEffect(() => {
     // Publish the opening HUD before the rendering guard — the status row is
@@ -607,17 +613,7 @@ export function BubbleBoard({
       }
     };
 
-    let rafId: number | null = null;
-    let lastTime: number | null = null;
-
-    const frame = (now: number) => {
-      rafId = requestAnimationFrame(frame);
-      if (lastTime === null) lastTime = now;
-      const dt = Math.min(now - lastTime, 250);
-      lastTime = now;
-
-      runMsRef.current += dt;
-
+    const { start, stop, frame } = createBoardFrames(250, (dt) => {
       const flight = flightRef.current;
       if (flight) {
         flight.traveled += (dt / 1000) * SHOT_SPEED;
@@ -636,41 +632,26 @@ export function BubbleBoard({
           resolveRef.current = null;
           phaseRef.current = 'idle';
           publishHud();
-          // A settled run stops the loop after its final frame (battery):
-          // this same call already scheduled the next frame above, so
-          // cancel that one rather than leave it to fire and do nothing.
-          if (sessionRef.current.status !== 'playing') {
-            settle(sessionRef.current);
-            stop();
-          }
+          if (sessionRef.current.status !== 'playing') settle(sessionRef.current);
         }
       }
 
       draw();
-    };
-
-    const start = () => {
-      if (rafId !== null || endedRef.current) return;
-      lastTime = null;
-      rafId = requestAnimationFrame(frame);
-    };
-    const stop = () => {
-      if (rafId === null) return;
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    };
-    stopLoopRef.current = stop;
+      return phaseRef.current !== 'idle';
+    });
 
     const onVisibility = () => {
       if (document.hidden) {
         stop();
         flushSeconds();
-      } else {
+      } else if (!endedRef.current) {
+        visibleSinceRef.current ??= performance.now();
         start();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
-    if (!document.hidden) start();
+    wakeRef.current = start;
+    onVisibility();
 
     // Dev-only seam: the review harness's browser pane never fires
     // requestAnimationFrame, so frames are pumped by hand there. Compiled out
@@ -681,8 +662,8 @@ export function BubbleBoard({
     }
 
     return () => {
+      wakeRef.current = null;
       stop();
-      stopLoopRef.current = () => undefined;
       flushSeconds();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onViewportChange);
@@ -696,20 +677,19 @@ export function BubbleBoard({
     };
     // A new level or retry remounts this component (key includes the nonce),
     // so the loop's lifetime is exactly one attempt.
-  }, [flushSeconds, publishHud, settle]);
+  }, [flushSeconds, publishHud, sessionRef, settle]);
 
   return (
     <div className="bu-board-wrap">
       <canvas
         ref={canvasRef}
+        tabIndex={0}
+        aria-keyshortcuts="ArrowLeft ArrowRight Space"
         className="bu-canvas"
         style={{ aspectRatio: `${BOARD_WIDTH} / ${BOARD_HEIGHT}` }}
         role="img"
         aria-label={labels.board}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={cancelDrag}
+        {...drag}
       />
       <div className="bu-sr-only" aria-live="polite" ref={liveRef} />
       <div className="bu-tray">

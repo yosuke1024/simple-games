@@ -20,7 +20,8 @@ import { BoardView, type MatchAnim } from '../components/BoardView';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconAdd, IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { ResultOverlay } from '../components/ResultOverlay';
 
 const HINT_COOLDOWN_MS = 2000;
@@ -74,7 +75,7 @@ export function GameScreen() {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const beatenEpoch = useRef(-1);
   const introEpoch = useRef(-1);
-  const previousLength = useRef<number>(session?.board.length ?? 0);
+  const revealAdded = useRef(false);
   const previousStatus = useRef(session?.status ?? 'playing');
   const toastTimeout = useTransientTimeout();
   const invalidFlashTimeout = useTransientTimeout();
@@ -98,9 +99,12 @@ export function GameScreen() {
 
   // After Add Numbers, keep the player oriented: reveal the appended cells.
   useEffect(() => {
-    const length = board.length;
     const el = boardRef.current;
-    if (length > previousLength.current && el && typeof el.scrollTo === 'function') {
+    // Restoring removed rows on Undo also increases the board length. Only
+    // the explicit Add Numbers action should take the player to the bottom.
+    if (!revealAdded.current) return;
+    revealAdded.current = false;
+    if (el && typeof el.scrollTo === 'function') {
       // Honor both the in-app setting and the OS-level reduce-motion preference.
       const osReduced =
         typeof window !== 'undefined' &&
@@ -109,8 +113,7 @@ export function GameScreen() {
       const behavior: ScrollBehavior = settings.reducedMotion || osReduced ? 'auto' : 'smooth';
       el.scrollTo({ top: el.scrollHeight, behavior });
     }
-    previousLength.current = length;
-  }, [board.length, settings.reducedMotion]);
+  }, [board, settings.reducedMotion]);
 
   // Result feedback (sound / vibration) exactly once per transition.
   useEffect(() => {
@@ -247,6 +250,7 @@ export function GameScreen() {
   const onAdd = useCallback(() => {
     setLastMatch(null);
     if (applyAdd()) {
+      revealAdded.current = true;
       sounds.addNumbers();
       void haptics.tap();
     }
@@ -263,6 +267,13 @@ export function GameScreen() {
       return true;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return false;
+    if (event.key === 'Escape' && (selected !== null || hintPair !== null)) {
+      if (!event.repeat) {
+        setSelected(null);
+        setHintPair(null);
+      }
+      return true;
+    }
     if (event.key === 'h' || event.key === 'H') {
       if (!event.repeat && !hintCoolingDown) onHint();
       return true;
@@ -277,14 +288,19 @@ export function GameScreen() {
   const addDisabled = session.status !== 'playing' || !canAddNumbers(session.board, MAX_CELLS);
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       {/* inert while the result overlay is up: nothing behind the dialog is
           focusable or exposed to assistive technology. */}
       <div className="game-content" inert={session.status !== 'playing' || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="game-status">
             <span className="game-mode">
               {session.mode === 'daily'
@@ -315,7 +331,7 @@ export function GameScreen() {
           </button>
         </header>
 
-        <div className="board-scroll" ref={boardRef}>
+        <div className="board-scroll sg-logic-port" ref={boardRef}>
           <BoardView
             board={session.board}
             selected={selected}
@@ -326,12 +342,6 @@ export function GameScreen() {
             onCellTap={onCellTap}
           />
         </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
-          </div>
-        ) : null}
 
         <div className="action-bar">
           <button type="button" className="action-btn" onClick={onUndo} disabled={undoDisabled}>
@@ -358,9 +368,8 @@ export function GameScreen() {
             {t('addNumbers')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <ResultOverlay
         session={session}

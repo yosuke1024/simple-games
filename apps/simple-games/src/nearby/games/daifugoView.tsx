@@ -1,3 +1,4 @@
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import { useState } from 'react';
 import '../../games/daifugo/i18n';
 import '../../games/daifugo/ui/daifugo.css';
@@ -37,8 +38,8 @@ export default function DaifugoBoard({
     });
   };
   return (
-    <div className="df-body">
-      <div className="df-arena">
+    <div className="sg-four-body df-body">
+      <div className="sg-four-arena">
         <TableSeats
           session={{
             ...s,
@@ -48,8 +49,8 @@ export default function DaifugoBoard({
           names={names}
           perspective={seat}
         />
-        <section className="df-table" aria-label={t('daifugoField')}>
-          <p className="df-table-label">
+        <section className="sg-four-table df-table" aria-label={t('daifugoField')}>
+          <p className="sg-four-table-label df-table-label">
             {exchange ? t('daifugoExchangeCount', { n: s.exchangeCount }) : t('daifugoTable')}
           </p>
           <div className="df-table-cards">
@@ -62,14 +63,14 @@ export default function DaifugoBoard({
           <span className="df-badge">{t(s.revolution ? 'daifugoReversed' : 'daifugoNormal')}</span>
         </section>
       </div>
-      <p className="df-status" role="status">
+      <p className="sg-four-status df-status" role="status">
         {canAct ? t('daifugoYourTurn') : t('daifugoTurn', { name: names[s.turn]! })}
       </p>
-      <div className="df-hand-heading">
+      <div className="sg-four-hand-heading">
         <strong>{t('daifugoHand')}</strong>
         <span>{t('daifugoSelected', { n: selected.length })}</span>
       </div>
-      <div className="df-hand">
+      <div className="sg-four-hand df-hand" onKeyDown={moveCardFocus}>
         {hand.map((c) => (
           <button
             key={c}
@@ -83,7 +84,7 @@ export default function DaifugoBoard({
           </button>
         ))}
       </div>
-      <div className="df-controls">
+      <div className="sg-four-controls df-controls">
         <button
           className="btn btn-primary"
           disabled={

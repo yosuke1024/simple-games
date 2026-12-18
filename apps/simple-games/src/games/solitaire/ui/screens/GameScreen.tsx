@@ -21,11 +21,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/cards/pile-layout.css';
+import { usePileHint } from '@/ui/cards/usePileKeys';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconCheck, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   canAutoFinish,
   canPlaceOnFoundation,
@@ -101,6 +103,7 @@ export function SolitaireGameScreen() {
    */
   const tapSelectionRef = useRef<Selection | null>(null);
   const [hint, setHint] = useState<HintMarks | null>(null);
+  const felt = usePileHint(hint, '.sol-hinted');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   // Counts the moves made on the board now showing, so the table can replay
@@ -119,6 +122,7 @@ export function SolitaireGameScreen() {
     setDrag(null);
     setDrop(null);
     setHint(null);
+    setToast(null);
   }, [board]);
 
   const showToast = useCallback(
@@ -344,11 +348,7 @@ export function SolitaireGameScreen() {
   }, [board, hintTimeout, requestHint, showToast, t]);
 
   const onFinish = useCallback(() => {
-    if (finishGame()) {
-      sounds.clear();
-      void haptics.clear();
-      replay();
-    }
+    if (finishGame()) replay();
   }, [finishGame, replay]);
 
   // The win chime belongs to the win, not to a particular move.
@@ -368,6 +368,17 @@ export function SolitaireGameScreen() {
      than trusting the handler to no-op quietly. */
   const onKey = (event: KeyboardEvent): boolean => {
     if (session === null) return false;
+    if (
+      event.key === 'Escape' &&
+      selection &&
+      !drag &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      setSelection(null);
+      return true;
+    }
     if (isUndoKey(event)) {
       if (!event.repeat && session.history.length > 0) onUndo();
       return true;
@@ -412,13 +423,18 @@ export function SolitaireGameScreen() {
     (drop.type === 'tableau' ? destinations.includes(drop.pile) : drop.suit === foundationTarget);
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-pile-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={won || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
-          <div className="sol-status">
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
+          <div className="sol-status sg-pile-status">
             <span className="sol-mode">
               {session.mode === 'daily' ? t('modeDaily') : t('solitaireName')}
             </span>
@@ -437,7 +453,7 @@ export function SolitaireGameScreen() {
           </button>
         </header>
 
-        <div className="sol-body">
+        <div className="sol-body sg-pile-felt" ref={felt}>
           <SolitaireTable
             board={board}
             moveTick={moveTick}
@@ -459,7 +475,7 @@ export function SolitaireGameScreen() {
         </div>
 
         {canAutoFinish(board) ? (
-          <div className="sol-finish">
+          <div className="sol-finish sg-pile-finish">
             <button type="button" className="btn btn-primary" onClick={onFinish}>
               <IconCheck className="badge-icon" /> {t('solAutoFinish')}
             </button>
@@ -485,15 +501,8 @@ export function SolitaireGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
-
-      {toast ? (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      ) : null}
+      <BannerSlot />
 
       <SolitaireResultOverlay
         session={session}

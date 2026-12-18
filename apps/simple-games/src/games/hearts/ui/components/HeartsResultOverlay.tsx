@@ -16,6 +16,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import type { ShareDetail } from '@/services/share/message';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { SEATS, YOU, type HeartsSession, type Seat } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -40,6 +41,7 @@ export function HeartsResultOverlay({
   const { t } = useSettings();
   // The last settled hand gets its beat before the card covers it (§11.2).
   const revealed = useResultReveal(session.status !== 'playing' && lastResult !== null);
+  const resultCard = useResultFocus(revealed);
   const score = lastResult?.scores[YOU] ?? 0;
   // The match's facts, once: the share's strings and the Club's figures are
   // read from the same fields (docs/architecture/club.md §6-1).
@@ -74,6 +76,7 @@ export function HeartsResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${status === 'won' ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -106,7 +109,7 @@ export function HeartsResultOverlay({
         </p>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRematch} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

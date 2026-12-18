@@ -3,7 +3,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { IconBack, IconRetry } from '@/ui/components/icons';
 import { RestartDialog } from '@/ui/components/RestartDialog';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { level, pieceAt, type Action } from '../../game';
 import { useFallingBlocks } from '../../state/GameContext';
 import { Board, PiecePreview } from '../components/Board';
@@ -57,7 +57,11 @@ export function GameScreen() {
   );
   if (!session) return null;
   return (
-    <div className="screen game-screen fb-screen" data-state={session.status}>
+    <div
+      className="screen game-screen fb-screen"
+      onKeyDownCapture={preventRepeatActivation}
+      data-state={session.status}
+    >
       <div className="game-content" inert={over || restart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>

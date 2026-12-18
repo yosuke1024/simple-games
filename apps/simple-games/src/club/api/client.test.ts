@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createClient, REQUEST_TIMEOUT_MS } from './client';
+import { createApiRequest, createClient, REQUEST_TIMEOUT_MS } from './client';
 import { ClubApiError, isFinalError } from './errors';
 
 const club = { id: 'c_1', name: 'Family', createdAt: 'x' };
@@ -718,5 +718,205 @@ describe('club client', () => {
       .fn()
       .mockResolvedValue(reply(200, { ok: true, api: 1, claimed: true, open: true }));
     expect((await createClient(E, null, f as unknown as typeof fetch).health()).open).toBe(true);
+  });
+});
+
+describe('the pass error codes and their details (managed-clubs.md chapter 9 「パスの API」)', () => {
+  // The status the Club server answers each code with (simple-games-club
+  // src/managed/passRoutes.ts).
+  const PASS_CODES: Array<[string, number]> = [
+    ['passes_disabled', 404],
+    ['purchase_invalid', 400],
+    ['pass_bound_elsewhere', 409],
+    ['pass_unbound', 409],
+    ['pass_revoked', 409],
+    ['pass_proof_stale', 409],
+    ['pass_not_found', 404],
+    ['recover_limited', 429],
+    ['pass_verification_unavailable', 503],
+  ];
+  const failWith = async (status: number, error: unknown): Promise<ClubApiError> => {
+    const f = vi.fn().mockResolvedValue(reply(status, { error }));
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    const outcome = await request('GET', '/managed/passes').then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(outcome).toBeInstanceOf(ClubApiError);
+    return outcome as ClubApiError;
+  };
+
+  it.each(PASS_CODES)(
+    '%s survives with its status %i, and is never final',
+    async (code, status) => {
+      const error = await failWith(status, { code, message: 'x' });
+      expect(error).toMatchObject({ code, status });
+      expect(error.details).toBeUndefined();
+      expect(isFinalError(error)).toBe(false);
+    },
+  );
+
+  it('a code the client does not know is still internal_error', async () => {
+    expect(await failWith(409, { code: 'force_required', message: 'x' })).toMatchObject({
+      code: 'internal_error',
+      status: 409,
+    });
+    expect(await failWith(409, { code: 'owner_exists', message: 'x' })).toMatchObject({
+      code: 'internal_error',
+      status: 409,
+    });
+  });
+
+  it.each([true, false])('carries a boolean appliedElsewhere (%s) into details', async (value) => {
+    const error = await failWith(409, {
+      code: 'pass_bound_elsewhere',
+      message: 'x',
+      appliedElsewhere: value,
+    });
+    expect(error.code).toBe('pass_bound_elsewhere');
+    expect(error.details).toEqual({ appliedElsewhere: value });
+  });
+
+  it.each<unknown>(['true', 1, null, {}])(
+    'drops an appliedElsewhere that is not a real boolean: %j',
+    async (value) => {
+      const error = await failWith(409, {
+        code: 'pass_bound_elsewhere',
+        message: 'x',
+        appliedElsewhere: value,
+      });
+      expect(error.code).toBe('pass_bound_elsewhere');
+      expect(error.details).toBeUndefined();
+    },
+  );
+
+  it('carries no other key of the error object', async () => {
+    const error = await failWith(409, {
+      code: 'pass_bound_elsewhere',
+      message: 'x',
+      appliedElsewhere: true,
+      owner: 'o_other',
+      secret: true,
+    });
+    expect(error.details).toEqual({ appliedElsewhere: true });
+    expect(Object.keys(error.details ?? {})).toEqual(['appliedElsewhere']);
+    const plain = await failWith(409, { code: 'pass_revoked', message: 'x', active: true });
+    expect(plain.details).toBeUndefined();
+  });
+
+  it('a 200 body carrying an error object resolves unchanged: details come only from error answers', async () => {
+    const body = { v: 1, error: { code: 'pass_bound_elsewhere', appliedElsewhere: true } };
+    const f = vi.fn().mockResolvedValue(reply(200, body));
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    await expect(request('GET', '/managed/passes')).resolves.toEqual(body);
+  });
+
+  it('an error answer whose JSON body is null is internal_error with its status, not a TypeError', async () => {
+    const f = vi.fn().mockResolvedValue(reply(409, null));
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    const outcome = await request('GET', '/managed/passes').then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(outcome).toBeInstanceOf(ClubApiError);
+    expect(outcome).toMatchObject({ code: 'internal_error', status: 409 });
+    expect((outcome as ClubApiError).details).toBeUndefined();
+  });
+
+  it('an error built without a message carries its code as the message', () => {
+    expect(new ClubApiError('internal_error', 500).message).toBe('internal_error');
+  });
+
+  it('an error constructed with three arguments has no details', () => {
+    expect(new ClubApiError('internal_error', 500, 'x').details).toBeUndefined();
+    expect(
+      new ClubApiError('pass_bound_elsewhere', 409, undefined, { appliedElsewhere: true }),
+    ).toMatchObject({
+      code: 'pass_bound_elsewhere',
+      status: 409,
+      details: { appliedElsewhere: true },
+    });
+  });
+});
+
+describe('a per-request deadline', () => {
+  const never = () => {
+    const signals: AbortSignal[] = [];
+    const f = vi.fn((_url: string, init: RequestInit) => {
+      signals.push(init.signal!);
+      return new Promise<Response>(() => {});
+    });
+    return { f, signals };
+  };
+  const track = (promise: Promise<unknown>) => {
+    const state: { outcome: unknown } = { outcome: 'pending' };
+    promise.then(
+      () => (state.outcome = 'resolved'),
+      (e: unknown) => (state.outcome = e),
+    );
+    return state;
+  };
+
+  it('the default deadline is 10 seconds', () => {
+    // The Club screen's wait for its outbox is derived from this value.
+    expect(REQUEST_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it('a request given 35 s is pending at 10 s and at 34,999 ms, and unreachable at 35 s', async () => {
+    vi.useFakeTimers();
+    const { f, signals } = never();
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    const state = track(request('POST', '/managed/passes/activate', {}, { timeoutMs: 35_000 }));
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    expect(state.outcome).toBe('pending');
+    expect(signals[0]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(35_000 - REQUEST_TIMEOUT_MS - 1);
+    expect(state.outcome).toBe('pending');
+    expect(signals[0]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state.outcome).toBeInstanceOf(ClubApiError);
+    expect(state.outcome).toMatchObject({ code: 'unreachable', status: null });
+    expect(signals[0]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('a request given 5 s is pending at 4,999 ms and unreachable at 5 s', async () => {
+    vi.useFakeTimers();
+    const { f, signals } = never();
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    const state = track(request('GET', '/x', undefined, { timeoutMs: 5_000 }));
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(state.outcome).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state.outcome).toMatchObject({ code: 'unreachable', status: null });
+    expect(signals[0]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a request without the option on the same function still ends at 10 s', async () => {
+    vi.useFakeTimers();
+    const { f, signals } = never();
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    const long = track(request('POST', '/a', {}, { timeoutMs: 35_000 }));
+    const plain = track(request('GET', '/b'));
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+    expect(plain.outcome).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(plain.outcome).toMatchObject({ code: 'unreachable', status: null });
+    expect(signals[1]?.aborted).toBe(true);
+    expect(long.outcome).toBe('pending');
+    expect(signals[0]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(35_000 - REQUEST_TIMEOUT_MS);
+    expect(long.outcome).toMatchObject({ code: 'unreachable', status: null });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('an answer before a long deadline leaves no timer behind', async () => {
+    vi.useFakeTimers();
+    const f = vi.fn().mockResolvedValue(reply(200, { v: 1 }));
+    const request = createApiRequest(E, 't', f as unknown as typeof fetch);
+    await expect(request('GET', '/x', undefined, { timeoutMs: 35_000 })).resolves.toEqual({ v: 1 });
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

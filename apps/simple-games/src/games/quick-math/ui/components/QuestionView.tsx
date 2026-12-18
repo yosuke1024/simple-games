@@ -34,6 +34,8 @@ export function QuestionView({ question, entry, digits }: QuestionViewProps) {
             <span
               key={index}
               className={`qmath-blank ${entry === '' ? 'qmath-blank-empty' : ''}`}
+              role={entry === '' ? 'img' : undefined}
+              aria-label={entry === '' ? '?' : undefined}
               // Sized by the answer's length so the line does not jump as
               // digits arrive. The extra em is the box's own padding: without
               // it a one-digit slot comes out narrower than it is tall and

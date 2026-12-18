@@ -169,6 +169,30 @@ describe('the memorise phase (docs/NUMBER_RECALL_RULES.md §3)', () => {
 });
 
 describe('recalling', () => {
+  it('has one Tab stop and navigates occupied positions without showing their values', async () => {
+    const user = userEvent.setup();
+    renderGame(tutorialDone);
+    await startLevelOne(user);
+    await user.click(tileFor(1));
+    const buttons = tiles();
+    await user.keyboard('{Home}');
+    expect(buttons[0]).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(buttons[1]).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(buttons[2]).toHaveFocus();
+    expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[2]]);
+    // Vertical movement stays in the same column even with empty cells.
+    const cells = Array.from(board().children);
+    const last = cells.indexOf(buttons[2]!);
+    const above = buttons.filter(
+      (b) => cells.indexOf(b) < last && (last - cells.indexOf(b)) % 3 === 0,
+    );
+    await user.keyboard('{ArrowUp}');
+    expect(above[above.length - 1] ?? buttons[2]).toHaveFocus();
+    expect(faceDownCount()).toBe(2);
+  });
+
   it('clears the round when 1..K are tapped in order', async () => {
     const user = userEvent.setup();
     renderGame(tutorialDone);

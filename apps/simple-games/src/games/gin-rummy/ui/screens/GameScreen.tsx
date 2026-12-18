@@ -1,3 +1,4 @@
+import '@/ui/cards/fan-layout.css';
 /**
  * The Gin Rummy game screen (docs/GIN_RUMMY_RULES.md §2, §7, §11).
  *
@@ -16,19 +17,29 @@
  *
  * The clock is not on screen. Neither is anything that counts down.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { CPU, deadwoodOf, knockableDiscards, YOU, type Card, type PublicEvent } from '../../game';
+import {
+  canDiscard,
+  CPU,
+  deadwoodOf,
+  knockableDiscards,
+  topDiscard,
+  YOU,
+  type Card,
+  type PublicEvent,
+} from '../../game';
 import { useGinRummy } from '../../state/GameContext';
 import { cardLabel } from '../components/cardText';
 import { GinRummyResultOverlay } from '../components/GinRummyResultOverlay';
-import { GinRummyTable } from '../components/GinRummyTable';
+import { GinRummyTable, type GinTableView } from '../components/GinRummyTable';
 import { HandResultOverlay } from '../components/HandResultOverlay';
 
 /** How long the CPU's last action stays named — read at a glance, then gone. */
@@ -63,6 +74,23 @@ export function GinRummyGameScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const hand = session?.hand ?? null;
+  // The button and the cards share one set of legal knocks. A first tap
+  // only raises a card. It should never rerun the search for every discard.
+  const view = useMemo<GinTableView | null>(() => {
+    if (!hand) return null;
+    const discarding = hand.turn === YOU && hand.phase === 'discard';
+    return {
+      cards: hand.hands[YOU],
+      opponentCount: hand.hands[CPU].length,
+      stockCount: hand.stock.length,
+      discardTop: topDiscard(hand),
+      phase: hand.phase,
+      mustDrawStock: hand.mustDrawStock,
+      discardable: discarding ? hand.hands[YOU].filter((card) => canDiscard(hand, card)) : [],
+      knockable: discarding ? knockableDiscards(hand) : [],
+    };
+  }, [hand]);
+  const deadwood = useMemo(() => (hand ? deadwoodOf(hand, YOU) : 0), [hand]);
 
   // A new position — anyone's action, a fresh deal — retires both. A lifted
   // card that is no longer in the hand must not stay lifted, and a knock asked
@@ -145,12 +173,12 @@ export function GinRummyGameScreen() {
     }
   }, [status]);
 
-  if (!session || !hand) return null;
+  if (!session || !hand || !view) return null;
 
   const matchOver = session.status !== 'playing';
   const handOver = hand.phase === 'over';
   const yourTurn = !matchOver && !handOver && hand.turn === YOU;
-  const knockable = yourTurn && hand.phase === 'discard' && knockableDiscards(hand).length > 0;
+  const knockable = yourTurn && view.knockable.length > 0;
   const deciding = canDealNextHand && handResult !== null;
 
   const line = knockMode
@@ -165,85 +193,86 @@ export function GinRummyGameScreen() {
             : t('ginDiscardPrompt')));
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen gr-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={matchOver || deciding || confirmNewGame}>
-        <header className="game-topbar">
-          <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-            <IconBack />
-          </button>
-          {/* The match score and the deadwood total: the position, not a
+        <div className="sg-fan-play">
+          <header className="game-topbar">
+            <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
+              <IconBack />
+            </button>
+            {/* The match score and the deadwood total: the position, not a
               target being counted down, and never a clock. */}
-          <div className="gr-status">
-            <span className="gr-score">
-              {t('ginYou')} {session.scores[YOU]}
-            </span>
-            <span className="gr-score">
-              {t('ginCpu')} {session.scores[CPU]}
-            </span>
-            <span className="gr-deadwood">
-              {t('ginDeadwood')} {deadwoodOf(hand, YOU)}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t('newGame')}
-            onClick={() => setConfirmNewGame(true)}
-          >
-            <IconRetry />
-          </button>
-        </header>
-
-        <div className="gr-body">
-          <GinRummyTable
-            hand={hand}
-            active={yourTurn}
-            knockMode={knockMode}
-            selected={selected}
-            onDrawStock={onDrawStock}
-            onDrawDiscard={onDrawDiscard}
-            onCardTap={onCardTap}
-          />
-
-          {/* One line, always present, so the table never jumps: what to do
-              now, or — for a beat — what the CPU just did. */}
-          <p className="gr-line" role="status">
-            {line}
-          </p>
-        </div>
-
-        {/* The upcard is the one choice a hand opens with, and it is a yes or a
-            no rather than a card to pick — so it is two named buttons, not a
-            tap on the pile. */}
-        <div className="action-bar gr-actions">
-          {yourTurn && hand.phase === 'upcard' ? (
-            <>
-              <button type="button" className="action-btn" onClick={onTakeUpcard}>
-                {t('ginTake')}
-              </button>
-              <button type="button" className="action-btn" onClick={onPassUpcard}>
-                {t('ginPass')}
-              </button>
-            </>
-          ) : null}
-
-          {/* Present only while a knock is genuinely available: its absence is
-              the answer to "can I knock yet?", and it never has to be greyed
-              out to say no. */}
-          {knockable ? (
+            <div className="gr-status">
+              <span className="gr-score">
+                {t('ginYou')} {session.scores[YOU]}
+              </span>
+              <span className="gr-score">
+                {t('ginCpu')} {session.scores[CPU]}
+              </span>
+              <span className="gr-deadwood">
+                {t('ginDeadwood')} {deadwood}
+              </span>
+            </div>
             <button
               type="button"
-              className="action-btn"
-              aria-pressed={knockMode}
-              onClick={onKnockToggle}
+              className="icon-btn"
+              aria-label={t('newGame')}
+              onClick={() => setConfirmNewGame(true)}
             >
-              {knockMode ? t('cancel') : t('ginKnock')}
+              <IconRetry />
             </button>
-          ) : null}
-        </div>
+          </header>
 
-        <BannerSlot />
+          <div className="gr-body">
+            <GinRummyTable
+              view={view}
+              active={yourTurn}
+              knockMode={knockMode}
+              selected={selected}
+              onDrawStock={onDrawStock}
+              onDrawDiscard={onDrawDiscard}
+              onCardTap={onCardTap}
+            />
+
+            {/* One line, always present, so the table never jumps: what to do
+              now, or — for a beat — what the CPU just did. */}
+            <p className="gr-line" role="status">
+              {line}
+            </p>
+          </div>
+
+          {/* The upcard is the one choice a hand opens with, and it is a yes or a
+            no rather than a card to pick — so it is two named buttons, not a
+            tap on the pile. */}
+          <div className="action-bar gr-actions">
+            {yourTurn && hand.phase === 'upcard' ? (
+              <>
+                <button type="button" className="action-btn" onClick={onTakeUpcard}>
+                  {t('ginTake')}
+                </button>
+                <button type="button" className="action-btn" onClick={onPassUpcard}>
+                  {t('ginPass')}
+                </button>
+              </>
+            ) : null}
+
+            {/* Present only while a knock is genuinely available: its absence is
+              the answer to "can I knock yet?", and it never has to be greyed
+              out to say no. */}
+            {knockable ? (
+              <button
+                type="button"
+                className="action-btn"
+                aria-pressed={knockMode}
+                onClick={onKnockToggle}
+              >
+                {knockMode ? t('cancel') : t('ginKnock')}
+              </button>
+            ) : null}
+          </div>
+        </div>
       </div>
+      <BannerSlot />
 
       {deciding ? (
         <HandResultOverlay outcome={handResult} scores={session.scores} onNext={dealNextHand} />

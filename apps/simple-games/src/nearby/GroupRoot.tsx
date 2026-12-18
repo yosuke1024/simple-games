@@ -2,7 +2,7 @@ import type { OnlineStatusSnapshot } from './online';
 import { BannerSlot } from '../ui/components/BannerSlot';
 import { useWaitingViewport } from './useWaitingViewport';
 import { createRemotePlugin, RemotePanel, type RemoteConnection } from './remoteGate';
-import { GAME_TITLES, GAME_NAME_KEYS } from './games';
+import { GAME_NAME_KEYS } from './games';
 import type { NearbyGameId } from './gameTypes';
 import type { NearbyGroupGame } from './groupGames';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -17,13 +17,32 @@ import type { Control, GroupSeat } from './groupSession';
 import { useNearbyText } from './i18n';
 import { isPlayerName, isRoomName } from './session';
 import { isAllowedNearbyText, filteredNearbyText } from './contentFilter';
-import { clearHistory, deleteGroup, loadHistory, type SavedGroup } from './history';
+import { clearHistory, deleteGroup, readLocalHistory, type SavedGroup } from './history';
 import LudoView from './games/ludoView';
 import { isLudoState } from './games/ludo';
 import type { NearbyRootProps } from './NearbyRoot';
 import type { Transport } from './native';
 import { ReportDialog } from './ReportDialog';
-import { listingKey, type ReportTarget } from './report';
+import type { ReportTarget } from './report';
+import { DiscoveryControls, NearbyListings } from './NearbyListings';
+import {
+  ChatOption,
+  ConductAgreement,
+  ConnectionOptions,
+  NearbyNameField,
+  NearbyRole,
+} from './SetupFields';
+import { useNearbyBack } from './useNearbyBack';
+import { HistoryList, HistoryTarget, RecentEntries, GroupHistoryEntry } from './HistoryList';
+import {
+  HistoryButton,
+  HistoryNotice,
+  HistoryWriteError,
+  lobbyPage,
+  useLocalPages,
+  type ReadState,
+} from './localPages';
+
 import { GroupChatPanel } from './GroupChatPanel';
 import { OnlineRatingNotice } from './OnlineRatingNotice';
 import { useNearbyNotifications } from './useNearbyNotifications';
@@ -67,13 +86,16 @@ export default function GroupRoot({
   const [controller, setController] = useState<GroupController | null>(null);
   const current = useRef<GroupController | null>(null);
   const live = useRef(true);
-  const starting = useRef(false);
+  // Stop can finish before native permission/start replies. Only the
+  // current attempt may clear the next search's pending state.
+  const starting = useRef(0);
   const startAttempt = useRef(0);
   const nativeForeground = useRef(true);
+  const [foreground, setForeground] = useState(pageIsForeground);
   const shown = useRef(visible);
   shown.current = visible;
   const historyRequest = useRef(0);
-  const nameEdited = useRef(!!initial || !!onlineLaunch);
+  const nameRevision = useRef(initial || onlineLaunch ? 1 : 0);
   const [, render] = useState(0);
   const trustedOnline = onlineLaunch?.onlineDisclosureAccepted === true;
   const automaticOnlineLaunch =
@@ -82,7 +104,7 @@ export default function GroupRoot({
   const [question, setQuestion] = useState<
     | { type: 'leave' }
     | { type: 'clear' }
-    | { type: 'delete'; id: string }
+    | { type: 'delete'; id: string; index: number }
     | { type: 'block'; peer: string }
     | null
   >(null);
@@ -95,6 +117,7 @@ export default function GroupRoot({
   const [remote, setRemote] = useState<RemoteConnection | null>(null);
   useEffect(() => remote?.subscribe?.(() => render((v) => v + 1)), [remote]);
   const [history, setHistory] = useState<SavedGroup[] | null>(null);
+  const [reading, setReading] = useState<ReadState>('ready');
   const [error, setError] = useState(false);
   const active = !!controller && controller.status !== 'ended';
   const snapshot = controller?.snapshot;
@@ -107,7 +130,18 @@ export default function GroupRoot({
   }, [localNotificationEnded, clearArrivalNotifications]);
   const adWaiting =
     setup.transport === 'remote' && !history && (state == null || game.finished(state));
-  const waitingHeight = useWaitingViewport(visible && adWaiting);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const lobby = setup.transport !== 'remote' && !!controller && state == null;
+  const searching = lobby && controller.status === 'searching' && !setup.host;
+  const localPage = history
+    ? 'history'
+    : lobby
+      ? lobbyPage(active, searching, !!snapshot)
+      : controller || adWaiting
+        ? null
+        : 'setup';
+  const pages = useLocalPages(containerRef, localPage, visible, busy);
+  const waitingHeight = useWaitingViewport(visible && (adWaiting || localPage !== null));
   const result = state != null ? (game.result?.(state) ?? null) : null;
   const safeName = (name: string) => filteredNearbyText(name, n('contentHidden'));
   const seatName = (seat: GroupSeat, i: number) =>
@@ -119,14 +153,20 @@ export default function GroupRoot({
     result && finished && finished.round === snapshot?.round ? finished.seats.map(seatName) : names;
   const showHistory = async () => {
     const request = ++historyRequest.current;
+    setHistory([]);
+    pages.setFailure(null);
+    setError(false);
+    setReading('reading');
     try {
-      const data = await loadHistory();
+      const data = await readLocalHistory();
       // A gathering of a title the iOS app leaves out stays saved but unshown
       // there (app/iosWithheldGames.ts) — it is the player's, and Android keeps it.
-      if (live.current && request === historyRequest.current)
+      if (live.current && request === historyRequest.current) {
         setHistory((data.groups ?? []).filter((g) => !isWithheldHere(g.gameId ?? 'ludo')));
+        setReading('ready');
+      }
     } catch {
-      if (live.current && request === historyRequest.current) setError(true);
+      if (live.current && request === historyRequest.current) setReading('failed');
     }
   };
   const begin = async (label?: string) => {
@@ -144,7 +184,7 @@ export default function GroupRoot({
     )
       return;
     const attempt = ++startAttempt.current;
-    starting.current = true;
+    starting.current = attempt;
     setBusy(true);
     historyRequest.current++;
     try {
@@ -220,6 +260,7 @@ export default function GroupRoot({
           });
       }
     } catch (error) {
+      if (starting.current !== attempt) return;
       if (setup.transport !== 'remote') await alerts.clear();
       if (live.current && attempt === startAttempt.current) {
         if (setup.transport === 'remote')
@@ -231,8 +272,10 @@ export default function GroupRoot({
         else setError(true);
       }
     } finally {
-      starting.current = false;
-      if (live.current) setBusy(false);
+      if (starting.current === attempt) {
+        starting.current = 0;
+        if (live.current) setBusy(false);
+      }
     }
   };
   const exitHistory = () => {
@@ -273,6 +316,8 @@ export default function GroupRoot({
     const action = question;
     if (!action || busy) return;
     const historyGeneration = historyRequest.current;
+    const submittedName = nameRevision.current;
+    pages.setFailure(null);
     setQuestion(null);
     setBusy(true);
     setError(false);
@@ -282,15 +327,30 @@ export default function GroupRoot({
       else {
         if (action.type === 'clear') {
           await clearHistory();
-          if (live.current && historyGeneration === historyRequest.current) {
-            nameEdited.current = false;
+          // Back may already have taken us to setup. Any more recent edit wins.
+          if (live.current && submittedName === nameRevision.current) {
+            nameRevision.current++;
             setSetup((s) => ({ ...s, name: '' }));
           }
-        } else await deleteGroup(action.id);
-        if (live.current && historyGeneration === historyRequest.current) await showHistory();
+          if (live.current && historyGeneration === historyRequest.current) {
+            pages.afterRemoval('all');
+            setHistory([]);
+            setReading('ready');
+          }
+        } else {
+          await deleteGroup(action.id);
+          if (live.current && historyGeneration === historyRequest.current) {
+            pages.afterRemoval(action.index);
+            setHistory((old) => old?.filter((entry) => entry.id !== action.id) ?? null);
+          }
+        }
       }
     } catch {
-      if (live.current && historyGeneration === historyRequest.current) setError(true);
+      if (live.current && historyGeneration === historyRequest.current) {
+        if (action.type === 'clear') pages.setFailure('clear');
+        else if (action.type === 'delete') pages.setFailure(action.id);
+        else setError(true);
+      }
     } finally {
       if (live.current) setBusy(false);
     }
@@ -298,18 +358,19 @@ export default function GroupRoot({
   useEffect(() => {
     live.current = true;
     let currentLaunch = true;
+    const initialRequest = historyRequest.current;
     if (initial || automaticOnlineLaunch) {
       void Promise.resolve().then(() => {
         if (currentLaunch) void begin(initial?.label);
       });
     } else
-      void loadHistory()
+      void readLocalHistory()
         .then((data) => {
-          if (live.current && !nameEdited.current && data.displayName)
+          if (currentLaunch && nameRevision.current === 0 && data.displayName)
             setSetup((s) => ({ ...s, name: data.displayName! }));
         })
         .catch(() => {
-          if (live.current) setError(true);
+          if (currentLaunch && initialRequest === historyRequest.current) setError(true);
         });
     return () => {
       currentLaunch = false;
@@ -362,21 +423,51 @@ export default function GroupRoot({
   useEffect(() => {
     if (onlineStatus) onOnlineStatusChange?.(JSON.parse(onlineStatus) as OnlineStatusSnapshot);
   }, [onlineStatus, onOnlineStatusChange]);
-  const leaveView = useCallback(async () => {
-    const generation = ++historyRequest.current;
-    startAttempt.current++;
-    const room = current.current;
-    if (room && !room.setup.host && room.snapshot === null && room.status !== 'ended')
-      await room.stop();
-    if (live.current && shown.current && generation === historyRequest.current) onExit();
-  }, [onExit]);
+  const stopping = useRef(false);
+  const leaveView = useCallback(
+    async (exit = true) => {
+      if (stopping.current) return;
+      const generation = ++historyRequest.current;
+      startAttempt.current++;
+      const room = current.current;
+      if (room && !room.setup.host && room.snapshot === null && room.status !== 'ended') {
+        stopping.current = true;
+        try {
+          await room.stop();
+        } finally {
+          stopping.current = false;
+        }
+      }
+      if (
+        !live.current ||
+        !shown.current ||
+        generation !== historyRequest.current ||
+        current.current !== room
+      )
+        return;
+      if (exit) onExit();
+      else {
+        starting.current = 0;
+        setBusy(false);
+        current.current = null;
+        setController(null);
+      }
+    },
+    [onExit],
+  );
   useEffect(() => {
     if (visible) return;
     historyRequest.current++;
     startAttempt.current++;
     if (starting.current) setRemoteFailure('remoteError');
     const room = current.current;
-    if (room && !room.setup.host && room.snapshot === null && room.status !== 'ended')
+    if (
+      room &&
+      !room.setup.host &&
+      room.snapshot === null &&
+      room.status !== 'ended' &&
+      !stopping.current
+    )
       void room.stop();
   }, [visible, controller]);
   useEffect(() => {
@@ -392,6 +483,7 @@ export default function GroupRoot({
         startAttempt.current++;
         setRemoteFailure('remoteError');
       }
+      setForeground(active);
       current.current?.setForeground(active);
     };
     const visibility = () => foreground(pageIsForeground() && nativeForeground.current);
@@ -410,118 +502,140 @@ export default function GroupRoot({
       void listener?.then((h) => h.remove()).catch(() => undefined);
     };
   }, []);
-  useEffect(() => {
-    if (!visible) return;
-    const back = () => {
-      if (report) setReport(null);
-      else if (question) setQuestion(null);
-      else if (history) exitHistory();
-      else void leaveView();
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) back();
-    };
-    window.addEventListener('keydown', escape);
-    let mounted = true;
-    const listener = Capacitor.isNativePlatform()
-      ? CapacitorApp.addListener('backButton', () => {
-          if (mounted) back();
-        })
-      : null;
-    return () => {
-      mounted = false;
-      window.removeEventListener('keydown', escape);
-      void listener?.then((h) => h.remove()).catch(() => undefined);
-    };
-  }, [visible, leaveView, history, question, report]);
+  const back = () => {
+    if (report) setReport(null);
+    else if (question) setQuestion(null);
+    else {
+      const chat = containerRef.current?.querySelector<HTMLDetailsElement>('.group-chat[open]');
+      if (chat) {
+        chat.open = false;
+        chat.querySelector('summary')?.focus();
+      } else if (history) {
+        if (!pages.clearQuery()) exitHistory();
+      } else void leaveView();
+    }
+  };
+  useNearbyBack(back, visible);
+  const deleting =
+    question?.type === 'delete' ? history?.find((entry) => entry.id === question.id) : undefined;
+  const canSubmit =
+    !busy &&
+    accepted &&
+    !alerts.busy &&
+    isPlayerName(setup.name.trim()) &&
+    isAllowedNearbyText(setup.name) &&
+    (!setup.host || (isRoomName(setup.roomName.trim()) && isAllowedNearbyText(setup.roomName)));
 
   return (
     <div
-      className={`screen nearby-screen accent-${game.id}${adWaiting ? ' nearby-ad-waiting' : ''}`}
-      style={adWaiting ? { maxHeight: waitingHeight } : undefined}
+      ref={containerRef}
+      className={`screen nearby-screen accent-${game.id}${adWaiting ? ' nearby-ad-waiting' : localPage ? ' nearby-local nearby-group' : ''}`}
+      style={{ maxHeight: waitingHeight }}
       data-game={game.id}
       hidden={!visible}
       inert={!visible}
     >
       <header className="screen-header" inert={question !== null || report !== null}>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={n('back')}
-          onClick={() => {
-            if (history) exitHistory();
-            else void leaveView();
-          }}
-        >
+        <button type="button" className="icon-btn" aria-label={n('back')} onClick={back}>
           <IconBack />
         </button>
-        <h1 className="nearby-title">{snapshot ? safeName(snapshot.title) : title}</h1>
+        <h1 className="nearby-title" tabIndex={-1}>
+          {history ? n('history') : snapshot ? safeName(snapshot.title) : title}
+        </h1>
+        {!history && !controller && !automaticOnlineLaunch ? (
+          <HistoryButton
+            disabled={busy}
+            open={() => {
+              pages.openHistory();
+              void showHistory();
+            }}
+          />
+        ) : history || lobby ? (
+          <span className="icon-btn-placeholder" />
+        ) : null}
       </header>
-      <div className="nearby-stack nearby-content" inert={question !== null || report !== null}>
+      {searching && (
+        <DiscoveryControls
+          method={n(setup.transport === 'ble' ? 'bluetooth' : 'wifi')}
+          inert={report !== null || question !== null}
+          onStop={() => void leaveView(false)}
+        />
+      )}
+      <div
+        className={`nearby-stack nearby-content${localPage ? ' nearby-scroll' : ''}${history ? ' nearby-history' : lobby ? ' nearby-lobby' : ''}`}
+        inert={question !== null || report !== null}
+      >
         {(error || controller?.storageFailed) && <p role="alert">{n('storageError')}</p>}
         {history ? (
           <>
-            <h2>{n('history')}</h2>
-            {history.length === 0 && <p>{n('historyEmpty')}</p>}
-            {history.map((entry) => (
-              <article className="nearby-card" key={entry.id}>
-                <h3>{safeName(entry.roomName)}</h3>
-                <p>{GAME_TITLES[entry.gameId ?? 'ludo']}</p>
-                <p>
-                  {new Intl.DateTimeFormat(locale, {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  }).format(entry.at)}
-                </p>
-                {entry.rounds.map((round) => (
-                  <div key={round.round}>
-                    <p>{round.names.map(safeName).join(' / ')}</p>
-                    <p>
-                      {round.finished
-                        ? round.winner === null
-                          ? n('groupFinished')
-                          : n('groupWinner', { name: safeName(round.names[round.winner]!) })
-                        : n('ended')}
-                    </p>
-                  </div>
-                ))}
-                {!!entry.messages?.length && (
-                  <GroupChatPanel
-                    messages={entry.messages}
-                    onReport={(content) => setReport({ title, content })}
-                  />
-                )}
-                <button
-                  className="btn btn-ghost"
-                  disabled={busy}
-                  onClick={() =>
-                    setReport({
-                      title,
-                      content: [
-                        entry.roomName,
-                        ...entry.rounds.flatMap((round) => round.names),
-                      ].join('\n'),
-                    })
-                  }
+            <p className="nearby-note">{n('historyReadOnly')}</p>
+            <HistoryNotice state={reading} retry={() => void showHistory()} />
+            {reading === 'ready' && history.length === 0 && <p>{n('historyEmpty')}</p>}
+            <HistoryList items={history} {...pages.listing}>
+              {(entry, index, games, when) => (
+                <GroupHistoryEntry
+                  key={entry.id}
+                  name={safeName(entry.roomName)}
+                  games={games}
+                  date={when}
+                  expanded={history.length <= 2}
                 >
-                  {n('report')}
-                </button>
-                <button
-                  className="btn btn-ghost"
-                  disabled={busy}
-                  onClick={() => setQuestion({ type: 'delete', id: entry.id })}
-                >
-                  {n('delete')}
-                </button>
-              </article>
-            ))}
-            <button
-              className="btn btn-ghost"
-              disabled={busy}
-              onClick={() => setQuestion({ type: 'clear' })}
-            >
-              {n('clear')}
-            </button>
+                  <RecentEntries items={entry.rounds}>
+                    {(round) => (
+                      <div key={round.round}>
+                        <p>{round.names.map(safeName).join(' / ')}</p>
+                        <p>
+                          {round.finished
+                            ? round.winner === null
+                              ? n('groupFinished')
+                              : n('groupWinner', { name: safeName(round.names[round.winner]!) })
+                            : n('ended')}
+                        </p>
+                      </div>
+                    )}
+                  </RecentEntries>
+                  {!!entry.messages?.length && (
+                    <GroupChatPanel
+                      messages={entry.messages}
+                      onReport={(content) => setReport({ title: games, content })}
+                    />
+                  )}
+                  <button
+                    className="btn btn-ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      setReport({
+                        title: games,
+                        content: [
+                          entry.roomName,
+                          ...new Set(entry.rounds.flatMap((round) => round.names)),
+                        ].join('\n'),
+                      })
+                    }
+                  >
+                    {n('report')}
+                  </button>
+                  {pages.failure === entry.id && <HistoryWriteError />}
+                  <button
+                    className="btn btn-ghost"
+                    disabled={busy}
+                    onClick={() => setQuestion({ type: 'delete', id: entry.id, index })}
+                  >
+                    {n('delete')}
+                  </button>
+                </GroupHistoryEntry>
+              )}
+            </HistoryList>
+            {pages.failure === 'clear' && <HistoryWriteError />}
+            {reading !== 'reading' && !pages.query && (
+              <button
+                className="btn btn-ghost"
+                disabled={busy}
+                onClick={() => setQuestion({ type: 'clear' })}
+              >
+                {n('clear')}
+              </button>
+            )}
           </>
         ) : !controller && automaticOnlineLaunch ? (
           <div className="nearby-stack">
@@ -539,95 +653,47 @@ export default function GroupRoot({
           </div>
         ) : !controller ? (
           <form
-            className="nearby-stack"
+            className="nearby-stack nearby-setup"
             onSubmit={(event) => {
               event.preventDefault();
-              void begin();
+              if (canSubmit) void begin();
             }}
           >
             {!onlineLaunch && (
               <>
-                <p>{n('groupConnection', { count: game.capacity })}</p>
-                <p className="nearby-note">{n('groupHostStops')}</p>
-                <fieldset className="nearby-choices">
-                  <legend>{n('playTogether')}</legend>
-                  {[true, false].map((isHost) => (
-                    <label key={String(isHost)}>
-                      <input
-                        type="radio"
-                        name="group-role"
-                        checked={setup.host === isHost}
-                        onChange={() => setSetup((s) => ({ ...s, host: isHost }))}
-                      />
-                      {n(isHost ? 'create' : 'join')}
-                    </label>
-                  ))}
-                </fieldset>
-                <label className="nearby-field">
-                  {n('name')}
-                  <input
-                    value={setup.name}
-                    readOnly={!!onlineLaunch}
-                    maxLength={48}
-                    onChange={(e) => {
-                      nameEdited.current = true;
-                      setSetup((s) => ({ ...s, name: e.target.value }));
-                    }}
+                <NearbyRole
+                  host={setup.host}
+                  onChange={(host) => setSetup((s) => ({ ...s, host }))}
+                />
+                <div className="nearby-group-note">
+                  <p>{n('groupConnection', { count: game.capacity })}</p>
+                  <p>{n('groupHostStops')}</p>
+                </div>
+                {setup.host && (
+                  <NearbyNameField
+                    room
+                    value={setup.roomName}
+                    onChange={(roomName) => setSetup((s) => ({ ...s, roomName }))}
                   />
-                </label>
-                <p className="nearby-note">{n('nameHint')}</p>
+                )}
+                <NearbyNameField
+                  value={setup.name}
+                  onChange={(name) => {
+                    nameRevision.current++;
+                    setSetup((s) => ({ ...s, name }));
+                  }}
+                />
+                <ConnectionOptions
+                  transport={setup.transport}
+                  onChange={(transport) => setSetup((s) => ({ ...s, transport }))}
+                />
               </>
             )}
-            {setup.host && (
-              <>
-                {!onlineLaunch && (
-                  <>
-                    <label className="nearby-field">
-                      {n('roomName')}
-                      <input
-                        value={setup.roomName}
-                        maxLength={48}
-                        onChange={(e) => setSetup((s) => ({ ...s, roomName: e.target.value }))}
-                      />
-                    </label>
-                    <p className="nearby-note">{n('roomNameHint')}</p>
-                  </>
-                )}
-                {setup.transport !== 'remote' && (
-                  <>
-                    <label className="nearby-check">
-                      <input
-                        type="checkbox"
-                        checked={setup.chatEnabled === true}
-                        aria-describedby="group-chat-setting-hint"
-                        onChange={(event) =>
-                          setSetup((s) => ({ ...s, chatEnabled: event.target.checked }))
-                        }
-                      />
-                      {n('useChat')}
-                    </label>
-                    <p id="group-chat-setting-hint" className="nearby-note">
-                      {n('chatSettingHint')}
-                    </p>
-                  </>
-                )}
-              </>
-            )}
-            {!onlineLaunch && (
-              <fieldset className="nearby-choices">
-                <legend>{n('chooseConnection')}</legend>
-                {(['ble', 'lan'] as const).map((transport) => (
-                  <label key={transport}>
-                    <input
-                      type="radio"
-                      name="group-transport"
-                      checked={setup.transport === transport}
-                      onChange={() => setSetup((s) => ({ ...s, transport }))}
-                    />
-                    {n(transport === 'ble' ? 'bluetooth' : 'wifi')}
-                  </label>
-                ))}
-              </fieldset>
+            {setup.host && setup.transport !== 'remote' && (
+              <ChatOption
+                enabled={!!setup.chatEnabled}
+                onChange={(chatEnabled) => setSetup((s) => ({ ...s, chatEnabled }))}
+              />
             )}
             {setup.host && setup.transport !== 'remote' ? alerts.control : null}
             {onlineLaunch && <p className="nearby-note">{onlineLaunch.clubName}</p>}
@@ -639,31 +705,8 @@ export default function GroupRoot({
                 <p className="nearby-note">{n('remotePublicNote')}</p>
               </>
             )}
-            {!trustedOnline && (
-              <>
-                <p className="nearby-note">{n('conduct')}</p>
-                <label className="nearby-check">
-                  <input
-                    type="checkbox"
-                    checked={accepted}
-                    onChange={(e) => setAccepted(e.target.checked)}
-                  />
-                  {n('accept')}
-                </label>
-              </>
-            )}
-            <button
-              className="btn btn-primary"
-              disabled={
-                busy ||
-                !accepted ||
-                alerts.busy ||
-                !isPlayerName(setup.name.trim()) ||
-                !isAllowedNearbyText(setup.name) ||
-                (setup.host &&
-                  (!isRoomName(setup.roomName.trim()) || !isAllowedNearbyText(setup.roomName)))
-              }
-            >
+            {!trustedOnline && <ConductAgreement accepted={accepted} onChange={setAccepted} />}
+            <button className="btn btn-primary" disabled={!canSubmit}>
               {n(
                 setup.host
                   ? trustedOnline
@@ -676,18 +719,14 @@ export default function GroupRoot({
                     : 'search',
               )}
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={busy}
-              onClick={() => void showHistory()}
-            >
-              {n('history')}
-            </button>
           </form>
         ) : (
           <>
-            {controller.onlineRound?.error && <p role="alert">{n('onlineStartError')}</p>}
+            {controller.onlineRound?.error && (
+              <p role="alert">
+                {controller.onlineRound.refusalText(locale) ?? n('onlineStartError')}
+              </p>
+            )}
             {controller.onlineRound?.resultError && (
               <div role="alert">
                 <p>{n('onlineResultError')}</p>
@@ -777,47 +816,19 @@ export default function GroupRoot({
               )}
             {controller.status === 'searching' && !remote && (
               <>
-                <p role="status">
-                  {n(setup.transport === 'remote' ? 'remoteWaiting' : 'searching')}
-                </p>
-                {controller.peers
-                  .filter((peer) => !hiddenListings.has(listingKey(peer)))
-                  .map((peer) => (
-                    <article className="nearby-listing" key={peer.id}>
-                      <button
-                        className="nearby-peer"
-                        disabled={busy}
-                        onClick={() => void controller.join(peer.id)}
-                      >
-                        <strong>{safeName(peer.roomName)}</strong>
-                        <span>{n('groupSeatCount', { count: game.capacity })}</span>
-                      </button>
-                      <div className="nearby-actions nearby-listing-actions">
-                        <button
-                          className="btn btn-ghost"
-                          disabled={busy}
-                          onClick={() =>
-                            setHiddenListings((old) => new Set([...old, listingKey(peer)]))
-                          }
-                        >
-                          {n('hideListing')}
-                        </button>
-                        <button
-                          className="btn btn-ghost"
-                          disabled={busy}
-                          onClick={() => setReport({ title, content: peer.roomName })}
-                        >
-                          {n('report')}
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                {hiddenListings.size > 0 && (
-                  <p className="nearby-note" role="status">
-                    {n('hideListingHint')}
+                {!searching && (
+                  <p role="status">
+                    {n(setup.transport === 'remote' ? 'remoteWaiting' : 'searching')}
                   </p>
                 )}
-                {controller.peers.length === 0 && <p>{n('noPeers')}</p>}
+                <NearbyListings
+                  peers={controller.peers}
+                  hidden={hiddenListings}
+                  setHidden={setHiddenListings}
+                  busy={busy}
+                  onChoose={(peer) => void controller.join(peer.id)}
+                  onReport={setReport}
+                />
               </>
             )}
             {controller.status === 'connecting' && (
@@ -866,43 +877,72 @@ export default function GroupRoot({
                   {!state && <p className="nearby-note">{n('groupHostStops')}</p>}
                   {state != null && guestHostDetails}
                   <div className="group-seats">
-                    {snapshot.seats.map((seat, i) => (
-                      <div className="nearby-card" key={i}>
-                        <strong>{n('groupSeat', { seat: i + 1 })}</strong>
-                        <span>{names[i] || n('groupOpen')}</span>
-                        {seat.control === 'cpu' && seat.connected && (
-                          <span>{safeName(seat.name)}</span>
-                        )}
-                        {seat.control === 'human' && !seat.connected && (
-                          <span role="status">{n('groupAway')}</span>
-                        )}
-                        {host && i > 0 && active && (
-                          <label className="nearby-field">
-                            {n('groupSwitch', { seat: i + 1 })}
-                            <select
-                              value={seat.control}
-                              onChange={(e) => controller.control(i, e.target.value as Control)}
-                            >
-                              <option value="cpu">{n('groupCpu')}</option>
-                              {seat.connected && <option value="human">{n('groupHuman')}</option>}
-                              {host.joinOpen && <option value="open">{n('groupOpen')}</option>}
-                              {seat.control === 'human' && !seat.connected && (
-                                <option value="human" disabled>
-                                  {n('groupAway')}
-                                </option>
+                    {snapshot.seats.map((seat, i) => {
+                      const participant = (
+                        <>
+                          <strong>{n('groupSeat', { seat: i + 1 })}</strong>
+                          {lobby && snapshot.you === i && <small>{n('groupYou')}</small>}
+                          <span dir={lobby ? 'auto' : undefined}>{names[i] || n('groupOpen')}</span>
+                          {seat.control === 'cpu' && seat.connected && (
+                            <span dir={lobby ? 'auto' : undefined}>{safeName(seat.name)}</span>
+                          )}
+                          {seat.control === 'human' && !seat.connected && (
+                            <span role="status">{n('groupAway')}</span>
+                          )}
+                          {lobby &&
+                            active &&
+                            i > 0 &&
+                            seat.control === 'human' &&
+                            seat.connected && (
+                              <small>{n(seat.ready ? 'groupReady' : 'groupPreparing')}</small>
+                            )}
+                        </>
+                      );
+                      return (
+                        <div className="nearby-card" key={i}>
+                          {lobby ? (
+                            <div className="nearby-participant">{participant}</div>
+                          ) : (
+                            participant
+                          )}
+                          {host && i > 0 && active && (
+                            <label className="nearby-field">
+                              {lobby ? (
+                                <span className="visually-hidden">
+                                  {n('groupSwitch', { seat: i + 1 })}
+                                </span>
+                              ) : (
+                                n('groupSwitch', { seat: i + 1 })
                               )}
-                            </select>
-                          </label>
-                        )}
-                        {host &&
-                          active &&
-                          [...host.members]
-                            .filter(([, slot]) => slot === i)
-                            .map(([peer]) => (
-                              <div key={peer}>{personActions(peer, seat.name)}</div>
-                            ))}
-                      </div>
-                    ))}
+                              <select
+                                value={seat.control}
+                                onChange={(e) => controller.control(i, e.target.value as Control)}
+                              >
+                                <option value="cpu">{n('groupCpu')}</option>
+                                {seat.connected && <option value="human">{n('groupHuman')}</option>}
+                                {host.joinOpen && (
+                                  <option value="open">
+                                    {n(lobby ? 'groupOpenSlot' : 'groupOpen')}
+                                  </option>
+                                )}
+                                {seat.control === 'human' && !seat.connected && (
+                                  <option value="human" disabled>
+                                    {n('groupAway')}
+                                  </option>
+                                )}
+                              </select>
+                            </label>
+                          )}
+                          {host &&
+                            active &&
+                            [...host.members]
+                              .filter(([, slot]) => slot === i)
+                              .map(([peer]) => (
+                                <div key={peer}>{personActions(peer, seat.name)}</div>
+                              ))}
+                        </div>
+                      );
+                    })}
                   </div>
                 </details>
                 {active && (!state || result) && (
@@ -935,7 +975,12 @@ export default function GroupRoot({
                   <p role="status">{n('groupReconnecting')}</p>
                 )}
                 {active &&
-                  (!state || snapshot.seats.some((s) => s.control === 'human' && !s.connected)) && (
+                  ((!state &&
+                    (!lobby ||
+                      (host
+                        ? !controller.canReadyAndStart
+                        : snapshot.seats[snapshot.you]?.ready))) ||
+                    snapshot.seats.some((s) => s.control === 'human' && !s.connected)) && (
                     <p role="status">{n('groupWaiting')}</p>
                   )}
                 {Board && state != null ? (
@@ -984,7 +1029,8 @@ export default function GroupRoot({
                     systemMessages={<OnlineRatingNotice online={controller.onlineRound} chat />}
                     messages={controller.messages}
                     ownSeat={snapshot.you}
-                    canSend={controller.canChat && visible && !busy && !question && !report}
+                    active={visible && foreground && !question && !report}
+                    canSend={controller.canChat && !busy}
                     pending={controller.pendingChatText}
                     pendingStatus={controller.status === 'room' ? 'sending' : 'failed'}
                     onSend={(text) => controller.sendChat(text)}
@@ -1030,7 +1076,7 @@ export default function GroupRoot({
                   {n(onlineLaunch ? 'remoteRetry' : 'groupBackToSetup')}
                 </button>
               </>
-            ) : (
+            ) : !searching ? (
               <button
                 className="btn btn-ghost"
                 disabled={busy}
@@ -1038,7 +1084,7 @@ export default function GroupRoot({
               >
                 {n('leave')}
               </button>
-            )}
+            ) : null}
           </>
         )}
       </div>
@@ -1048,6 +1094,7 @@ export default function GroupRoot({
         <ConfirmDialog
           open
           cancelLabel={n('cancel')}
+          danger={question.type === 'delete' || question.type === 'clear'}
           title={n(
             question.type === 'leave'
               ? 'leave'
@@ -1057,17 +1104,23 @@ export default function GroupRoot({
                   ? 'blockPlayer'
                   : 'delete',
           )}
-          body={n(
-            question.type === 'leave'
-              ? controller?.setup.host === false
-                ? 'groupLeaveSeat'
-                : 'groupHostStops'
-              : question.type === 'clear'
-                ? 'clearBody'
-                : question.type === 'block'
-                  ? 'blockHistoryBody'
-                  : 'deleteBody',
-          )}
+          body={
+            deleting ? (
+              <HistoryTarget entry={deleting}>{n('deleteBody')}</HistoryTarget>
+            ) : (
+              n(
+                question.type === 'leave'
+                  ? controller?.setup.host === false
+                    ? 'groupLeaveSeat'
+                    : 'groupHostStops'
+                  : question.type === 'clear'
+                    ? 'clearBody'
+                    : question.type === 'block'
+                      ? 'blockHistoryBody'
+                      : 'deleteBody',
+              )
+            )
+          }
           confirmLabel={n(
             question.type === 'leave'
               ? 'leave'

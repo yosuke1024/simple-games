@@ -32,6 +32,7 @@ import { BestDelta } from '@/ui/components/BestDelta';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { EndReason } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -66,6 +67,7 @@ export function GemSwapResultOverlay({
 }: GemSwapResultOverlayProps) {
   const { t } = useSettings();
   const revealed = useResultReveal(result !== null);
+  const resultCard = useResultFocus(revealed);
   const score = result?.score ?? 0;
   // The round's facts, once: the share's strings and the Club's figures are
   // read from the same field (docs/architecture/club.md §6-1). The gem count
@@ -84,6 +86,7 @@ export function GemSwapResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -130,7 +133,7 @@ export function GemSwapResultOverlay({
         ) : null}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onNewBoard} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onNewBoard} data-result-focus>
             {t('gemSwapNewBoard')}
           </button>
           <button type="button" className="btn btn-secondary" onClick={onRetry}>

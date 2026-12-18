@@ -10,6 +10,30 @@ import {
 } from './storage';
 
 describe('online identity durability and reset boundary', () => {
+  it.each(['{"schemaVersion":1,', '{"schemaVersion":2,"connections":[]}'])(
+    'leaves an unknown Club record alone on entry: %s',
+    async (stored) => {
+      const kv = createMemoryKV({ [clubConnectionsSchema.key]: stored });
+      await expect(ensureOnlineIdentity(kv)).rejects.toThrow('online-storage');
+      expect(await kv.get(clubConnectionsSchema.key)).toBe(stored);
+      await expect(readOnlineIdentity(kv)).rejects.toThrow('online-storage');
+    },
+  );
+  it('uses one queued read and one verification for a first online identity', async () => {
+    const memory = createMemoryKV();
+    let reads = 0;
+    const kv = {
+      ...memory,
+      get: (key: string) => {
+        reads++;
+        return memory.get(key);
+      },
+    };
+    const identity = await ensureOnlineIdentity(kv);
+    expect(reads).toBe(2);
+    expect(await ensureOnlineIdentity(kv)).toEqual(identity);
+    expect(reads).toBe(3);
+  });
   it('concurrent first entries use one persisted installation key', async () => {
     const kv = createMemoryKV();
     const [a, b] = await Promise.all([ensureOnlineIdentity(kv), ensureOnlineIdentity(kv)]);

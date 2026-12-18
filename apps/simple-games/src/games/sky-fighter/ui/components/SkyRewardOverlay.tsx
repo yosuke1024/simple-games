@@ -4,6 +4,7 @@
  * The game is parked behind this dialog until a button is pressed.
  */
 import { useSettings } from '@/state/SettingsContext';
+import { useResultFocus } from '@/ui/useResultFocus';
 import type { RewardKind } from '../../game/types';
 import { REWARD_DESC_KEYS, REWARD_NAME_KEYS } from '../rewardText';
 
@@ -14,10 +15,12 @@ export interface SkyRewardOverlayProps {
 
 export function SkyRewardOverlay({ options, onChoose }: SkyRewardOverlayProps) {
   const { t } = useSettings();
+  const card = useResultFocus(true);
 
   return (
     <div className="overlay">
       <div
+        ref={card}
         className="dialog sf-reward"
         role="alertdialog"
         aria-modal="true"
@@ -31,7 +34,7 @@ export function SkyRewardOverlay({ options, onChoose }: SkyRewardOverlayProps) {
               type="button"
               className="btn btn-secondary sf-reward-btn"
               onClick={() => onChoose(index)}
-              autoFocus={index === 0}
+              data-result-focus={index === 0}
             >
               <span className="sf-reward-name">{t(REWARD_NAME_KEYS[kind])}</span>
               <span className="sf-reward-desc">{t(REWARD_DESC_KEYS[kind])}</span>

@@ -9,6 +9,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, MAX_LEVEL, type SudokuSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -34,6 +35,7 @@ export function SudokuResultOverlay({
   const { t } = useSettings();
   // The filled grid gets its beat before the card covers it (§12).
   const revealed = useResultReveal(session.status === 'solved');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   const hasNextLevel =
@@ -58,6 +60,7 @@ export function SudokuResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('sudokuSolvedTitle')}
@@ -102,11 +105,16 @@ export function SudokuResultOverlay({
 
         <div className="result-actions">
           {hasNextLevel ? (
-            <button type="button" className="btn btn-primary" onClick={onNextLevel} autoFocus>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onNextLevel}
+              data-result-focus
+            >
               {t('nextLevel')}
             </button>
           ) : session.mode === 'free' ? (
-            <button type="button" className="btn btn-primary" onClick={onNewFree} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onNewFree} data-result-focus>
               {t('newGame')}
             </button>
           ) : null}
@@ -114,7 +122,7 @@ export function SudokuResultOverlay({
             type="button"
             className={`btn ${hasNext ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={!hasNext}
+            data-result-focus={!hasNext}
           >
             {t('tryAgain')}
           </button>

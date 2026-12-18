@@ -20,11 +20,12 @@
  * Escape is not the game's. Keys go quiet with the result card up —
  * `.game-content` is inert behind it.
  */
-import { useCallback, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/boards/drill.css';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { IconBack } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   canChangePace,
   canPlay,
@@ -57,17 +58,6 @@ function statusLine(t: Translate, session: EchoSession): string {
     default:
       return '';
   }
-}
-
-/**
- * A held Enter or Space presses a button once, not once per repeat (§11): the
- * pads, ▶ / Stop, the Pace and the miss panel's buttons are buttons, whose
- * own click a held Enter would otherwise fire again on every repeat — a
- * second press of the same pad (a miss, unless the next pad is that one) or
- * ▶ and Stop in turn, each ▶ after the first counted as heard again.
- */
-function swallowRepeatedPress(event: ReactKeyboardEvent<HTMLDivElement>) {
-  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
 }
 
 function PlayGlyph({ stop }: { stop: boolean }) {
@@ -118,8 +108,11 @@ export function EchoPadsGameScreen() {
       : t('echoPadsListenAgain');
 
   return (
-    <div className="screen game-screen ep-screen">
-      <div className="game-content" inert={cleared} onKeyDownCapture={swallowRepeatedPress}>
+    <div
+      className="screen game-screen sg-drill-screen ep-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
+      <div className="game-content" data-missed={missed ? '' : undefined} inert={cleared}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
@@ -189,9 +182,8 @@ export function EchoPadsGameScreen() {
 
           {missed ? <EchoPadsMissPanel session={session} onRetry={retry} onHome={goHome} /> : null}
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <EchoPadsResultOverlay
         session={session}

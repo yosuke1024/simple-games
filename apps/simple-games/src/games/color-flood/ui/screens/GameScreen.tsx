@@ -5,7 +5,7 @@ import { haptics } from '@/services/haptics';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { region } from '../../game';
 import { useColorFlood } from '../../state/GameContext';
 import { Board } from '../components/Board';
@@ -65,13 +65,14 @@ export function GameScreen() {
   useGameKeys(onKey, session?.status === 'playing' && !confirmRestart);
   if (!session) return null;
   const over = session.status === 'over';
-  const connectedCount = region(session.board, session.size).length;
+  const connected = new Set(region(session.board, session.size));
+  const connectedCount = connected.size;
   const connectedLabel = t('colorFloodStatus', {
     count: connectedCount,
     total: session.board.length,
   });
   return (
-    <div className="screen game-screen cf-screen">
+    <div className="screen game-screen cf-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -111,7 +112,7 @@ export function GameScreen() {
           >
             <span style={{ width: `${(connectedCount / session.board.length) * 100}%` }} />
           </div>
-          <Board session={session} onPlay={onPlay} />
+          <Board session={session} connected={connected} onPlay={onPlay} />
         </div>
         <div className="action-bar cf-actions">
           <button

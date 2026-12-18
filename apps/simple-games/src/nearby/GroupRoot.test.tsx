@@ -10,7 +10,7 @@ import type { SavedGroup } from './history';
 import { nearbyText } from './i18n';
 import type { NearbyMessages } from './i18n';
 import GroupRoot, { type GroupSelection } from './GroupRoot';
-import { createLudo } from './games/ludo';
+import { createLudo, isLudoState, ludoResult } from './games/ludo';
 
 interface FixtureController {
   setup: GroupSetup;
@@ -34,6 +34,7 @@ interface FixtureController {
 }
 const fixture = vi.hoisted(() => ({
   controllers: [] as FixtureController[],
+  waitStart: vi.fn<() => Promise<void> | undefined>(),
   saved: [] as SavedGroup[],
   load: vi.fn(),
   remove: vi.fn(),
@@ -44,6 +45,7 @@ const fixture = vi.hoisted(() => ({
   adsRemoved: false,
   publishPublic: vi.fn(async () => {}),
   createRemote: vi.fn(),
+  remotePanel: vi.fn((_props: { plugin: unknown }) => null),
   // 'web' is jsdom's own answer; 'android' and 'ios' are the two apps.
   platform: 'web' as 'web' | 'android' | 'ios',
 }));
@@ -64,12 +66,12 @@ vi.mock('../services/ads/banner', () => ({
 vi.mock('../monetization/useAdRemoval', () => ({ useAdRemovalActive: () => fixture.adsRemoved }));
 vi.mock('./remoteGate', () => ({
   createRemotePlugin: fixture.createRemote,
-  RemotePanel: () => null,
+  RemotePanel: fixture.remotePanel,
 }));
 
 vi.mock('./history', async () => ({
   ...(await vi.importActual<typeof import('./history')>('./history')),
-  loadHistory: fixture.load,
+  readLocalHistory: fixture.load,
   deleteGroup: fixture.remove,
   clearHistory: fixture.clear,
 }));
@@ -122,6 +124,8 @@ vi.mock('./groupController', async () => {
         this.status = 'room';
       } else this.status = 'searching';
       this.notify();
+      const waiting = fixture.waitStart();
+      if (waiting) await waiting;
     });
     notify = () => {
       if (this.hostSession) {
@@ -207,6 +211,7 @@ const clubLaunch: import('./online').OnlineLaunchContext = {
   gameId: 'ludo',
   accessToken: 'token',
   expires: Date.now() + 300000,
+  clubStoppedText: (l: string) => `stopped ${l}`,
   api: {
     propose: vi.fn(),
     ready: vi.fn(),
@@ -224,6 +229,7 @@ async function mount(
   strict = false,
   loadedGame?: NearbyGroupGame,
   onlineLaunch?: import('./online').OnlineLaunchContext,
+  language: 'en' | 'ja' = 'en',
 ) {
   const onExit = vi.fn();
   const onActiveChange = vi.fn();
@@ -238,7 +244,7 @@ async function mount(
   let view!: ReturnType<typeof render>;
   await act(async () => {
     const element = (
-      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language }}>
         <GroupRoot {...props} />
       </SettingsProvider>
     );
@@ -246,7 +252,7 @@ async function mount(
   });
   const setVisible = (visible: boolean) =>
     view.rerender(
-      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language }}>
         <GroupRoot {...props} visible={visible} />
       </SettingsProvider>,
     );
@@ -288,6 +294,7 @@ beforeEach(() => {
   fixture.platform = 'web';
   fixture.adsRemoved = false;
   fixture.controllers.length = 0;
+  fixture.waitStart.mockReset();
   fixture.saved = [];
   fixture.addListener.mockResolvedValue({ remove: vi.fn() });
   fixture.load.mockImplementation(async () => ({
@@ -397,6 +404,33 @@ describe('Ludo group room', () => {
     expect(last().snapshot?.state).toMatchObject({ turn: 1, rollIndex: 1 });
   });
 
+  it('identifies your own seat and shows who is still preparing, without a false waiting notice', async () => {
+    await hostRoom();
+    const session = last().hostSession!;
+    const card = (index: number) =>
+      within(document.querySelectorAll<HTMLElement>('.group-seats > .nearby-card')[index]!);
+    expect(card(0).getByText(text('groupYou'))).toBeVisible();
+    expect(screen.queryByText(text('groupWaiting'))).toBeNull();
+    act(() => {
+      session.request('guest-a', 'Aki');
+      session.approve('guest-a', 1);
+      session.request('guest-b', 'Yuki');
+      session.approve('guest-b', 2);
+      session.ready('guest-b');
+    });
+    expect(card(1).getByText(text('groupPreparing'))).toBeVisible();
+    expect(card(2).getByText(text('groupReady'))).toBeVisible();
+    expect(card(3).queryByText(text('groupReady'))).toBeNull();
+    expect(screen.getByText(text('groupWaiting'))).toBeVisible();
+    act(() => {
+      session.ready('guest-a');
+    });
+    expect(card(1).getByText(text('groupReady'))).toBeVisible();
+    expect(screen.queryByText(text('groupWaiting'))).toBeNull();
+    expect(screen.getByRole('button', { name: text('groupStart') })).toBeEnabled();
+    expect(session.round).toBe(0);
+  });
+
   it('starts three ready humans and one CPU without requiring a fourth participant', async () => {
     await hostRoom();
     const session = last().hostSession!;
@@ -431,6 +465,66 @@ describe('Ludo group room', () => {
     });
     expect(fixture.controllers).toHaveLength(1);
     expect(last().start).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a group guest stop searching without losing the display name or leaving the form', async () => {
+    const view = await mount();
+    fireEvent.click(screen.getByRole('radio', { name: text('join') }));
+    fireEvent.change(screen.getByLabelText(text('name')), { target: { value: 'From here' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: text('accept') }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('search') }));
+    });
+    const controller = last();
+    const stop = screen.getByRole('button', { name: text('stopSearch') });
+    expect(stop.closest('.nearby-scroll')).toBeNull();
+    expect(screen.queryByRole('button', { name: text('leave') })).toBeNull();
+    await act(async () => {
+      fireEvent.click(stop);
+    });
+    expect(controller.stop).toHaveBeenCalledOnce();
+    expect(view.onExit).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(text('name'))).toHaveValue('From here');
+    expect(screen.getByRole('button', { name: text('search') })).toBeEnabled();
+    expect(fixture.controllers).toHaveLength(1);
+  });
+
+  it('can retry before the stopped permission request returns, ignoring its late failure', async () => {
+    let settle!: (reason: Error) => void;
+    fixture.waitStart.mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        settle = reject;
+      }),
+    );
+    await mount();
+    fireEvent.click(screen.getByRole('radio', { name: text('join') }));
+    fireEvent.change(screen.getByLabelText(text('name')), { target: { value: 'Guest' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: text('accept') }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('search') }));
+    });
+    const stop = () => screen.getByRole('button', { name: text('stopSearch') });
+    const search = () => screen.getByRole('button', { name: text('search') });
+    await act(async () => {
+      fireEvent.click(stop());
+    });
+    expect(search()).toBeEnabled();
+    expect(fixture.controllers).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(search());
+    });
+    expect(fixture.controllers).toHaveLength(2);
+    await act(async () => {
+      settle(new Error('stale permission failure'));
+    });
+    expect(stop()).toBeEnabled();
+    expect(fixture.controllers[1]!.stop).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(stop());
+    });
+    expect(search()).toBeEnabled();
+    expect(fixture.controllers[0]!.stop).toHaveBeenCalledOnce();
+    expect(fixture.controllers[1]!.stop).toHaveBeenCalledOnce();
   });
 
   it('starts a selected room only once through the app StrictMode effect cycle', async () => {
@@ -628,6 +722,108 @@ describe('Ludo group room', () => {
 });
 
 describe('Ludo local history', () => {
+  it('keeps large group history compact until selected and names the gathering before deleting', async () => {
+    fixture.saved = Array.from({ length: 12 }, (_, i) => ({
+      id: i.toString(16).padStart(32, '0'),
+      at: 1000,
+      roomName: 'Gathering ' + i,
+      transport: 'ble',
+      gameId: i === 5 ? 'hearts' : 'ludo',
+      rounds: Array.from({ length: 40 }, (_, j) => ({
+        round: j + 1,
+        names: ['Guest ' + j, 'Yuki', 'P3', 'P4'],
+        winner: 0,
+        finished: true,
+        scores: [1, 2, 3, 4],
+      })),
+    }));
+    await mount();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('history') }));
+    });
+    expect(screen.queryByText(/Guest 39/)).toBeNull();
+    const query = screen.getByRole('searchbox');
+    fireEvent.change(query, { target: { value: 'Hearts' } });
+    const row = screen.getByRole('button', { name: /Gathering 5/ });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: text('clear') })).toBeNull();
+    fireEvent.click(row);
+    expect(screen.getByText(text('groupWinner', { name: 'Guest 39' }))).toBeVisible();
+    expect(screen.queryByText(/Guest 0/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: text('delete') }));
+    expect(within(screen.getByRole('alertdialog')).getByText('Gathering 5')).toBeVisible();
+    expect(fixture.remove).not.toHaveBeenCalled();
+    expect(fixture.controllers).toHaveLength(0);
+  });
+
+  it('shows a cancellable history read and retries inside the list without losing setup', async () => {
+    const view = await mount();
+    fireEvent.change(screen.getByLabelText(text('name')), { target: { value: 'Test A' } });
+    const open = () => fireEvent.click(screen.getByRole('button', { name: text('history') }));
+    let finish!: (value: unknown) => void;
+    fixture.load.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    open();
+    expect(screen.getByRole('status')).toBeVisible();
+    expect(screen.queryByRole('button', { name: text('clear') })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: text('back') }));
+    expect(screen.getByLabelText(text('name'))).toHaveValue('Test A');
+    expect(view.onExit).not.toHaveBeenCalled();
+    fixture.load.mockRejectedValueOnce(new Error('storage offline'));
+    await act(async () => {
+      open();
+    });
+    await act(async () => finish({ groups: [] }));
+    expect(screen.getByRole('alert')).toHaveTextContent(text('storageError'));
+    expect(screen.queryByText(text('historyEmpty'))).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+    });
+    expect(screen.getByText(text('historyEmpty'))).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(fixture.controllers).toHaveLength(0);
+  });
+
+  it('does not submit invalid input through the form even with conduct accepted', async () => {
+    await mount();
+    const name = screen.getByLabelText(text('name'));
+    fireEvent.change(name, { target: { value: 'x'.repeat(25) } });
+    fireEvent.click(screen.getByRole('checkbox', { name: text('accept') }));
+    await act(async () => {
+      fireEvent.submit(name.closest('form')!);
+    });
+    expect(fixture.controllers).toHaveLength(0);
+    expect(screen.getByLabelText(text('name'))).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('keeps the same setup and keyboard position when reading history and offers name guidance', async () => {
+    const view = await mount();
+    const name = screen.getByRole('textbox', { name: text('name') });
+    expect(name).toHaveAccessibleDescription(text('nameHint'));
+    fireEvent.change(name, { target: { value: '🍀'.repeat(24) } });
+    expect(screen.getByText('24 / 24')).toBeVisible();
+    expect(name).not.toHaveAttribute('aria-invalid', 'true');
+    const room = screen.getByRole('textbox', { name: text('roomName') });
+    fireEvent.change(room, { target: { value: 'T'.repeat(25) } });
+    expect(room).toHaveAttribute('aria-invalid', 'true');
+    const history = () =>
+      within(screen.getByRole('banner')).getByRole('button', { name: text('history') });
+    await act(async () => {
+      fireEvent.click(history());
+    });
+    expect(screen.getByRole('heading', { name: text('history') })).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Escape', isComposing: true });
+    expect(screen.getByRole('heading', { name: text('history') })).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(history()).toHaveFocus();
+    expect(screen.getByLabelText(text('name'))).toHaveValue('🍀'.repeat(24));
+    expect(view.onExit).not.toHaveBeenCalled();
+    expect(fixture.controllers).toHaveLength(0);
+  });
   it('reads four-player results without starting a connection and confirms one-record deletion', async () => {
     fixture.saved = [
       {
@@ -663,6 +859,64 @@ describe('Ludo local history', () => {
     expect(fixture.remove).toHaveBeenCalledWith('d'.repeat(32));
     expect(screen.queryByRole('heading', { name: 'Saved Ludo' })).not.toBeInTheDocument();
     expect(fixture.controllers).toHaveLength(0);
+  });
+
+  it('keeps a failed deletion by the selected group, with a way back to the same list position', async () => {
+    fixture.saved = Array.from({ length: 5 }, (_, index) => ({
+      id: index.toString().padStart(32, '0'),
+      at: 1000,
+      roomName: 'Group ' + index,
+      transport: 'ble',
+      rounds: [],
+    }));
+    fixture.remove.mockRejectedValueOnce(new Error('storage offline'));
+    await mount();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('history') }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Group 3' }));
+    const remove = async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('delete') }));
+      await act(async () => {
+        fireEvent.click(
+          within(screen.getByRole('alertdialog')).getByRole('button', { name: text('delete') }),
+        );
+      });
+    };
+    await remove();
+    expect(screen.getByRole('alert')).toHaveFocus();
+    const entry = screen.getByRole('button', { name: 'Group 3' }).closest('article')!;
+    expect(within(entry).getByRole('alert')).toHaveTextContent(text('storageError'));
+    expect(fixture.saved).toHaveLength(5);
+    await remove();
+    expect(fixture.saved).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'Group 4' })).toHaveFocus();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('removes a saved name even when Back returns to setup while a clear is finishing', async () => {
+    fixture.load.mockResolvedValueOnce({ displayName: 'Stored', blocked: [], gatherings: [] });
+    await mount();
+    expect(screen.getByLabelText(text('name'))).toHaveValue('Stored');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: text('history') }));
+    });
+    let finish!: () => void;
+    const write = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    fixture.clear.mockImplementationOnce(() => write);
+    fireEvent.click(screen.getByRole('button', { name: text('clear') }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: text('clear') }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: text('back') }));
+    await act(async () => {
+      finish();
+      await write;
+    });
+    expect(screen.getByLabelText(text('name'))).toHaveValue('');
+    expect(screen.getByRole('button', { name: text('history') })).toHaveFocus();
   });
 
   it('requires confirmation before deleting all Nearby data', async () => {
@@ -1207,5 +1461,106 @@ describe('group host optional arrival notifications', () => {
     view.unmount();
     await act(async () => {});
     expect(fixture.notifications.configureNearby).toHaveBeenLastCalledWith({ enabled: false });
+  });
+});
+
+describe('the group online start alert', () => {
+  async function refusedStart(
+    refusal: 'club-stopped' | null,
+    error = true,
+    language: 'en' | 'ja' = 'en',
+  ) {
+    await mount(undefined, false, undefined, clubLaunch, language);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: nearbyText(language, 'remotePublicStart') }),
+      );
+    });
+    const controller = last();
+    Object.assign(controller, {
+      onlineRound: {
+        error,
+        paused: false,
+        refusal,
+        resultError: false,
+        resultsBusy: false,
+        ratingUpdates: [],
+        retryResults: vi.fn(),
+        refusalText: (l: string) => (refusal === 'club-stopped' ? `stopped ${l}` : null),
+        context: clubLaunch,
+      },
+    });
+    return controller;
+  }
+  it("shows Club's sentence in the start alert only for a club-stopped refusal", async () => {
+    const controller = await refusedStart('club-stopped');
+    act(() => controller.notify());
+    expect(screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped en')).toHaveLength(
+      1,
+    );
+    expect(screen.queryByText(text('onlineStartError'))).toBeNull();
+  });
+  it('no start alert without a start error, even if a sentence is on offer', async () => {
+    // The stub still offers the sentence; only error may open the alert.
+    const controller = await refusedStart('club-stopped', false);
+    act(() => controller.notify());
+    expect(screen.queryByText('stopped en')).toBeNull();
+    expect(screen.queryByText(text('onlineStartError'))).toBeNull();
+    expect(
+      screen
+        .queryAllByRole('alert')
+        .filter(
+          (a) => a.textContent === 'stopped en' || a.textContent === text('onlineStartError'),
+        ),
+    ).toHaveLength(0);
+  });
+  it("Club's sentence appears once in the whole screen, in the start alert", async () => {
+    const controller = await refusedStart('club-stopped');
+    act(() => controller.notify());
+    // A pattern, not the exact string: a copy appended to another line counts too.
+    const found = screen.getAllByText(/stopped en/);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toHaveAttribute('role', 'alert');
+  });
+  it('any other start failure still shows onlineStartError', async () => {
+    const controller = await refusedStart(null);
+    act(() => controller.notify());
+    expect(
+      screen.getAllByRole('alert').filter((a) => a.textContent === text('onlineStartError')),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/^stopped /)).toBeNull();
+  });
+  it('the start alert follows the device language', async () => {
+    const controller = await refusedStart('club-stopped', true, 'ja');
+    act(() => controller.notify());
+    const found = screen.getAllByText(/stopped ja/);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText(/stopped en/)).toBeNull();
+    expect(screen.queryByText(nearbyText('ja', 'onlineStartError'))).toBeNull();
+  });
+  it('the Root draws one start alert while RemotePanel is on the same screen', async () => {
+    const controller = await refusedStart('club-stopped');
+    const session = controller.hostSession!;
+    // A finished round: the roll limit (10000) reached with no seat home.
+    const finished = {
+      ...createLudo(() => 0),
+      rollIndex: 10_000,
+      result: { kind: 'noContest' as const },
+      lastRoll: { seat: 0 as const, die: 1, kind: 'noContest' as const },
+    };
+    expect(isLudoState(finished) && ludoResult(finished)).toBeTruthy();
+    session.state = finished;
+    fixture.remotePanel.mockClear();
+    act(() => controller.notify());
+    expect(controller.snapshot?.state).toEqual(finished);
+    expect(screen.getAllByRole('alert').filter((a) => a.textContent === 'stopped en')).toHaveLength(
+      1,
+    );
+    expect(screen.queryByText(text('onlineStartError'))).toBeNull();
+    expect(fixture.remotePanel).toHaveBeenCalled();
+    expect(fixture.remotePanel.mock.calls.at(-1)![0].plugin).toBe(
+      await fixture.createRemote.mock.results[0]!.value,
+    );
   });
 });

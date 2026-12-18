@@ -21,6 +21,16 @@ export type ClubErrorCode =
   | 'rate_limited'
   | 'internal_error'
   | 'unsupported_version'
+  /** The 12-month pass (managed-clubs.md chapter 9 「パスの API」). */
+  | 'passes_disabled'
+  | 'purchase_invalid'
+  | 'pass_bound_elsewhere'
+  | 'pass_unbound'
+  | 'pass_revoked'
+  | 'pass_proof_stale'
+  | 'pass_not_found'
+  | 'recover_limited'
+  | 'pass_verification_unavailable'
   /**
    * Network failure or timeout: no response — or a response that is not the
    * Club server's (no `X-Club-Api`, e.g. a platform error page). Never final.
@@ -53,6 +63,16 @@ export const SERVER_ERROR_CODES: readonly ClubErrorCode[] = [
   'rate_limited',
   'internal_error',
   'unsupported_version',
+  // The 12-month pass (managed-clubs.md chapter 9 「パスの API」).
+  'passes_disabled',
+  'purchase_invalid',
+  'pass_bound_elsewhere',
+  'pass_unbound',
+  'pass_revoked',
+  'pass_proof_stale',
+  'pass_not_found',
+  'recover_limited',
+  'pass_verification_unavailable',
 ];
 
 /**
@@ -63,7 +83,8 @@ export const SERVER_ERROR_CODES: readonly ClubErrorCode[] = [
  * whose `X-Club-Api` this client does not know is final too: §10 says nothing
  * more is sent to it, and a queued result would be re-sent on every opening.
  * A response with no `X-Club-Api` at all is not that: it is a platform error
- * page, surfaced as `unreachable`, and waits.
+ * page, surfaced as `unreachable`, and waits. The pass codes are not here:
+ * the outbox never sends to a pass route, so none of them can answer a queued item.
  */
 export const FINAL_CODES: ReadonlySet<ClubErrorCode> = new Set<ClubErrorCode>([
   'already_submitted',
@@ -81,14 +102,30 @@ export const FINAL_CODES: ReadonlySet<ClubErrorCode> = new Set<ClubErrorCode>([
 export const isFinalError = (error: unknown): boolean =>
   error instanceof ClubApiError && FINAL_CODES.has(error.code);
 
+/**
+ * What an error object carries beside `code` and `message`. The contract names
+ * one such value: the boolean `appliedElsewhere` of `pass_bound_elsewhere`
+ * (managed-clubs.md chapter 9 「パスの API」).
+ */
+export interface ClubErrorDetails {
+  readonly appliedElsewhere?: boolean;
+}
+
 export class ClubApiError extends Error {
   readonly code: ClubErrorCode;
   readonly status: number | null;
+  readonly details?: ClubErrorDetails;
 
-  constructor(code: ClubErrorCode, status: number | null, message?: string) {
+  constructor(
+    code: ClubErrorCode,
+    status: number | null,
+    message?: string,
+    details?: ClubErrorDetails,
+  ) {
     super(message ?? code);
     this.name = 'ClubApiError';
     this.code = code;
     this.status = status;
+    this.details = details;
   }
 }

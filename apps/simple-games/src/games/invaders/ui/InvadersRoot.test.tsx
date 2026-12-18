@@ -165,6 +165,55 @@ describe('Invaders playable flow', () => {
     animation.tick(80);
     expect((await loadRecord(statsSchema, kv)).cleared).toBe(1);
   });
+  it('aims with the first finger through an unrelated cancel and uses the final coordinates', async () => {
+    const kv = createMemoryKV();
+    await taught(kv);
+    await saveGame(createSession(), kv);
+    launch(kv, true);
+    await settle();
+    const ship = document.querySelector('.iv-ship')!;
+    const board = ship.closest('svg')!;
+    vi.spyOn(board, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 360, 480));
+    const drag = { pointerId: 2, button: 0, clientX: 120 };
+    fireEvent.pointerDown(board, drag);
+    expect(ship).toHaveAttribute('transform', 'translate(120 438)');
+    fireEvent.pointerDown(board, { ...drag, pointerId: 3, clientX: 30 });
+    fireEvent.pointerCancel(board, { pointerId: 3 });
+    fireEvent.pointerUp(board, { ...drag, clientX: 205 });
+    expect(ship).toHaveAttribute('transform', 'translate(205 438)');
+    fireEvent.pointerDown(board, drag);
+    fireEvent.blur(window);
+    fireEvent.pointerUp(board, { ...drag, clientX: 210 });
+    expect(ship).toHaveAttribute('transform', 'translate(120 438)');
+  });
+
+  it('returns control to a held key after lifting a finger and ignores unrelated releases', async () => {
+    const animation = frames();
+    const kv = createMemoryKV();
+    await taught(kv);
+    await saveGame(createSession(), kv);
+    launch(kv, true);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    animation.tick(0);
+    const ship = document.querySelector('.iv-ship')!;
+    const left = screen.getByRole('button', { name: 'Move left' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    animation.tick(36);
+    expect(ship).toHaveAttribute('transform', 'translate(188 438)');
+    fireEvent.pointerDown(left, { pointerId: 3, button: 0 });
+    fireEvent.keyDown(window, { key: 'ArrowRight', repeat: true });
+    animation.tick(72);
+    expect(ship).toHaveAttribute('transform', 'translate(180 438)');
+    fireEvent.pointerUp(left, { pointerId: 3 });
+    fireEvent.keyUp(window, { key: 'a', code: 'KeyA' });
+    animation.tick(108);
+    expect(ship).toHaveAttribute('transform', 'translate(188 438)');
+    fireEvent.keyUp(window, { key: 'ArrowRight' });
+    animation.tick(144);
+    expect(ship).toHaveAttribute('transform', 'translate(188 438)');
+  });
+
   it('releases held controls on pointercancel and consumes their trailing click', async () => {
     const animation = frames();
     const kv = createMemoryKV();

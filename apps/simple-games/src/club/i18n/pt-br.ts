@@ -22,6 +22,9 @@ export const ptBR: ClubMessages = {
   clubOwnerUsage: '{used} de {max} Clubes · {members} membros por Clube',
   clubCreate: 'Criar um Clube',
   clubName: 'Nome do Clube',
+  clubFilterClubs: 'Filtrar pelo nome',
+  clubNoClubMatch: 'Nenhum dos clubes carregados corresponde à busca.',
+  clubMoreClubs: 'Ver mais clubes',
   clubFindClubs: 'Encontrar um Clube',
   clubVisibilityPublic: 'Público',
   clubVisibilityPrivate: 'Privado',
@@ -33,6 +36,9 @@ export const ptBR: ClubMessages = {
   clubJoinRequestsWaiting: 'Pedidos para entrar aguardando: {n}',
   clubGames: 'Jogos deste Clube',
   clubGamesAll: 'Todos os jogos compatíveis',
+  clubSelectMatches: 'Selecionar todos os jogos correspondentes',
+  clubLeaveDraft: 'Voltar sem salvar as alterações?',
+  clubLeaveWithoutSaving: 'Voltar sem salvar',
   clubGamesSelected: 'Escolher jogos',
   clubSettingsSaved: 'Configurações salvas',
   clubJoinRequests: 'Pedidos de entrada',
@@ -42,6 +48,8 @@ export const ptBR: ClubMessages = {
   clubPendingTitle: 'Aguardando aprovação',
   clubPendingHelp:
     'Seus resultados não são enviados enquanto você espera. Consulte aqui quando quiser ver a decisão do proprietário.',
+  clubRequestCancelled: 'Solicitação cancelada',
+  clubRequestUntil: 'Expira em {date}',
   clubCheckRequest: 'Verificar pedido',
   clubCancelRequest: 'Cancelar pedido',
   clubRequestRejected: 'O proprietário recusou este pedido.',
@@ -53,6 +61,12 @@ export const ptBR: ClubMessages = {
   clubRecordMedian: 'Mediana dos melhores resultados: {value}',
   clubRecordOwnRank: 'Sua posição entre os membros: #{rank}',
   clubAlbums: 'Álbuns de recordes',
+  clubFilterRecords: 'Jogo ou modo',
+  clubNoRecordMatch: 'Nenhum resultado nos registros carregados.',
+  clubCreateAlbum: 'Criar álbum',
+  clubAlbumSelected: 'Seleção {n}/{max}',
+  clubAlbumsFull: 'O limite de {max} álbuns foi atingido.',
+  clubSelectedOnly: 'Só selecionados',
   clubAlbumTitle: 'Título do álbum',
   clubPublishAlbum: 'Publicar álbum',
   clubAlbumDisclosure:
@@ -68,7 +82,58 @@ export const ptBR: ClubMessages = {
     'O acesso à hospedagem expirou. Os registros existentes ainda podem ser vistos ou apagados.',
   clubOwnerLimit: 'O limite de Clubes do seu plano foi atingido.',
   clubOwnerKeyInvalid: 'Esta chave de proprietário não é válida.',
-  clubOwnerExpires: 'Acesso até {date}',
+  clubOwnerExpires: 'Data de término: {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: 'Passe de {months} meses',
+  clubPassAdds: 'Os {months} meses são somados depois da sua data de término atual.',
+  clubPassBuy: 'Comprar por {price}',
+  clubPassWhat: 'Até {clubs} Clubes, cada um com até {members} membros, incluindo você.',
+  clubPassOnce:
+    'Uma compra cobre {months} meses. Não há renovação automática nem cobrança automática.',
+  clubPassMembers:
+    'Os membros não precisam de passe. Para os membros, o número diário de partidas e os anúncios não dependem de um passe.',
+  clubPassAfter:
+    'Depois da data de término, seus Clubes e registros continuam. Seu Clube mais antigo continua funcionando como em um teste gratuito enquanto tiver {members} membros ou menos. Nos seus outros Clubes, nada novo pode ser iniciado.',
+  clubPassTermsNote: 'Os Termos de uso explicam os reembolsos e o cancelamento de uma compra.',
+  clubPassEndsSoon: 'O período do seu plano termina em {date}.',
+  clubPassEnded: 'O período do seu plano terminou em {date}.',
+  clubPassRestoreNote:
+    'Se você comprou um passe, ao usar “Verificar compras anteriores” com a mesma conta da loja, talvez seja possível trazer de volta seu espaço do proprietário.',
+  clubPassRestoreConfirm:
+    'Uma nova chave do proprietário será emitida. As chaves em outros dispositivos e em arquivos de backup anteriores deixarão de funcionar. Qualquer pessoa que possa usar a mesma conta da loja também pode assumir o espaço do proprietário dessa forma.',
+  clubPassRestoreReplace:
+    'A chave do proprietário que está agora neste dispositivo será substituída.',
+  clubPassNotFound:
+    'Não foi possível trazer de volta um espaço do proprietário aqui a partir de compras anteriores.',
+  clubPassRevoked:
+    'Uma compra reembolsada ou revertida não pode trazer de volta um espaço do proprietário.',
+  clubPassRecoverLimited:
+    'O limite diário para emitir uma nova chave foi atingido. Tente novamente daqui a 24 horas.',
+  clubPassProofStale:
+    'A loja não forneceu um comprovante de compra recente. Tente novamente mais tarde.',
+  clubPassRecoverUnavailable:
+    'Neste servidor, compras anteriores não podem trazer de volta um espaço do proprietário.',
+  clubPassElsewhere: 'Uma compra anterior de passe já foi aplicada a outro espaço do proprietário.',
+  clubPassElsewhereCheckNote:
+    '“Verificar compras anteriores” talvez leve você de volta a esse espaço do proprietário.',
+  clubPassElsewhereBuyNote:
+    'Você também pode comprar um passe para este espaço. Nesse caso, a compra anterior não poderá mais trazer de volta o outro espaço.',
+  clubPassPendingStore: 'Aguardando a loja concluir o pagamento ou a aprovação.',
+  clubPassSaved:
+    'A compra do seu passe foi concluída na loja. Ainda não foi confirmado que ela foi aplicada.',
+  clubPassNotApplied:
+    'Esta compra não foi aplicada a este espaço do proprietário. Por enquanto, ela continua na loja.',
+  clubPassStoreUnavailable:
+    'A loja não está disponível agora, por isso não é possível comprar o passe aqui.',
+  clubPassSalesEnded:
+    'O passe não está mais à venda. Um passe que você já comprou funciona até a data de término dele.',
+  clubPassWebNote:
+    'O passe pode ser comprado na versão mais recente do app para iOS ou Android, com este espaço do proprietário aberto.',
+  clubPassCheck: 'Verificar compras anteriores',
+  clubPassRestoreAction: 'Emitir uma nova chave',
+  clubPassBuyHere: 'Comprar para este espaço',
+  clubPassRetry: 'Tentar novamente',
   clubNoGames: 'Nenhum jogo selecionado.',
   clubMoreRecords: 'Mais registros',
 
@@ -92,6 +157,13 @@ export const ptBR: ClubMessages = {
   clubDaily: 'Diário',
   clubJoinAnother: 'Entrar em outro Club',
   clubAllClubs: 'Todos os Clubs',
+  clubCopyLink: 'Copiar link',
+  clubCopyCodeManually: 'Selecione o código e copie manualmente.',
+  clubManualCopy: 'Selecione o link e copie manualmente.',
+  clubLinkUpdated: 'Novo link criado',
+  clubDeviceReadError: 'Não foi possível ler os dados dos clubes salvos neste dispositivo.',
+  clubRetrySave: 'Tentar salvar de novo',
+  clubKeepForRetry: 'Tente salvar novamente antes de sair desta tela.',
   clubInviteLink: 'Link de convite',
   clubInvitePaste: 'Cole o link de convite aqui',
   clubNickname: 'Apelido',
@@ -112,6 +184,7 @@ export const ptBR: ClubMessages = {
   clubNewLink: 'Novo link',
   clubNewLinkTitle: 'Criar um novo link?',
   clubNewLinkBody: 'O link atual deixa de funcionar. Quem já entrou continua no Club.',
+  clubManageClub: 'Configurações do Clube',
   clubSettings: 'Configurações',
   clubDisconnect: 'Desconectar este dispositivo',
   clubDisconnectBody:
