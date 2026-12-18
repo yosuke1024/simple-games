@@ -3,7 +3,7 @@
  * owner card it takes the end-date line's place inside the window; outside the owner
  * screen it is one row on the first Club House screen and at the top of a Club this
  * device owns on the official Managed service, dated by the device copy of the
- * owner state and read again whenever the owner screen or the Record Book changes it.
+ * owner state and read again whenever a write of the stored owner is read back.
  */
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,8 +18,10 @@ import type { OwnerSpace } from '../api/managed';
 import {
   addClubConnection,
   loadManagedOwner,
+  replaceManagedOwnerIfUnchanged,
   saveManagedOwner,
   saveVerifiedManagedOwner,
+  snapshotManagedOwner,
 } from '../storage/connections';
 import { formatEndDate } from '../pass/notice';
 import { ClubRoot } from './ClubRoot';
@@ -663,6 +665,54 @@ describe('reading the device copy again after the screen has gone', () => {
     refuse!();
     await waitFor(async () => expect((await loadManagedOwner())?.adRemoval).toBeUndefined());
     await waitFor(() => expect(noticeRows()).toHaveLength(0));
+  });
+});
+
+describe('following the stored owner while no owner screen is open', () => {
+  const END = at(10 * DAY);
+  const RECOVERED = { origin: ORIGIN, ownerToken: 'recovered-owner-key-0123' };
+
+  /** The stored owner replaced the way a check of earlier purchases does it. */
+  const replaceAsRecovery = async (snapshot: Awaited<ReturnType<typeof snapshotManagedOwner>>) => {
+    expect(snapshot?.owner?.ownerToken).toBe(KEY);
+    let written: string | undefined;
+    await act(async () => {
+      written = await replaceManagedOwnerIfUnchanged(
+        snapshot!.owner,
+        snapshot!.removalVersion,
+        RECOVERED,
+      );
+    });
+    expect(written).toBe('written');
+  };
+
+  it('drops the notice of the replaced key with no further action', async () => {
+    await saveCopy(END);
+    const fetcher = routeFetch();
+    renderRoot();
+    await screen.findByRole('button', { name: endsOn(END) });
+    const snapshot = await snapshotManagedOwner();
+    await replaceAsRecovery(snapshot);
+    await waitFor(() => expect(noticeRows()).toHaveLength(0));
+    expect(screen.getByRole('heading', { name: 'Play together' })).toBeInTheDocument();
+    // A local read only: the server was asked nothing.
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('drops it on a Club House opened again after the first one was closed', async () => {
+    await saveCopy(END);
+    const fetcher = routeFetch();
+    const first = renderRoot();
+    await screen.findByRole('button', { name: endsOn(END) });
+    // Taken while the first Club House was open, as a check started there does.
+    const snapshot = await snapshotManagedOwner();
+    first.unmount();
+    renderRoot();
+    // The new Club House read the old key's copy before the replacement was written.
+    await screen.findByRole('button', { name: endsOn(END) });
+    await replaceAsRecovery(snapshot);
+    await waitFor(() => expect(noticeRows()).toHaveLength(0));
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });
 

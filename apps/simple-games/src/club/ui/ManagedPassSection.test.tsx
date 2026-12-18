@@ -1,13 +1,14 @@
 /**
  * The pass section draws each state of useManagedPass and nothing more
  * (docs/architecture/managed-clubs.md §9 「売るもの」): the rows in order, the
- * confirmation card, focus moves, the busy guard, and no entry of the earlier
- * purchase check, which this app version does not have.
+ * confirmation card, focus moves and the busy guard. "Check earlier purchases"
+ * (§9 「鍵をなくしたとき」) is drawn from `pass.recover` alone: its entry, its
+ * confirmation and its result line, each in one place.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,8 +19,9 @@ import { SettingsProvider, useSettings } from '@/state/SettingsContext';
 import { en as core } from '@/i18n/locales/en';
 import { settingsSchema } from '@/storage/schemas';
 import { openExternal } from '@/ui/openExternal';
+import { ManagedPassRecover } from './ManagedPassRecover';
 import { ManagedPassSection } from './ManagedPassSection';
-import type { ManagedPass, PassSectionState } from './useManagedPass';
+import type { ManagedPass, PassSectionState, RecoverLine, RecoverView } from './useManagedPass';
 
 vi.mock('@/ui/openExternal', () => ({ openExternal: vi.fn() }));
 
@@ -30,7 +32,12 @@ const BUY = fill(en.clubPassBuy, { price: '$9.99' });
 const TITLE = fill(en.clubPassTitle, { months: 12 });
 const ADDS = fill(en.clubPassAdds, { months: 12 });
 
-function makePass(state: PassSectionState, busy = false): ManagedPass {
+function makePass(
+  state: PassSectionState,
+  busy = false,
+  recover: RecoverView = { kind: 'none' },
+  recoverBusy = false,
+): ManagedPass {
   return {
     state,
     busy,
@@ -40,6 +47,12 @@ function makePass(state: PassSectionState, busy = false): ManagedPass {
     buyHere: vi.fn(),
     cancelChoice: vi.fn(),
     retry: vi.fn(),
+    recover,
+    recoverBusy,
+    openRecover: vi.fn(),
+    cancelRecover: vi.fn(),
+    startRecover: vi.fn(),
+    retryRecover: vi.fn(),
   };
 }
 
@@ -50,13 +63,21 @@ function Section(props: { pass: ManagedPass; plan: 'trial' | 'basic'; lapsedBasi
 
 function show(
   state: PassSectionState,
-  { plan = 'trial', lapsedBasic = false, busy = false } = {} as {
+  {
+    plan = 'trial',
+    lapsedBasic = false,
+    busy = false,
+    recover = { kind: 'none' },
+    recoverBusy = false,
+  } = {} as {
     plan?: 'trial' | 'basic';
     lapsedBasic?: boolean;
     busy?: boolean;
+    recover?: RecoverView;
+    recoverBusy?: boolean;
   },
 ) {
-  const pass = makePass(state, busy);
+  const pass = makePass(state, busy, recover, recoverBusy);
   const view = render(
     <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
       <Section pass={pass} plan={plan} lapsedBasic={lapsedBasic} />
@@ -398,8 +419,20 @@ const EARLIER_PURCHASE_KEYS = [
   'clubPassRecoverUnavailable',
 ] as const;
 
-describe('the earlier purchase check is not in this version', () => {
-  it('no state draws any of its lines', () => {
+const CHECK = en.clubPassCheck;
+const ISSUE = en.clubPassRestoreAction;
+const RETRY = en.clubPassRetry;
+
+/** The view the hook hands over for a result line. */
+const lineView = (line: RecoverLine, entry = false): RecoverView => ({
+  kind: 'line',
+  line,
+  retry: line.kind === 'temporary' || line.kind === 'pendingStore',
+  entry,
+});
+
+describe('the earlier purchase check is drawn only from pass.recover', () => {
+  it('with recover none, no state draws any of its lines', () => {
     const states: PassSectionState[] = [
       { kind: 'ready', salesEnded: false, price: '$9.99' },
       { kind: 'ready', salesEnded: true, price: null },
@@ -413,6 +446,7 @@ describe('the earlier purchase check is not in this version', () => {
       { kind: 'notApplied' },
       { kind: 'storeUnavailable' },
       { kind: 'purchaseUnknown', line: { kind: 'notApplied' } },
+      { kind: 'recovering' },
     ];
     for (const state of states) {
       for (const plan of ['trial', 'basic'] as const) {
@@ -424,11 +458,433 @@ describe('the earlier purchase check is not in this version', () => {
     }
   });
 
-  it('no Club House source names its keys or its store call (catalogs and the gate list aside)', () => {
+  it('the choice with an entry: Elsewhere, CheckNote, BuyNote; buttons Check, Buy here, Cancel', async () => {
+    const may = show({ kind: 'choice', canBuyHere: true }, { recover: { kind: 'entry' } });
+    expect(drawn(may.container)).toEqual([
+      en.clubPassElsewhere,
+      en.clubPassElsewhereCheckNote,
+      en.clubPassElsewhereBuyNote,
+      `[${CHECK}]`,
+      `[${en.clubPassBuyHere}]`,
+      `[${core.cancel}]`,
+    ]);
+    // The three buttons are one row of actions.
+    expect(screen.getByRole('button', { name: CHECK }).parentElement).toBe(
+      screen.getByRole('button', { name: core.cancel }).parentElement,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: CHECK }));
+    expect(may.pass.openRecover).toHaveBeenCalledOnce();
+    // Checking does not close the choice.
+    expect(may.pass.cancelChoice).not.toHaveBeenCalled();
+    expect(may.pass.buyHere).not.toHaveBeenCalled();
+    may.unmount();
+    const mayNot = show({ kind: 'choice', canBuyHere: false }, { recover: { kind: 'entry' } });
+    expect(drawn(mayNot.container)).toEqual([
+      en.clubPassElsewhere,
+      en.clubPassElsewhereCheckNote,
+      `[${CHECK}]`,
+      `[${core.cancel}]`,
+    ]);
+  });
+
+  it('the notApplied row with an entry: Check beside Try again', async () => {
+    const { container, pass } = show({ kind: 'notApplied' }, { recover: { kind: 'entry' } });
+    expect(drawn(container)).toEqual([en.clubPassNotApplied, `[${CHECK}]`, `[${RETRY}]`]);
+    expect(screen.getByRole('button', { name: CHECK }).parentElement).toBe(
+      screen.getByRole('button', { name: RETRY }).parentElement,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: RETRY }));
+    // The row's Try again sends the purchase again; it is not the recover's.
+    expect(pass.retry).toHaveBeenCalledOnce();
+    expect(pass.retryRecover).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: CHECK }));
+    expect(pass.openRecover).toHaveBeenCalledOnce();
+  });
+
+  it('the general entry: RestoreNote and Check after the Buy row', async () => {
+    const { container, pass, unmount } = show(
+      { kind: 'ready', salesEnded: false, price: '$9.99' },
+      { recover: { kind: 'entry' } },
+    );
+    expect(drawn(container)).toEqual([TITLE, `[${BUY}]`, en.clubPassRestoreNote, `[${CHECK}]`]);
+    await userEvent.setup().click(screen.getByRole('button', { name: CHECK }));
+    expect(pass.openRecover).toHaveBeenCalledOnce();
+    expect(pass.openConfirm).not.toHaveBeenCalled();
+    unmount();
+    // Below any other row, and alone when the section has no row of its own.
+    const ended = show(
+      { kind: 'ready', salesEnded: true, price: null },
+      { recover: { kind: 'entry' } },
+    );
+    expect(drawn(ended.container)).toEqual([
+      en.clubPassSalesEnded,
+      en.clubPassRestoreNote,
+      `[${CHECK}]`,
+    ]);
+    ended.unmount();
+    const alone = show({ kind: 'hidden' }, { recover: { kind: 'entry' } });
+    expect(drawn(alone.container)).toEqual([en.clubPassRestoreNote, `[${CHECK}]`]);
+  });
+
+  /** A section whose recover view follows its own actions, as the hook's does. */
+  function Recovering(props: { state: PassSectionState; recover: RecoverView }) {
+    const { t } = useSettings();
+    const [state, setState] = useState(props.state);
+    const [recover, setRecover] = useState(props.recover);
+    const pass = {
+      ...makePass(state, false, recover),
+      openRecover: () => setRecover({ kind: 'confirming', replace: false }),
+      // From the entry under a line, the line does not come back: the general entry shows.
+      cancelRecover: () => setRecover({ kind: 'entry' }),
+      startRecover: () => {
+        setState({ kind: 'recovering' });
+        setRecover({ kind: 'recovering' });
+      },
+    };
+    return <ManagedPassSection pass={pass} plan="trial" lapsedBasic={false} t={t} />;
+  }
+  const renderRecovering = (state: PassSectionState, recover: RecoverView) =>
+    render(
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+        <Recovering state={state} recover={recover} />
+      </SettingsProvider>,
+    );
+
+  it('the confirmation: RestoreConfirm, RestoreReplace only with replace, Issue a new key and Cancel; focus moves to the card and back to Check', async () => {
+    const ready: PassSectionState = { kind: 'ready', salesEnded: false, price: '$9.99' };
+    // [the replace sentence shown]
+    for (const replace of [false, true]) {
+      const { container, pass, unmount } = show(ready, {
+        recover: { kind: 'confirming', replace },
+      });
+      // The confirmation takes the body's place: no Buy row under it.
+      expect(drawn(container)).toEqual([
+        en.clubPassRestoreConfirm,
+        ...(replace ? [en.clubPassRestoreReplace] : []),
+        `[${ISSUE}]`,
+        `[${core.cancel}]`,
+      ]);
+      const card = container.querySelector('section.club-managed-card');
+      expect(card).not.toBeNull();
+      expect(screen.getByRole('region', { name: en.clubPassRestoreConfirm })).toBe(card);
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: ISSUE }));
+      expect(pass.startRecover).toHaveBeenCalledOnce();
+      await user.click(screen.getByRole('button', { name: core.cancel }));
+      expect(pass.cancelRecover).toHaveBeenCalledOnce();
+      expect(pass.buy).not.toHaveBeenCalled();
+      expect(pass.cancelConfirm).not.toHaveBeenCalled();
+      unmount();
+    }
+
+    // The general entry: Check → the card, Cancel → Check, Issue a new key → the section.
+    const general = renderRecovering(ready, { kind: 'entry' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: CHECK }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('region', { name: en.clubPassRestoreConfirm }),
+    );
+    await user.click(screen.getByRole('button', { name: core.cancel }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: CHECK }));
+    await user.click(screen.getByRole('button', { name: CHECK }));
+    await user.click(screen.getByRole('button', { name: ISSUE }));
+    expect(screen.getByRole('status')).toHaveTextContent(en.clubLoading);
+    expect(document.activeElement).toBe(general.container.firstElementChild);
+    general.unmount();
+
+    // Check inside the choice: back to that same button.
+    renderRecovering({ kind: 'choice', canBuyHere: true }, { kind: 'entry' });
+    await user.click(screen.getByRole('button', { name: CHECK }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('region', { name: en.clubPassRestoreConfirm }),
+    );
+    await user.click(screen.getByRole('button', { name: core.cancel }));
+    const inRow = screen.getByRole('button', { name: CHECK });
+    expect(inRow.parentElement).toBe(
+      screen.getByRole('button', { name: en.clubPassBuyHere }).parentElement,
+    );
+    expect(document.activeElement).toBe(inRow);
+  });
+
+  it.each<[string, RecoverLine, string[], 'alert' | 'status' | null]>([
+    ['notFound', { kind: 'notFound' }, [en.clubPassNotFound], null],
+    ['revoked', { kind: 'revoked' }, [en.clubPassRevoked], null],
+    ['limited', { kind: 'limited' }, [en.clubPassRecoverLimited], null],
+    ['proofStale', { kind: 'proofStale' }, [en.clubPassProofStale], null],
+    ['unavailable', { kind: 'unavailable' }, [en.clubPassRecoverUnavailable], null],
+    ['the version line', { kind: 'unsupported' }, [en.clubVersionMismatch], 'alert'],
+    ['pendingStore', { kind: 'pendingStore' }, [en.clubPassPendingStore, `[${RETRY}]`], 'status'],
+    [
+      'temporary',
+      { kind: 'temporary', code: 'internal_error' },
+      [en.clubErr_generic, `[${RETRY}]`],
+      'alert',
+    ],
+    [
+      'temporary, rate limited',
+      { kind: 'temporary', code: 'rate_limited' },
+      [en.clubErr_rate_limited, `[${RETRY}]`],
+      'alert',
+    ],
+  ])(
+    "each line's text; Try again only on temporary and pendingStore; none on the version line: %s",
+    async (_case, line, expected, role) => {
+      const { container, pass } = show({ kind: 'hidden' }, { recover: lineView(line) });
+      expect(drawn(container)).toEqual(expected);
+      if (role) expect(screen.getByRole(role)).toHaveTextContent(expected[0]!);
+      else {
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.queryByRole('status')).toBeNull();
+      }
+      const retry = screen.queryByRole('button', { name: RETRY });
+      if (retry) {
+        await userEvent.setup().click(retry);
+        expect(pass.retryRecover).toHaveBeenCalledOnce();
+        // The recover's Try again, not the section's.
+        expect(pass.retry).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it('a line with entry true draws RestoreNote and Check under it; Check moves focus to the card', async () => {
+    const ready: PassSectionState = { kind: 'ready', salesEnded: false, price: '$9.99' };
+    const shown = show(ready, { recover: lineView({ kind: 'notFound' }, true) });
+    // The line above the section's own row, the entry right under the line.
+    expect(drawn(shown.container)).toEqual([
+      en.clubPassNotFound,
+      en.clubPassRestoreNote,
+      `[${CHECK}]`,
+      TITLE,
+      `[${BUY}]`,
+    ]);
+    expect(screen.getAllByRole('button', { name: CHECK })).toHaveLength(1);
+    shown.unmount();
+    const hidden = show({ kind: 'hidden' }, { recover: lineView({ kind: 'revoked' }, true) });
+    expect(drawn(hidden.container)).toEqual([
+      en.clubPassRevoked,
+      en.clubPassRestoreNote,
+      `[${CHECK}]`,
+    ]);
+    hidden.unmount();
+    renderRecovering({ kind: 'hidden' }, lineView({ kind: 'limited' }, true));
+    await userEvent.setup().click(screen.getByRole('button', { name: CHECK }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('region', { name: en.clubPassRestoreConfirm }),
+    );
+  });
+
+  it('a line with entry true over the choice or the notApplied row draws Check only inside that row', () => {
+    const choice = show(
+      { kind: 'choice', canBuyHere: true },
+      { recover: lineView({ kind: 'notFound' }, true) },
+    );
+    expect(drawn(choice.container)).toEqual([
+      en.clubPassNotFound,
+      en.clubPassElsewhere,
+      en.clubPassElsewhereCheckNote,
+      en.clubPassElsewhereBuyNote,
+      `[${CHECK}]`,
+      `[${en.clubPassBuyHere}]`,
+      `[${core.cancel}]`,
+    ]);
+    choice.unmount();
+    const notApplied = show(
+      { kind: 'notApplied' },
+      { recover: lineView({ kind: 'proofStale' }, true) },
+    );
+    expect(drawn(notApplied.container)).toEqual([
+      en.clubPassProofStale,
+      en.clubPassNotApplied,
+      `[${CHECK}]`,
+      `[${RETRY}]`,
+    ]);
+  });
+
+  it('recovering draws clubLoading and no Buy', () => {
+    const { container } = show({ kind: 'recovering' }, { recover: { kind: 'recovering' } });
+    expect(drawn(container)).toEqual([en.clubLoading]);
+    expect(screen.getByRole('status')).toHaveTextContent(en.clubLoading);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it("recoverBusy disables Check, Issue a new key and the line's Try again, not Cancel", () => {
+    const ready: PassSectionState = { kind: 'ready', salesEnded: false, price: '$9.99' };
+    const entry = show(ready, { recover: { kind: 'entry' }, recoverBusy: true });
+    expect(screen.getByRole('button', { name: CHECK })).toBeDisabled();
+    // Only the recover's buttons follow recoverBusy.
+    expect(screen.getByRole('button', { name: BUY })).toBeEnabled();
+    entry.unmount();
+
+    const confirm = show(ready, {
+      recover: { kind: 'confirming', replace: true },
+      recoverBusy: true,
+    });
+    expect(screen.getByRole('button', { name: ISSUE })).toBeDisabled();
+    expect(screen.getByRole('button', { name: core.cancel })).toBeEnabled();
+    confirm.unmount();
+
+    const line = show(
+      { kind: 'hidden' },
+      { recover: lineView({ kind: 'temporary', code: 'internal_error' }), recoverBusy: true },
+    );
+    expect(screen.getByRole('button', { name: RETRY })).toBeDisabled();
+    line.unmount();
+
+    const under = show(
+      { kind: 'hidden' },
+      { recover: lineView({ kind: 'notFound' }, true), recoverBusy: true },
+    );
+    expect(screen.getByRole('button', { name: CHECK })).toBeDisabled();
+    under.unmount();
+
+    const choice = show(
+      { kind: 'choice', canBuyHere: true },
+      { recover: { kind: 'entry' }, recoverBusy: true },
+    );
+    expect(screen.getByRole('button', { name: CHECK })).toBeDisabled();
+    expect(screen.getByRole('button', { name: en.clubPassBuyHere })).toBeEnabled();
+    expect(screen.getByRole('button', { name: core.cancel })).toBeEnabled();
+    choice.unmount();
+
+    show({ kind: 'notApplied' }, { recover: { kind: 'entry' }, recoverBusy: true });
+    expect(screen.getByRole('button', { name: CHECK })).toBeDisabled();
+    expect(screen.getByRole('button', { name: RETRY })).toBeEnabled();
+  });
+});
+
+describe('focus around the earlier purchase check', () => {
+  type Action = 'openRecover' | 'cancelRecover' | 'startRecover' | 'retryRecover';
+  /**
+   * The pass section, or the part a screen with no owner space shows, whose recover view
+   * moves as each pressed action says; `drive` sets the view from outside, as the hook
+   * does when a flight ends. A field after the part holds focus elsewhere.
+   */
+  function Driven(props: {
+    keyLess: boolean;
+    recover: RecoverView;
+    on: Partial<Record<Action, RecoverView>>;
+    drive: RefObject<((next: RecoverView) => void) | null>;
+  }) {
+    const { t } = useSettings();
+    const [recover, setRecover] = useState(props.recover);
+    const { drive } = props;
+    useEffect(() => {
+      drive.current = setRecover;
+    }, [drive]);
+    const pass = makePass({ kind: 'ready', salesEnded: false, price: '$9.99' }, false, recover);
+    for (const action of Object.keys(props.on) as Action[]) {
+      const next = props.on[action]!;
+      pass[action] = () => setRecover(next);
+    }
+    return (
+      <>
+        {props.keyLess ? (
+          <ManagedPassRecover pass={pass} t={t} />
+        ) : (
+          <ManagedPassSection pass={pass} plan="trial" lapsedBasic={false} t={t} />
+        )}
+        <input aria-label="Elsewhere" />
+      </>
+    );
+  }
+  function renderDriven(
+    keyLess: boolean,
+    recover: RecoverView,
+    on: Partial<Record<Action, RecoverView>>,
+  ) {
+    const drive: RefObject<((next: RecoverView) => void) | null> = { current: null };
+    const view = render(
+      <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+        <Driven keyLess={keyLess} recover={recover} on={on} drive={drive} />
+      </SettingsProvider>,
+    );
+    return { ...view, drive: (next: RecoverView) => act(() => drive.current!(next)) };
+  }
+  const confirmCard = () => screen.getByRole('region', { name: en.clubPassRestoreConfirm });
+  const where = [
+    ['the pass section', false],
+    ['a screen with no owner space', true],
+  ] as const;
+
+  it('a screen with no owner space: Check moves to the card, Cancel back to Check, Issue a new key to the part', async () => {
+    const { container } = renderDriven(
+      true,
+      { kind: 'entry' },
+      {
+        openRecover: { kind: 'confirming', replace: false },
+        cancelRecover: { kind: 'entry' },
+        startRecover: { kind: 'recovering' },
+      },
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: CHECK }));
+    expect(document.activeElement).toBe(confirmCard());
+    await user.click(screen.getByRole('button', { name: core.cancel }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: CHECK }));
+    await user.click(screen.getByRole('button', { name: CHECK }));
+    await user.click(screen.getByRole('button', { name: ISSUE }));
+    expect(screen.getByRole('status')).toHaveTextContent(en.clubLoading);
+    expect(document.activeElement).toBe(container.firstElementChild);
+  });
+
+  it.each(where)(
+    'Try again on a line that opens the confirmation moves focus to the card: %s',
+    async (_case, keyLess) => {
+      renderDriven(keyLess, lineView({ kind: 'temporary', code: 'internal_error' }), {
+        retryRecover: { kind: 'confirming', replace: true },
+      });
+      await userEvent.setup().click(screen.getByRole('button', { name: RETRY }));
+      expect(document.activeElement).toBe(confirmCard());
+    },
+  );
+
+  it.each(where)(
+    'Try again that starts a recover at once moves no focus, and leaves none pending for a card drawn later: %s',
+    async (_case, keyLess) => {
+      const { drive } = renderDriven(
+        keyLess,
+        lineView({ kind: 'temporary', code: 'internal_error' }),
+        { retryRecover: { kind: 'recovering' } },
+      );
+      await userEvent.setup().click(screen.getByRole('button', { name: RETRY }));
+      expect(screen.queryByRole('button', { name: RETRY })).toBeNull();
+      expect(document.activeElement).toBe(document.body);
+      // The recover then stops for a confirmation the owner did not press here.
+      drive({ kind: 'confirming', replace: true });
+      expect(confirmCard()).toBeInTheDocument();
+      expect(document.activeElement).toBe(document.body);
+    },
+  );
+
+  it.each(where)(
+    'Cancel that leaves no Check drawn does not pull focus to Check when it comes back later: %s',
+    async (_case, keyLess) => {
+      const { drive } = renderDriven(
+        keyLess,
+        { kind: 'confirming', replace: false },
+        // The screen is busy: no entry is drawn after Cancel.
+        { cancelRecover: { kind: 'none' } },
+      );
+      await userEvent.setup().click(screen.getByRole('button', { name: core.cancel }));
+      expect(screen.queryByRole('button', { name: CHECK })).toBeNull();
+      const elsewhere = screen.getByLabelText('Elsewhere');
+      act(() => elsewhere.focus());
+      // The screen is free again: the entry comes back.
+      drive({ kind: 'entry' });
+      expect(screen.getByRole('button', { name: CHECK })).toBeInTheDocument();
+      expect(document.activeElement).toBe(elsewhere);
+    },
+  );
+});
+
+describe('who names the earlier purchase check', () => {
+  it('its keys are named only by ManagedPassRecover.tsx and ManagedPassSection.tsx (catalogs aside), and recoverFromStore only by useManagedPass.ts and src/club/pass/native/', () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const src = resolve(here, '..', '..');
     const club = resolve(src, 'club');
     const catalogDir = resolve(club, 'i18n');
+    const nativeDir = resolve(club, 'pass', 'native');
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -440,16 +896,30 @@ describe('the earlier purchase check is not in this version', () => {
     walk(club);
     expect(files).toContain(resolve(here, 'ManagedPassSection.tsx'));
     expect(files).toContain(resolve(here, 'useManagedPass.ts'));
+    expect(files).toContain(resolve(here, 'ManagedPassRecover.tsx'));
     const named = (text: string) =>
       [...EARLIER_PURCHASE_KEYS, 'recoverFromStore'].filter((word) => text.includes(word));
+    // The native code defines the store call; the section's hook is its one caller. The
+    // two owner screen parts that draw the check are the only ones that name its keys.
+    const hookFile = resolve(here, 'useManagedPass.ts');
+    const drawers = [
+      resolve(here, 'ManagedPassRecover.tsx'),
+      resolve(here, 'ManagedPassSection.tsx'),
+    ];
+    const allowed = (path: string, word: string) =>
+      word === 'recoverFromStore'
+        ? path === hookFile || path.startsWith(nativeDir + sep)
+        : drawers.includes(path);
     const offenders = files
       .filter((path) => dirname(path) !== catalogDir)
       .flatMap((path) =>
-        named(readFileSync(path, 'utf8')).map(
-          (word) => `${relative(src, path).split(sep).join('/')}: ${word}`,
-        ),
+        named(readFileSync(path, 'utf8'))
+          .filter((word) => !allowed(path, word))
+          .map((word) => `${relative(src, path).split(sep).join('/')}: ${word}`),
       );
     expect(offenders).toEqual([]);
+    // Not blind: the store call is where the native code lives.
+    expect(readFileSync(resolve(nativeDir, 'recover.ts'), 'utf8')).toContain('recoverFromStore');
     // The check sees what it looks for: the English catalog names them all.
     expect(named(readFileSync(resolve(catalogDir, 'en.ts'), 'utf8'))).toHaveLength(
       EARLIER_PURCHASE_KEYS.length,

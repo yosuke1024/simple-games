@@ -7,6 +7,7 @@ const { plugin, capacitorMock } = vi.hoisted(() => ({
     purchaseProduct: vi.fn(),
     acknowledgePurchase: vi.fn(),
     consumePurchase: vi.fn(),
+    restorePurchases: vi.fn(),
   },
   capacitorMock: { platform: 'android' as string },
 }));
@@ -23,7 +24,7 @@ vi.mock('@capacitor/core', () => ({
   },
 }));
 
-import { resetStoreQueueForTesting } from '../../../monetization/storeQueue';
+import { resetStoreQueueForTesting, STORE_BACKSTOP_MS } from '../../../monetization/storeQueue';
 import { ANDROID_TOKEN, BINDING, IOS_JWS, PRODUCT } from './__fixtures__/wire';
 import {
   acknowledgePass,
@@ -33,6 +34,7 @@ import {
   getPassPrice,
   passPlatform,
   readPassPurchases,
+  restoreStore,
   STORE_CALL_LIMIT_MS,
   withTimeLimit,
 } from './storeCalls';
@@ -669,5 +671,88 @@ describe('withTimeLimit', () => {
     late.reject(new Error('late'));
     await vi.advanceTimersByTimeAsync(0);
     expect(await result).toEqual({ kind: 'timeout' });
+  });
+});
+
+describe('restoreStore', () => {
+  it('restoreStore (iOS) calls restorePurchases once through the interactive queue and resolves ok', async () => {
+    vi.useFakeTimers();
+    capacitorMock.platform = 'ios';
+    const read = deferred();
+    plugin.getPurchases.mockReturnValueOnce(read.promise);
+    const restore = deferred();
+    plugin.restorePurchases.mockReturnValue(restore.promise);
+    const listing = readPassPurchases();
+    let result: unknown = 'pending';
+    void restoreStore().then((r) => (result = r));
+    await vi.advanceTimersByTimeAsync(0);
+    // It waits its turn behind the read in the shared queue.
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+    read.resolve({ purchases: [] });
+    await listing;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(plugin.restorePurchases).toHaveBeenCalledTimes(1);
+    expect(plugin.restorePurchases).toHaveBeenCalledWith();
+    // An interactive item: a read behind it is not let through at the read
+    // backstop, only its own 15 s caller limit ends it, uncalled.
+    plugin.getProduct.mockResolvedValue({ product: { priceString: '$9.99' } });
+    let price: unknown = 'pending';
+    void getPassPrice().then((r) => (price = r));
+    await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.read);
+    expect(price).toBeNull();
+    expect(plugin.getProduct).not.toHaveBeenCalled();
+    expect(result).toBe('pending');
+    restore.resolve(undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(result).toEqual({ kind: 'ok', value: undefined });
+    expect(plugin.restorePurchases).toHaveBeenCalledTimes(1);
+  });
+
+  it("restoreStore resolves 'failed' on a rejection or a synchronous throw", async () => {
+    capacitorMock.platform = 'ios';
+    plugin.restorePurchases.mockRejectedValueOnce(new Error('sign-in cancelled'));
+    expect(await restoreStore()).toEqual({ kind: 'failed' });
+    plugin.restorePurchases.mockImplementationOnce(() => {
+      throw new Error('not available');
+    });
+    expect(await restoreStore()).toEqual({ kind: 'failed' });
+    expect(plugin.restorePurchases).toHaveBeenCalledTimes(2);
+    // Neither failure holds the queue: the next call runs.
+    plugin.getPurchases.mockResolvedValue({ purchases: [] });
+    expect(await readPassPurchases()).toEqual({ kind: 'ok', value: [] });
+  });
+
+  it("restoreStore resolves 'timeout' at the interactive limit counted from the call (the queue wait included), and a later settle is not read", async () => {
+    vi.useFakeTimers();
+    capacitorMock.platform = 'ios';
+    // A read ahead of it that never settles: the queue lets the restore run
+    // only at the read backstop, 15 s after the call.
+    plugin.getPurchases.mockReturnValueOnce(deferred().promise);
+    const late = deferred();
+    plugin.restorePurchases.mockReturnValue(late.promise);
+    void readPassPurchases();
+    let result: unknown = 'pending';
+    void restoreStore().then((r) => (result = r));
+    await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.read);
+    expect(plugin.restorePurchases).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.interactive - STORE_BACKSTOP_MS.read - 1);
+    expect(result).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(result).toEqual({ kind: 'timeout' });
+    // A late settle, even a rejection, changes nothing and is not left unhandled.
+    late.reject(new Error('late'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(result).toEqual({ kind: 'timeout' });
+    expect(plugin.restorePurchases).toHaveBeenCalledTimes(1);
+  });
+
+  it("restoreStore on Android or the Web calls nothing and resolves 'failed'", async () => {
+    plugin.restorePurchases.mockResolvedValue(undefined);
+    for (const platform of ['android', 'web', 'electron']) {
+      capacitorMock.platform = platform;
+      expect(await restoreStore(), platform).toEqual({ kind: 'failed' });
+    }
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+    expect(plugin.getPurchases).not.toHaveBeenCalled();
   });
 });

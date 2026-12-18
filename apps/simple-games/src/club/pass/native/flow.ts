@@ -8,7 +8,9 @@
  * - Android consumes only before a new purchase, and only purchases the server
  *   answered as applied already, applied elsewhere (by the owner's choice) or
  *   revoked (§9 「パスの API」 preconsume).
- * - One purchase at a time: while a flight exists, nothing new starts.
+ * - One purchase at a time: while a flight exists, nothing new starts. A
+ *   "Check earlier purchases" (recover.ts) holds the same mark: neither starts
+ *   beside the other.
  * - Every request and its answer carry the credential they were made with; an
  *   answer earned with one credential is never adopted by another.
  * - Purchase ids and proofs are never logged, thrown or handed out.
@@ -36,18 +38,42 @@ export const CONSUME_REVOKED_BEFORE_BUY = true;
 
 export type PassCredential = { origin: string; ownerToken: string };
 export type EnabledView = Extract<PassesView, { kind: 'enabled' }>;
-export type FlightPhase = 'reading' | 'checking' | 'consuming' | 'purchasing' | 'applying';
+export type FlightPhase =
+  | 'reading'
+  | 'checking'
+  | 'consuming'
+  | 'purchasing'
+  | 'applying'
+  /** A recover: the whole procedure (the list, the iOS restore, the sends, the save). */
+  | 'recovering';
 export type Flight = {
   id: number;
-  kind: 'purchase';
+  kind: 'purchase' | 'recover';
   phase: FlightPhase;
+  /** A purchase's only; a recover's is always false (its outcome is never unknown). */
   outcomeUnknown: boolean;
   /**
    * When outcomeUnknown turns true (epoch ms); null until the sheet's call has
-   * left the store queue. The screen redraws by it; this file keeps no timer.
+   * left the store queue, and always null for a recover. The screen redraws by
+   * it; this file keeps no timer.
    */
   unknownAt: number | null;
 };
+/** How one press of "Check earlier purchases" ended. */
+export type RecoverStop =
+  | { kind: 'recovered'; ownerToken: string }
+  | { kind: 'notSaved'; reason: 'changed' | 'failed' }
+  | { kind: 'replaceUnconfirmed' }
+  | { kind: 'notFound' }
+  | { kind: 'revoked' }
+  | { kind: 'limited' }
+  | { kind: 'proofStale' }
+  | { kind: 'unavailable' }
+  | { kind: 'unsupported' }
+  | { kind: 'pendingStore' }
+  | { kind: 'temporary'; code: ClubErrorCode };
+/** A recorded recover outcome; `seq` comes from the same count as a purchase's. */
+export type RecoverOutcomeRecord = { flightId: number; seq: number; stop: RecoverStop };
 export type FlowStop =
   | { kind: 'done' }
   | { kind: 'pendingStore' }
@@ -155,7 +181,13 @@ type Run = {
 };
 
 let flight: FlightRecord | null = null;
+/** Ids of purchase and recover marks alike, so a listener never sees one id twice. */
 let flightCount = 0;
+/** The id of the last purchase flight raised. */
+let lastPurchaseId = 0;
+/** The recover in progress: one at a time, never beside a purchase. */
+let recoverMark: { id: number } | null = null;
+let recoverFinished: RecoverOutcomeRecord | null = null;
 let finished: FinishedFlight | null = null;
 /** Counts every recorded outcome, so a listener can tell a new one from one it applied. */
 let outcomeCount = 0;
@@ -169,6 +201,8 @@ const answered = new Set<string>();
 /** Ids that got any 200 under the memory owner. */
 const got200 = new Set<string>();
 const inFlight = new Map<string, InFlight>();
+/** Purchase ids a recover request is sending now, each with that request's end. */
+const recoverSends = new Map<string, Promise<void>>();
 /** Ids just bought, or stopped by a temporary failure: the owner is told they are kept. */
 const unconfirmed = new Set<string>();
 /** Origins that answered in a Club API version this app does not know (this launch). */
@@ -243,11 +277,26 @@ function requestOf(
     : { platform: 'android', purchaseToken: proof.purchaseToken };
 }
 
+/** An activate of this id in flight, as a wait that never rejects. */
+function activateOf(id: string): Promise<void> | undefined {
+  let other: InFlight | undefined;
+  inFlight.forEach((entry) => {
+    if (entry.id === id) other = entry;
+  });
+  return other
+    ? other.promise.then(
+        () => undefined,
+        () => undefined,
+      )
+    : undefined;
+}
+
 /**
  * Sends one purchase. The same credential and request kind share one request
- * in progress; anything else with the same id waits for it first, so one proof
- * is never in two requests at once (managed-clubs.md §9). `own` is false for a
- * shared answer: its sender acknowledges and remembers.
+ * in progress; anything else with the same id, a recover of it included,
+ * waits for it first, so one proof is never in two requests at once
+ * (managed-clubs.md §9). `own` is false for a shared answer (its sender
+ * acknowledges and remembers) and for no request at all.
  */
 async function send(
   c: PassCredential,
@@ -260,20 +309,23 @@ async function send(
   for (;;) {
     const same = inFlight.get(key);
     if (same) return { outcome: await same.promise, own: false };
-    let other: InFlight | undefined;
-    inFlight.forEach((entry) => {
-      if (entry.id === purchase.id) other = entry;
-    });
-    if (!other) break;
-    // Another credential's answer, or the other request kind's, is never adopted.
-    await other.promise.then(
-      () => undefined,
-      () => undefined,
-    );
+    // Another credential's answer, the other request kind's, or a recover's is
+    // never adopted. From the last check to inFlight.set below nothing awaits.
+    const wait = activateOf(purchase.id) ?? recoverSends.get(purchase.id);
+    if (!wait) break;
+    await wait;
   }
+  // An origin refused while this waited (or before) is sent nothing more in
+  // this launch (club.md §10). No request was made: nothing to acknowledge.
+  if (refusedVersion.has(c.origin)) return { outcome: { kind: 'unsupported' }, own: false };
   const promise = (async (): Promise<ActivateOutcome> => {
     try {
-      return await activate(c.origin, c.ownerToken, requestOf(proof, preconsume));
+      const outcome = await activate(c.origin, c.ownerToken, requestOf(proof, preconsume));
+      // Noted before the entry is dropped and the answer released: a recover or
+      // another activate waiting for this purchase finds the origin refused
+      // however its caller's own note is ordered after it.
+      if (outcome.kind === 'unsupported') refusedVersion.add(c.origin);
+      return outcome;
     } catch {
       return { kind: 'temporary', code: 'internal_error' };
     } finally {
@@ -569,13 +621,15 @@ function recordFinish(id: number, credential: PassCredential, result: FlowResult
 /**
  * A flight a read had ended reports once more when its purchase call settles
  * with something to show (a 200, a stop): the owner may have paid. Only while
- * no newer flight was ever raised, so a late answer never covers a newer one.
+ * no newer purchase flight was ever raised, so a late answer never covers a
+ * newer purchase's; a recover in between does not stop it (its outcome is
+ * recorded apart).
  */
 function recordLate(record: FlightRecord, credential: PassCredential, result: FlowResult): boolean {
   if (
     !record.endedByRead ||
     flight !== null ||
-    flightCount !== record.id ||
+    lastPurchaseId !== record.id ||
     record.id <= finishedFloor ||
     (result.kind === 'done' && !result.refresh && result.space === null)
   )
@@ -618,6 +672,7 @@ function raise(c: PassCredential, view: EnabledView): Procedure {
     endedByRead: false,
   };
   flight = record;
+  lastPurchaseId = record.id;
   notify();
   checkMemoryOwner(c);
   return { credential: c, view, inPurchase: true, refresh: false, space: null, record };
@@ -863,9 +918,14 @@ async function consumeAndBuy(
   return finish(p, { kind: 'done' });
 }
 
-/** Null: a flight exists, nothing started. */
+/** A purchase or a recover holds the mark. */
+function flightUp(): boolean {
+  return flight !== null || recoverMark !== null;
+}
+
+/** Null: a purchase or a recover is in progress, nothing started. */
 export function prepareAndBuy(input: BuyInput): Promise<FlowAnswer | null> {
-  if (flight !== null) return Promise.resolve(null);
+  if (flightUp()) return Promise.resolve(null);
   const p = raise(input.credential, input.view);
   choiceState = null;
   return passPlatform() === 'ios' ? buyIos(p) : buyAndroid(p);
@@ -873,7 +933,7 @@ export function prepareAndBuy(input: BuyInput): Promise<FlowAnswer | null> {
 
 /** "Buy for this space" on the choice; null as prepareAndBuy. */
 export function continueAfterChoice(input: BuyInput): Promise<FlowAnswer | null> {
-  if (flight !== null) return Promise.resolve(null);
+  if (flightUp()) return Promise.resolve(null);
   const choice = choiceState;
   choiceState = null;
   const p = raise(input.credential, input.view);
@@ -894,7 +954,16 @@ export function dropChoice(): void {
 }
 
 export function currentFlight(): Flight | null {
-  if (flight === null) return null;
+  if (flight === null) {
+    if (recoverMark === null) return null;
+    return {
+      id: recoverMark.id,
+      kind: 'recover',
+      phase: 'recovering',
+      outcomeUnknown: false,
+      unknownAt: null,
+    };
+  }
   return {
     id: flight.id,
     kind: 'purchase',
@@ -914,6 +983,69 @@ export function lastFlightOutcome(): {
   return finished === null ? null : { ...finished };
 }
 
+/**
+ * Raises the recover mark synchronously, with an id from the same count as a
+ * purchase's, and notifies; null while a purchase or a recover holds the mark.
+ */
+export function beginRecoverFlight(): number | null {
+  if (flightUp()) return null;
+  const id = ++flightCount;
+  recoverMark = { id };
+  notify();
+  return id;
+}
+
+/**
+ * Takes the recover mark down and records the outcome once, only while the
+ * mark is this id's; notifies. A purchase's outcome is left as it is.
+ */
+export function endRecoverFlight(id: number, stop: RecoverStop): void {
+  if (recoverMark?.id !== id) return;
+  recoverMark = null;
+  if (id > finishedFloor) recoverFinished = { flightId: id, seq: ++outcomeCount, stop };
+  notify();
+}
+
+export function lastRecoverOutcome(): RecoverOutcomeRecord | null {
+  return recoverFinished === null ? null : { ...recoverFinished };
+}
+
+/**
+ * Sends one recover of purchase `id` once no activate of that id is in flight,
+ * and makes every activate of that id wait for it (managed-clubs.md §9: a proof
+ * is never in two requests at once). The answer is never shared.
+ */
+export async function sendRecoverExclusively<T>(id: string, start: () => Promise<T>): Promise<T> {
+  for (;;) {
+    const wait = activateOf(id) ?? recoverSends.get(id);
+    if (!wait) break;
+    await wait;
+  }
+  // Registered in the same synchronous part as the check above: an activate
+  // that starts from here on finds it.
+  let release!: () => void;
+  const mine = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  recoverSends.set(id, mine);
+  try {
+    return await start();
+  } finally {
+    // Only its own entry: a test reset may have let a newer press register the same id.
+    if (recoverSends.get(id) === mine) recoverSends.delete(id);
+    release();
+  }
+}
+
+/** The origin answered in a Club API version this app does not know (this launch). */
+export function versionRefused(origin: string): boolean {
+  return refusedVersion.has(origin);
+}
+
+export function noteVersionRefused(origin: string): void {
+  refusedVersion.add(origin);
+}
+
 export function subscribeFlight(listener: () => void): () => void {
   listeners.push(listener);
   return () => {
@@ -924,12 +1056,15 @@ export function subscribeFlight(listener: () => void): () => void {
 export function resetPassFlowForTesting(): void {
   flight = null;
   finished = null;
+  recoverMark = null;
+  recoverFinished = null;
   finishedFloor = flightCount;
   memoryOwner = null;
   resend.clear();
   answered.clear();
   got200.clear();
   inFlight.clear();
+  recoverSends.clear();
   unconfirmed.clear();
   refusedVersion.clear();
   choiceState = null;

@@ -7,6 +7,8 @@ export {
   dropChoice,
   currentFlight,
   lastFlightOutcome,
+  lastRecoverOutcome,
+  versionRefused,
   subscribeFlight,
 } from './flow';
 export type {
@@ -17,4 +19,7 @@ export type {
   FlowAnswer,
   PassCredential,
   EnabledView,
+  RecoverStop,
+  RecoverOutcomeRecord,
 } from './flow';
+export { recoverFromStore, type RecoverInput } from './recover';

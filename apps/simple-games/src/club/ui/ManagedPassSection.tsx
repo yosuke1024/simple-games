@@ -4,12 +4,13 @@
  * useManagedPass decides and nothing else: no purchased line, no remaining days,
  * no key. The confirmation is a card inside the section, not a dialog.
  */
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { TERMS_URL, PRIVACY_URL } from '@simple-games/brand';
 import { openExternal } from '@/ui/openExternal';
 import { ClubApiError } from '../api/errors';
 import { BASIC_CAPACITY, TRIAL_CAPACITY } from '../api/managed';
 import { errorText, type T } from './common';
+import { RecoverConfirm, RecoverEntry, RecoverLineRow } from './ManagedPassRecover';
 import type { ManagedPass, PassLine, PassSectionState } from './useManagedPass';
 
 /** The pass's term (§9 「売るもの」). */
@@ -17,7 +18,7 @@ const PASS_MONTHS = 12;
 /** The Terms page; it carries the pass's refund and cancellation conditions before sale. */
 const PASS_TERMS_URL = TERMS_URL;
 
-type Focus = 'heading' | 'buy' | 'root' | null;
+type Focus = 'heading' | 'buy' | 'root' | 'recoverCard' | 'check' | null;
 
 export function ManagedPassSection({
   pass,
@@ -33,33 +34,66 @@ export function ManagedPassSection({
   const root = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const buyButton = useRef<HTMLButtonElement>(null);
+  const recoverCard = useRef<HTMLElement>(null);
+  const checkButton = useRef<HTMLButtonElement>(null);
   const focusNext = useRef<Focus>(null);
   const headingId = useId();
-  const { state, busy } = pass;
+  const { state, busy, recover } = pass;
   const activeBasic = plan === 'basic' && !lapsedBasic;
+  // "Check earlier purchases" is drawn in one place only: inside the choice or the
+  // notApplied row when one is shown, else under its result line, else after the body
+  // (below Buy).
+  const entryShown = recover.kind === 'entry' || (recover.kind === 'line' && recover.entry);
+  const inRow = state.kind === 'choice' || state.kind === 'notApplied';
+  const checkInRow = entryShown && inRow;
 
   // Moves focus after the row it targets is drawn (not modal: no trap, no Escape).
   useEffect(() => {
+    const pending = focusNext.current;
     const target =
-      focusNext.current === 'heading'
+      pending === 'heading'
         ? heading.current
-        : focusNext.current === 'buy'
+        : pending === 'buy'
           ? buyButton.current
-          : focusNext.current === 'root'
+          : pending === 'root'
             ? root.current
-            : null;
+            : pending === 'recoverCard'
+              ? recoverCard.current
+              : pending === 'check'
+                ? checkButton.current
+                : null;
     if (target) {
       focusNext.current = null;
       target.focus();
+    } else if (pending === 'recoverCard' || pending === 'check') {
+      // The press changed nothing that draws it (the screen was busy, say): a card or a
+      // Check drawn later for another reason must not take focus from where it is then.
+      focusNext.current = null;
     }
   });
 
-  const retry = (
-    <div className="club-actions">
-      <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => pass.retry()}>
-        {t('clubPassRetry')}
-      </button>
-    </div>
+  const retryButton = (
+    <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => pass.retry()}>
+      {t('clubPassRetry')}
+    </button>
+  );
+  const retry = <div className="club-actions">{retryButton}</div>;
+  const toRecoverCard = () => {
+    focusNext.current = 'recoverCard';
+  };
+  const checkButtonInRow = (
+    <button
+      ref={checkButton}
+      type="button"
+      className="btn btn-ghost"
+      disabled={pass.recoverBusy}
+      onClick={() => {
+        toRecoverCard();
+        pass.openRecover();
+      }}
+    >
+      {t('clubPassCheck')}
+    </button>
   );
 
   const lineRow = (line: PassLine) => {
@@ -96,7 +130,14 @@ export function ManagedPassSection({
         return (
           <>
             <p className="club-note">{t('clubPassNotApplied')}</p>
-            {retry}
+            {checkInRow ? (
+              <div className="club-actions">
+                {checkButtonInRow}
+                {retryButton}
+              </div>
+            ) : (
+              retry
+            )}
           </>
         );
       case 'storeUnavailable':
@@ -144,6 +185,7 @@ export function ManagedPassSection({
       case 'checking':
       case 'consuming':
       case 'applying':
+      case 'recovering':
         return (
           <p className="club-quiet" role="status">
             {t('clubLoading')}
@@ -175,8 +217,10 @@ export function ManagedPassSection({
         return (
           <>
             <p className="club-note">{t('clubPassElsewhere')}</p>
+            {checkInRow ? <p className="club-note">{t('clubPassElsewhereCheckNote')}</p> : null}
             {s.canBuyHere ? <p className="club-note">{t('clubPassElsewhereBuyNote')}</p> : null}
             <div className="club-actions">
+              {checkInRow ? checkButtonInRow : null}
               {s.canBuyHere ? (
                 <button
                   type="button"
@@ -270,8 +314,49 @@ export function ManagedPassSection({
     }
   };
 
-  const content = body(state);
-  if (content === null) return null;
+  let content: ReactNode;
+  if (recover.kind === 'confirming') {
+    // The confirmation takes the body's place until it is answered.
+    content = (
+      <RecoverConfirm
+        pass={pass}
+        replace={recover.replace}
+        t={t}
+        cardRef={recoverCard}
+        onAction={() => {
+          focusNext.current = 'root';
+        }}
+        onCancel={() => {
+          focusNext.current = 'check';
+        }}
+      />
+    );
+  } else {
+    const line =
+      recover.kind === 'line' ? (
+        <RecoverLineRow
+          pass={pass}
+          view={inRow ? { ...recover, entry: false } : recover}
+          t={t}
+          checkRef={checkButton}
+          onCheck={toRecoverCard}
+          onRetry={toRecoverCard}
+        />
+      ) : null;
+    const main = body(state);
+    const entry =
+      !inRow && recover.kind === 'entry' ? (
+        <RecoverEntry pass={pass} t={t} note checkRef={checkButton} onCheck={toRecoverCard} />
+      ) : null;
+    if (line === null && main === null && entry === null) return null;
+    content = (
+      <>
+        {line}
+        {main}
+        {entry}
+      </>
+    );
+  }
   return (
     <div ref={root} tabIndex={-1}>
       {content}
