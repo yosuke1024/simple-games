@@ -1376,8 +1376,11 @@ describe('Android', () => {
     it('at the 10-minute mark the pending row and Try again appear by themselves; nothing is read or sent', async () => {
       const view = await openSheetThatHangs();
       log.push('press wait');
+      // The timers also move with real time, so the step before the mark stops well short
+      // of it: a slow run cannot carry the clock past the mark before the checks below.
+      const margin = 30_000;
       await act(async () => {
-        vi.advanceTimersByTime(STORE_BACKSTOP_MS.interactive - 1_000);
+        vi.advanceTimersByTime(STORE_BACKSTOP_MS.interactive - margin);
       });
       // Before the mark: still the disabled Buy, no row.
       expect(screen.queryByText(en.clubPassPendingStore)).toBeNull();
@@ -1385,7 +1388,7 @@ describe('Android', () => {
       expect(screen.getByRole('button', { name: BUY })).toBeDisabled();
 
       await act(async () => {
-        vi.advanceTimersByTime(1_000 + 200);
+        vi.advanceTimersByTime(margin + 200);
       });
       expect(screen.getByText(en.clubPassPendingStore)).toHaveAttribute('role', 'status');
       expect(screen.getByRole('button', { name: en.clubPassRetry })).toBeEnabled();
