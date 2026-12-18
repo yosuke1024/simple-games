@@ -846,7 +846,64 @@ export function CollectionHomeScreen({
               Sections come from GAME_CATEGORIES; a game is listed under the one
               category it names in the registry, in registry order. */}
             <nav className="game-sections" aria-label={t('gamesHeading')}>
-              {shelves.map(({ category, shelf, collapsed }, index) => {
+              <div className="category-actions">
+                {visibleTitles > 10 && (
+                  <button
+                    type="button"
+                    ref={indexButton}
+                    className="category-index-toggle"
+                    aria-controls="category-index"
+                    aria-expanded={indexOpen}
+                    onClick={() => setIndexOpen(!indexOpen)}
+                  >
+                    {indexOpen ? <IconClose /> : <IconIndex />}
+                    {t(indexOpen ? 'close' : 'openCategory')}
+                  </button>
+                )}
+                {canExpand && canCollapse && (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      // This button goes away when everything is open.
+                      if (document.activeElement === event.currentTarget) {
+                        allToggleRef.current?.focus({ preventScroll: true });
+                      }
+                      foldAll(false);
+                    }}
+                  >
+                    {t('expandAllCategories')}
+                  </button>
+                )}
+                <button ref={allToggleRef} type="button" onClick={() => foldAll(canCollapse)}>
+                  {t(canCollapse ? 'collapseAllCategories' : 'expandAllCategories')}
+                </button>
+              </div>
+              <div
+                id="category-index"
+                role="group"
+                aria-label={t('openCategory')}
+                hidden={!indexOpen}
+              >
+                {indexOpen &&
+                  shelves.map((row) => {
+                    const JumpIcon = CATEGORY_ICONS[row.category.id];
+                    return (
+                      <button
+                        key={row.category.id}
+                        type="button"
+                        onClick={() => {
+                          destination.current = row.category.id;
+                          if (row.collapsed) toggleCategory(row.category.id);
+                          setIndexOpen(false);
+                        }}
+                      >
+                        <JumpIcon className="home-heading-icon" />
+                        {t(row.category.headingKey)}
+                      </button>
+                    );
+                  })}
+              </div>
+              {shelves.map(({ category, shelf, collapsed }) => {
                 const hasNewGames =
                   collapsed && shelf.some((game) => !collapsed.gameIds.includes(game.id));
                 const gridId = `category-${category.id}-games`;
@@ -856,96 +913,28 @@ export function CollectionHomeScreen({
                     key={category.id}
                     className={`game-category${collapsed ? ' is-collapsed' : ''}`}
                   >
-                    <div className="category-heading-row">
-                      <h2 className="home-section-label category-heading">
-                        <button
-                          type="button"
-                          className="category-toggle"
-                          aria-label={`${t(category.headingKey)} ${shelf.length}${hasNewGames ? ` ${t('categoryNewGames')}` : ''}`}
-                          aria-expanded={!collapsed}
-                          aria-controls={gridId}
-                          onClick={() => {
-                            setIndexOpen(false);
-                            toggleCategory(category.id);
-                          }}
-                        >
-                          <CategoryIcon className="home-heading-icon" />
-                          <span className="category-name">{t(category.headingKey)}</span>
-                          <span className="category-count">{shelf.length}</span>
-                          {hasNewGames && (
-                            <span className="category-new">{t('categoryNewGames')}</span>
-                          )}
-                          <span className="category-rule" aria-hidden="true" />
-                          <IconChevronRight className="category-chevron" />
-                        </button>
-                      </h2>
-                      {index === 0 && (
-                        <div className="category-actions">
-                          {canExpand && canCollapse && (
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                // This button goes away when everything is open.
-                                if (document.activeElement === event.currentTarget) {
-                                  allToggleRef.current?.focus({ preventScroll: true });
-                                }
-                                foldAll(false);
-                              }}
-                            >
-                              {t('expandAllCategories')}
-                            </button>
-                          )}
-                          <button
-                            ref={allToggleRef}
-                            type="button"
-                            onClick={() => foldAll(canCollapse)}
-                          >
-                            {t(canCollapse ? 'collapseAllCategories' : 'expandAllCategories')}
-                          </button>
-                          {visibleTitles > 10 && (
-                            <button
-                              type="button"
-                              ref={indexButton}
-                              className="category-index-toggle"
-                              title={t('openCategory')}
-                              aria-label={t('openCategory')}
-                              aria-controls="category-index"
-                              aria-expanded={indexOpen}
-                              onClick={() => setIndexOpen(!indexOpen)}
-                            >
-                              {indexOpen ? <IconClose /> : <IconIndex />}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {index === 0 && (
-                      <div
-                        id="category-index"
-                        role="group"
-                        aria-label={t('openCategory')}
-                        hidden={!indexOpen}
+                    <h2 className="home-section-label category-heading">
+                      <button
+                        type="button"
+                        className="category-toggle"
+                        aria-label={`${t(category.headingKey)} ${shelf.length}${hasNewGames ? ` ${t('categoryNewGames')}` : ''}`}
+                        aria-expanded={!collapsed}
+                        aria-controls={gridId}
+                        onClick={() => {
+                          setIndexOpen(false);
+                          toggleCategory(category.id);
+                        }}
                       >
-                        {indexOpen &&
-                          shelves.map((row) => {
-                            const JumpIcon = CATEGORY_ICONS[row.category.id];
-                            return (
-                              <button
-                                key={row.category.id}
-                                type="button"
-                                onClick={() => {
-                                  destination.current = row.category.id;
-                                  if (row.collapsed) toggleCategory(row.category.id);
-                                  setIndexOpen(false);
-                                }}
-                              >
-                                <JumpIcon className="home-heading-icon" />
-                                {t(row.category.headingKey)}
-                              </button>
-                            );
-                          })}
-                      </div>
-                    )}
+                        <CategoryIcon className="home-heading-icon" />
+                        <span className="category-name">{t(category.headingKey)}</span>
+                        <span className="category-count">{shelf.length}</span>
+                        {hasNewGames && (
+                          <span className="category-new">{t('categoryNewGames')}</span>
+                        )}
+                        <span className="category-rule" aria-hidden="true" />
+                        <IconChevronRight className="category-chevron" />
+                      </button>
+                    </h2>
                     <div id={gridId} className="game-grid" hidden={!!collapsed}>
                       {!collapsed && renderGrid(shelf)}
                     </div>

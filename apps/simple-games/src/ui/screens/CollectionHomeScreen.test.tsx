@@ -2123,6 +2123,32 @@ describe("PixApps' other apps", () => {
 });
 
 describe('collapsible categories', () => {
+  it('keeps list controls and destinations above and outside the first category', async () => {
+    await initCategoryDisclosure(createMemoryKV());
+    renderHome();
+    const games = screen.getByRole('navigation', { name: en.gamesHeading });
+    const logic = within(games).getByRole('button', { name: /^Logic \d+$/ });
+    const jump = within(games).getByRole('button', { name: en.openCategory });
+    fireEvent.click(logic);
+    fireEvent.click(jump);
+    const destinations = within(games).getByRole('group', { name: en.openCategory });
+    for (const control of [
+      jump,
+      within(games).getByRole('button', { name: en.expandAllCategories }),
+      within(games).getByRole('button', { name: en.collapseAllCategories }),
+      destinations,
+    ]) {
+      expect(control.closest('.game-category')).toBeNull();
+      expect(
+        control.compareDocumentPosition(logic) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(logic).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(within(destinations).getByRole('button', { name: en.categoryLogic }));
+    expect(logic).toHaveFocus();
+    expect(logic).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('opens a category from the index without losing the other choices', async () => {
     await initCategoryDisclosure(createMemoryKV());
     const onOpen = vi.fn();
