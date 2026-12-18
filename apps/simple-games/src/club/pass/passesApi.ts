@@ -101,6 +101,7 @@ export async function fetchPasses(
   ownerToken: string,
   fetchImpl?: typeof fetch,
 ): Promise<PassesView> {
+  if (import.meta.env.MODE === 'web') return { kind: 'unavailable' };
   assertManagedOrigin(origin);
   const request = createApiRequest(origin, ownerToken, fetchImpl);
   let raw: unknown;

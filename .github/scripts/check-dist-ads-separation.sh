@@ -85,7 +85,7 @@ check_native() {
   # web の検査が印の不在を見るので、印の語が実際の成果物に出ることをここで確かめる
   # (語が変わったり購入コードが外れたりすると、web の検査は何も見ずに緑になる)。
   local m missing=""
-  for m in "${pass_markers[@]}"; do
+  for m in "${pass_markers[@]}" /managed/trial /managed/passes; do
     grep -rqF "$m" "$native_dist" || missing="${missing} $m"
   done
   if [ -n "$missing" ]; then
@@ -98,6 +98,10 @@ check_native() {
 }
 
 check_web() {
+  if grep -rqE "['\"]/managed/clubs['\"]" "$web_dist"; then
+    printf 'Web 版にクラブ作成用のエンドポイントがあります。\n'
+    fail=1
+  fi
   if [ ! -d "$web_dist" ]; then
     printf '\033[31mFAIL\033[0m %s がありません。先に `pnpm --filter simple-games build:web` を実行してください。\n' "$web_dist"
     fail=1
@@ -165,7 +169,7 @@ check_web() {
   fi
 
   local m hits pass_fail=0
-  for m in "${pass_markers[@]}"; do
+  for m in "${pass_markers[@]}" /managed/trial /managed/passes; do
     hits="$(grep -rlF "$m" "$web_dist" || true)"
     if [ -n "$hits" ]; then
       printf '\n\033[31mFAIL\033[0m web ビルドにパスの購入コード(%s)が混入しています:\n%s\n' "$m" "$hits"

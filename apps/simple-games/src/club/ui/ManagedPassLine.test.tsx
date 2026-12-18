@@ -2,13 +2,9 @@
  * The owner screen's pass line (managed-clubs.md chapter 9 「売るもの」, 「販売を終えるとき」,
  * 「パスの API」): one read of `GET /managed/passes` after the screen accepts an owner
  * answer from opening, either Reload, entering the key or starting the Trial, and
- * never after creating a Club. The Web build tells where the pass can be bought when
- * the app would offer it; both builds tell that sales ended; a failed read shows nothing.
- *
- * The build is chosen per test at render time: `MODE` with `vi.stubEnv` and the
- * platform through the mocked Capacitor. Here the Web build is run with the platform
- * mocked as native, so only the `MODE` check can make it the Web build; the native
- * build runs with a `MODE` other than 'web', so only the platform check makes it native.
+ * never after creating a Club.
+ * Exercise a native bundle previewed without a store separately from the web build,
+ * which never contacts the pass endpoint even when a plugin claims to be native.
  *
  * The native build's purchase code is a fake (`../pass/loadNative` is mocked): by
  * default it sends nothing, finds no store price and holds no flight, so it adds no
@@ -305,9 +301,9 @@ const lines = () => ({
   ended: screen.queryByText(SALES_ENDED) !== null,
 });
 
-function asWeb() {
-  vi.stubEnv('MODE', 'web');
-  platform.native = true;
+function asPreview() {
+  vi.stubEnv('MODE', 'production');
+  platform.native = false;
 }
 function asNative() {
   vi.stubEnv('MODE', 'production');
@@ -469,7 +465,24 @@ afterEach(() => {
 });
 
 describe('the Web build', () => {
-  beforeEach(asWeb);
+  it('does not read sales or show pass guidance with an existing key', async () => {
+    vi.stubEnv('MODE', 'web');
+    platform.native = true;
+    await saveCopy(TRIAL);
+    const fetcher = stubFetch({
+      owner: () => reply(TRIAL),
+      passes: () => reply(passesBody(TRIAL)),
+    });
+    renderOwner();
+    await card();
+    await settle();
+    expect(passesCalls(fetcher)).toHaveLength(0);
+    expect(lines()).toEqual({ web: false, ended: false });
+  });
+});
+
+describe('an app preview without a native store', () => {
+  beforeEach(asPreview);
 
   // [case, owner, passes answer, Web guidance shown, sales-ended shown]
   it.each<[string, () => OwnerSpace, (space: OwnerSpace) => Response, boolean, boolean]>([
@@ -615,8 +628,8 @@ async function failRead(passes: Route) {
   return { fetcher, answer };
 }
 
-describe('a pass read that fails shows nothing in the Web build', () => {
-  beforeEach(asWeb);
+describe('a pass read that fails shows nothing in the app preview', () => {
+  beforeEach(asPreview);
 
   it.each(failures)('%s', async (_case, passes) => {
     const { fetcher } = await failRead(passes);
@@ -1035,10 +1048,10 @@ describe('an owed owner reload that does not happen', () => {
 });
 
 describe('a 401 from the pass read', () => {
-  it.each(['web', 'native'] as const)(
+  it.each(['preview', 'native'] as const)(
     '%s: is a refused owner key, as on the owner read',
     async (build) => {
-      if (build === 'web') asWeb();
+      if (build === 'preview') asPreview();
       else asNative();
       await saveCopy(TRIAL);
       const passes = held();
@@ -1065,7 +1078,7 @@ describe('a 401 from the pass read', () => {
   );
 
   it('still offers the key form when clearing the copy fails', async () => {
-    asWeb();
+    asPreview();
     await saveCopy(TRIAL);
     storage.failClear = true;
     const fetcher = stubFetch({
@@ -1084,7 +1097,7 @@ describe('a 401 from the pass read', () => {
 });
 
 describe('when the pass state is read', () => {
-  beforeEach(asWeb);
+  beforeEach(asPreview);
 
   it('once on opening and once on the card’s Reload, with the owner key as the owner read sends it', async () => {
     const { fetcher } = await open(TRIAL, () => reply(passesBody(TRIAL)));
@@ -1243,7 +1256,7 @@ describe('when the pass state is read', () => {
 });
 
 describe('an answer that is no longer the current one is dropped', () => {
-  beforeEach(asWeb);
+  beforeEach(asPreview);
 
   /** Opens with KEY (its pass read held), then has KEY refused on Reload and opens NEW_KEY. */
   async function replaceKey() {
@@ -1411,7 +1424,7 @@ describe('an answer that is no longer the current one is dropped', () => {
 });
 
 describe('a new key or a new Trial is not disturbed by the old key', () => {
-  beforeEach(asWeb);
+  beforeEach(asPreview);
 
   it('an old key’s late 401 while a new key is being connected shows no refusal', async () => {
     const owned = ownerSpace('trial', null, 'active', 1);
@@ -1483,7 +1496,7 @@ describe('a new key or a new Trial is not disturbed by the old key', () => {
 });
 
 describe('the card and the line come from the same answer', () => {
-  beforeEach(asWeb);
+  beforeEach(asPreview);
 
   it('a Reload’s new card does not keep the earlier read’s line while its own read is in flight', async () => {
     const later = held();
@@ -1502,7 +1515,7 @@ describe('the card and the line come from the same answer', () => {
 });
 
 describe('a development build', () => {
-  beforeEach(asWeb);
+  beforeEach(asPreview);
 
   it('keeps saying Loading while the second mount run’s owner read is in flight', async () => {
     await saveCopy(TRIAL);

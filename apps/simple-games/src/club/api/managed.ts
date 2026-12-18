@@ -195,6 +195,7 @@ export function createManagedClient(
       return ownerSpace(await request('GET', '/managed/owner'));
     },
     async startTrial(): Promise<OwnerSpace> {
+      if (import.meta.env.MODE === 'web') throw new ClubApiError('forbidden', 0);
       if (!ownerToken || !/^[a-f0-9]{64}$/.test(ownerToken))
         throw new ClubApiError('invalid_request', 0);
       return ownerSpace(await request('POST', '/managed/trial', {}));
@@ -212,6 +213,7 @@ export function createManagedClient(
       return { clubs, nextCursor: raw.nextCursor };
     },
     async create(name: string, nickname: string, clientId: string): Promise<ManagedMembership> {
+      if (import.meta.env.MODE === 'web') throw new ClubApiError('forbidden', 0);
       return membership(await request('POST', '/managed/clubs', { name, nickname, clientId }));
     },
     async connect(id: string): Promise<ManagedMembership> {

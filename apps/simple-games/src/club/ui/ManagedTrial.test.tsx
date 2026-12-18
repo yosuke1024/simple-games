@@ -114,10 +114,30 @@ beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
 describe('free Trial and owner benefit screen', () => {
+  it('Web offers neither free signup nor creation, even to an existing owner with open capacity', async () => {
+    vi.stubEnv('MODE', 'web');
+    const fetcher = queued(() => reply(ownerSpace('trial')));
+    vi.stubGlobal('fetch', fetcher);
+    const fresh = renderOwner();
+    await screen.findByLabelText('Owner key');
+    await settle();
+    expect(screen.queryByRole('button', { name: 'Get started for free' })).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
+    fresh.unmount();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
+    renderOwner();
+    await screen.findByText('No time limit');
+    await settle();
+    expect(screen.queryByRole('button', { name: 'Create a Club' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Club name' })).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetcher, '/managed/owner')).toBe(1);
+  });
   it('does not create a server owner when the device cannot retain its recovery key', async () => {
     const fetcher = vi.fn();
     vi.stubGlobal('fetch', fetcher);

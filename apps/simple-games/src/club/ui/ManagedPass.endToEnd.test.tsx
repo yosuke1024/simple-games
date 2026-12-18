@@ -1991,9 +1991,10 @@ describe('Web', () => {
     device.platform = 'ios';
     await saveCopy();
     renderOwner();
-    expect(await screen.findByText(en.clubPassWebNote)).toBeInTheDocument();
+    await waitFor(() => expect(wire()).toEqual(['GET owner']));
+    expect(screen.queryByText(en.clubPassWebNote)).toBeNull();
     await settle();
-    expect(wire()).toEqual(['GET owner', 'GET passes']);
+    expect(wire()).toEqual(['GET owner']);
     expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
     for (const fn of Object.values(plugin)) expect(fn).not.toHaveBeenCalled();
   });
@@ -2013,11 +2014,12 @@ describe('Web', () => {
     // A space with no club.
     await saveCopy();
     renderOwner();
-    expect(await screen.findByText(en.clubPassWebNote)).toBeInTheDocument();
+    await waitFor(() => expect(wire()).toEqual(['GET owner']));
+    expect(screen.queryByText(en.clubPassWebNote)).toBeNull();
     await settle();
     expect(checkButton()).toBeNull();
     expect(screen.queryByText(en.clubPassRestoreNote)).toBeNull();
-    expect(wire()).toEqual(['GET owner', 'GET passes']);
+    expect(wire()).toEqual(['GET owner']);
     expect(plugin.restorePurchases).not.toHaveBeenCalled();
     for (const fn of Object.values(plugin)) expect(fn).not.toHaveBeenCalled();
     expect(recoverAuths).toEqual([]);

@@ -66,6 +66,8 @@ export function ManagedScreen({
   onOwnerSaved?: () => void;
 }) {
   const { t, locale } = useSettings();
+  // Web retains joins and access with an existing owner key, without signup, club creation or store reads.
+  const appBuild = import.meta.env.MODE !== 'web';
   const [key, setKey] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const [pendingTrial, setPendingTrial] = useState(false);
@@ -112,6 +114,7 @@ export function ManagedScreen({
    * for an older key must not take away the space a newer key has just opened.
    */
   const readPasses = (value: string) => {
+    if (import.meta.env.MODE === 'web') return;
     const id = ++passesRead.current;
     const accepted = ownerAnswersAccepted;
     const current = () => alive.current && passesRead.current === id;
@@ -246,6 +249,7 @@ export function ManagedScreen({
       .then(async (saved) => {
         if (cancelled || !alive.current || gen !== ownerGen.current || saved?.origin !== origin)
           return;
+        if (import.meta.env.MODE === 'web' && saved.pendingTrial) return;
         setToken(saved.ownerToken);
         setPendingTrial(saved.pendingTrial === true);
         // Resume an unfinished signup only when its owner presses Continue.
@@ -503,7 +507,7 @@ export function ManagedScreen({
           {error}
         </p>
       ) : null}
-      {!space && (!token || pendingTrial) ? (
+      {appBuild && !space && (!token || pendingTrial) ? (
         <section className="club-managed-card">
           <h2>{t('clubTrialPlan')}</h2>
           <p>{t('clubTrialHelp')}</p>
@@ -604,13 +608,15 @@ export function ManagedScreen({
               {t('clubReload')}
             </button>
           </section>
-          <ManagedPassSection
-            pass={pass}
-            plan={space.owner.plan}
-            lapsedBasic={lapsedBasic}
-            inGrace={lapsedBasic && inGrace}
-            t={t}
-          />
+          {appBuild ? (
+            <ManagedPassSection
+              pass={pass}
+              plan={space.owner.plan}
+              lapsedBasic={lapsedBasic}
+              inGrace={lapsedBasic && inGrace}
+              t={t}
+            />
+          ) : null}
           {benefit ? (
             <section className="club-managed-card">
               <h2>{t('clubOwnerAdRemovalTitle')}</h2>
@@ -669,7 +675,7 @@ export function ManagedScreen({
               {t('clubRecordBook')}
             </button>
           ) : null}
-          {canCreate ? (
+          {appBuild && canCreate ? (
             <form
               className="club-form club-managed-card"
               onSubmit={(e) => {
@@ -713,7 +719,7 @@ export function ManagedScreen({
         </>
       ) : null}
       {/* With no space shown, "Check earlier purchases" sits below the key form. */}
-      {!space && (!token || rejected) ? <ManagedPassRecover pass={pass} t={t} /> : null}
+      {appBuild && !space && (!token || rejected) ? <ManagedPassRecover pass={pass} t={t} /> : null}
     </ScreenFrame>
   );
 }
