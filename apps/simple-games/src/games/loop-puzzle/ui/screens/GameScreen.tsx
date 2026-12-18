@@ -31,7 +31,9 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
+import { useBoardReveal } from '@/ui/useBoardReveal';
 import { canUndo, gridFor, hintEdge, type Hint, type Mark } from '../../game';
 import { useLoopPuzzle } from '../../state/GameContext';
 import { LoopPuzzleBoard } from '../components/LoopPuzzleBoard';
@@ -67,6 +69,7 @@ export function LoopPuzzleGameScreen() {
   const { t } = useSettings();
 
   const [hintView, setHintView] = useState<HintView | null>(null);
+  const boardAreaRef = useBoardReveal(hintView, '.lp-edge-hint');
   const [confirmRestart, setConfirmRestart] = useState(false);
 
   // A board coming on screen is a clean slate.
@@ -76,7 +79,6 @@ export function LoopPuzzleGameScreen() {
 
   // Result feedback (sound / vibration) exactly once per transition.
   const previousStatus = useRef(session?.status ?? 'playing');
-  const boardAreaRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const status = session?.status ?? 'playing';
     if (status === 'solved' && previousStatus.current === 'playing') {
@@ -170,7 +172,10 @@ export function LoopPuzzleGameScreen() {
         );
 
   return (
-    <div className="screen game-screen lp-game-screen">
+    <div
+      className="screen game-screen lp-game-screen sg-logic-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={finished || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -198,7 +203,7 @@ export function LoopPuzzleGameScreen() {
 
         {/* `--lp-n` sizes the board's floor (loop-puzzle.css). */}
         <div
-          className="lp-board-area"
+          className="lp-board-area sg-logic-port"
           ref={boardAreaRef}
           style={{ '--lp-n': session.width } as CSSProperties}
         >
@@ -209,25 +214,25 @@ export function LoopPuzzleGameScreen() {
             onSet={onSet}
             solved={session.status === 'solved'}
           />
-          {/* One quiet line, always at least the same height, so the board
+        </div>
+        {/* One quiet line, always at least the same height, so the board
               never moves when words come or go. A status region: a screen
               reader hears each new sentence once. */}
-          <p
-            className={[
-              'lp-feedback',
-              hint !== null ? 'lp-feedback-hint' : '',
-              conflict !== null ? 'lp-feedback-conflict' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            role="status"
-          >
-            <span className="lp-feedback-text">{message}</span>
-            {marked !== null ? (
-              <span className="visually-hidden"> {t(marked.key, marked.values)}</span>
-            ) : null}
-          </p>
-        </div>
+        <p
+          className={[
+            'lp-feedback sg-logic-note',
+            hint !== null ? 'lp-feedback-hint' : '',
+            conflict !== null ? 'lp-feedback-conflict' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          role="status"
+        >
+          <span className="lp-feedback-text">{message}</span>
+          {marked !== null ? (
+            <span className="visually-hidden"> {t(marked.key, marked.values)}</span>
+          ) : null}
+        </p>
 
         <div className="action-bar">
           <button
@@ -248,9 +253,8 @@ export function LoopPuzzleGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <LoopPuzzleResultOverlay
         session={session}

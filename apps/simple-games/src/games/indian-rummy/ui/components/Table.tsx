@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { revealWithin } from '@/ui/useBoardReveal';
 import { analyze, isWild, type Action, type Card } from '../../game';
 import { arrangeHand, sameOrder, sortHand } from '../../game/handOrder';
 import type { View } from '../../game/view';
@@ -29,6 +30,18 @@ export function Table({
 }) {
   const { t } = useSettings(),
     [selected, setSelected] = useState<number | null>(null);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const groups = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    const details = groups.current;
+    if (!groupsOpen || !details) return;
+    const port = details.closest<HTMLElement>('.ir-screen .game-content');
+    const summary = details.querySelector('summary');
+    if (!port || !summary || port.scrollHeight <= port.clientHeight) return;
+    const content =
+      details.offsetHeight <= port.clientHeight ? details : details.querySelector('.ir-group');
+    revealWithin(port, summary, content ?? undefined);
+  }, [groupsOpen]);
   // The table's own arrangement follows the hand as it changes, the way the
   // saved one does in the game context: a draw joins at the right end. A Nearby
   // board stays mounted from one deal to the next, so the table marks the deal
@@ -61,43 +74,49 @@ export function Table({
     selected !== null && v.hand.includes(selected) && selected !== v.picked && v.phase === 'discard'
       ? selected
       : null;
-  // Only the local hand enters the analysis. Stable scalar dependencies avoid redoing
-  // the meld search on elapsed-time ticks or other players' public moves.
-  const cards = v.hand.filter((card) => card !== choice).join(','),
+  // Only a proposed discard or an open list needs the local meld search.
+  // Keep the key independent of clocks, seat updates and manual sorting.
+  const cards =
+      groupsOpen || choice !== null ? v.hand.filter((card) => card !== choice).join(',') : null,
     wild = v.wildRank;
   const analysis = useMemo(
-    () => analyze(cards.split(',').filter(Boolean).map(Number), wild),
+    () => (cards === null ? null : analyze(cards.split(',').filter(Boolean).map(Number), wild)),
     [cards, wild],
   );
+  const guidance =
+    v.phase === 'draw'
+      ? 'indianRummyDrawHint'
+      : choice === null
+        ? 'indianRummyDiscardHint'
+        : analysis?.complete
+          ? 'indianRummyReady'
+          : 'indianRummyRequirement';
   const drawStock = v.stockCount > 0 || v.discardCount > 1,
     drawDiscard = v.top !== null && !isWild(v.top, v.wildRank);
   return (
-    <div className="ir-table">
-      <section className="ir-felt" aria-label={t('indianRummyField')}>
+    <div className="sg-table ir-table">
+      <section className="sg-table-felt" aria-label={t('indianRummyField')}>
         <Seats {...v} names={names} />
-        <div className="ir-center">
-          <div className="ir-pile">
+        <div className="sg-table-center">
+          <div className="sg-table-pile">
             <Face card={v.indicator} />
             <span>{t('indianRummyWild', { rank: rankText(v.wildRank - 1) })}</span>
           </div>
-          <div className="ir-pile">
+          <div className="sg-table-pile">
             <Back />
             <span>{t('indianRummyStock')}</span>
           </div>
-          <div className="ir-pile">
+          <div className="sg-table-pile">
             {v.top !== null ? <Face card={v.top} /> : <span className="ir-empty" />}
             <span>{t('indianRummyDiscardPile')}</span>
           </div>
         </div>
         {v.over ? <Results view={v} names={names} /> : null}
       </section>
-      <section className="ir-panel" aria-label={t('indianRummyHand')}>
+      <section className="sg-table-panel" aria-label={t('indianRummyHand')}>
         <Status {...v} names={names} />
-        <p className="ir-note">
-          {t(v.phase === 'draw' ? 'indianRummyDrawHint' : 'indianRummyDiscardHint')}
-        </p>
         <div className="ir-hand-head">
-          <h2 className="ir-heading">
+          <h2 className="sg-table-heading">
             {t('indianRummyHand')}
             <small>{t('indianRummyCards', { n: v.hand.length })}</small>
           </h2>
@@ -119,7 +138,7 @@ export function Table({
           onChoose={setSelected}
           onArrange={v.over ? undefined : arrange}
         />
-        <div className="ir-actions">
+        <div className="sg-table-actions">
           {v.phase === 'draw' ? (
             <>
               <button
@@ -163,7 +182,7 @@ export function Table({
               <button
                 type="button"
                 className="btn btn-secondary"
-                disabled={!yours || choice === null || !analysis.complete}
+                disabled={!yours || choice === null || !analysis?.complete}
                 aria-describedby="ir-declare-note"
                 onClick={() => {
                   if (choice !== null) {
@@ -177,25 +196,46 @@ export function Table({
             </>
           )}
         </div>
-        <p className="ir-note" id="ir-declare-note">
-          {t(choice !== null && analysis.complete ? 'indianRummyReady' : 'indianRummyRequirement')}
+      </section>
+      <div className="ir-advice">
+        <p className="sg-table-note" id="ir-declare-note">
+          {t(guidance)}
         </p>
-        <details className="ir-analysis">
-          <summary>{t('indianRummyGroups')}</summary>
-          {analysis.groups.map((group, i) => (
-            <div className="ir-group" key={i}>
-              <strong>{t(`indianRummyMeld_${group.kind}`)}</strong>
-              <Hand cards={group.cards} />
-            </div>
-          ))}
-          {analysis.unmatched.length ? (
+        <details
+          ref={groups}
+          className="ir-analysis"
+          onToggle={(event) => setGroupsOpen(event.currentTarget.open)}
+        >
+          <summary
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Escape' &&
+                groups.current?.open &&
+                !event.nativeEvent.isComposing &&
+                event.nativeEvent.keyCode !== 229
+              ) {
+                event.preventDefault();
+                groups.current.open = false;
+              }
+            }}
+          >
+            {t('indianRummyGroups')}
+          </summary>
+          {groupsOpen &&
+            analysis?.groups.map((group, i) => (
+              <div className="ir-group" key={i}>
+                <strong>{t(`indianRummyMeld_${group.kind}`)}</strong>
+                <Hand cards={group.cards} />
+              </div>
+            ))}
+          {groupsOpen && analysis?.unmatched.length ? (
             <div className="ir-group">
               <strong>{t('indianRummyUnmatched')}</strong>
               <Hand cards={analysis.unmatched} />
             </div>
           ) : null}
         </details>
-      </section>
+      </div>
     </div>
   );
 }
@@ -204,8 +244,8 @@ export function Results({ view: v, names }: { view: View; names?: readonly strin
     name = useTableNames(v.you, names);
   return (
     <div>
-      <p className="ir-note">{t('indianRummyPenalty')}</p>
-      <dl className="ir-score">
+      <p className="sg-table-note">{t('indianRummyPenalty')}</p>
+      <dl className="sg-table-score">
         {v.penalties.map((n, seat) => (
           <div key={seat}>
             <dt>{name(seat)}</dt>

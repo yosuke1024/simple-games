@@ -43,6 +43,29 @@ async function taught(kv: KVStore) {
   await saveRecord(flagsSchema, { schemaVersion: 1, tutorialCompleted: true }, kv);
 }
 describe('RiverCargo UI', () => {
+  it('moves between available cargo and cancels a hint or a load without crossing', async () => {
+    const kv = createMemoryKV();
+    await taught(kv);
+    await saveGame(createSession('easy', 7), kv);
+    launch(kv, 'shortcut');
+    await settle();
+    const wolf = screen.getByRole('button', { name: 'Wolf' });
+    const goat = screen.getByRole('button', { name: 'Goat' });
+    wolf.focus();
+    fireEvent.keyDown(wolf, { key: 'ArrowRight' });
+    expect(goat).toHaveFocus();
+    fireEvent.click(goat);
+    expect(goat).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(goat, { key: 'Escape' });
+    expect(goat).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.keyDown(goat, { key: 'h', repeat: true });
+    expect(goat).not.toHaveClass('is-hint');
+    fireEvent.keyDown(goat, { key: 'h' });
+    expect(goat).toHaveClass('is-hint');
+    fireEvent.keyDown(goat, { key: 'Escape' });
+    expect(goat).not.toHaveClass('is-hint');
+    expect((await loadSavedGame(kv))?.actions).toEqual([]);
+  });
   it('teaches in three steps, then starts with restart cancellation preserving the save', async () => {
     const kv = createMemoryKV();
     launch(kv);

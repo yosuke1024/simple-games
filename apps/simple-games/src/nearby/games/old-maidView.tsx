@@ -1,3 +1,4 @@
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import type { CSSProperties } from 'react';
 import '../../games/old-maid/i18n';
 import '../../games/old-maid/ui/old-maid.css';
@@ -22,8 +23,8 @@ export default function OldMaidBoard({ state, seat, names, canAct, act }: GroupB
       ? t('oldMaidJoker')
       : t('oldMaidCard', { rank: rankText(c), suit: SUITS[Math.floor(c / 13)]! });
   return (
-    <div className="om-body">
-      <div className="om-arena">
+    <div className="sg-four-body om-body">
+      <div className="sg-four-arena">
         <TableSeats
           session={{
             ...s,
@@ -34,16 +35,19 @@ export default function OldMaidBoard({ state, seat, names, canAct, act }: GroupB
           perspective={seat}
           source={s.source}
         />
-        <section className="om-table om-draw-table" aria-label={t('oldMaidField')}>
-          <p className="om-table-label">{t('oldMaidDrawFrom', { name: names[s.source]! })}</p>
+        <section className="sg-four-table om-table om-draw-table" aria-label={t('oldMaidField')}>
+          <p className="sg-four-table-label om-table-label">
+            {t('oldMaidDrawFrom', { name: names[s.source]! })}
+          </p>
           <div
             className="om-draw-hand"
+            onKeyDown={moveCardFocus}
             style={{ '--draw-columns': Math.max(1, Math.min(7, count)) } as CSSProperties}
           >
             {Array.from({ length: count }, (_, i) => (
               <button
                 key={i}
-                className="om-card"
+                className="sg-four-card om-card"
                 disabled={!canAct}
                 aria-label={t('oldMaidHiddenCard', { n: i + 1, total: count })}
                 onClick={() => act({ kind: 'draw', index: i })}
@@ -61,10 +65,10 @@ export default function OldMaidBoard({ state, seat, names, canAct, act }: GroupB
           </div>
         </section>
       </div>
-      <p className="om-status" role="status">
+      <p className="sg-four-status om-status" role="status">
         {canAct ? t('oldMaidYourTurn') : t('oldMaidTurn', { name: names[s.turn]! })}
       </p>
-      <div className="om-hand">
+      <div className="sg-four-hand om-hand">
         {[...s.hand]
           .sort((a, b) => a - b)
           .map((c) => (

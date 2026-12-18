@@ -70,6 +70,13 @@ export const id: Messages = {
   adPrivacyOptions: 'Opsi Privasi Iklan',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Pengaturan tiap game',
+  settingsSaveFailed: 'Penyimpanan perubahan ini tidak dapat dipastikan.',
+  settingsSectionLoadFailed: 'Pengaturan ini tidak dapat dimuat.',
+  operationPending: 'Sedang memproses…',
+  localDataResetDone: 'Data lokal dihapus.',
+  backupReadFailed: 'Cadangan ini tidak dapat diperiksa. Coba lagi.',
+  backupRestoreUnverified: 'Data di perangkat ini tidak dapat diverifikasi. Simpan cadangan Anda.',
   backupTitle: 'Cadangkan & Pulihkan',
   backupBody: 'Pindahkan progresmu ke perangkat lain, atau simpan salinannya.',
   backupPrivacyNote:
@@ -110,8 +117,11 @@ export const id: Messages = {
   removeFromFavorites: 'Keluarkan dari Favorit',
   addToHomeScreen: 'Tambahkan ke Layar Utama',
   searchGames: 'Cari game',
+  clearSearch: 'Hapus pencarian',
   searchNoResults: 'Tidak ada game yang cocok.',
   expandAllCategories: 'Buka semua',
+  openCategory: 'Buka kategori',
+  backToTop: 'Kembali ke atas',
   collapseAllCategories: 'Tutup semua',
   categoryNewGames: 'Baru',
   categoryLogic: 'Logika',
@@ -127,6 +137,7 @@ export const id: Messages = {
   learnMore: 'Pelajari Lebih Lanjut',
 
   // About & open source
+  externalLinksNeedInternet: 'Tautan perlu internet',
   aboutTitle: 'Tentang aplikasi',
   viewSource: 'Lihat Kode Sumber',
   reportBug: 'Laporkan Masalah',

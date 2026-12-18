@@ -70,6 +70,13 @@ export const tr: Messages = {
   adPrivacyOptions: 'Reklam gizlilik seçenekleri',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Oyuna özel ayarlar',
+  settingsSaveFailed: 'Değişikliğin kaydedildiği doğrulanamadı.',
+  settingsSectionLoadFailed: 'Bu ayarlar yüklenemedi.',
+  operationPending: 'İşleniyor…',
+  localDataResetDone: 'Yerel veriler silindi.',
+  backupReadFailed: 'Bu yedek kontrol edilemedi. Lütfen tekrar deneyin.',
+  backupRestoreUnverified: 'Bu cihazdaki veriler doğrulanamadı. Yedeğinizi saklayın.',
   backupTitle: 'Yedekleme ve Geri Yükleme',
   backupBody: 'İlerlemeni başka bir cihaza taşı ya da bir kopyasını sakla.',
   backupPrivacyNote:
@@ -110,8 +117,11 @@ export const tr: Messages = {
   removeFromFavorites: 'Favorilerden çıkar',
   addToHomeScreen: 'Ana ekrana ekle',
   searchGames: 'Oyun ara',
+  clearSearch: 'Aramayı temizle',
   searchNoResults: 'Eşleşen oyun yok.',
   expandAllCategories: 'Tümünü genişlet',
+  openCategory: 'Kategori aç',
+  backToTop: 'Başa dön',
   collapseAllCategories: 'Tümünü daralt',
   categoryNewGames: 'Yeni',
   categoryLogic: 'Mantık',
@@ -127,6 +137,7 @@ export const tr: Messages = {
   learnMore: 'Daha Fazla',
 
   // About & open source
+  externalLinksNeedInternet: 'Bağlantılar için internet gerekir',
   aboutTitle: 'Hakkında',
   viewSource: 'Kaynak Kodu Görüntüle',
   reportBug: 'Hata Bildir',

@@ -12,34 +12,6 @@
 
 /* ---------- board ---------- */
 
-/* The board takes what is left and scrolls when it will not fit: in the app
-   at 360×640 (a 37px notch, a 24px bottom inset) the 6×6 and the 7×7 are
-   336px tall over a box of 296px under the 64px banner strip and 270px under
-   a 90px one — the daily, free play's Medium and Hard, levels 46–100 — and
-   the 5×5's 286px does not fit either (docs/FUTOSHIKI_RULES.md §13). The pad
-   below it keeps its natural height. The 24px the cell arithmetic subtracts
-   is spent here once, by .futoshiki-body — this element adds none of its
-   own, so the two cannot drift apart into 48px.
-
-   The board is centred by auto margins rather than `align-items` /
-   `justify-content: center`: a centred board taller than the box overflows
-   up as much as down, and what is above the top is out of the scroll's reach
-   (22px at 360×640, 35px under a 90px strip — about half the top row). Auto
-   margins centre it the same way while it fits and fall to zero when it
-   does not, so it overflows only down, where the scroll reaches. `safe
-   center` says the same, but needs Chromium 115. */
-.futoshiki-board-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  padding: 8px 0 12px;
-}
-
-.futoshiki-board-scroll > .futoshiki-board {
-  margin: auto;
-}
-
 /*
   THE 320px MEASUREMENT (docs/FUTOSHIKI_RULES.md §13, §14)
 
@@ -72,16 +44,18 @@
 .futoshiki-board {
   --futoshiki-gap: 14px;
   --futoshiki-pad: 4px;
+  --futoshiki-max: 44px;
+  --futoshiki-frame: calc(
+    2 * var(--futoshiki-pad) + 2px + (var(--futoshiki-size) - 1) * var(--futoshiki-gap)
+  );
+  /* Keep the signs legible and the 320px reference cell on a short display. */
   --futoshiki-cell: clamp(
     24px,
-    calc(
-      (
-          100vw - 24px - 2 * var(--futoshiki-pad) - 2px - (var(--futoshiki-size) - 1) *
-            var(--futoshiki-gap)
-        ) /
-        var(--futoshiki-size)
-    ),
-    44px
+    (var(--logic-width) - var(--futoshiki-frame)) / var(--futoshiki-size),
+    min(
+      var(--futoshiki-max),
+      max(28.85px, (var(--digit-side) - var(--futoshiki-frame)) / var(--futoshiki-size))
+    )
   );
   display: grid;
   grid-template-columns: repeat(var(--futoshiki-size), var(--futoshiki-cell));
@@ -279,17 +253,6 @@
 
 /* ---------- digit pad ---------- */
 
-/* Board above, pad below, and the 12px on each side that the cell arithmetic
-   is measured against. */
-.futoshiki-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 4px 12px 10px;
-}
-
 /* The pad follows the board (§4): four keys on a 4×4, seven on a 7×7. A digit
    this size has not got never gets a key. */
 .futoshiki-pad {
@@ -459,17 +422,7 @@
 
 @media (min-width: 600px) {
   .futoshiki-board {
-    --futoshiki-cell: clamp(
-      24px,
-      calc(
-        (
-            100vw - 24px - 2 * var(--futoshiki-pad) - 2px - (var(--futoshiki-size) - 1) *
-              var(--futoshiki-gap)
-          ) /
-          var(--futoshiki-size)
-      ),
-      50px
-    );
+    --futoshiki-max: 50px;
   }
 
   .futoshiki-pad {
@@ -479,17 +432,7 @@
 
 @media (min-width: 900px) and (orientation: landscape) {
   .futoshiki-board {
-    --futoshiki-cell: clamp(
-      24px,
-      calc(
-        (
-            100vw - 24px - 2 * var(--futoshiki-pad) - 2px - (var(--futoshiki-size) - 1) *
-              var(--futoshiki-gap)
-          ) /
-          var(--futoshiki-size)
-      ),
-      54px
-    );
+    --futoshiki-max: 54px;
   }
 
   .futoshiki-pad {

@@ -13,10 +13,13 @@
  *
  * There is no Undo and no hint (§7), and no clock (§11).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/boards/side-board.css';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
+import { useBoardReveal } from '@/ui/useBoardReveal';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
@@ -41,6 +44,7 @@ import { TileBack, tileText } from '../components/TileFace';
 interface Selection {
   readonly tile: Tile;
   readonly position: string;
+  readonly fromKeyboard: boolean;
 }
 
 export function DominoesGameScreen() {
@@ -54,6 +58,27 @@ export function DominoesGameScreen() {
   // lifted in the old one is simply no longer lifted.
   const position = session ? `${session.seed}:${session.moveCount}` : '';
   const selected = selection !== null && selection.position === position ? selection.tile : null;
+  const lineArea = useBoardReveal(selected, '.dm-end-live');
+  useLayoutEffect(() => {
+    if (selected && selection?.fromKeyboard) {
+      lineArea.current?.querySelector<HTMLButtonElement>('.dm-end-live')?.focus();
+    }
+  }, [lineArea, selected, selection]);
+  useGameKeys(
+    (event) => {
+      if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey) return false;
+      if (!event.repeat) {
+        if (lineArea.current?.contains(document.activeElement)) {
+          lineArea.current.parentElement
+            ?.querySelector<HTMLButtonElement>('.dm-hand-tile-selected')
+            ?.focus();
+        }
+        setSelection(null);
+      }
+      return true;
+    },
+    selected !== null && !confirmNewGame && session?.status === 'playing',
+  );
 
   // Every action has its sound, whoever took it: a click for a tile put
   // down, a tick for a draw or a pass (§11). One effect run per action — the
@@ -76,7 +101,7 @@ export function DominoesGameScreen() {
   }, [status]);
 
   const onTile = useCallback(
-    (tile: Tile) => {
+    (tile: Tile, fromKeyboard: boolean) => {
       if (!session) return;
       if (selected !== null && sameTile(selected, tile)) {
         setSelection(null);
@@ -84,7 +109,7 @@ export function DominoesGameScreen() {
       }
       const ends = distinctEnds(session.line, tile);
       if (ends.length === 2) {
-        setSelection({ tile, position });
+        setSelection({ tile, position, fromKeyboard });
         void haptics.tap();
         return;
       }
@@ -141,7 +166,10 @@ export function DominoesGameScreen() {
       : null;
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-side-screen dm-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -179,12 +207,14 @@ export function DominoesGameScreen() {
         </header>
 
         <div className="dm-body">
-          <DominoesLine
-            line={session.line}
-            choosing={playersTurn && selected !== null}
-            onChooseEnd={onChooseEnd}
-            freshIndex={freshIndex}
-          />
+          <div className="sg-side-stage" ref={lineArea}>
+            <DominoesLine
+              line={session.line}
+              choosing={playersTurn && selected !== null}
+              onChooseEnd={onChooseEnd}
+              freshIndex={freshIndex}
+            />
+          </div>
           <p className="dm-status-line" role="status">
             {statusLine()}
           </p>
@@ -210,9 +240,8 @@ export function DominoesGameScreen() {
             </button>
           ) : null}
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <DominoesResultOverlay
         session={session}

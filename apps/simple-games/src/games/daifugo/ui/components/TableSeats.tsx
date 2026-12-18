@@ -23,7 +23,7 @@ export function TableSeats({
 }) {
   const { t } = useSettings();
   return (
-    <div className="df-opponents" aria-label={t('daifugoOpponents')}>
+    <div className="sg-four-opponents" aria-label={t('daifugoOpponents')}>
       {[1, 2, 3]
         .map((offset) => (offset + perspective) % 4)
         .map((seat) => {
@@ -35,14 +35,14 @@ export function TableSeats({
           return (
             <div
               key={seat}
-              className={`df-seat ${active ? 'df-seat-active' : ''} ${place >= 0 || resting ? 'is-resting' : ''} ${source === seat ? 'is-source' : ''}`}
+              className={`sg-four-seat ${active ? 'sg-four-seat-active' : ''} ${place >= 0 || resting ? 'is-resting' : ''} ${source === seat ? 'is-source' : ''}`}
               aria-current={active ? 'true' : undefined}
             >
-              <div className="df-seat-fan" aria-hidden="true">
+              <div className="sg-four-seat-fan" aria-hidden="true">
                 {Array.from({ length: backs }, (_, i) => (
                   <span
                     key={i}
-                    className="df-seat-back"
+                    className="sg-four-seat-back"
                     style={
                       {
                         '--fan-x': `${(i - (backs - 1) / 2) * 10}px`,
@@ -53,10 +53,12 @@ export function TableSeats({
                     <CardBack />
                   </span>
                 ))}
-                {!count ? <span className="df-seat-finished">✓</span> : null}
+                {!count ? <span className="sg-four-seat-finished">✓</span> : null}
               </div>
-              <span className="df-seat-name">{names?.[seat] ?? t('daifugoCpu', { n: seat })}</span>
-              <span className="df-seat-cards">{t('daifugoCards', { n: count })}</span>
+              <span className="sg-four-seat-name">
+                {names?.[seat] ?? t('daifugoCpu', { n: seat })}
+              </span>
+              <span className="sg-four-seat-cards">{t('daifugoCards', { n: count })}</span>
               {place >= 0 ? (
                 <span className="df-seat-state">{t('daifugoPlaceValue', { n: place + 1 })}</span>
               ) : resting ? (

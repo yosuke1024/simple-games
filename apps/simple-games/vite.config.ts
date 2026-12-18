@@ -1,10 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { isAbsolute, relative } from 'node:path';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type ResolveModulePreloadDependenciesFn } from 'vite';
 import { configDefaults } from 'vitest/config';
+import { compactCatalogs } from './scripts/compactCatalogs.ts';
 
 const APP_ROOT = fileURLToPath(new URL('.', import.meta.url));
 const nearbyGames = new Set(
@@ -12,9 +13,111 @@ const nearbyGames = new Set(
     .filter((name) => name.endsWith('View.tsx'))
     .map((name) => name.slice(0, -'View.tsx'.length)),
 );
+// Settings should load only the contributed options and their dependencies,
+// not four playable games. Like Nearby, each is a separate entry into a title.
+const splitGames = new Set(nearbyGames);
+const gamesDir = new URL('./src/games/', import.meta.url);
+for (const entry of readdirSync(gamesDir, { withFileTypes: true })) {
+  if (!entry.isDirectory()) continue;
+  const ui = new URL(`${entry.name}/ui/`, gamesDir);
+  if (existsSync(ui) && readdirSync(ui).some((file) => file.endsWith('SettingsSection.tsx'))) {
+    splitGames.add(entry.name);
+  }
+}
 const gameIdOf = (id: string) => id.match(/[\\/]src[\\/]games[\\/]([^\\/]+)[\\/]/)?.[1];
 const registryLeaf = (id: string) =>
   /[\\/](?:storage[\\/]keys|challenge[\\/]contract)\.ts$/.test(id);
+
+// Share the same small set of startup helpers on both platforms. Register
+// only plugins already used by the home. Native omits all web fallbacks.
+// The Oxc helpers and haptics enums are in both initial graphs, so
+// avoid an extra tiny request per helper without eager plugin loading.
+// Keep the picker synchronous. Export and the device share sheet are
+// separate so neither is needed to show Settings or to choose a file.
+function shellGroup(id: string, web: boolean) {
+  const path = id.replaceAll('\\', '/');
+  if (
+    // This tiny platform check is also used by Nearby. Keep it beside
+    // Capacitor so sharing it on native does not cost another request.
+    (!web && path.endsWith('/src/app/iosWithheldGames.ts')) ||
+    // Web always calls both plugins before first render. Fetch their
+    // implementations with the shell, without that round trip on startup.
+    (web &&
+      /\/node_modules\/@capacitor\/(?:network|preferences)\/dist\/esm\/web\.js$/.test(path)) ||
+    path === '\0vite/preload-helper.js' ||
+    /^\0@oxc-project\+runtime@[^/]+\/helpers\/esm\/(?:defineProperty|toPropertyKey|toPrimitive|typeof)\.js$/.test(
+      path,
+    ) ||
+    path.endsWith('/node_modules/@capacitor/haptics/dist/esm/definitions.js') ||
+    /\/node_modules\/@capacitor\/(?:core\/dist\/index|(?:preferences|app|network)\/dist\/esm\/index)\.js$/.test(
+      path,
+    ) ||
+    /\/src\/(?:storage\/(?:validate|schemas|kv|repo)|services\/network|ui\/useDialogDismiss)\.ts$/.test(
+      path,
+    )
+  )
+    return 'shell-shared';
+
+  if (/\/src\/backup\/(?:export|file)\.ts$/.test(path)) return 'backup-export';
+  if (/\/src\/backup\/(?:format|keys|owners|device)\.ts$/.test(path)) return 'backup-records';
+
+  // Native file handoff and the small accent lookup for share images and
+  // shortcuts. Keep these out of the entry without a request per helper.
+  if (
+    /\/node_modules\/@capacitor\/(?:filesystem|share)\/dist\/esm\/(?:definitions|index)\.js$/.test(
+      path,
+    ) ||
+    path.endsWith('/node_modules/@capacitor/synapse/dist/synapse.mjs') ||
+    path.endsWith('/src/app/titleAccent.ts')
+  )
+    return 'device-share';
+
+  return null;
+}
+
+// The game's second screen should not cost a request per shared hook.
+// Keep this list explicit: never include the collection, a game's code,
+// or a network feature. Nearby also uses the input and timer helpers.
+const playUI = new Set([
+  'components/BestDelta',
+  'components/ClubResultAction',
+  'components/FavoriteAction',
+  'components/GameHomeActions',
+  'components/GameHomeHeader',
+  'components/GameHomeMenu',
+  'components/GameSectionHeader',
+  'components/HomeShortcutAction',
+  'components/PlayTogetherButton',
+  'components/RestartDialog',
+  'components/ResultAdSlot',
+  'components/ShareAction',
+  'components/StatsBody',
+  'components/TutorialHeader',
+  'components/WebBetaNotice',
+  'landing',
+  'useLoadedRecords',
+  'useOnUnmount',
+]);
+const playControls = new Set([
+  'components/BannerSlot',
+  'useGameKeys',
+  'useReducedMotion',
+  // Gin Rummy reuses hand results in Nearby, without the solo result actions.
+  'useResultFocus',
+  'useResultReveal',
+  'useTransientTimeout',
+]);
+const gridControls = new Set(['boards/useCellKeys', 'useBoardReveal', 'useLevelList']);
+function playGroup(id: string, web: boolean) {
+  const file = id.replaceAll('\\', '/');
+  if (/\/src\/services\/(?:share\/(?:board|card)|ads\/web\/resultCadence)\.ts$/.test(file))
+    return 'play-ui';
+  const path = file.match(/\/src\/ui\/(.*)\.tsx?$/)?.[1];
+  if (!path) return null;
+  if (playUI.has(path)) return 'play-ui';
+  if (playControls.has(path)) return web ? 'play-ui' : 'play-controls';
+  return gridControls.has(path) ? 'grid-controls' : null;
+}
 
 /**
  * Which ad surfaces this build carries a 忍者AdMax frame for
@@ -73,9 +176,27 @@ function adFrameSurfaces(mode: string): { anchor: boolean; home: boolean; result
  */
 const TEST_WORKER_EXEC_ARGV = 'localStorage' in globalThis ? ['--no-experimental-webstorage'] : [];
 
+// The app has one HTML entry. Vite also lists its imports in the
+// preload map for every dynamic import. Record the actual startup files
+// rather than guessing from chunk names. If the HTML has not been seen,
+// keep Vite's full list. Dynamic targets and styles are always preserved.
+function preloadDependencies(): ResolveModulePreloadDependenciesFn {
+  const ready = new Set<string>();
+  return (file, dependencies, { hostType }) => {
+    if (hostType === 'html') {
+      ready.clear();
+      ready.add(file);
+      for (const dep of dependencies) ready.add(dep);
+      return dependencies;
+    }
+    return dependencies.filter((dep) => dep === file || !ready.has(dep));
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    compactCatalogs(),
     {
       name: 'nearby-chunk-evidence',
       apply: 'build',
@@ -138,11 +259,60 @@ export default defineConfig(({ mode }) => ({
     // The size gate reads this to prove no game chunk is statically reachable
     // from the home's entry (scripts/bundle-size.mjs, issue #26).
     manifest: true,
+    modulePreload: { resolveDependencies: preloadDependencies() },
     rolldownOptions: {
       output: {
+        // Entry-aware groups append every importer name after "~". Keep
+        // the title prefix and content hash (budgets, cache identity) and
+        // avoid shipping the same names in hundreds of preload URLs.
+        assetFileNames(asset) {
+          const match = /^(game-[a-z0-9-]+-part)~.*\.css$/.exec(asset.names[0] ?? '');
+          return match ? `assets/${match[1]}-[hash][extname]` : 'assets/[name]-[hash][extname]';
+        },
+        chunkFileNames: (chunk) => {
+          const name = chunk.name.split('~')[0];
+          return name && /^(?:game|nearby|club|play)-/.test(name)
+            ? `assets/${name}-[hash].js`
+            : 'assets/[name]-[hash].js';
+        },
         codeSplitting: {
           groups: [
             {
+              debugName: 'shell',
+              name: (id: string) => shellGroup(id, mode === 'web'),
+              includeDependenciesRecursively: false,
+            },
+            {
+              // React, its renderer and scheduler form a stable cache unit.
+              // An edit to the catalogue should not invalidate the renderer,
+              // nor should moving a lazy import change where it is bundled.
+              debugName: 'react',
+              name: (id: string) =>
+                /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/.test(id)
+                  ? 'react-runtime'
+                  : null,
+              includeDependenciesRecursively: false,
+            },
+            {
+              debugName: 'shared-ui',
+              name: (id: string) => playGroup(id, mode === 'web'),
+              includeDependenciesRecursively: false,
+            },
+            {
+              // The registry and the lazy games both use these import-free
+              // constants. Without a group each title costs one more JS
+              // request before the collection can paint (82 tiny files).
+              debugName: 'registry',
+              // The registry itself always needs these leaves. Its loaders
+              // stay dynamic, including the optional per-title settings.
+              name: (id: string) =>
+                (gameIdOf(id) && registryLeaf(id)) || /[\\/]src[\\/]app[\\/]registry\.ts$/.test(id)
+                  ? 'registry-data'
+                  : null,
+              includeDependenciesRecursively: false,
+            },
+            {
+              debugName: 'nearby',
               name: (id: string) => {
                 const match = id.match(/[\\/]src[\\/]nearby[\\/](.*)$/);
                 if (!match) return null;
@@ -158,9 +328,10 @@ export default defineConfig(({ mode }) => ({
               includeDependenciesRecursively: false,
             },
             {
+              debugName: 'split-games',
               name: (id: string) => {
                 const game = gameIdOf(id);
-                return game && nearbyGames.has(game) && !registryLeaf(id)
+                return game && splitGames.has(game) && !registryLeaf(id)
                   ? `game-${game}-part`
                   : null;
               },
@@ -171,23 +342,19 @@ export default defineConfig(({ mode }) => ({
               includeDependenciesRecursively: false,
             },
             {
-              // Non-Nearby games keep one chunk per game: src/games/<id>/
+              // Other games keep one chunk per game: src/games/<id>/
               // joins `game-<id>`, so the size gate can budget per title.
-              // Two zero-import exceptions return null: the
-              // zero-import storage/keys.ts leaf (the registry needs it in
-              // the entry, and grouping it here would drag the whole game
-              // chunk into the home's initial graph) and everything else,
-              // which keeps Rolldown's default splitting.
+              // Keep the registry leaves out of game chunks: grouping them
+              // here would drag every game into the home's initial graph.
+              debugName: 'games-and-club',
               name: (id: string) => {
                 // The Club House layer is one chunk too (docs/architecture/
                 // club.md §3): loaded by src/app/clubGate.ts alone, and never
                 // part of the entry's static graph (scripts/bundle-size.mjs).
                 if (/[\\/]src[\\/]club[\\/]/.test(id)) return 'club';
                 const game = gameIdOf(id);
-                if (!game || nearbyGames.has(game)) return null;
+                if (!game || splitGames.has(game)) return null;
                 if (registryLeaf(id)) return null;
-                // The challenge contract is the second zero-import leaf the
-                // registry imports eagerly (club.md §6-2); same exemption.
                 return `game-${game}`;
               },
               // Never pull a captured module's dependencies (react, shared

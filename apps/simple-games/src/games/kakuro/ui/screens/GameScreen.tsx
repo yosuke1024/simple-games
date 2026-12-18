@@ -20,7 +20,9 @@ import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import '@/ui/boards/logic-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   canUndo,
   colOf,
@@ -137,6 +139,7 @@ export function KakuroGameScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const [notesMode, setNotesMode] = useState(false);
   const [hint, setHint] = useState<Hint | null>(null);
+  const playArea = useBoardReveal(hint ?? selected, '.kakuro-cell-selected');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const toastTimeout = useTransientTimeout();
@@ -172,6 +175,7 @@ export function KakuroGameScreen() {
   const onCellTap = useCallback((index: number) => {
     setSelected(index);
     setHint(null);
+    setToast(null);
     sounds.select();
     void haptics.tap();
   }, []);
@@ -180,6 +184,7 @@ export function KakuroGameScreen() {
     (digit: Digit) => {
       if (selected === null || session === null) return;
       setHint(null);
+      setToast(null);
       if (notesMode) {
         if (toggleNote(selected, digit)) sounds.select();
         return;
@@ -201,11 +206,13 @@ export function KakuroGameScreen() {
   const onErase = useCallback(() => {
     if (selected === null) return;
     setHint(null);
+    setToast(null);
     if (erase(selected)) sounds.undo();
   }, [erase, selected]);
 
   const onUndo = useCallback(() => {
     setHint(null);
+    setToast(null);
     if (applyUndo()) sounds.undo();
   }, [applyUndo]);
 
@@ -251,6 +258,7 @@ export function KakuroGameScreen() {
         current === null ? centreOf(session) : (stepFrom(session, current, step) ?? current),
       );
       setHint(null);
+      setToast(null);
       return true;
     }
     if (key.length === 1 && key >= '1' && key <= '9') {
@@ -281,12 +289,20 @@ export function KakuroGameScreen() {
   const nothingSelected = selected === null || !isWhite(session.layout, selected);
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-logic-screen sg-digit-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={finished || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="kakuro-status">
             <span className="kakuro-mode">
               {session.mode === 'daily'
@@ -307,8 +323,8 @@ export function KakuroGameScreen() {
           </button>
         </header>
 
-        <div className="kakuro-body">
-          <div className="kakuro-board-scroll">
+        <div className="kakuro-body sg-digit-body">
+          <div className="kakuro-board-scroll sg-logic-port" ref={playArea}>
             <KakuroBoard
               session={session}
               selected={selected}
@@ -319,12 +335,6 @@ export function KakuroGameScreen() {
           </div>
           <DigitPad notesMode={notesMode} onDigit={onDigit} />
         </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
-          </div>
-        ) : null}
 
         <div className="action-bar">
           <button
@@ -362,9 +372,8 @@ export function KakuroGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <KakuroResultOverlay
         session={session}

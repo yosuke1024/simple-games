@@ -20,6 +20,7 @@ import { PlayTogetherButton, type PlayTogetherProps } from '@/ui/components/Play
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -68,7 +69,7 @@ export function ChessHomeScreen(together: PlayTogetherProps = {}) {
         <WebBetaNotice gameId="chess" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <p className="ch-choose-label">{t('chessChooseOpponent')}</p>
 
         {DIFFICULTIES.map((difficulty) => {
@@ -138,7 +139,7 @@ export function ChessHomeScreen(together: PlayTogetherProps = {}) {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

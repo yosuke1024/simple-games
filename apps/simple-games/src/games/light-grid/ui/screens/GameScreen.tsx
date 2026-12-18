@@ -5,7 +5,7 @@ import { haptics } from '@/services/haptics';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo, IconHint } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { solution } from '../../game';
 import { useLightGrid } from '../../state/GameContext';
 import { Board } from '../components/Board';
@@ -55,28 +55,47 @@ export function GameScreen() {
     refocus.current = true;
     startNewBoard();
   };
+  const onHint = () => {
+    if (session && hint === null) setHint(solution(session.board, session.size)?.[0] ?? null);
+  };
   const onKey = (event: KeyboardEvent): boolean => {
     if (isUndoKey(event)) {
       if (!event.repeat) onUndo();
       return true;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return false;
-
+    if (event.key === 'h' || event.key === 'H') {
+      if (!event.repeat) onHint();
+      return true;
+    }
     return false;
   };
   useGameKeys(onKey, session?.status === 'playing' && !confirmRestart);
   if (!session) return null;
   const over = session.status === 'over';
   return (
-    <div className="screen game-screen lg-screen">
+    <div className="screen game-screen lg-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
-          <span className="game-mode">
-            {session.size} × {session.size}
-          </span>
+          <div className="lg-heading">
+            <span className="game-mode">
+              {session.size} × {session.size}
+            </span>
+            <div className="lg-metrics">
+              <span>
+                {t('movesLabel')} <strong>{session.history.length}</strong>
+              </span>
+              <span>
+                {t('lightGridStatus', {
+                  count: session.board.reduce((sum, cell) => sum + cell, 0),
+                  total: session.board.length,
+                })}
+              </span>
+            </div>
+          </div>
           <button
             type="button"
             className="icon-btn"
@@ -87,17 +106,6 @@ export function GameScreen() {
           </button>
         </header>
         <div className="lg-body" ref={boardElement}>
-          <div className="lg-metrics">
-            <span>
-              {t('movesLabel')} <strong>{session.history.length}</strong>
-            </span>
-            <span>
-              {t('lightGridStatus', {
-                count: session.board.reduce((sum, cell) => sum + cell, 0),
-                total: session.board.length,
-              })}
-            </span>
-          </div>
           <Board session={session} onPlay={onPlay} hint={hint} />
           <div className="lg-hint-note" id="lg-hint-instruction" role="status" aria-atomic="true">
             {hint === null ? null : (
@@ -130,11 +138,7 @@ export function GameScreen() {
             </span>
             {t('undo')}
           </button>
-          <button
-            type="button"
-            className="action-btn"
-            onClick={() => setHint(solution(session.board, session.size)?.[0] ?? null)}
-          >
+          <button type="button" className="action-btn" onClick={onHint}>
             <span className="action-icon" aria-hidden="true">
               <IconHint />
             </span>

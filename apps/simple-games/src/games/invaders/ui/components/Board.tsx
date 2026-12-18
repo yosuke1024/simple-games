@@ -1,4 +1,5 @@
-import { useId, useRef, type PointerEvent } from 'react';
+import { useId, type PointerEvent } from 'react';
+import { useBoardDrag } from '@/ui/boards/useBoardDrag';
 import { useSettings } from '@/state/SettingsContext';
 import { enemyPosition, HEIGHT, PLAYER_Y, WIDTH, type Enemy, type Session } from '../../game';
 import { Invader, Ship } from './Shapes';
@@ -19,7 +20,6 @@ function pose(enemy: Enemy): string {
 export function Board({ session, onAim }: { session: Session; onAim: (x: number) => void }) {
   const { t } = useSettings();
   const fieldId = useId();
-  const pointerRef = useRef<number | null>(null);
   const aim = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const scale = Math.min(box.width / WIDTH, box.height / HEIGHT);
@@ -28,6 +28,14 @@ export function Board({ session, onAim }: { session: Session; onAim: (x: number)
       onAim((event.clientX - left) / scale);
     }
   };
+  const drag = useBoardDrag<SVGSVGElement>(
+    (event) => {
+      event.currentTarget.focus({ preventScroll: true });
+      aim(event);
+    },
+    aim,
+    aim,
+  );
   // Divers are drawn after the line so a swoop passes in front of it, never behind.
   const inLine = session.enemies.filter((enemy) => !enemy.dive);
   const diving = session.enemies.filter((enemy) => enemy.dive);
@@ -38,25 +46,7 @@ export function Board({ session, onAim }: { session: Session; onAim: (x: number)
       role="img"
       aria-label={t('invadersBoard', { count: session.enemies.length })}
       tabIndex={0}
-      onPointerDown={(event) => {
-        if (event.button !== 0 || pointerRef.current !== null) return;
-        pointerRef.current = event.pointerId;
-        event.currentTarget.setPointerCapture?.(event.pointerId);
-        event.currentTarget.focus({ preventScroll: true });
-        aim(event);
-      }}
-      onPointerMove={(event) => {
-        if (pointerRef.current === event.pointerId) aim(event);
-      }}
-      onPointerUp={(event) => {
-        if (pointerRef.current === event.pointerId) pointerRef.current = null;
-      }}
-      onPointerCancel={() => {
-        pointerRef.current = null;
-      }}
-      onLostPointerCapture={() => {
-        pointerRef.current = null;
-      }}
+      {...drag}
     >
       <title>{t('invadersControls')}</title>
       <defs>

@@ -18,7 +18,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndoStep, currentAllowedSteps } from '../../game/session';
 import { CPU, pipCount, PLAYER, type Step } from '../../game/types';
 import { useBackgammon } from '../../state/GameContext';
@@ -101,7 +101,13 @@ export function BackgammonGameScreen() {
      is up. */
   const onKey = (event: KeyboardEvent): boolean => {
     if (session === null) return false;
-    if (isUndoKey(event) || event.key === 'u' || event.key === 'U') {
+    if (event.key === 'Escape' && selected !== null) {
+      clearSelection();
+      return true;
+    }
+    const undo = isUndoKey(event);
+    if (!undo && (event.ctrlKey || event.altKey || event.metaKey)) return false;
+    if (undo || event.key === 'u' || event.key === 'U') {
       if (!event.repeat && canUndoStep(session)) onUndo();
       return true;
     }
@@ -151,7 +157,7 @@ export function BackgammonGameScreen() {
   const cpuPips = pipCount(session.board, CPU);
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen bk-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -205,7 +211,7 @@ export function BackgammonGameScreen() {
             </span>
           </div>
 
-          {/* One line, always present, so the board never jumps (§11). */}
+          {/* A reserved turn line, so the board never jumps (§11). */}
           <p className="bk-turn-line" role="status">
             {turnLine}
           </p>
@@ -232,9 +238,8 @@ export function BackgammonGameScreen() {
             {t('backgammonTakeBack')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <BackgammonResultOverlay
         session={session}

@@ -95,6 +95,58 @@ function Screen({
 }
 
 describe('Escape on the confirmation', () => {
+  it('starts a tall menu confirmation at its heading, with Cancel still first', async () => {
+    const user = userEvent.setup();
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(420);
+    try {
+      render(
+        <ConfirmDialog
+          open
+          readFromStart
+          title="Replace?"
+          body="Review the selected file."
+          cancelLabel="Cancel"
+          confirmLabel="Replace"
+          onCancel={vi.fn()}
+          onConfirm={vi.fn()}
+        />,
+      );
+      expect(screen.getByRole('heading')).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Replace' })).toHaveFocus();
+    } finally {
+      height.mockRestore();
+    }
+  });
+
+  it('keeps Tab on the choices and announces the consequences with the question', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Behind</button>
+        <ConfirmDialog
+          open
+          title="Leave?"
+          body="Unsaved progress will be lost."
+          cancelLabel="Cancel"
+          confirmLabel="Leave"
+          onCancel={vi.fn()}
+          onConfirm={vi.fn()}
+        />
+        <button type="button">Outside</button>
+      </>,
+    );
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
+      'Unsaved progress will be lost.',
+    );
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Leave' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
   it('is the Cancel button: it cancels once and never confirms', async () => {
     const user = userEvent.setup();
     const onCancel = vi.fn();

@@ -1,10 +1,10 @@
 import { CardFace, cardClass, CardBack } from './CardFace';
 export function TutorialFigure({ step }: { step: number }) {
   return (
-    <div className="om-tutorial-figure" aria-hidden="true">
-      <span className="om-demo-arrow">{step === 0 ? '2 + 2' : step === 1 ? '↓' : '★'}</span>
+    <div className="sg-four-tutorial-figure" aria-hidden="true">
+      <span className="sg-four-demo-arrow">{step === 0 ? '2 + 2' : step === 1 ? '↓' : '★'}</span>
       {step === 1 ? (
-        <span className="om-card">
+        <span className="sg-four-card om-card">
           <CardBack />
         </span>
       ) : (

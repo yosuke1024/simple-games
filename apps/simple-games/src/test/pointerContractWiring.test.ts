@@ -344,6 +344,17 @@ function coversTrailingClick(game: string): boolean {
 }
 
 describe('a board hears the pointer being taken away (issue #169)', () => {
+  it.each(['bridges', 'box-regions', 'shape-regions', 'number-path', 'nonogram', 'crown-grid'])(
+    '%s ends a stroke when capture is lost before release',
+    (id) => {
+      const src = uiFiles(id, 'source')
+        .map((file) => readFileSync(file, 'utf8'))
+        .join('\n');
+      expect(src).toMatch(/onPointerCancel=\{(on\w+)\}\s+onLostPointerCapture=\{\1\}/);
+      expect(src).toContain('!event.isPrimary');
+    },
+  );
+
   it('is looking at the collection the registry ships', () => {
     // Not `readdirSync` alone: a folder the registry does not carry is not a
     // game, and a game the registry carries without a folder is a broken

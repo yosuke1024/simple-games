@@ -43,9 +43,15 @@ import {
   resetRecentGamesForTesting,
 } from '../../app/recentGames';
 import { initAdRemoval, resetAdRemovalForTesting } from '../../monetization/adRemoval';
+import { setOnlineForTesting } from '../../services/network';
 import { setWebAdsConfigForTesting } from '../../services/ads/web/config';
 import { SettingsProvider } from '../../state/SettingsContext';
-import { createMemoryKV, type KVStore } from '../../storage/kv';
+import {
+  createMemoryKV,
+  preferencesKV,
+  preferencesKVWithReadStatus,
+  type KVStore,
+} from '../../storage/kv';
 import { settingsSchema, STORAGE_KEYS } from '../../storage/schemas';
 import { clearLocalData } from '../../storage/repo';
 import { SettingsScreen, type SettingsScreenProps } from './SettingsScreen';
@@ -53,16 +59,24 @@ import { SettingsScreen, type SettingsScreenProps } from './SettingsScreen';
 function renderSettings(
   props: Partial<SettingsScreenProps> = {},
   initialSettings = settingsSchema.defaultValue(),
+  initialReadable = true,
 ) {
   return render(
-    <SettingsProvider initialSettings={initialSettings}>
+    <SettingsProvider initialSettings={initialSettings} initialReadable={initialReadable}>
       <SettingsScreen onBack={() => undefined} onOpenClub={() => undefined} {...props} />
     </SettingsProvider>,
   );
 }
 
+function openFavorites() {
+  const toggle = screen.getByRole('button', { name: 'Favorites' });
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+  return screen.getByRole('region', { name: 'Favorites' });
+}
+
 beforeEach(() => {
   capacitorMock.platform = 'web';
+  localStorage.clear();
   resetRecentGamesForTesting();
   resetFavoriteGamesForTesting();
   openExternalMock.mockClear();
@@ -71,8 +85,187 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   setWebAdsConfigForTesting(null);
+  setOnlineForTesting(true);
   resetAdRemovalForTesting();
+});
+
+it('keeps the sticky filter and focused controls below a wrapping header', () => {
+  let resize!: () => void;
+  const disconnect = vi.fn();
+  const observed: Element[] = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(update: () => void) {
+        resize = update;
+      }
+      observe(element: Element) {
+        observed.push(element);
+      }
+      disconnect = disconnect;
+    },
+  );
+  try {
+    const view = renderSettings();
+    const bar = view.container.querySelector<HTMLElement>('.settings-screen > header')!;
+    const root = bar.parentElement!;
+    expect(observed).toContain(bar);
+    const height = vi.spyOn(bar, 'offsetHeight', 'get');
+    height.mockReturnValue(112);
+    resize();
+    expect(root.style.getPropertyValue('--settings-bar')).toBe('112px');
+    height.mockReturnValue(56);
+    resize();
+    expect(root.style.getPropertyValue('--settings-bar')).toBe('56px');
+    view.unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps one native language selector with a wrapping label for its current choice', async () => {
+  const user = userEvent.setup();
+  renderSettings();
+  const control = screen.getByRole('combobox', { name: 'Language' });
+  const shown = () => control.parentElement?.querySelector('[aria-hidden="true"]');
+  expect(shown()).toHaveTextContent('System');
+  await user.selectOptions(control, 'ja');
+  expect(shown()).toHaveTextContent('日本語');
+  expect(control).toHaveAccessibleName('言語');
+  expect(control).toHaveFocus();
+  expect(screen.getAllByRole('combobox')).toEqual([control]);
+});
+
+it('can reload the original settings without making a change or overwriting them', async () => {
+  const original = { ...settingsSchema.defaultValue(), sound: false };
+  await preferencesKV.set(STORAGE_KEYS.settings, JSON.stringify(original));
+  const write = vi.spyOn(Storage.prototype, 'setItem');
+  const user = userEvent.setup();
+  renderSettings({}, settingsSchema.defaultValue(), false);
+  expect(screen.getByRole('status')).toHaveTextContent('Could not load these settings.');
+  await user.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  expect(screen.getByRole('switch', { name: 'Sound' })).toHaveAttribute('aria-checked', 'false');
+  expect(write).not.toHaveBeenCalled();
+  expect(screen.getByRole('combobox')).toHaveFocus();
+});
+
+it.each([true, false])(
+  'offers one read-only retry for missing favorites (other settings readable: %s)',
+  async (readable) => {
+    const kv = createMemoryKV({
+      [STORAGE_KEYS.favorites]: JSON.stringify({ schemaVersion: 1, ids: ['hearts'] }),
+    });
+    vi.spyOn(kv, 'get').mockRejectedValueOnce(new Error('locked'));
+    const write = vi.spyOn(kv, 'set');
+    await initFavoriteGames(kv);
+    const user = userEvent.setup();
+    renderSettings({}, settingsSchema.defaultValue(), readable);
+    const notice = screen.getByRole('status');
+    if (readable) expect(notice).toHaveTextContent('Favorites');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    const heart = within(openFavorites()).getByRole('button', { name: 'Hearts' });
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    expect(write).not.toHaveBeenCalled();
+  },
+);
+
+it('does not take focus back when settings finish loading after the user moved on', async () => {
+  let resolve!: (value: string | null) => void;
+  const delayed = new Promise<string | null>((done) => {
+    resolve = done;
+  });
+  const read = vi.spyOn(preferencesKVWithReadStatus, 'get').mockReturnValueOnce(delayed);
+  const user = userEvent.setup();
+  renderSettings({}, settingsSchema.defaultValue(), false);
+  await user.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(read).toHaveBeenCalledOnce();
+  const back = screen.getByRole('button', { name: 'Back' });
+  back.focus();
+  resolve(null);
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  expect(back).toHaveFocus();
+});
+
+describe('when device storage is full', () => {
+  it('keeps the chosen preference active and retries without making the user toggle it twice', async () => {
+    const write = vi.spyOn(preferencesKV, 'set').mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    renderSettings();
+    const sound = screen.getByRole('switch', { name: 'Sound' });
+    await user.click(sound);
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Could not confirm this change was saved.');
+    expect(sound).toHaveAttribute('aria-checked', 'false');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(notice).not.toBeInTheDocument());
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls[0]).toEqual(write.mock.calls[1]);
+    expect(sound).toHaveFocus();
+  });
+
+  it('keeps keyboard users in the picker if the failed choice has since been filtered out', async () => {
+    const kv = createMemoryKV();
+    await initFavoriteGames(kv);
+    vi.spyOn(kv, 'set').mockRejectedValueOnce(new Error('quota'));
+    const user = userEvent.setup();
+    renderSettings();
+    const picker = openFavorites();
+    await user.click(within(picker).getByRole('button', { name: 'Hearts' }));
+    const notice = await within(picker).findByRole('status');
+    const field = within(picker).getByRole('searchbox');
+    await user.type(field, 'sudoku');
+    expect(within(picker).queryByRole('button', { name: 'Hearts' })).toBeNull();
+    within(picker).getByRole('button', { name: 'Try again' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(notice).not.toBeInTheDocument());
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue('sudoku');
+  });
+
+  it('can save a pin again without reversing it', async () => {
+    const kv = createMemoryKV();
+    await initFavoriteGames(kv);
+    vi.spyOn(kv, 'set').mockRejectedValueOnce(new Error('quota'));
+    const user = userEvent.setup();
+    renderSettings();
+    const picker = openFavorites();
+    const pin = within(picker).getByRole('button', { name: 'Hearts' });
+    await user.click(pin);
+    const notice = await within(picker).findByRole('status');
+    expect(pin).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(picker).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(notice).not.toBeInTheDocument());
+    expect(pin).toHaveFocus();
+    expect(await kv.get(STORAGE_KEYS.favorites)).toContain('hearts');
+  });
+});
+
+it('takes Escape one layer at a time, and releases it on exit', async () => {
+  const onBack = vi.fn();
+  const user = userEvent.setup();
+  const { unmount } = renderSettings({ onBack });
+  const heading = screen.getByRole('banner', { name: 'Settings' });
+  expect(heading).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+  fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+  fireEvent.keyDown(heading, { key: 'Escape', isComposing: true });
+  fireEvent.keyDown(heading, { key: 'Escape', ctrlKey: true });
+  fireEvent.keyDown(heading, { key: 'Escape', repeat: true });
+  openFavorites();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(onBack).not.toHaveBeenCalled();
+  await user.keyboard('{Escape}');
+  expect(onBack).toHaveBeenCalledTimes(1);
+  unmount();
+  await user.keyboard('{Escape}');
+  expect(onBack).toHaveBeenCalledTimes(1);
 });
 
 describe('ads and support section', () => {
@@ -147,6 +340,35 @@ describe('ads and support section', () => {
  * there are two wordings to keep true again, and one of them will drift.
  */
 describe('policy links', () => {
+  it('quietly marks only external links unavailable, then re-enables them without opening any', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const privacy = screen.getByRole('button', { name: 'Privacy Policy' });
+    const sound = screen.getByRole('switch', { name: 'Sound' });
+    privacy.focus();
+    act(() => setOnlineForTesting(false));
+    expect(privacy).toHaveFocus();
+    expect(privacy).toHaveAttribute('aria-disabled', 'true');
+    expect(privacy).toHaveAccessibleDescription('Links need internet access');
+    expect(screen.getByRole('button', { name: 'Terms of Use' })).toHaveAttribute('tabindex', '-1');
+    expect(sound).toBeEnabled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.keyboard('{Enter}');
+    await user.click(privacy);
+    // Reconnecting under a finger must not turn the end of an offline
+    // tap into an unexpected handoff to the browser.
+    fireEvent.pointerDown(privacy);
+    act(() => setOnlineForTesting(true));
+    fireEvent.pointerUp(privacy);
+    fireEvent.click(privacy, { detail: 1 });
+    expect(openExternalMock).not.toHaveBeenCalled();
+    expect(privacy).not.toHaveAttribute('aria-disabled', 'true');
+    expect(privacy.tabIndex).toBe(0);
+    expect(screen.getByText('Links need internet access')).not.toBeVisible();
+    await user.click(privacy);
+    expect(openExternalMock).toHaveBeenCalledExactlyOnceWith(PRIVACY_URL);
+  });
+
   it('opens the hosted pages rather than showing a copy', async () => {
     const user = userEvent.setup();
     renderSettings();
@@ -214,7 +436,7 @@ describe('reset local data', () => {
     let finishNearby!: () => void;
     const onResetNearby = vi.fn(() => new Promise<void>((resolve) => (finishNearby = resolve)));
     renderSettings({ onResetNearby });
-    const favorite = within(screen.getByRole('region', { name: 'Favorites' })).getByRole('button', {
+    const favorite = within(openFavorites()).getByRole('button', {
       name: 'Sudoku',
     });
 
@@ -261,7 +483,7 @@ describe('reset local data', () => {
     expect(getFavoriteGames()).toEqual(['sudoku']);
     expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('switch', { name: 'Sound' })).toHaveAttribute('aria-checked', 'false');
-    const favorite = within(screen.getByRole('region', { name: 'Favorites' })).getByRole('button', {
+    const favorite = within(openFavorites()).getByRole('button', {
       name: 'Sudoku',
     });
     expect(favorite).toHaveAttribute('aria-pressed', 'true');
@@ -276,13 +498,141 @@ describe('reset local data', () => {
  * that it does: every game present, both directions, and reachable by keyboard
  * alone.
  */
+it('makes the theme control one tab stop and moves selection with the arrow keys', async () => {
+  const user = userEvent.setup();
+  renderSettings();
+  const system = screen.getByRole('radio', { name: 'System' });
+  const dark = screen.getByRole('radio', { name: 'Dark' });
+  expect(system).toHaveAttribute('tabindex', '0');
+  expect(dark).toHaveAttribute('tabindex', '-1');
+  system.focus();
+  await user.keyboard('{ArrowLeft}');
+  expect(dark).toHaveFocus();
+  expect(dark).toHaveAttribute('aria-checked', 'true');
+  await user.keyboard('{ArrowRight}');
+  expect(system).toHaveFocus();
+  expect(system).toHaveAttribute('aria-checked', 'true');
+  await user.tab();
+  expect(screen.getByRole('switch', { name: 'Sound' })).toHaveFocus();
+});
+
 describe('favorites', () => {
+  it('shows the filter and the first pin above the keyboard without pulling back a scrolled list', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 640, scale: 1, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', viewport);
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      renderSettings();
+      const region = openFavorites();
+      const field = within(region).getByRole('searchbox');
+      const row = region.querySelector('.favorite-pick')!;
+      const button = screen.getByRole('button', { name: 'Favorites' });
+      const rect = (top: number, height: number) => new DOMRect(0, top, 280, height);
+      const position = vi.spyOn(region, 'getBoundingClientRect').mockReturnValue(rect(460, 2000));
+      vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(rect(404, 56));
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(rect(524, 48));
+      region.scrollIntoView = vi.fn();
+      button.scrollIntoView = vi.fn();
+      const resize = (height: number) => {
+        viewport.height = height;
+        viewport.dispatchEvent(new Event('resize'));
+        vi.advanceTimersToNextFrame();
+      };
+      field.focus();
+      resize(303);
+      expect(button.scrollIntoView).toHaveBeenCalledOnce();
+      expect(field).toHaveFocus();
+      resize(140);
+      expect(region.scrollIntoView).toHaveBeenCalledOnce();
+      viewport.scale = 1.5;
+      resize(112);
+      viewport.scale = 1;
+      position.mockReturnValue(rect(-512, 2000));
+      resize(120);
+      position.mockReturnValue(rect(460, 2000));
+      field.blur();
+      resize(120);
+      expect(region.scrollIntoView).toHaveBeenCalledOnce();
+      expect(button.scrollIntoView).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reveals the first row again when the settings header returns after typing', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      renderSettings();
+      const region = openFavorites();
+      const field = within(region).getByRole('searchbox');
+      const toggle = screen.getByRole('button', { name: 'Favorites' });
+      toggle.style.scrollMarginTop = '48px';
+      vi.spyOn(region, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 600, 200));
+      vi.spyOn(toggle, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -48, 600, 48));
+      region.scrollIntoView = vi.fn();
+      field.focus();
+      window.dispatchEvent(new Event('resize'));
+      vi.advanceTimersToNextFrame();
+      expect(region.scrollIntoView).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the picker off the path to other settings until asked, and forgets the filter on collapse', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    const toggle = screen.getByRole('button', { name: 'Favorites' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Favorites' })).toBeNull();
+    expect(document.querySelector('.favorite-pick')).toBeNull();
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    const field = screen.getByRole('searchbox');
+    expect(field).toHaveFocus();
+    await user.keyboard('６ｘ６{Enter}');
+    const match = screen.getByRole('button', { name: 'Sudoku 6×6' });
+    expect(match).toHaveFocus();
+    expect(match).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'Sudoku' })).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(match).toHaveAttribute('aria-pressed', 'true');
+    await user.keyboard('{Escape}');
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    await user.click(toggle);
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByRole('searchbox')).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Sudoku 6×6' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('moves from the filter across the choices without toggling any favorite', async () => {
+    await initFavoriteGames(createMemoryKV());
+    renderSettings();
+    const picker = openFavorites();
+    const field = within(picker).getByRole('searchbox');
+    const choices = within(picker).getAllByRole('button', { pressed: false });
+    field.focus();
+    fireEvent.keyDown(field, { key: 'ArrowDown' });
+    expect(choices[0]).toHaveFocus();
+    fireEvent.keyDown(choices[0]!, { key: 'End' });
+    expect(choices[choices.length - 1]).toHaveFocus();
+    fireEvent.keyDown(choices[choices.length - 1]!, { key: '/' });
+    expect(field).toHaveFocus();
+    expect(within(picker).queryByRole('button', { pressed: true })).toBeNull();
+  });
+
   it('lists every game, none of them pinned on a fresh install', async () => {
     await initFavoriteGames(createMemoryKV());
     renderSettings();
 
-    const picker = screen.getByRole('region', { name: 'Favorites' });
-    const picks = within(picker).getAllByRole('button');
+    const picker = openFavorites();
+    const picks = within(picker).getAllByRole('button', { pressed: false });
     // What this build offers (app/gameChannel.ts): jsdom is the browser, so
     // the beta titles are here and the ones in development are not.
     expect(picks.map((button) => button.textContent)).toEqual(
@@ -299,8 +649,8 @@ describe('favorites', () => {
   it('has no row in the iOS app for a title it leaves out', async () => {
     await initFavoriteGames(createMemoryKV());
     const titles = () =>
-      within(screen.getByRole('region', { name: 'Favorites' }))
-        .getAllByRole('button')
+      within(openFavorites())
+        .getAllByRole('button', { pressed: false })
         .map((button) => button.textContent);
     const released = GAMES.filter((game) => !game.channel);
 
@@ -320,12 +670,24 @@ describe('favorites', () => {
     expect(titles()).toEqual(released.map((game) => game.title));
   });
 
+  it('can return to the rest of Settings beside the sticky filter, without exiting', async () => {
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+    renderSettings({ onBack });
+    const picker = openFavorites();
+    await user.type(within(picker).getByRole('searchbox'), 'hearts');
+    await user.click(within(picker).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('button', { name: 'Favorites' })).toHaveFocus();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(onBack).not.toHaveBeenCalled();
+  });
+
   it('pins and unpins the game its row names', async () => {
     await initFavoriteGames(createMemoryKV());
     const user = userEvent.setup();
     renderSettings();
 
-    const picker = screen.getByRole('region', { name: 'Favorites' });
+    const picker = openFavorites();
     const sudoku = within(picker).getByRole('button', { name: 'Sudoku' });
 
     await user.click(sudoku);
@@ -342,7 +704,7 @@ describe('favorites', () => {
     const user = userEvent.setup();
     renderSettings();
 
-    const picker = screen.getByRole('region', { name: 'Favorites' });
+    const picker = openFavorites();
     within(picker).getByRole('button', { name: 'Hearts' }).focus();
     await user.keyboard('{Enter}');
 
@@ -354,7 +716,7 @@ describe('favorites', () => {
     toggleFavoriteGame('nonogram');
     renderSettings();
 
-    const picker = screen.getByRole('region', { name: 'Favorites' });
+    const picker = openFavorites();
     expect(within(picker).getByRole('button', { name: 'Nonogram' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -374,7 +736,7 @@ describe('favorites', () => {
     const [keys] = vi.mocked(clearLocalData).mock.calls[0] ?? [[]];
     expect(keys).toContain(STORAGE_KEYS.favorites);
     await waitFor(() => expect(getFavoriteGames()).toEqual([]));
-    const picker = screen.getByRole('region', { name: 'Favorites' });
+    const picker = openFavorites();
     expect(within(picker).getByRole('button', { name: 'Sudoku' })).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -389,6 +751,87 @@ describe('favorites', () => {
  * survived it.
  */
 describe('favorites during a reset', () => {
+  it('keeps the user in Settings while deleting and reports failures next to Reset', async () => {
+    let fail!: (error: Error) => void;
+    vi.mocked(clearLocalData).mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+    const onOpenClub = vi.fn();
+    renderSettings({ onBack, onOpenClub });
+    const reset = screen.getByRole('button', { name: 'Reset Local Data' });
+    await user.click(reset);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('switch', { name: 'Sound' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Club House' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.keyboard('{Escape}');
+    expect(onOpenClub).not.toHaveBeenCalled();
+    expect(onBack).not.toHaveBeenCalled();
+    await act(async () => fail(new Error('could not verify')));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('Could not delete local data');
+    expect(reset.parentElement).toContainElement(status);
+    expect(reset).toBeEnabled();
+    expect(reset).toHaveFocus();
+  });
+
+  describe('contributed game settings', () => {
+    it('loads only on request, isolates failures, and retries the affected section', async () => {
+      const contributor = GAMES.find((game) => game.id === 'sudoku')!;
+      const load = vi
+        .spyOn(contributor, 'loadSettingsSection')
+        .mockRejectedValueOnce(new Error('offline'));
+      const onBack = vi.fn();
+      const user = userEvent.setup();
+      try {
+        renderSettings({ onBack });
+        const row = screen.getByRole('button', { name: 'Game settings' });
+        expect(load).not.toHaveBeenCalled();
+        expect(row).toHaveAttribute('aria-expanded', 'false');
+        await user.click(row);
+        const retry = await screen.findByRole('button', { name: /Sudoku.*Try again/ });
+        expect(load).toHaveBeenCalledOnce();
+        expect(await screen.findByRole('region', { name: 'Kakuro' })).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Reset Local Data' })).toBeEnabled();
+        await user.click(retry);
+        const sudoku = await screen.findByRole('region', { name: 'Sudoku' });
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(load).toHaveBeenNthCalledWith(1, false);
+        expect(load).toHaveBeenLastCalledWith(true);
+        await user.click(within(sudoku).getByRole('switch'));
+        await user.keyboard('{Escape}');
+        expect(row).toHaveAttribute('aria-expanded', 'false');
+        expect(row).toHaveFocus();
+        expect(onBack).not.toHaveBeenCalled();
+        await user.keyboard('{Escape}');
+        expect(onBack).toHaveBeenCalledOnce();
+      } finally {
+        load.mockRestore();
+      }
+    });
+
+    it('re-reads the visible controls after a reset', async () => {
+      localStorage.clear();
+      const user = userEvent.setup();
+      renderSettings();
+      await user.click(screen.getByRole('button', { name: 'Game settings' }));
+      const sudoku = await screen.findByRole('region', { name: 'Sudoku' });
+      const control = within(sudoku).getByRole('switch');
+      await user.click(control);
+      expect(control).toHaveAttribute('aria-checked', 'false');
+      await user.click(screen.getByRole('button', { name: 'Reset Local Data' }));
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      expect(await screen.findByRole('status')).toHaveTextContent('Local data deleted.');
+      const next = await screen.findByRole('region', { name: 'Sudoku' });
+      expect(within(next).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    });
+  });
+
   it('cannot be touched while the delete is in flight', async () => {
     await initFavoriteGames(createMemoryKV());
     toggleFavoriteGame('sudoku');
@@ -400,7 +843,7 @@ describe('favorites during a reset', () => {
 
     const user = userEvent.setup();
     renderSettings();
-    const picker = screen.getByRole('region', { name: 'Favorites' });
+    const picker = openFavorites();
     await user.click(screen.getByRole('button', { name: /Reset Local Data/ }));
     await user.click(screen.getByRole('button', { name: 'Delete' }));
 

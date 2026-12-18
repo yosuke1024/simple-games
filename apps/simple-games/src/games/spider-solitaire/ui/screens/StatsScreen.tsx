@@ -1,6 +1,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { formatDuration } from '@/ui/format';
-import { IconBack } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
+import { StatsBody } from '@/ui/components/StatsBody';
 import { SUIT_COUNTS, type SuitCount } from '../../game';
 import { useSpider } from '../../state/GameContext';
 import { statsFor, winRatePercent, wonDailyCount } from '../../state/statsLogic';
@@ -28,15 +29,9 @@ export function SpiderStatsScreen() {
 
   return (
     <div className="screen stats-screen">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('statistics')}</h1>
-        <span className="icon-btn-placeholder" />
-      </header>
+      <GameSectionHeader onBack={goHome}>{t('statistics')}</GameSectionHeader>
 
-      <div className="stats-body">
+      <StatsBody>
         {SUIT_COUNTS.map((suitCount) => {
           const row = statsFor(stats, suitCount);
           const rate = winRatePercent(stats, suitCount);
@@ -82,7 +77,7 @@ export function SpiderStatsScreen() {
             </div>
           </dl>
         </section>
-      </div>
+      </StatsBody>
     </div>
   );
 }

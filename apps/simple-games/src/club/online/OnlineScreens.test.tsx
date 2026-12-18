@@ -143,6 +143,33 @@ afterEach(() => {
 });
 
 describe('online deletion support code', () => {
+  it('selects the code for manual copy after a clipboard refusal without keeping old success', async () => {
+    const state = model();
+    state.client.createDeletionRequest = vi.fn(async () => ({
+      v: 1 as const,
+      requestCode: 'bc'.repeat(32),
+      expires: Date.now() + 60000,
+    }));
+    const copy = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('clipboard unavailable'));
+    vi.stubGlobal('navigator', { clipboard: { writeText: copy } });
+    render(<OnlineDeletionSupport model={state} />);
+    fireEvent.click(screen.getByText('Online data deletion'));
+    fireEvent.click(screen.getByRole('button', { name: 'Create a deletion request code' }));
+    const button = await screen.findByRole('button', { name: 'Copy code' });
+    fireEvent.click(button);
+    await screen.findByText('Code copied');
+    fireEvent.click(button);
+    await screen.findByText(/copy the code manually/i);
+    expect(screen.queryByText('Code copied')).toBeNull();
+    const field = screen.getByRole('textbox') as HTMLTextAreaElement;
+    expect(field).toHaveFocus();
+    expect(field.selectionEnd - field.selectionStart).toEqual(64);
+    expect(state.client.createDeletionRequest).toHaveBeenCalledOnce();
+  });
+
   it('does not expose code issuance on the web', () => {
     fixtures.native = false;
     const state = model();
@@ -249,6 +276,72 @@ describe('online deletion support code', () => {
 });
 
 describe('Club shared credits and member matching', () => {
+  function openOnline(state: OnlineModel, tab: 'play' | 'ranking', member = connection) {
+    const props = {
+      connection: member,
+      model: state,
+      tab,
+      onTab: vi.fn(),
+      onBack: vi.fn(),
+      onPublic: vi.fn(),
+      onSwitch: vi.fn(),
+      onLaunch: vi.fn(),
+    };
+    render(<OnlineClubScreen {...props} />);
+    return props;
+  }
+  it('shows a request failure on rankings before consent and permits an account-only retry', () => {
+    const state = model();
+    state.consent = false;
+    state.account = null;
+    state.notice = 'clubOnlineError';
+    openOnline(state, 'ranking');
+    expect(screen.getByRole('status')).toHaveTextContent('Could not connect');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(state.refresh).toHaveBeenCalledTimes(1);
+    expect(state.accept).not.toHaveBeenCalled();
+    expect(state.client.session).not.toHaveBeenCalled();
+    expect(state.client.rankings).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Watch an ad/)).toBeNull();
+  });
+  it('does not leave a blank rankings panel during account setup', () => {
+    const state = model();
+    state.consent = false;
+    state.account = null;
+    state.busy = true;
+    openOnline(state, 'ranking');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName(/Match rankings/);
+  });
+  it('uses the newest rating and the personal rank, even outside the returned top rows', async () => {
+    const state = model();
+    vi.mocked(state.client.rankings).mockResolvedValue({
+      v: 1,
+      clubId: 'scoped-family',
+      entries: [{ memberId: 'other', nickname: 'Sam', rating: 1780, rank: 1, games: 4 }],
+      me: { memberId: 'member', rating: 1217, games: 16, rank: 51 },
+    });
+    openOnline(state, 'ranking');
+    await screen.findByText('Sam');
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveTextContent('#51');
+    expect(panel).toHaveTextContent('Your rating in this Club: 1217');
+    expect(panel).not.toHaveTextContent('1032');
+    expect(panel).not.toHaveTextContent('You ·');
+    expect(screen.queryByRole('button', { name: /#51/ })).toBeNull();
+    expect(screen.getByRole('tab', { selected: true })).toHaveAttribute('aria-controls', panel.id);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(state.client.rankings).toHaveBeenCalledTimes(2));
+    expect(fixtures.search).not.toHaveBeenCalled();
+  });
+  it('never suggests switching to the same Public Club after an empty search', async () => {
+    const state = model();
+    openOnline(state, 'play', { ...connection, endpoint: 'https://club.pixapps.ai' });
+    await screen.findByText('No available rooms in this Club right now.');
+    expect(screen.queryByRole('button', { name: 'Look in PixAppsClub' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Switch Club' })).toBeEnabled();
+  });
+
   it('uses the server-confirmed daily floor and keeps the shared balance and reward action', () => {
     const state = model();
     state.account!.balance = 8;
@@ -567,6 +660,7 @@ describe('Club shared credits and member matching', () => {
     await screen.findByText('Your rating in this Club: 1032');
     expect(screen.queryByRole('option', { name: 'Blackjack' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recruit players' })).toBeDisabled();
+    expect(screen.getByText(/No matches remaining/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Watch an ad to add 5 matches' })).toBeEnabled();
   });
   it('offers a working retry after membership lookup fails', async () => {
@@ -856,6 +950,33 @@ describe('Club listing freshness', () => {
   }
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+  });
+  it('waits for the pending first search before arming the next refresh timer', async () => {
+    let finish!: (rows: (typeof listing)[]) => void;
+    fixtures.search.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const schedule = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      render(<OnlineClubScreen {...props()} />);
+      await flush();
+      expect(fixtures.search).toHaveBeenCalledOnce();
+      expect(
+        schedule.mock.calls.filter(([, delay]) => delay !== undefined && delay > 0 && delay < 1000),
+      ).toHaveLength(0);
+      await advance(35000);
+      expect(fixtures.search).toHaveBeenCalledOnce();
+      await act(async () => finish([]));
+      await advance(29999);
+      expect(fixtures.search).toHaveBeenCalledOnce();
+      await advance(1);
+      expect(fixtures.search).toHaveBeenCalledTimes(2);
+    } finally {
+      schedule.mockRestore();
+    }
   });
   it('expires empty results and revalidates retained rooms every 30 seconds without growing past three', async () => {
     const read: OnlineRoomRead = { filter: '', listings: null, searched: false };

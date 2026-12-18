@@ -1,0 +1,580 @@
+/* The public seats, hand and actions are shared by CPU and Nearby play.
+   Only the game owns the contents of the table and the cards it can show. */
+.sg-four-screen .game-content {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.sg-four-screen .game-topbar {
+  flex-shrink: 0;
+}
+.sg-four-screen .game-mode {
+  font-size: 16px;
+}
+.sg-four-body {
+  width: 100%;
+  max-width: 720px;
+  margin: 12px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 24px;
+  flex-shrink: 0;
+}
+.sg-four-body button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+  z-index: 3;
+}
+.sg-four-arena {
+  border: 1px solid var(--sg-four-felt-edge);
+  border-radius: 30px;
+  padding: 10px 12px;
+  background:
+    radial-gradient(ellipse at 50% 30%, var(--sg-four-felt-glow), transparent 75%),
+    var(--sg-four-felt);
+  box-shadow:
+    inset 0 0 0 5px var(--sg-four-felt-inset),
+    0 4px 12px var(--sg-four-card-shadow);
+}
+.sg-four-opponents {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 540px;
+  margin: 0 auto 10px;
+}
+.sg-four-seat {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 3px 5px;
+  border-radius: 15px;
+  border: 1px solid transparent;
+  color: var(--sg-four-felt-ink);
+}
+.sg-four-seat-active {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 2px 0 var(--accent);
+}
+.sg-four-seat.is-source {
+  border-color: var(--accent);
+}
+.sg-four-seat.is-resting .sg-four-seat-fan {
+  opacity: 0.5;
+}
+.sg-four-seat-fan {
+  height: 36px;
+  width: 80px;
+  position: relative;
+  margin: 0 0 3px;
+}
+.sg-four-seat-back {
+  position: absolute;
+  width: 27px;
+  height: 38px;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(calc(-50% + var(--fan-x))) rotate(var(--fan-angle));
+  transform-origin: center 90%;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px var(--sg-four-card-shadow);
+}
+.sg-four-seat-finished {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 30px;
+}
+.sg-four-seat-name {
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sg-four-seat-cards {
+  font-size: 12px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sg-four-table {
+  position: relative;
+  min-height: 156px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 0 2px;
+  color: var(--sg-four-felt-ink);
+  border-top: 1px solid var(--sg-four-felt-edge);
+}
+.sg-four-table-label {
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0;
+  line-height: 1.5;
+  text-align: center;
+  min-height: 20px;
+}
+
+.sg-four-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.4;
+  min-height: 36px;
+  border-radius: 12px;
+  margin: 0;
+  padding: 5px 8px;
+  color: var(--ink-soft);
+  background: var(--surface);
+}
+.sg-four-status.is-yours {
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.sg-four-hand-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-soft);
+  font-size: 12px;
+  gap: 8px;
+}
+.sg-four-hand-heading strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+.sg-four-hand {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px 5px;
+  align-self: center;
+  width: 100%;
+  max-width: 560px;
+  padding: 8px 0 4px;
+}
+.sg-four-card {
+  position: relative;
+  display: block;
+  border: 1px solid var(--sg-four-card-edge);
+  border-radius: 7px;
+  background: var(--sg-four-card-paper);
+  color: var(--sg-four-card-black);
+  padding: 0;
+  aspect-ratio: 5/7;
+  box-shadow:
+    0 2px 0 var(--sg-four-card-edge),
+    0 4px 7px var(--sg-four-card-shadow);
+  min-width: 0;
+  touch-action: manipulation;
+  user-select: none;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+.sg-four-red {
+  color: var(--sg-four-card-red);
+}
+.sg-four-joker {
+  color: var(--sg-four-joker);
+}
+
+.sg-four-hand button.sg-four-card:disabled {
+  cursor: default;
+  opacity: 1;
+}
+/* Let an enabled card own its half of the gap on each side. The hit
+   target stays clear of the next row when a selected group lifts. */
+.sg-four-hand button.sg-four-card:enabled::before {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+}
+.sg-four-hand .is-unplayable {
+  background: var(--sg-four-card-muted);
+}
+.sg-four-hand .is-legal {
+  box-shadow:
+    0 2px 0 var(--sg-four-card-edge),
+    0 0 0 2px var(--accent);
+}
+.sg-four-hand .is-selected {
+  transform: translateY(-5px);
+  box-shadow:
+    0 3px 0 var(--accent),
+    0 0 0 2px var(--accent);
+  background: var(--sg-four-selection);
+}
+.sg-four-hand .is-selected::after {
+  content: '✓';
+  position: absolute;
+  right: -2px;
+  top: -3px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 800 12px/1 sans-serif;
+}
+
+.sg-four-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.sg-four-controls .btn {
+  min-height: 46px;
+  min-width: 100px;
+}
+.sg-four-note {
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  margin: 0;
+}
+.sg-four-event-card {
+  animation: sg-four-arrive 340ms ease-out both;
+}
+.sg-four-tutorial-figure {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 20px 12px;
+  background: var(--accent-soft);
+  border-radius: 18px;
+  margin: 0 0 20px;
+}
+.sg-four-tutorial-figure .sg-four-card {
+  width: 56px;
+  height: 78px;
+}
+.sg-four-demo-arrow {
+  width: 100%;
+  text-align: center;
+  font-weight: 800;
+  color: var(--accent);
+  font-size: 25px;
+  margin-bottom: 10px;
+}
+@keyframes sg-four-arrive {
+  from {
+    transform: translateY(-18px) rotate(-5deg) scale(0.94);
+    opacity: 0.25;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  .sg-four-hand button.sg-four-card:not(:disabled):hover {
+    transform: translateY(-5px);
+  }
+  .sg-four-hand button.sg-four-card.is-selected:hover {
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-four-body *,
+  .sg-four-body *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+[data-reduced-motion='true'] .sg-four-body *,
+[data-reduced-motion='true'] .sg-four-body *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* In portrait the 13/14-card deal needs two rows. Reserve their height
+   before sizing decorative backs, so a banner change cannot move the hand. */
+@media (max-height: 940px) {
+  .sg-four-body {
+    --sg-four-height: var(--sg-play-height, 100vh);
+    --sg-four-gap: clamp(3px, calc((var(--sg-four-height) - 436px) / 24), 10px);
+    margin-top: 0;
+    gap: var(--sg-four-gap);
+    padding: 0 10px 3px;
+  }
+  .sg-four-arena {
+    padding: 6px 7px;
+    border-radius: 22px;
+  }
+  .sg-four-opponents {
+    margin-bottom: var(--sg-four-gap);
+    gap: 4px;
+  }
+  .sg-four-seat {
+    flex-flow: row wrap;
+    align-content: start;
+    justify-content: center;
+    gap: 1px 5px;
+    padding: 3px 1px;
+    border-radius: 12px;
+  }
+  .sg-four-seat-fan {
+    flex-basis: 100%;
+    height: clamp(20px, calc((var(--sg-four-height) - 310px) / 10), 36px);
+    margin: 0;
+  }
+  .sg-four-seat-back {
+    width: auto;
+    height: 100%;
+    aspect-ratio: 5/7;
+  }
+  .sg-four-seat-finished {
+    font-size: 18px;
+    line-height: 1;
+  }
+  .sg-four-seat-name {
+    font-size: 12px;
+  }
+  .sg-four-seat-cards {
+    font-size: 11px;
+  }
+  .sg-four-table {
+    min-height: 0;
+    padding: var(--sg-four-gap) 0 0;
+    gap: var(--sg-four-gap);
+  }
+  .sg-four-table-label {
+    font-size: 12px;
+    line-height: 1.3;
+    min-height: 16px;
+  }
+  .sg-four-status {
+    min-height: 26px;
+    font-size: 13px;
+    padding: 3px 6px;
+  }
+  .sg-four-hand {
+    gap: 8px 5px;
+    padding: 7px 0 3px;
+    max-width: clamp(312px, calc(var(--sg-four-height) - 160px), 520px);
+  }
+  .sg-four-hand .sg-four-card {
+    min-height: 46px;
+    aspect-ratio: 4/5;
+  }
+  .sg-four-controls .btn {
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+  .sg-four-note {
+    line-height: 1.3;
+  }
+}
+/* Reserve the count line even after '10 cards' becomes '9 cards'. */
+@media (max-width: 346px) and (max-height: 940px) {
+  .sg-four-screen .sg-four-seat-cards {
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
+/* Keep the seat names, counts and pass information on the shortest
+   phones. Omit only the decorative spread behind each opponent. */
+@media (max-width: 559px) and (max-height: 680px) {
+  .sg-four-screen .game-topbar {
+    padding-block: 0;
+  }
+  .sg-four-screen .sg-four-arena {
+    padding-block: 4px;
+  }
+  .sg-four-screen .sg-four-seat-fan {
+    display: none;
+  }
+  .sg-four-screen .sg-four-seat {
+    padding-block: 2px;
+  }
+}
+/* A wide screen puts the hand beside the table instead of stretching the table vertically. */
+@media (min-width: 900px), (min-width: 600px) and (orientation: landscape) {
+  .sg-four-body {
+    max-width: 1120px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    column-gap: 24px;
+    row-gap: 12px;
+    align-items: start;
+  }
+  .sg-four-arena {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+    align-self: stretch;
+    padding: 10px 8px;
+  }
+  .sg-four-status {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .sg-four-hand-heading {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .sg-four-hand {
+    grid-column: 2;
+    grid-row: 3;
+    padding-top: 6px;
+  }
+  .sg-four-controls {
+    grid-column: 2;
+    grid-row: 4;
+  }
+  .sg-four-note {
+    grid-column: 2;
+    grid-row: 5;
+  }
+}
+@media (min-width: 600px) and (orientation: landscape) and (max-height: 600px) {
+  .sg-four-body {
+    column-gap: 12px;
+    row-gap: 4px;
+  }
+  .sg-four-arena {
+    padding: 6px;
+  }
+}
+
+/* On a short browser window the header belongs to the public table.
+   The player keeps a full two-row hand, the current turn and the actions
+   next to it. Nearby has its own room header and keeps the layout above. */
+@media (min-width: 560px) and (max-height: 540px) {
+  .sg-four-screen .game-content {
+    display: grid;
+    grid-template-columns: minmax(280px, 1.08fr) minmax(248px, 1fr);
+    grid-template-rows: auto auto auto auto auto;
+    gap: 2px 10px;
+    align-items: center;
+    justify-items: center;
+    align-content: safe center;
+    margin-inline: auto;
+    padding: 0 8px 3px;
+    width: 100%;
+    max-width: 992px;
+  }
+  .sg-four-screen .game-topbar {
+    grid-area: 1 / 1 / 3 / 2;
+    width: 100%;
+    padding: 0;
+  }
+  .sg-four-screen .sg-four-body {
+    display: contents;
+  }
+  .sg-four-screen .sg-four-arena {
+    grid-area: 3 / 1 / 6 / 2;
+    max-height: max(146px, var(--sg-four-height) - 52px);
+    align-self: center;
+    width: 100%;
+    padding: 4px 6px;
+    border-radius: 14px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .sg-four-screen .sg-four-opponents {
+    gap: 2px;
+  }
+  .sg-four-screen .sg-four-seat {
+    padding-block: 2px;
+    gap: 1px 3px;
+  }
+  .sg-four-screen .sg-four-seat-name {
+    font-size: 11px;
+  }
+  .sg-four-screen .sg-four-status {
+    grid-area: 1 / 2;
+    width: 100%;
+    min-height: 24px;
+    padding: 3px 5px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .sg-four-screen .sg-four-hand-heading {
+    grid-area: 2 / 2;
+    width: 100%;
+    font-size: 11px;
+    line-height: 1.2;
+    gap: 4px;
+  }
+  .sg-four-screen .sg-four-hand-heading strong {
+    font-size: 12px;
+  }
+  .sg-four-screen .sg-four-hand {
+    grid-area: 3 / 2;
+    justify-self: center;
+    max-width: clamp(276px, (var(--sg-four-height) - 126px) * 2.8, 410px);
+    gap: 7px 4px;
+    padding: 7px 0 3px;
+  }
+  .sg-four-screen .sg-four-controls {
+    grid-area: 4 / 2;
+    width: 100%;
+    gap: 6px;
+  }
+  .sg-four-screen .sg-four-controls .btn {
+    min-width: 80px;
+    min-height: 44px;
+    padding: 4px 8px;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+  }
+  .sg-four-screen .sg-four-note {
+    grid-area: 5 / 2;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+}
+@media (min-width: 560px) and (max-height: 380px) {
+  .sg-four-screen .sg-four-seat-fan {
+    display: none;
+  }
+  /* Leave space beside the name for Pass, rank or pass dots. The count
+     stays on one row even as a two-digit hand becomes a single digit. */
+  .sg-four-screen .sg-four-seat {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    padding: 0;
+    gap: 0 2px;
+    text-align: center;
+  }
+  .sg-four-screen .sg-four-seat-cards {
+    grid-area: 2 / 1 / 3 / 3;
+    line-height: 1.1;
+  }
+  .sg-four-screen .sg-four-seat-cards + span {
+    position: static;
+    grid-area: 1 / 2;
+    padding: 0;
+    line-height: 1.1;
+  }
+  .sg-four-screen .sg-four-hand .sg-four-card {
+    min-height: 44px;
+  }
+  .sg-four-screen .sg-four-hand {
+    padding-block: 6px 2px;
+    row-gap: 6px;
+  }
+}

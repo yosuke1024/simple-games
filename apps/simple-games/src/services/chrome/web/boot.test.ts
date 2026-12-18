@@ -21,6 +21,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   resetChromeHostForTesting();
+  document.documentElement.lang = 'en';
   document.head.replaceChildren();
   document.body.replaceChildren();
 });
@@ -96,6 +97,32 @@ describe('initWebChrome', () => {
     initWebChrome('de');
     const config = document.getElementById('pixapps-page-config');
     expect(JSON.parse(config!.textContent!).supportedLocales).toEqual(['en']);
+  });
+
+  it('keeps the latest app language and gives the full-screen drawer a touch exit', () => {
+    vi.spyOn(network, 'isOnline').mockReturnValue(true);
+    initWebChrome('de');
+    const app = document.createElement('div');
+    app.id = 'root';
+    app.lang = 'fr'; // The player changed language while the script was loading.
+    const header = document.createElement('header');
+    header.dataset.globalHeader = 'true';
+    const toggle = document.createElement('button');
+    toggle.className = 'global-header-burger';
+    header.appendChild(toggle);
+    const drawer = document.createElement('div');
+    drawer.className = 'global-header-drawer open';
+    toggle.onclick = () => drawer.classList.remove('open');
+    document.body.append(app, header, drawer);
+    document.documentElement.lang = 'en'; // The site script assumes it owns the page.
+    document.querySelector('script[src="/global-header.js"]')!.dispatchEvent(new Event('load'));
+    expect(document.documentElement.lang).toBe('fr');
+    expect(header.lang).toBe('en');
+    expect(drawer.lang).toBe('en');
+    const close = drawer.querySelector('button')!;
+    expect(close).toHaveAccessibleName('Close');
+    close.click();
+    expect(drawer).not.toHaveClass('open');
   });
 
   it('is safe to call twice (nothing is injected a second time)', () => {

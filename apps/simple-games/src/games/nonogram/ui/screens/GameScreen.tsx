@@ -18,7 +18,9 @@ import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import type { Hint, Mark } from '../../game';
 import { useNonogram } from '../../state/GameContext';
 import { NonoBoard } from '../components/NonoBoard';
@@ -46,6 +48,7 @@ export function NonoGameScreen() {
   const { t } = useSettings();
 
   const [hint, setHint] = useState<Hint | null>(null);
+  const area = useBoardReveal(hint, '.nono-cell-hint, .nono-cell-broken');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const toastTimeout = useTransientTimeout();
@@ -79,6 +82,7 @@ export function NonoGameScreen() {
   const onPaint = useCallback(
     (index: number) => {
       setHint(null);
+      setToast(null);
       if (!paint(index)) return;
       sounds.select();
       void haptics.tap();
@@ -89,6 +93,7 @@ export function NonoGameScreen() {
   const onCross = useCallback(
     (index: number) => {
       setHint(null);
+      setToast(null);
       if (!cross(index)) return;
       sounds.select();
       void haptics.tap();
@@ -103,6 +108,7 @@ export function NonoGameScreen() {
   const onStroke = useCallback(
     (indices: readonly number[], mark: Mark) => {
       setHint(null);
+      setToast(null);
       if (!markCells(indices, mark)) return;
       sounds.select();
       void haptics.tap();
@@ -153,12 +159,17 @@ export function NonoGameScreen() {
   const finished = session.status !== 'playing';
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="game-status">
             <span className="game-mode">
               {session.mode === 'daily'
@@ -179,8 +190,9 @@ export function NonoGameScreen() {
           </button>
         </header>
 
-        <div className="nono-board-scroll">
+        <div className="nono-board-scroll sg-logic-area" ref={area}>
           <NonoBoard
+            key={sessionEpoch}
             session={session}
             hint={hint}
             xMode={prefs.xMode}
@@ -189,12 +201,6 @@ export function NonoGameScreen() {
             onStroke={onStroke}
           />
         </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
-          </div>
-        ) : null}
 
         <div className="action-bar">
           <button
@@ -215,9 +221,8 @@ export function NonoGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <NonoResultOverlay
         session={session}

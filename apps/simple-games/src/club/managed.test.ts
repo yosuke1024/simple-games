@@ -21,6 +21,8 @@ import { inviteFromHref } from './invite';
 import { joinOrRestore } from './join';
 import {
   addClubConnection,
+  admitPendingJoin,
+  forgetPendingJoin,
   loadClubConnections,
   loadManagedOwner,
   loadPendingJoins,
@@ -201,6 +203,22 @@ describe('requests and owner credentials stay separate from sending memberships'
     expect(await loadPendingJoins(kv)).toEqual([]);
     const raw = JSON.parse((await kv.get(STORAGE_KEYS.club))!);
     expect(raw.pending).toBeUndefined();
+  });
+  it('never applies a late decision to a replacement request for the same Club', async () => {
+    const kv = createMemoryKV();
+    const replacement = {
+      ...pending,
+      requestId: 'jr_replacement',
+      requestToken: 'replacement-token',
+    };
+    await savePendingJoin(pending, kv);
+    await savePendingJoin(replacement, kv);
+    await expect(admitPendingJoin(connection, pending, kv)).resolves.toBeNull();
+    await forgetPendingJoin(pending, kv);
+    expect(await loadPendingJoins(kv)).toEqual([replacement]);
+    expect(await loadClubConnections(kv)).toEqual([]);
+    await expect(admitPendingJoin(connection, replacement, kv)).resolves.toEqual([connection]);
+    expect(await loadPendingJoins(kv)).toEqual([]);
   });
   it('checks a pending request only via an explicit status call, with its token in the body', async () => {
     const fetcher = vi.fn().mockResolvedValue(

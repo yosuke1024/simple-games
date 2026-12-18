@@ -22,7 +22,14 @@
  * The score is on screen because it is the game's own measure. The clock is
  * not, at all (§12) — elapsed time exists only in the statistics.
  */
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
@@ -31,7 +38,8 @@ import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/tray.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { AnimatedNumber } from '@/ui/components/AnimatedNumber';
 import {
   BOARD_SIZE,
@@ -130,6 +138,8 @@ export function BlockGameScreen() {
   const dragRef = useRef<DragState | null>(null);
   /** A drag ends with a click too; that click must not also count as a tap. */
   const suppressTapRef = useRef(false);
+  const keyboardFrom = useRef<HTMLButtonElement | null>(null);
+  const returnToTray = useRef(false);
 
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -137,6 +147,19 @@ export function BlockGameScreen() {
   const setBoardEl = useCallback((element: HTMLDivElement | null) => {
     boardElRef.current = element;
   }, []);
+
+  // Enter on a tray piece starts the same aiming preview as hover.
+  // A completed placement goes to the next available piece. Pointer
+  // selection leaves focus up to the platform.
+  useLayoutEffect(() => {
+    const board = boardElRef.current;
+    if (returnToTray.current) {
+      returnToTray.current = false;
+      board?.parentElement?.querySelector<HTMLButtonElement>('.bp-slot:enabled')?.focus();
+    } else if (selected !== null && keyboardFrom.current) {
+      board?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+    }
+  }, [selected]);
 
   // A new tray — placement, undo, refill, new board — invalidates a selection
   // that pointed into the old one.
@@ -152,6 +175,11 @@ export function BlockGameScreen() {
       // Not legal: the board is unchanged, so there is nothing to say (§3).
       if (!outcome.placed) return;
 
+      returnToTray.current =
+        !outcome.over &&
+        keyboardFrom.current !== null &&
+        !!boardElRef.current?.contains(document.activeElement);
+      keyboardFrom.current = null;
       setSelected(null);
       sounds.select();
       void haptics.tap();
@@ -239,6 +267,7 @@ export function BlockGameScreen() {
   }, []);
 
   const onSlotPointerDown = useCallback((event: PointerEvent<HTMLButtonElement>, slot: number) => {
+    if (event.button > 0 || dragRef.current !== null) return;
     const current = sessionRef.current;
     if (!current || current.status !== 'playing') return;
     if (pieceById(current.tray[slot]) === null) return;
@@ -284,6 +313,7 @@ export function BlockGameScreen() {
         const dy = event.clientY - drag.startY;
         if (dx * dx + dy * dy < DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) return;
         drag.moved = true;
+        keyboardFrom.current = null;
         setDragSlot(drag.slot);
         // Picking a piece up supersedes whatever the tap path had selected.
         setSelected(null);
@@ -312,6 +342,25 @@ export function BlockGameScreen() {
     return drag;
   }, [clearHand]);
 
+  useEffect(() => {
+    const cancel = () => {
+      if (dragRef.current) {
+        endDrag();
+        suppressTapRef.current = true;
+      }
+    };
+    if (confirmNewGame) cancel();
+    const onVisibility = () => {
+      if (document.hidden) cancel();
+    };
+    window.addEventListener('blur', cancel);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [endDrag, confirmNewGame]);
+
   const onBodyPointerUp = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
       const drag = dragRef.current;
@@ -339,24 +388,14 @@ export function BlockGameScreen() {
     [endDrag],
   );
 
-  /** True once, for the click a finished drag leaves behind. */
-  const wasDrag = useCallback((): boolean => {
-    if (!suppressTapRef.current) return false;
-    suppressTapRef.current = false;
-    return true;
-  }, []);
-
   /** The tap path's first half: pick a piece, or put the picked one back (§3). */
-  const onSlotActivate = useCallback(
-    (slot: number) => {
-      if (wasDrag()) return;
-      const current = sessionRef.current;
-      if (!current || current.status !== 'playing') return;
-      if (pieceById(current.tray[slot]) === null) return;
-      setSelected((picked) => (picked === slot ? null : slot));
-    },
-    [wasDrag],
-  );
+  const onSlotActivate = useCallback((slot: number, from: HTMLButtonElement | null) => {
+    const current = sessionRef.current;
+    if (!current || current.status !== 'playing') return;
+    if (pieceById(current.tray[slot]) === null) return;
+    keyboardFrom.current = from;
+    setSelected((picked) => (picked === slot ? null : slot));
+  }, []);
 
   /**
    * The tap path's second half: the piece's first filled cell lands on the
@@ -365,9 +404,6 @@ export function BlockGameScreen() {
    */
   const onCellTap = useCallback(
     (row: number, col: number) => {
-      // A drag released over the board ends with a click on the cell under
-      // it; that click must not place a second piece.
-      if (wasDrag()) return;
       const current = sessionRef.current;
       if (selected === null || !current) return;
       const piece = pieceById(current.tray[selected]);
@@ -375,7 +411,7 @@ export function BlockGameScreen() {
       const anchor = piece.cells[0]!;
       commit(selected, row - anchor.row, col - anchor.col);
     },
-    [commit, selected, wasDrag],
+    [commit, selected],
   );
 
   /**
@@ -416,13 +452,19 @@ export function BlockGameScreen() {
   }, [clearHand, selected]);
 
   const onUndo = useCallback(() => {
+    if (dragRef.current) endDrag();
     if (applyUndo()) sounds.undo();
-  }, [applyUndo]);
+  }, [applyUndo, endDrag]);
 
-  /* Keyboard as an adapter over onUndo above (issue #93): Ctrl/Cmd+Z only —
-     this board is played by drag or tap-then-tap, and has no arrow or hint
-     equivalent to mirror. */
+  // Arrow keys move between cells in BlockBoard. Escape puts a piece
+  // back, just like tapping its slot again.
   const onKey = (event: KeyboardEvent): boolean => {
+    if (event.key === 'Escape' && selected !== null) {
+      keyboardFrom.current?.focus();
+      keyboardFrom.current = null;
+      setSelected(null);
+      return true;
+    }
     if (isUndoKey(event)) {
       if (!event.repeat && canUndoNow) onUndo();
       return true;
@@ -436,7 +478,10 @@ export function BlockGameScreen() {
   const over = session.status === 'over';
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-tray-screen bp-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -468,9 +513,21 @@ export function BlockGameScreen() {
             the pointer spends the whole gesture over the board. */}
         <div
           className="bp-body"
+          onPointerDownCapture={() => {
+            suppressTapRef.current = false;
+          }}
+          onClickCapture={(event) => {
+            // A trailing pointer click belongs to the drop. A fresh touch
+            // or a keyboard/assistive click is a new action.
+            if (dragRef.current || (event.detail > 0 && suppressTapRef.current)) {
+              event.stopPropagation();
+              suppressTapRef.current = false;
+            }
+          }}
           onPointerMove={onBodyPointerMove}
           onPointerUp={onBodyPointerUp}
           onPointerCancel={onBodyPointerCancel}
+          onLostPointerCapture={onBodyPointerCancel}
         >
           <BlockBoard
             board={session.board}
@@ -503,9 +560,8 @@ export function BlockGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <BlockResultOverlay
         session={session}

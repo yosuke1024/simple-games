@@ -5,7 +5,7 @@ import { haptics } from '@/services/haptics';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo, IconHint } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { adjacent, solution, destinations, type Direction } from '../../game';
 import { useMazeEscape } from '../../state/GameContext';
 import { Board } from '../components/Board';
@@ -87,7 +87,7 @@ export function GameScreen() {
     { direction: 'right' as const, label: t('mazeEscapeRight') },
   ];
   return (
-    <div className="screen game-screen me-screen">
+    <div className="screen game-screen me-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -110,12 +110,7 @@ export function GameScreen() {
             <span className="me-move-count">
               <span>{t('movesLabel')}</span> <strong>{session.history.length}</strong>
             </span>
-            <span className="me-goal-label">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 14V2h8l-2 3 2 3H4" />
-              </svg>
-              {t('mazeEscapeGoal')}
-            </span>
+            <span className="me-goal-label">{t('mazeEscapeGoal')}</span>
           </div>
           <Board session={session} hint={hint} onPlay={onPlay} onDirection={onDirection} />
           <p className="me-position" role="status" aria-atomic="true">

@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart, IconCheck } from '@/ui/components/icons';
@@ -50,7 +51,7 @@ export function FreeCellHomeScreen() {
         <p className="home-tagline">{t('tagline')}</p>
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         {freeGame ? (
           <button
             type="button"
@@ -102,7 +103,7 @@ export function FreeCellHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={confirmNew}

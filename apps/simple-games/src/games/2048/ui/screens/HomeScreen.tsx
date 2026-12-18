@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -33,7 +34,7 @@ export function Game2048HomeScreen() {
         <p className="home-tagline">{t('tagline')}</p>
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         {canResume && session ? (
           <>
             <button type="button" className="btn btn-primary btn-big" onClick={resumeGame}>
@@ -74,7 +75,7 @@ export function Game2048HomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={confirmNewGame}

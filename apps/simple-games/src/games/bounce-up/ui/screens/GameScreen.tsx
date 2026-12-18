@@ -24,11 +24,12 @@
  *   speaks once, at the end. It sits outside `.game-content`, which is inert
  *   under the card.
  */
+import '@/ui/boards/arcade.css';
 import { useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import type { RunStatus } from '../../game/types';
 import { useBounceUp } from '../../state/GameContext';
 import { BounceStage, type HeldKey, type StageHandle } from '../components/BounceStage';
@@ -107,7 +108,10 @@ export function BounceUpGameScreen() {
   };
 
   return (
-    <div className="screen game-screen bo-screen">
+    <div
+      className="screen game-screen sg-arcade sg-arcade-side bo-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={over}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -179,9 +183,8 @@ export function BounceUpGameScreen() {
             rightLabel={t('bounceUpMoveRight')}
           />
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       {/* Outside .game-content, so the end is still heard while the board
           behind the result card is inert. */}

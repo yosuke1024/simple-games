@@ -361,7 +361,7 @@
 .hn-mini-tray .hn-tower {
   width: 33.333%;
 }
-@media (max-height: 680px) {
+@media (max-height: 760px) {
   .hn-body {
     max-width: 390px;
     padding-top: 4px;
@@ -373,11 +373,68 @@
     font-size: 1.4rem;
   }
   .hn-board {
-    max-width: 320px;
+    /* Leave two lines for the placement instruction, also after an
+       invalid move. The tower in each third of the tray is 100 by 190. */
+    max-width: clamp(260px, (var(--sg-play-height) - 268px) * 30 / 19, 320px);
     margin: auto;
+    padding-block: 8px 6px;
   }
   .hn-instruction {
-    min-height: 60px;
+    min-height: 54px;
+    padding-block: 10px 4px;
+    line-height: 1.4;
+  }
+  .hn-screen .hn-actions {
+    padding-bottom: 6px;
+  }
+  .hn-actions .action-btn {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+@media (min-width: 560px) and (max-height: 540px) {
+  .hn-screen .game-content {
+    display: grid;
+    grid-template-columns: minmax(240px, 1.2fr) minmax(232px, 1fr);
+    gap: 4px 14px;
+    width: 100%;
+    max-width: 810px;
+    padding: 0 12px;
+    margin-inline: auto;
+    align-items: center;
+    align-content: safe center;
+  }
+  .hn-body {
+    display: contents;
+  }
+  .hn-board {
+    grid-area: 1 / 1 / 5 / 2;
+    width: min(100%, clamp(238px, (var(--sg-play-height) - 64px) * 30 / 19, 430px));
+    max-width: none;
+    margin-block: 4px 10px;
+  }
+  .hn-metrics {
+    margin-bottom: 0;
+  }
+  .hn-instruction {
+    text-align: center;
+  }
+}
+@media (min-width: 560px) and (max-height: 340px) {
+  .hn-screen .game-content {
+    row-gap: 2px;
+  }
+  .hn-screen .game-topbar {
+    padding-block: 0;
+  }
+  .hn-board {
+    margin-block: 0 6px;
+    padding-block: 4px;
+  }
+  .hn-instruction {
+    padding-block: 4px;
+    min-height: 48px;
   }
 }
 @media (max-width: 340px) {

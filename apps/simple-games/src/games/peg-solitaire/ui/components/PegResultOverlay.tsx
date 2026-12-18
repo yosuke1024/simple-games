@@ -27,6 +27,7 @@ import type { KeyboardEvent } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { PegSolitaireSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -57,6 +58,7 @@ export function PegResultOverlay({
   const { t } = useSettings();
   const outcome = session.status === 'over' ? session.outcome : null;
   const revealed = useResultReveal(outcome !== null);
+  const resultCard = useResultFocus(revealed);
   if (!revealed || outcome === null) return null;
 
   const perfect = outcome.kind === 'perfect';
@@ -84,6 +86,7 @@ export function PegResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${perfect ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -111,12 +114,17 @@ export function PegResultOverlay({
 
         <div className="result-actions">
           {perfect ? null : (
-            <button type="button" className="btn btn-primary" onClick={onUndo} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onUndo} data-result-focus>
               {t('undo')}
             </button>
           )}
           {perfect && onNewBoard ? (
-            <button type="button" className="btn btn-primary" onClick={onNewBoard} autoFocus>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onNewBoard}
+              data-result-focus
+            >
               {t('pegSolitaireNewBoard')}
             </button>
           ) : null}
@@ -124,7 +132,7 @@ export function PegResultOverlay({
             type="button"
             className={`btn ${perfect && !onNewBoard ? 'btn-primary' : 'btn-secondary'}`}
             onClick={onRetry}
-            autoFocus={perfect && !onNewBoard}
+            data-result-focus={perfect && !onNewBoard}
           >
             {t('tryAgain')}
           </button>

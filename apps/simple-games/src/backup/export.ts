@@ -20,8 +20,8 @@
  * with an empty `data`, and that is a valid backup — restoring it is how a
  * player deliberately returns a device to nothing.
  */
-import { loadRaw } from '../storage/repo';
 import { preferencesKV, type KVStore } from '../storage/kv';
+import { readDeviceRecords } from './device';
 import { BACKUP_FORMAT_VERSION, type BackupFile } from './format';
 import { backupKeys } from './keys';
 import { loadValidators } from './owners';
@@ -40,17 +40,16 @@ export async function createBackup(
   kv: KVStore = preferencesKV,
 ): Promise<BackupFile> {
   const keys = backupKeys();
-  const raws = await Promise.all(keys.map((key) => loadRaw(key, kv)));
+  const raws = await readDeviceRecords(keys, kv);
 
   // Only the keys that actually hold something need an owner, so only those
   // games' chunks are loaded (backup/owners.ts).
-  const stored = keys.filter((_, index) => raws[index] !== null);
+  const stored = keys.filter((key) => raws.get(key) !== null);
   const validators = await loadValidators(stored);
 
   const data: Record<string, unknown> = {};
-  for (const [index, key] of keys.entries()) {
-    const raw = raws[index];
-    if (raw === null || raw === undefined) continue;
+  for (const [key, raw] of raws) {
+    if (raw === null) continue;
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
@@ -59,7 +58,9 @@ export async function createBackup(
       continue;
     }
     const owner = validators.get(key);
-    if (!owner) continue;
+    // Missing code says nothing about the player's record. A partial
+    // export would remove a good save on the destination device.
+    if (!owner) throw new Error('Backup validation is unavailable');
     const value = owner.validate(parsed);
     if (value === null || value === undefined) continue;
     data[key] = value;

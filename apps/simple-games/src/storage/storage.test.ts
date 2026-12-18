@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { KVStore } from './kv';
 import { createMemoryKV } from './kv';
-import { clearLocalData, loadRecord, loadRecordWithStatus, saveRecord, updateRecord } from './repo';
+import {
+  clearLocalData,
+  loadRecord,
+  loadRecordWithStatus,
+  saveRecord,
+  savePreference,
+  updateRecord,
+} from './repo';
 import {
   CLUB_CONNECTIONS_MAX,
   CLUB_DEPARTED_MAX,
@@ -121,6 +128,50 @@ describe('loadRecordWithStatus (issue #96)', () => {
 });
 
 describe('clearLocalData', () => {
+  it('checks a settings write before the next change or deletion in the same queue', async () => {
+    const kv = createMemoryKV();
+    const initial = settingsSchema.defaultValue();
+    const changed = { ...initial, sound: false };
+    const save = savePreference(settingsSchema, initial, undefined, kv);
+    const change = savePreference(settingsSchema, changed, undefined, kv);
+    const wipe = clearLocalData([STORAGE_KEYS.settings], kv);
+    await expect(Promise.all([save, change])).resolves.toEqual([initial, changed]);
+    await wipe;
+    expect(await kv.get(STORAGE_KEYS.settings)).toBeNull();
+  });
+
+  it('rejects a silent failure only after every other removal has finished', async () => {
+    const store = createMemoryKV({ pinned: 'stale', slow: 'before' });
+    let finish!: () => void;
+    const paused = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const wipe = clearLocalData(['pinned', 'slow'], {
+      ...store,
+      remove: async (key) => {
+        if (key === 'pinned') return;
+        await paused;
+        await store.remove(key);
+      },
+    });
+    const error = wipe.catch(async () => store.get('slow'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finish();
+    expect(await error).toBeNull();
+    await expect(wipe).rejects.toThrow();
+  });
+
+  it('does not claim to have cleared a store that cannot verify the removal', async () => {
+    await expect(
+      clearLocalData(['key'], {
+        ...createMemoryKV(),
+        get: async () => {
+          throw new Error('device offline');
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
   it('removes exactly the given keys', async () => {
     const kv = createMemoryKV({
       [STORAGE_KEYS.settings]: '{}',

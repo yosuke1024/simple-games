@@ -13,6 +13,7 @@
  */
 import { colOf, rowOf, type SchulteSession } from '../../game';
 import { isTapped } from '../../game';
+import { useCellKeys } from '@/ui/boards/useCellKeys';
 import { useSettings } from '@/state/SettingsContext';
 
 export interface SchulteBoardProps {
@@ -23,10 +24,12 @@ export interface SchulteBoardProps {
 export function SchulteBoard({ session, onCellTap }: SchulteBoardProps) {
   const { t } = useSettings();
   const { size, values } = session;
+  const keys = useCellKeys(size);
 
   return (
     <div
-      className="schulte-board"
+      className="schulte-board sg-drill-grid"
+      {...keys}
       style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}
       role="group"
       aria-label={t('schulteBoardLabel')}
@@ -37,6 +40,7 @@ export function SchulteBoard({ session, onCellTap }: SchulteBoardProps) {
           <button
             key={index}
             type="button"
+            tabIndex={index === 0 ? 0 : -1}
             className={`schulte-cell ${done ? 'schulte-cell-done' : ''}`}
             // The label carries "already tapped" in words, so the state is not
             // only in the paint (§13).

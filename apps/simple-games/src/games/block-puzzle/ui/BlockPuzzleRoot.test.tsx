@@ -279,6 +279,59 @@ describe('playing', () => {
     expect(screen.getByText(new RegExp(`Score\\s*${cellsInSlot(0)}`))).toBeInTheDocument();
   });
 
+  it('shares tap previews with a single keyboard entry, Escape and a return to the tray', async () => {
+    const user = userEvent.setup();
+    renderGame(savedGame);
+    await resume(user);
+    const slots = within(tray()).getAllByRole('button');
+    const cells = within(board()).getAllByRole('button');
+    expect(cells.filter((cell) => cell.tabIndex === 0)).toHaveLength(1);
+    slots[0]!.focus();
+    await user.keyboard('{Enter}');
+    expect(cells[0]).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}');
+    expect(cell(3, 3)).toHaveFocus();
+    expect(board().querySelectorAll('.bp-cell-ghost')).toHaveLength(cellsInSlot(0));
+    await user.keyboard('{Escape}');
+    expect(slots[0]).toHaveFocus();
+    expect(board().querySelectorAll('.bp-cell-ghost')).toHaveLength(0);
+    await user.keyboard(' ');
+    expect(cell(3, 3)).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(board().querySelectorAll('.bp-cell-filled')).toHaveLength(cellsInSlot(0));
+    expect(slots[1]).toHaveFocus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(board().querySelectorAll('.bp-cell-filled')).toHaveLength(0);
+    expect(cells.filter((cell) => cell.tabIndex === 0)).toHaveLength(1);
+  });
+
+  it('ignores extra fingers and accepts the next tap if a captured drag ends without a click', async () => {
+    const user = userEvent.setup();
+    renderGame(savedGame);
+    await resume(user);
+    giveBoardALayout();
+    const [first, second] = within(tray()).getAllByRole('button');
+    const start = { pointerId: 1, button: 0, clientX: 40, clientY: 600 };
+    const end = { ...start, ...pointerFor(0, 2, 2) };
+    fireEvent.pointerDown(first!, start);
+    fireEvent.pointerMove(first!, end);
+    fireEvent.pointerDown(second!, { ...start, pointerId: 2 });
+    fireEvent.pointerUp(second!, { ...end, pointerId: 2 });
+    fireEvent.click(second!, { detail: 1 });
+    expect(second).not.toHaveAttribute('aria-pressed', 'true');
+    expect(board().querySelectorAll('.bp-cell-ghost')).toHaveLength(cellsInSlot(0));
+    fireEvent.lostPointerCapture(first!, end);
+    fireEvent.pointerUp(first!, end);
+    expect(board().querySelectorAll('.bp-cell-ghost,.bp-cell-filled')).toHaveLength(0);
+    await user.click(second!);
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.pointerDown(first!, start);
+    fireEvent.pointerMove(first!, end);
+    fireEvent.pointerCancel(first!, end);
+    fireEvent.click(second!, { detail: 0 });
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+  });
+
   /**
    * Pointer capture retargets `pointerup` to the tray button the drag started
    * on, and a real browser still raises the `click` that a press-and-release
@@ -457,8 +510,7 @@ describe('playing', () => {
   });
 });
 
-/* Keyboard input is an adapter over the same Undo handler (issue #93): this
-   board is drag/tap only, so Ctrl+Z is the one key it answers. */
+/* Keyboard undo is the same action after a tap, key or drag placement. */
 describe('keyboard (issue #93)', () => {
   it('Ctrl+Z undoes the same as the Undo button', async () => {
     const user = userEvent.setup();

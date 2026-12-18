@@ -26,10 +26,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/cards/pile-layout.css';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconCheck, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   canAutoFinish,
   canPlaceOnCascade,
@@ -323,11 +324,7 @@ export function FreeCellGameScreen() {
   }, [applyUndo, replay]);
 
   const onFinish = useCallback(() => {
-    if (finishGame()) {
-      sounds.clear();
-      void haptics.clear();
-      replay();
-    }
+    if (finishGame()) replay();
   }, [finishGame, replay]);
 
   // The win chime belongs to the win, not to a particular move.
@@ -348,6 +345,17 @@ export function FreeCellGameScreen() {
      does not disable Undo, so it does not disable the key either. */
   const onKey = (event: KeyboardEvent): boolean => {
     if (session === null) return false;
+    if (
+      event.key === 'Escape' &&
+      selection &&
+      !drag &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      setSelection(null);
+      return true;
+    }
     if (isUndoKey(event)) {
       if (!event.repeat && session.history.length > 0) onUndo();
       return true;
@@ -393,13 +401,13 @@ export function FreeCellGameScreen() {
         : foundationEligible && head !== null && suitOf(head) === drop.suit);
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-pile-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={won || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
-          <div className="fc-status">
+          <div className="fc-status sg-pile-status">
             <span className="fc-mode">
               {session.mode === 'daily' ? t('modeDaily') : t('freecellName')}
             </span>
@@ -417,7 +425,7 @@ export function FreeCellGameScreen() {
           </button>
         </header>
 
-        <div className="fc-body">
+        <div className="fc-body sg-pile-felt">
           <FreeCellTable
             board={board}
             moveTick={moveTick}
@@ -447,7 +455,7 @@ export function FreeCellGameScreen() {
         </div>
 
         {canAutoFinish(board) ? (
-          <div className="fc-finish">
+          <div className="fc-finish sg-pile-finish">
             <button type="button" className="btn btn-primary" onClick={onFinish}>
               <IconCheck className="badge-icon" /> {t('fcAutoFinish')}
             </button>
@@ -467,9 +475,8 @@ export function FreeCellGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <FreeCellResultOverlay
         session={session}

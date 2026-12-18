@@ -74,128 +74,45 @@
 
 /* ---------- game screen ---------- */
 
-/* The board sits between the top bar and the action bar, centred so a tall
-   phone brings it into thumb reach instead of pinning it up top.
-
-   When the board's floor (below) is taller than the room left — a phone
-   held sideways, a split screen — this column scrolls on its own, so the
-   board never runs under the top bar and Undo stays where it is. It is
-   centred by auto margins rather than `justify-content`, because a centred
-   column that overflows puts its top out of the scroll's reach. In the web
-   build with ads the screen grows with its content instead (styles.css,
-   `data-sg-web-ads`), and the page scrolls. */
+/* Keep the pitch of the English cross above 37px and preserve the
+   Triangle's own proportions. Spare space centres the whole board.
+   Negative space can never hide the first hole. */
 .pg-body {
+  --pg-limit: 460px;
+  --pg-board-height: calc(var(--sg-play-height) - 189px);
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 16px 8px;
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
+  display: flex;
+  padding: 4px 16px 8px;
 }
 
-.pg-body > :first-child {
-  margin-top: auto;
-}
-
-.pg-body > :last-child {
-  margin-bottom: auto;
-}
-
-/* As large as its own column honestly allows (`100%`, not `vw` — the
-   board-width lesson in 2048's stylesheet), and never taller than the screen
-   leaves for it: the height cap is the viewport minus everything else in the
-   column — the top bar, the status line, the action bar and the ad below the
-   game (the web build's 100px anchor; the app's 64px banner is smaller) —
-   turned into a width through the board's own aspect ratio. Measured in
-   Chromium (docs/PEG_SOLITAIRE_RULES.md §13): at 360×640 the cross is width-
-   bound at 328px, a pitch of 46.8px (past the 44px tap target), the triangle
-   65.6px, and nothing scrolls; at 1280×800 the cap holds the page to the
-   viewport.
-
-   The cap never takes the board below 260px (or its column, if narrower):
-   on a phone held sideways in a browser the height left over is under 100px,
-   and a board that small cannot be played. There the board scrolls instead
-   (.pg-body above), and the cross keeps a pitch of about 37px — the same as
-   a 320px-wide phone held upright.
-
-   `touch-action: none` because pegs are dragged across it (§4): without it
-   the page would claim the finger and the drag would never arrive. */
 .pg-board {
   --pg-aspect: 1;
   position: relative;
-  width: max(min(100%, 260px), min(100%, 460px, calc((100vh - 305px) * var(--pg-aspect))));
+  flex: none;
+  margin: auto;
+  width: min(100%, max(260px, var(--pg-board-height) * var(--pg-aspect)), var(--pg-limit));
   aspect-ratio: var(--pg-aspect);
-  touch-action: none;
+  /* Wood and empty holes are available for scrolling on short screens.
+     Only an occupied hole starts a drag. */
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-@supports (height: 100svh) {
-  .pg-board {
-    width: max(min(100%, 260px), min(100%, 460px, calc((100svh - 305px) * var(--pg-aspect))));
-  }
-}
-
-/* In the app the column shares the screen with the banner strip, which starts
-   at 64px and grows to the ad's height, up to 90px (docs/ADS_POLICY.md
-   「バナー広告の仕様」), and with the notch and the bottom inset — none of
-   which the 305px above counts. Measured in headless Chromium as the Android
-   app at 360×640 with the emulator's insets (37px above, 24px below), the
-   cross was still 328px: the column had 1px to spare under a 64px strip and
-   was 25px short under a 90px one, where it scrolled the status line three
-   quarters of the way under the action bar. So under `:root[data-sg-app-banner]`
-   the width is also capped by the height left at the strip's worst case.
-   --pg-chrome is the rest of the stack, 186px — the top bar 64, the column's
-   padding 12 and gap 10, the status line 23, the action bar 77 — and 3px for
-   a longer label in another language: 189px. --pg-edges is the notch
-   (.screen's top padding) and the strip's worst case
-   (`--sg-app-banner-reserve`, ui/styles.css: 90px and the bottom inset). The
-   cross is then 300px at 360×640 (a pitch of 42.9px) under either strip; the
-   triangle there, a taller phone, the web build and the app with ads removed
-   keep the sizes above, and the web's height term stays as a ceiling. The
-   svh forms sit under `@supports`: a var() makes a declaration parse, so on
-   a WebView without svh (Chromium 88) it would win over the vh form and then
-   compute to nothing. */
-.pg-body {
-  --pg-chrome: 189px;
-  --pg-edges: calc(env(safe-area-inset-top, 0px) + var(--sg-app-banner-reserve, 0px));
-}
-
-:root[data-sg-app-banner] .pg-board {
-  width: max(
-    min(100%, 260px),
-    min(
-      100%,
-      460px,
-      calc((100vh - 305px) * var(--pg-aspect)),
-      calc((100vh - var(--pg-chrome) - var(--pg-edges)) * var(--pg-aspect))
-    )
-  );
-}
-
-@supports (height: 100svh) {
-  :root[data-sg-app-banner] .pg-board {
-    width: max(
-      min(100%, 260px),
-      min(
-        100%,
-        460px,
-        calc((100svh - 305px) * var(--pg-aspect)),
-        calc((100svh - var(--pg-chrome) - var(--pg-edges)) * var(--pg-aspect))
-      )
-    );
-  }
+.pg-hole-peg {
+  touch-action: none;
 }
 
 /* Positioned, so it paints above the board's soft shadow (a positioned
    element, the plate, would otherwise be drawn over this unpositioned text). */
 .pg-status {
   position: relative;
-  margin: 0;
+  margin: 0 auto 6px;
+  padding-inline: 6px;
   min-height: 1.5em;
   font-size: 15px;
   font-weight: 600;
@@ -663,97 +580,36 @@
   }
 }
 
-/* ---------- wide viewports ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. Compact above is
-   untouched; the wider tiers only let the board grow, still capped by the
-   height the screen leaves it, and the cap stays inside --game-shell-max's
-   560px default so the top bar and Undo stay beside the board. The app's
-   strip budget (above) comes along with each tier's own ceiling — the app
-   rule outranks a tier's plain .pg-board, so without its own copy here a
-   tablet's board would drop back to 460px. The status line is 1.5px taller
-   at 16px, so --pg-chrome is 191px. */
-
 @media (min-width: 600px) {
-  .pg-board {
-    width: max(min(100%, 260px), min(100%, 520px, calc((100vh - 305px) * var(--pg-aspect))));
-  }
-
-  @supports (height: 100svh) {
-    .pg-board {
-      width: max(min(100%, 260px), min(100%, 520px, calc((100svh - 305px) * var(--pg-aspect))));
-    }
-  }
-
   .pg-body {
-    --pg-chrome: 191px;
+    --pg-limit: 520px;
+    --pg-board-height: calc(var(--sg-play-height) - 191px);
   }
-
-  :root[data-sg-app-banner] .pg-board {
-    width: max(
-      min(100%, 260px),
-      min(
-        100%,
-        520px,
-        calc((100vh - 305px) * var(--pg-aspect)),
-        calc((100vh - var(--pg-chrome) - var(--pg-edges)) * var(--pg-aspect))
-      )
-    );
-  }
-
-  @supports (height: 100svh) {
-    :root[data-sg-app-banner] .pg-board {
-      width: max(
-        min(100%, 260px),
-        min(
-          100%,
-          520px,
-          calc((100svh - 305px) * var(--pg-aspect)),
-          calc((100svh - var(--pg-chrome) - var(--pg-edges)) * var(--pg-aspect))
-        )
-      );
-    }
-  }
-
   .pg-status {
     font-size: 16px;
   }
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
-  .pg-board {
-    width: max(min(100%, 260px), min(100%, 560px, calc((100vh - 305px) * var(--pg-aspect))));
+  .pg-body {
+    --pg-limit: 560px;
   }
+}
 
-  @supports (height: 100svh) {
-    .pg-board {
-      width: max(min(100%, 260px), min(100%, 560px, calc((100svh - 305px) * var(--pg-aspect))));
-    }
+@media (max-height: 700px) {
+  .pg-body {
+    --pg-board-height: calc(var(--sg-play-height) - 156px);
   }
+}
 
-  :root[data-sg-app-banner] .pg-board {
-    width: max(
-      min(100%, 260px),
-      min(
-        100%,
-        560px,
-        calc((100vh - 305px) * var(--pg-aspect)),
-        calc((100vh - var(--pg-chrome) - var(--pg-edges)) * var(--pg-aspect))
-      )
-    );
+@media (min-width: 560px) and (max-height: 540px) {
+  .sg-logic-screen .pg-body {
+    --pg-board-height: var(--logic-height);
+    padding-block: clamp(0px, (var(--sg-play-height) - 260px) / 2, 5px);
   }
-
-  @supports (height: 100svh) {
-    :root[data-sg-app-banner] .pg-board {
-      width: max(
-        min(100%, 260px),
-        min(
-          100%,
-          560px,
-          calc((100svh - 305px) * var(--pg-aspect)),
-          calc((100svh - var(--pg-chrome) - var(--pg-edges)) * var(--pg-aspect))
-        )
-      );
-    }
+  :root[data-game='peg-solitaire'] .game-mode {
+    text-align: center;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 }

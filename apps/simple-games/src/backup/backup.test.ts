@@ -14,10 +14,10 @@
  * changes its save format, a round trip of the old shape has to keep working
  * or a real player's backup has stopped restoring.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../app/registry';
 import { createMemoryKV, type KVStore } from '../storage/kv';
-import { loadRaw, saveRaw } from '../storage/repo';
+import { loadRaw, recordRemovalVersion, saveRaw } from '../storage/repo';
 import { STORAGE_KEYS } from '../storage/schemas';
 import { createBackup } from './export';
 import { BACKUP_MAX_BYTES, serializeBackup, backupFileName } from './format';
@@ -114,6 +114,26 @@ const container = (over: Record<string, unknown> = {}) => ({
 const text = (over: Record<string, unknown> = {}) => JSON.stringify(container(over));
 
 describe('export', () => {
+  it('does not hand out a file that exceeds the restore limits', () => {
+    expect(() => serializeBackup(container({ data: { x: 'あ'.repeat(100_000) } }))).toThrow();
+    const data = Object.fromEntries(Array.from({ length: 22 }, (_, i) => [i, 'a'.repeat(210_000)]));
+    expect(() => serializeBackup(container({ data }))).toThrow();
+  });
+
+  it('distinguishes an unavailable validator from a record rejected by its owner', async () => {
+    const game = GAMES.find((item) => item.storageKeys.includes(key.sudokuGame))!;
+    const chunk = vi.spyOn(game, 'loadStorageSchemas').mockRejectedValue(new Error('unavailable'));
+    try {
+      await expect(createBackup(META, playedDevice())).rejects.toThrow();
+      expect(await readBackup(text({ data: { [key.sudokuGame]: SUDOKU_SUSPENDED } }))).toEqual({
+        ok: false,
+        problem: 'unavailable',
+      });
+    } finally {
+      chunk.mockRestore();
+    }
+  });
+
   it('carries every record the device has, and names the file by date', async () => {
     const backup = await createBackup(META, playedDevice());
 
@@ -226,6 +246,29 @@ describe('round trip', () => {
 });
 
 describe('restore replaces, and never merges', () => {
+  it('reads everything but does not rewrite identical records or erase every unused slot', async () => {
+    const target = playedDevice();
+    const set = vi.spyOn(target, 'set');
+    const remove = vi.spyOn(target, 'remove');
+    const read = await readBackup(serializeBackup(await createBackup(META, target)));
+    if (!read.ok) throw new Error(read.problem);
+    const records = new Map(read.prepared.records);
+    records.delete(STORAGE_KEYS.recent);
+    const outcome = await applyBackup({ ...read.prepared, records }, target);
+    expect(outcome).toBe('restored');
+    expect(remove.mock.calls).toEqual([[STORAGE_KEYS.recent]]);
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('still invalidates ongoing Club work when restoring the very same credentials', async () => {
+    const same = JSON.stringify({ schemaVersion: 1, connections: [] });
+    const version = recordRemovalVersion(STORAGE_KEYS.club);
+    const records = new Map([[STORAGE_KEYS.club, same]]);
+    const kv = createMemoryKV({ [STORAGE_KEYS.club]: same });
+    expect(await applyBackup({ createdAt: '', appVersion: 'test', records }, kv)).toBe('restored');
+    expect(recordRemovalVersion(STORAGE_KEYS.club)).toBeGreaterThan(version);
+  });
+
   it('removes a record the backup does not carry', async () => {
     const file = text({ data: { [STORAGE_KEYS.settings]: SETTINGS } });
     const target = playedDevice();
@@ -368,6 +411,20 @@ describe('a file that is refused', () => {
 });
 
 describe('a restore that cannot be written', () => {
+  it('does not promise the original data survived if rollback itself fails', async () => {
+    const target = playedDevice();
+    const kv: KVStore = {
+      ...target,
+      remove: (k) => (k === key.sudokuGame ? Promise.resolve() : target.remove(k)),
+      set: (k, v) => (k === key.sudokuProgress ? Promise.resolve() : target.set(k, v)),
+    };
+    const read = await readBackup(text());
+    if (!read.ok) throw new Error(read.problem);
+    expect(await applyBackup(read.prepared, kv)).toBe('unverified');
+    expect(await target.get(key.sudokuGame)).not.toBeNull();
+    expect(await target.get(key.sudokuProgress)).toBeNull();
+  });
+
   /** A store that accepts everything except one key, silently — like the real one. */
   function refusing(kv: KVStore, refusedKey: string): KVStore {
     return {

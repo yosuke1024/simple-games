@@ -13,6 +13,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type NumberPathSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -35,6 +36,7 @@ export function NumberPathResultOverlay({
   const { t } = useSettings();
   // The finished path gets its beat before the card covers it (§11).
   const revealed = useResultReveal(session.status === 'solved');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   const title = t('numberPathSolvedTitle');
@@ -57,6 +59,7 @@ export function NumberPathResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -96,7 +99,7 @@ export function NumberPathResultOverlay({
         ) : null}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
             {t('tryAgain')}
           </button>
           {canStartNew ? (

@@ -1,3 +1,4 @@
+import '@/ui/cards/fan-layout.css';
 /**
  * The Hearts game screen (docs/HEARTS_RULES.md §2, §7, §11).
  *
@@ -27,6 +28,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
@@ -216,93 +218,94 @@ export function HeartsGameScreen() {
             : t('heartsCpuTurn', { n: toPlay })));
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen ht-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={matchOver || deciding || confirmNewGame}>
-        <header className="game-topbar">
-          <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-            <IconBack />
-          </button>
-          {/* Your own standing: the match total, and what this hand has cost
+        <div className="sg-fan-play">
+          <header className="game-topbar">
+            <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
+              <IconBack />
+            </button>
+            {/* Your own standing: the match total, and what this hand has cost
               so far. The position, never a target being counted down, and
               never a clock. */}
-          <div
-            className={`ht-status ${lastTrickWinner === YOU ? 'ht-status-took' : ''}`}
-            role="group"
-            aria-label={t('heartsYouLabel', { hand: taken[YOU], total: session.scores[YOU] })}
-          >
-            <span className="ht-status-name" aria-hidden="true">
-              {t('heartsYou')}
-            </span>
-            <span className="ht-status-total" aria-hidden="true">
-              {session.scores[YOU]}
-            </span>
-            <span className="ht-status-taken" aria-hidden="true">
-              +{taken[YOU]}
-            </span>
-            {/* The same mark the three CPU seats get, so being on lead reads
+            <div
+              className={`ht-status ${lastTrickWinner === YOU ? 'ht-status-took' : ''}`}
+              role="group"
+              aria-label={t('heartsYouLabel', { hand: taken[YOU], total: session.scores[YOU] })}
+            >
+              <span className="ht-status-name" aria-hidden="true">
+                {t('heartsYou')}
+              </span>
+              <span className="ht-status-total" aria-hidden="true">
+                {session.scores[YOU]}
+              </span>
+              <span className="ht-status-taken" aria-hidden="true">
+                +{taken[YOU]}
+              </span>
+              {/* The same mark the three CPU seats get, so being on lead reads
                 the same wherever the seat is drawn. */}
-            {lastTrickWinner === YOU ? (
-              <span className="ht-status-mark" role="img" aria-label={t('heartsTookLastTrick')} />
-            ) : null}
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t('newGame')}
-            onClick={() => setConfirmNewGame(true)}
-          >
-            <IconRetry />
-          </button>
-        </header>
+              {lastTrickWinner === YOU ? (
+                <span className="ht-status-mark" role="img" aria-label={t('heartsTookLastTrick')} />
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('newGame')}
+              onClick={() => setConfirmNewGame(true)}
+            >
+              <IconRetry />
+            </button>
+          </header>
 
-        <div className="ht-body">
-          <HeartsTable
-            hand={hand}
-            scores={session.scores}
-            folding={folding}
-            lastTrickWinner={lastTrickWinner}
-          />
+          <div className={passing ? 'ht-body ht-passing' : 'ht-body'}>
+            <HeartsTable
+              hand={hand}
+              scores={session.scores}
+              folding={folding}
+              lastTrickWinner={lastTrickWinner}
+            />
 
-          <HeartsHand
-            cards={fanCards}
-            chosen={chosen}
-            passing={passing}
-            takeable={takeable}
-            active={passing ? !committed : yourTurn}
-            lifted={heldUp}
-            direction={passDirectionOf(hand.passOffset)}
-            onCardTap={onCardTap}
-          />
+            <HeartsHand
+              cards={fanCards}
+              chosen={chosen}
+              passing={passing}
+              takeable={takeable}
+              active={passing ? !committed : yourTurn}
+              lifted={heldUp}
+              direction={passDirectionOf(hand.passOffset)}
+              onCardTap={onCardTap}
+            />
 
-          {/* One line, always present, so the table never jumps: what to do
+            {/* One line, always present, so the table never jumps: what to do
               now, or — for a beat — who took the trick that just went. */}
-          <p className="ht-line" role="status">
-            {line}
-          </p>
-        </div>
+            <p className="ht-line" role="status">
+              {line}
+            </p>
+          </div>
 
-        {/* The only button the table ever offers, and it belongs to the pass
+          {/* The only button the table ever offers, and it belongs to the pass
             alone — so the bar is absent for the whole of the play, where the
             height is worth more to the table than an empty strip is. Unlike
             Gin Rummy's Knock, whose absence is itself the answer to "may I?",
             this one is the pass's own progress: it is there for the whole
             choice and turns live on the third card, so the player can see what
             they are working towards rather than wait for a button to appear. */}
-        {passing ? (
-          <div className="action-bar ht-actions">
-            <button
-              type="button"
-              className="action-btn"
-              disabled={!canConfirmPass}
-              onClick={onConfirmPass}
-            >
-              {t('heartsPassConfirm')}
-            </button>
-          </div>
-        ) : null}
-
-        <BannerSlot />
+          {passing ? (
+            <div className="action-bar ht-actions">
+              <button
+                type="button"
+                className="action-btn"
+                disabled={!canConfirmPass}
+                onClick={onConfirmPass}
+              >
+                {t('heartsPassConfirm')}
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
+      <BannerSlot />
 
       {deciding ? (
         <HandResultOverlay outcome={handResult} scores={session.scores} onNext={dealNextHand} />

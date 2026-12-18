@@ -145,6 +145,9 @@ export const BridgesBoard = memo(
     );
 
     const onPointerDown = useCallback((event: PointerEvent<HTMLButtonElement>, island: number) => {
+      // A second touch must not take over the first stroke.
+      if (!event.isPrimary && dragRef.current && dragRef.current.pointerId !== event.pointerId)
+        return;
       handledRef.current = null;
       // The primary button only: nothing else means anything here (§4).
       if (event.button !== 0) return;
@@ -197,8 +200,9 @@ export const BridgesBoard = memo(
         if (drag === null || drag.pointerId !== event.pointerId) return;
         dragRef.current = null;
         setPreview(null);
-        if (!drag.started) return;
         const over = islandAt(drag.rect, event.clientX, event.clientY);
+        if (!drag.started && (over === drag.origin || over === null)) return;
+        handledRef.current = drag.origin;
         if (over !== null && over !== drag.origin) onDragConnect(drag.origin, over);
       },
       [islandAt, onDragConnect],
@@ -319,6 +323,7 @@ export const BridgesBoard = memo(
           onPointerMove={onFieldPointerMove}
           onPointerUp={onFieldPointerUp}
           onPointerCancel={onFieldPointerCancel}
+          onLostPointerCapture={onFieldPointerCancel}
           onClick={onFieldClick}
           onKeyDown={onFieldKeyDown}
           onContextMenu={(event) => event.preventDefault()}

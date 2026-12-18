@@ -79,6 +79,25 @@ describe('Three Peaks player lifecycle', () => {
     expect(JSON.parse((await kv.get(TP_STORAGE_KEYS.stats))!).totalPlaySeconds).toBe(3);
     expect(vi.getTimerCount()).toBe(0);
   });
+  it('keeps keyboard focus near a taken card, then returns to the restored card on undo', async () => {
+    const kv = createMemoryKV({
+      [TP_STORAGE_KEYS.flags]: flags,
+      [TP_STORAGE_KEYS.game]: JSON.stringify(toPersisted(createSession(6), 1)),
+    });
+    launch(kv, true);
+    await settle();
+    const card = screen.getByRole('button', { name: /^Card 21:/ });
+    card.focus();
+    fireEvent.click(card, { detail: 0 });
+    expect(card).not.toBeInTheDocument();
+    expect(document.activeElement).toHaveClass('tp-face');
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(screen.getByRole('button', { name: /^Card 21:/ })).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'd' });
+    fireEvent.keyDown(window, { key: 'z', metaKey: true });
+    expect(screen.getByRole('button', { name: /^Draw a card;/ })).toHaveFocus();
+  });
+
   it('draws once per key press, blocks keys behind confirmation, and undoes after resume', async () => {
     const kv = createMemoryKV({
       [TP_STORAGE_KEYS.flags]: flags,

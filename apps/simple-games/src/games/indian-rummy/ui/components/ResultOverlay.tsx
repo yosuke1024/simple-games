@@ -1,9 +1,8 @@
-import { useLayoutEffect, useRef } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
-import { useDialogDismiss } from '@/ui/useDialogDismiss';
 import type { Session } from '../../game';
 import { project } from '../../game/view';
 import { Results } from './Table';
@@ -14,11 +13,7 @@ export function ResultOverlay(props: Props) {
 }
 function ResultCard({ session, onRetry, onNewBoard, onHome }: Props) {
   const { t } = useSettings();
-  useDialogDismiss(onHome);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-  }, []);
+  const resultCard = useResultFocus(true, onHome);
   const won = session.status === 'won';
   const title = t(
     won ? 'indianRummyWon' : session.status === 'draw' ? 'indianRummyDraw' : 'indianRummyLost',
@@ -27,11 +22,12 @@ function ResultCard({ session, onRetry, onNewBoard, onHome }: Props) {
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${won ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
       >
-        <h2 className="dialog-title" ref={heading} tabIndex={-1}>
+        <h2 className="dialog-title" tabIndex={-1}>
           {title}
         </h2>
         <Results view={project(session, 0)} />

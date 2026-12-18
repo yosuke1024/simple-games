@@ -15,6 +15,7 @@
  * either (§11); elapsed time is merged into the session whenever it leaves
  * this module (saves, finalization, navigation).
  */
+import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -447,23 +448,17 @@ export function ReversiProvider({
 
   // Android hardware back: leave sub-screens; from the game's home, hand
   // control back to the collection.
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const backHandle = CapacitorApp.addListener('backButton', () => {
-      if (screen === 'home') {
-        exitToCollection();
-      } else {
-        // Leaving Quick Rules by Back counts as having seen them (issue #142):
-        // otherwise this game opens on the tutorial on every launch.
-        if (screen === 'tutorial') completeTutorial();
-        syncActiveGame();
-        setScreen('home');
-      }
-    });
-    return () => {
-      void backHandle.then((handle) => handle.remove()).catch(() => undefined);
-    };
-  }, [screen, exitToCollection, syncActiveGame, completeTutorial]);
+  useHardwareBackExit(() => {
+    if (screen === 'home') {
+      exitToCollection();
+    } else {
+      // Leaving Quick Rules by Back counts as having seen them (issue #142):
+      // otherwise this game opens on the tutorial on every launch.
+      if (screen === 'tutorial') completeTutorial();
+      syncActiveGame();
+      setScreen('home');
+    }
+  });
 
   const value = useMemo<ReversiContextValue>(
     () => ({

@@ -13,33 +13,47 @@
  * reaches into a game. What no game may do is read this to change how it
  * plays; being pinned means one thing, which is where the door is.
  *
- * State lives at module level with fire-and-forget persistence, mirroring
- * `recentGames.ts`. A failed save costs a pin, never a saved game.
- *
- * The shelf has one reader outside the screens: on iOS it is mirrored onto
- * the app icon's quick actions (services/homeShortcut/quickActions.ts, issue
- * #114). That reader subscribes (`subscribeFavoriteGames`, the shape
- * monetization/adRemoval.ts uses) and is told after every change, including
- * the reload "Reset Local Data" performs. Nothing here knows what it does
- * with the news, and no other shape of this module changed for it — the
- * order, the record, and the three ways of pinning are what they were.
+ * Local choices are immediate. The home and Settings subscribe to the same
+ * shelf, so an unconfirmed save can be retried from either one. Only an
+ * actual shelf change needs to reach the iOS quick actions (issue #114).
  */
 import type { KVStore } from '../storage/kv';
-import { preferencesKV } from '../storage/kv';
-import { loadRecord, saveRecord } from '../storage/repo';
+import { preferencesKVWithReadStatus } from '../storage/kv';
+import { checkedRecord, loadRecordWithStatus, savePreference } from '../storage/repo';
 import { FAVORITE_GAMES_MAX, favoriteGamesSchema, type FavoriteGames } from '../storage/schemas';
 import { isAvailableGameId } from './gameChannel';
 import type { GameId } from './registry';
 
 let state: FavoriteGames = favoriteGamesSchema.defaultValue();
-let kvStore: KVStore = preferencesKV;
+let kvStore: KVStore = preferencesKVWithReadStatus;
 
-type FavoriteGamesListener = (favorites: readonly GameId[]) => void;
-const listeners = new Set<FavoriteGamesListener>();
+interface FavoriteShelf {
+  favoriteIds: readonly GameId[];
+  retryFavorites?: () => void;
+  retryFavoritesLoad?: () => Promise<void>;
+}
 
-function notify(): void {
-  const favorites = getFavoriteGames();
-  for (const listener of listeners) listener(favorites);
+let shelf: FavoriteShelf = { favoriteIds: [] };
+let saving: FavoriteGames | null = null;
+// Only after a failed read. The visible pins contain additions already,
+// but an explicit unpin must also survive until we see the old shelf.
+let removed: Set<string> | null = null;
+const listeners = new Set<() => void>();
+
+export function getFavoriteShelf(): FavoriteShelf {
+  return shelf;
+}
+
+export function subscribeFavoriteShelf(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notify(next: FavoriteShelf): void {
+  shelf = next;
+  for (const listener of listeners) listener();
 }
 
 /**
@@ -47,10 +61,31 @@ function notify(): void {
  * "Reset Local Data" calls to reload the emptied record, so subscribers hear
  * about that too.
  */
-export async function initFavoriteGames(kv: KVStore = preferencesKV): Promise<void> {
+export async function initFavoriteGames(kv: KVStore = preferencesKVWithReadStatus): Promise<void> {
+  const loaded = await loadRecordWithStatus(favoriteGamesSchema, kv);
   kvStore = kv;
-  state = await loadRecord(favoriteGamesSchema, kv);
-  notify();
+  state = loaded.value;
+  removed = loaded.readable ? null : new Set();
+  saving = null;
+  notify({
+    favoriteIds: getFavoriteGames(),
+    retryFavoritesLoad: loaded.readable ? undefined : retryLoad,
+  });
+}
+
+// Only before the first edit. A new pin, reset or restore owns its own
+// snapshot and must not be replaced by an earlier read finishing late.
+async function retryLoad() {
+  if (saving || !shelf.retryFavoritesLoad) return;
+  const snapshot = state;
+  saving = snapshot;
+  const stored = await checkedRecord(favoriteGamesSchema, null, kvStore).catch(() => null);
+  if (state !== snapshot) return;
+  saving = null;
+  if (!stored) return;
+  removed = null;
+  state = stored;
+  notify({ favoriteIds: getFavoriteGames() });
 }
 
 // Known to this build, not merely to the registry: a web-beta title pinned in
@@ -78,35 +113,63 @@ export function getFavoriteGames(): readonly GameId[] {
  * addition would be a ranking rather than a shelf.
  */
 export function toggleFavoriteGame(gameId: GameId): readonly GameId[] {
-  const ids = state.ids.includes(gameId)
+  const pinned = state.ids.includes(gameId);
+  if (pinned) removed?.add(gameId);
+  const ids = pinned
     ? state.ids.filter((id) => id !== gameId)
-    : // `slice` only ever bites on a hand-edited record (FAVORITE_GAMES_MAX is
-      // far above the collection's size); from the end, so the pin the player
-      // just made is never the one dropped.
-      [...state.ids, gameId].slice(-FAVORITE_GAMES_MAX);
+    : [...state.ids, gameId].slice(-FAVORITE_GAMES_MAX);
   state = { ...state, ids };
-  void saveRecord(favoriteGamesSchema, state, kvStore);
-  notify();
-  return getFavoriteGames();
+  saveFavoriteGames();
+  notify({ favoriteIds: getFavoriteGames() });
+  return shelf.favoriteIds;
 }
 
-/**
- * Hears the shelf after every change — a pin, an unpin, a reload — with the
- * shelf as `getFavoriteGames` would answer it. Returns the unsubscriber. Not
- * for the screens, which each own their own copy and repaint from the return
- * value of `toggleFavoriteGame`; for the one thing outside the screens that
- * has to follow the shelf (see the header).
- */
-export function subscribeFavoriteGames(listener: FavoriteGamesListener): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+/** Retry the current choice without toggling it again. */
+function saveFavoriteGames(): void {
+  const snapshot = state;
+  if (saving === snapshot) return;
+  saving = snapshot;
+  const unpinned = removed && new Set(removed);
+  const merge = unpinned
+    ? (stored: FavoriteGames) => {
+        // A previous attempt may have written but failed verification. Keep
+        // earlier pins (including unavailable games) and never add duplicates.
+        const ids = new Set(stored.ids.filter((id) => !unpinned.has(id)));
+        for (const id of snapshot.ids) ids.add(id);
+        return { ...stored, ids: [...ids].slice(-FAVORITE_GAMES_MAX) };
+      }
+    : undefined;
+
+  void savePreference(favoriteGamesSchema, snapshot, merge, kvStore).then((saved) => {
+    if (snapshot !== state) return;
+    saving = null;
+    if (!saved) notify({ ...shelf, retryFavorites: saveFavoriteGames });
+    else if (saved !== snapshot) {
+      removed = null;
+      state = saved;
+      notify({ favoriteIds: getFavoriteGames() });
+    } else if (shelf.retryFavorites) notify({ favoriteIds: shelf.favoriteIds });
+  });
+}
+
+/** The app icon follows pins and reloads. Retry status alone changes no shortcuts. */
+export function subscribeFavoriteGames(
+  listener: (favorites: readonly GameId[]) => void,
+): () => void {
+  let last = shelf.favoriteIds;
+  return subscribeFavoriteShelf(() => {
+    if (last === shelf.favoriteIds) return;
+    last = shelf.favoriteIds;
+    listener(last);
+  });
 }
 
 /** Test hook. */
 export function resetFavoriteGamesForTesting(): void {
   state = favoriteGamesSchema.defaultValue();
-  kvStore = preferencesKV;
+  kvStore = preferencesKVWithReadStatus;
+  removed = null;
+  saving = null;
+  shelf = { favoriteIds: [] };
   listeners.clear();
 }

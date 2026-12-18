@@ -13,13 +13,15 @@
  * never loads, because the visit is offline — this stays an empty box with
  * no height, which is why an absent header leaves no gap.
  */
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { claimChrome, releaseChrome } from './host';
 
 export default function WebChrome() {
   const hostRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // The collection restores the tapped tile in its layout effect. Put
+  // an already loaded header back in flow before that measurement.
+  useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     claimChrome(host);

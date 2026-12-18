@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GroupChatPanel } from './GroupChatPanel';
 import { en } from './i18n/en';
@@ -30,6 +30,59 @@ describe('group conversation panel', () => {
     expect(report).toHaveBeenCalledExactlyOnceWith('Chika\nHello');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
+  it('does not submit invalid text even if the keyboard submits the form while sending is disabled', () => {
+    const send = vi.fn();
+    render(<GroupChatPanel messages={[]} canSend onSend={send} onReport={() => {}} />);
+    openChat();
+    const input = screen.getByRole('textbox', { name: en.message });
+    const form = input.closest('form')!;
+    fireEvent.change(input, { target: { value: '🍵'.repeat(161) } });
+    fireEvent.submit(form);
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByText('161 / 160')).toBeVisible();
+    fireEvent.change(input, { target: { value: ' 🍵 ' } });
+    fireEvent.compositionStart(input);
+    fireEvent.submit(form);
+    fireEvent.compositionEnd(input);
+    expect(send).not.toHaveBeenCalled();
+    expect(input).toHaveValue(' 🍵 ');
+  });
+
+  it('keeps live rows closed until requested, follows the tail and retains the draft across closing', async () => {
+    const transcript = Array.from({ length: 75 }, (_, i) => ({
+      id: i + 1,
+      seat: 0,
+      name: 'Tori',
+      at: 1,
+      text: 'Test ' + i,
+    }));
+    render(
+      <GroupChatPanel
+        messages={transcript}
+        ownSeat={1}
+        canSend
+        onSend={vi.fn()}
+        onReport={() => {}}
+      />,
+    );
+    const summary = screen.getByText(en.chat, { selector: 'summary' });
+    expect(summary).toHaveAccessibleName(en.unreadChat);
+    expect(screen.queryByText('Test 74')).toBeNull();
+    openChat();
+    expect(await screen.findByText('Test 74')).toBeVisible();
+    expect(screen.queryByText('Test 0')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(20);
+    fireEvent.change(screen.getByRole('textbox', { name: en.message }), {
+      target: { value: 'Unsent' },
+    });
+    openChat();
+    await waitFor(() => expect(screen.queryByText('Test 74')).toBeNull());
+    expect(summary).toHaveAccessibleName(en.chat);
+    openChat();
+    expect(await screen.findByText('Test 74')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: en.message })).toHaveValue('Unsent');
+  });
+
   it('retains rejected drafts and clears only an accepted send', () => {
     const send = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<GroupChatPanel messages={[]} canSend onSend={send} onReport={() => {}} />);
@@ -38,6 +91,7 @@ describe('group conversation panel', () => {
     fireEvent.change(input, { target: { value: 'Hi 🦊' } });
     fireEvent.click(screen.getByRole('button', { name: en.send }));
     expect(input).toHaveValue('Hi 🦊');
+    expect(screen.getByText(en.chatUnsent)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: en.send }));
     expect(input).toHaveValue('');
   });

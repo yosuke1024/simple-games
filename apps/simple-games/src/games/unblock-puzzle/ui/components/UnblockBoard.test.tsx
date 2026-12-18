@@ -177,6 +177,22 @@ describe('tap, then tap (§5)', () => {
 });
 
 describe('drag (§5, issue #169)', () => {
+  it('uses the final swipe position even without a move, and aborts on lost capture', () => {
+    const { onSlide } = renderBoard();
+    const block = target();
+    const start = { button: 0, pointerId: 1, pointerType: 'touch', ...at(2, 0) };
+    const end = { ...start, ...at(2, 2) };
+    fireEvent.pointerDown(block, start);
+    fireEvent.pointerMove(block, end);
+    fireEvent.lostPointerCapture(block, end);
+    fireEvent.pointerUp(block, end);
+    expect(onSlide).not.toHaveBeenCalled();
+    expect(block).not.toHaveClass('ub-block-dragging');
+    fireEvent.pointerDown(block, start);
+    fireEvent.pointerUp(block, end);
+    expect(onSlide).toHaveBeenCalledWith(0, 2);
+  });
+
   it('follows the finger along the lane and settles on the nearest cell', () => {
     const { onSlide } = renderBoard();
     const block = target();

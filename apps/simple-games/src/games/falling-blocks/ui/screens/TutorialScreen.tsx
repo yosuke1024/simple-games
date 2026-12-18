@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
-import { IconClose } from '@/ui/components/icons';
+import { TutorialHeader, TutorialClose, TutorialStart } from '@/ui/components/TutorialHeader';
 import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
 import { useFallingBlocks } from '../../state/GameContext';
 export function TutorialScreen() {
@@ -19,16 +19,15 @@ export function TutorialScreen() {
   const rules = [t('fallingBlocksRule1'), t('fallingBlocksRule2'), t('fallingBlocksRule3')];
   return (
     <div className="screen tutorial-screen">
-      <header className="screen-header">
-        <h1>{t('howToPlay')}</h1>
+      <TutorialHeader>
         {tutorialCompleted ? (
-          <button type="button" className="icon-btn" aria-label={t('close')} onClick={goHome}>
-            <IconClose />
-          </button>
+          <TutorialClose onClick={goHome} />
+        ) : step < 2 ? (
+          <TutorialStart onClick={finish} />
         ) : null}
-      </header>
+      </TutorialHeader>
       <WebBetaNotice gameId="falling-blocks" />
-      <div className="tutorial-card">
+      <div className="tutorial-card" aria-live="polite" aria-atomic="true">
         <div className="tutorial-step-count" aria-hidden="true">
           {step + 1} / 3
         </div>

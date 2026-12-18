@@ -26,7 +26,8 @@
  */
 import { memo } from 'react';
 import { useSettings } from '@/state/SettingsContext';
-import { colOf, LEGACY_TONE, rowOf, type Board, type Tones } from '../../game';
+import { useCellKeys } from '@/ui/boards/useCellKeys';
+import { BOARD_SIZE, colOf, LEGACY_TONE, rowOf, type Board, type Tones } from '../../game';
 
 export interface BlockBoardProps {
   board: Board;
@@ -67,11 +68,13 @@ export const BlockBoard = memo(function BlockBoard({
   boardRef,
 }: BlockBoardProps) {
   const { t } = useSettings();
+  const keys = useCellKeys(BOARD_SIZE);
 
   return (
     <div
       className="bp-board"
       ref={boardRef}
+      {...keys}
       role="group"
       aria-label={t('blockBoardLabel')}
       onPointerLeave={onLeave}
@@ -102,6 +105,9 @@ export const BlockBoard = memo(function BlockBoard({
         return (
           <button
             key={index}
+            tabIndex={index === 0 ? 0 : -1}
+            onFocus={() => onCellHover(row, col)}
+            onBlur={onLeave}
             type="button"
             className={classes.join(' ')}
             style={delay > 0 ? { animationDelay: `${delay}ms` } : undefined}

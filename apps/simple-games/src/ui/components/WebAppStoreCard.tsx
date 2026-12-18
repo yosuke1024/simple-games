@@ -38,7 +38,7 @@ import { useState } from 'react';
 import { isOnline } from '../../services/network';
 import { STORE_URLS, storeTargets } from '../../services/webStoreLinks';
 import { useSettings } from '../../state/SettingsContext';
-import { openExternal } from '../openExternal';
+import { ExternalButton } from './ExternalButton';
 
 /** The store's own name — never translated, never localised per storefront. */
 const STORE_NAMES = { android: 'Google Play', ios: 'App Store' } as const;
@@ -61,18 +61,13 @@ export function WebAppStoreCard() {
       <p className="app-store-card-body">{t('webAppPromptBody')}</p>
       <div className="app-store-card-actions">
         {targets.map((target) => (
-          <button
+          <ExternalButton
             key={target}
-            type="button"
+            destination={STORE_URLS[target]}
             className="btn btn-secondary app-store-card-store"
-            onClick={() => {
-              // Fails quietly offline, like every other external link
-              // (ui/openExternal.ts, docs/OFFLINE_POLICY.md).
-              openExternal(STORE_URLS[target]);
-            }}
           >
             {STORE_NAMES[target]}
-          </button>
+          </ExternalButton>
         ))}
       </div>
     </section>

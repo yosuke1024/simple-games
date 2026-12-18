@@ -27,7 +27,8 @@ First launch shows Quick Rules in three steps then starts immediately. Later
 launches show Home; a shortcut resumes a valid suspended game directly.
 Touch and mouse use buttons. Arrow keys move the roving keyboard focus;
 Enter or Space activates the focused cell.
-Ctrl/Cmd+Z undoes. Repeated activation keys do not make repeated moves. Modals
+Ctrl/Cmd+Z undoes. H uses the same Hint action as the button without
+moving focus or playing a cell. Repeated activation keys do not make repeated moves. Modals
 make the board inert and detach game keys. Result sharing reports only the
 completed board size and moves shown on the card; the Club House receives the
 same moves (see “Club House”). Shared BannerSlot and
@@ -216,15 +217,20 @@ A move or Undo clears both the suggestion and its preview. All fourteen catalogu
 contain the revised instructions; Japanese and the other translations remain AI
 drafts without a claim of human linguistic review.
 
-The board frame is at most 320 px wide. Short viewports (up to 680 px high)
+The board size, move count and number of lit cells share the header. The
+tray keeps space below for the two-part hint. A short landscape viewport
+puts these controls beside the tray and can scroll for the 5×5 board.
+The board frame is at most 320 px wide. Short viewports (up to 760 px high)
 reduce it to at most 280 px with tighter spacing, leaving 5×5 cells approximately
 44 px wide on a 320 px phone. The instruction reserves space so the board does
 not jump when Hint is pressed. The player's chosen 3×3, 4×4 or 5×5 size never
 changes to fit the screen. Game content scrolls within the viewport; the web ad
 reservation stays outside that scroll area so actions remain reachable above
 the fixed ad, including at 320×568 or with enlarged text. The standard header,
-action bar and ad slot remain in place. Layout is awaiting the parent browser
-pass for this revision.
+action bar and ad slot remain in place. On screens up to 760 px high, the
+icons sit beside their action labels and the hint can use the full width of
+the column. This keeps both actions visible on a short phone without reducing
+the touch area of a lens (2026-12-18).
 
 App banner (2026-10-29): in the app the reserved `BannerSlot` sat inside the
 scrolling `.game-content`, so on a short screen the strip scrolled with the

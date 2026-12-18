@@ -15,6 +15,7 @@ import { BestDelta } from '@/ui/components/BestDelta';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { largestTile, type Game2048Session } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -42,6 +43,7 @@ export function MergeResultOverlay({
   // Either card waits the beat after the last slide (§12) — one wait for
   // both, since the two arrive on the same move when they coincide.
   const revealed = useResultReveal(over || announceReached);
+  const resultCard = useResultFocus(revealed);
   const bestTile = largestTile(session.board);
   const score = session.score;
   // The ending's facts, once: the share's strings and the Club's figures are
@@ -61,6 +63,7 @@ export function MergeResultOverlay({
       <div className="overlay overlay-result">
         <div
           className="dialog result"
+          ref={resultCard}
           role="alertdialog"
           aria-modal="true"
           aria-label={t('mergeOverTitle')}
@@ -102,7 +105,7 @@ export function MergeResultOverlay({
           ) : null}
 
           <div className="result-actions">
-            <button type="button" className="btn btn-primary" onClick={onNewGame} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onNewGame} data-result-focus>
               {t('newGame')}
             </button>
             <button type="button" className="btn btn-ghost" onClick={onHome}>
@@ -136,6 +139,7 @@ export function MergeResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('mergeReachedTitle')}
@@ -151,7 +155,7 @@ export function MergeResultOverlay({
         </dl>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onKeepGoing} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onKeepGoing} data-result-focus>
             {t('mergeKeepGoing')}
           </button>
           <button type="button" className="btn btn-secondary" onClick={onNewGame}>

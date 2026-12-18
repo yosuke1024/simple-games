@@ -50,6 +50,24 @@ export const LOCALE_PROVENANCE: Record<Locale, Provenance> = {
 // shipped clubSubscriptionExpired changed in de, hi, vi, zh-hans and zh-hant. No author approval is
 // recorded yet, and no native speaker has read them.
 
+// 2026-12-18: clearSearch uses English as the source. The other 13 strings,
+// including Japanese, are AI translations without independent or native review.
+
+// 2026-12-18: the eight Settings labels and operation results listed in
+// docs/I18N_POLICY.md are AI drafts. English is the source. No independent
+// back-translation or native review, including for Japanese.
+
+// 2026-12-18: openCategory and backToTop are AI drafts. English is the
+// source. No independent back-translation or native review, including for ja.
+
+// 2026-12-18: the 22 Club list, draft and recovery strings in
+// docs/I18N_POLICY.md are AI drafts in all 14 locales. English is the source.
+// No independent back-translation or native review, including for Japanese.
+
+// 2026-12-18: the 12 Nearby history, waiting room and optional chat labels
+// listed in docs/I18N_POLICY.md are AI drafts in all 14 locales. English is
+// the source. No independent back-translation or native review, including for ja.
+
 /** The locales the release gate applies to: every one no native has read. */
 export function machineLocales(): Locale[] {
   return (Object.keys(LOCALE_PROVENANCE) as Locale[]).filter(

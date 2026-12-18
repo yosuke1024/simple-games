@@ -27,6 +27,7 @@
  * either (§9); elapsed time is merged into the session whenever it leaves
  * this module (saves, the end of a round, navigation).
  */
+import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -424,23 +425,17 @@ export function GemSwapProvider({
   // listener ever registered, so a second owner would minimize the app under
   // whatever screen the first one just closed
   // (docs/ARCHITECTURE.md「ハードウェア戻るボタン」, src/test/gameBackButtonWiring.test.ts).
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const backHandle = CapacitorApp.addListener('backButton', () => {
-      if (screen === 'home') {
-        exitToCollection();
-      } else {
-        // Leaving Quick Rules by Back counts as having seen them (issue #142):
-        // otherwise this game opens on the tutorial on every launch
-        // (src/test/tutorialBackWiring.test.tsx).
-        if (screen === 'tutorial') completeTutorial();
-        goHome();
-      }
-    });
-    return () => {
-      void backHandle.then((handle) => handle.remove()).catch(() => undefined);
-    };
-  }, [screen, exitToCollection, goHome, completeTutorial]);
+  useHardwareBackExit(() => {
+    if (screen === 'home') {
+      exitToCollection();
+    } else {
+      // Leaving Quick Rules by Back counts as having seen them (issue #142):
+      // otherwise this game opens on the tutorial on every launch
+      // (src/test/tutorialBackWiring.test.tsx).
+      if (screen === 'tutorial') completeTutorial();
+      goHome();
+    }
+  });
 
   const value = useMemo<GemSwapContextValue>(
     () => ({

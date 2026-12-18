@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { legalMoves } from '../../game';
 import { useKnightTour } from '../../state/GameContext';
 import { ResultOverlay } from '../components/ResultOverlay';
@@ -14,13 +14,18 @@ export function GameScreen() {
   const { session, playMove, applyUndo, goHome, startNewGame, paused, pauseGame, resumeGame } =
     useKnightTour();
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const pausedBeforePrompt = useRef(false);
   const [focus, setFocus] = useState(() => session?.path[session.path.length - 1] ?? 0);
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const currentCell = session?.path[session.path.length - 1] ?? 0;
-  useEffect(() => {
+  useLayoutEffect(() => {
     setFocus(currentCell);
+    if (cells.current.some((cell) => cell === document.activeElement)) {
+      cells.current[currentCell]?.focus();
+    }
   }, [currentCell]);
   const onUndo = () => {
+    if (!session || session.path.length <= 1) return;
     applyUndo();
     sounds.undo();
   };
@@ -43,12 +48,7 @@ export function GameScreen() {
   const retry = () => startNewGame(size, session.seed),
     fresh = () => startNewGame(size);
   return (
-    <div
-      className="screen game-screen kt-screen"
-      onKeyDownCapture={(event) => {
-        if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-      }}
-    >
+    <div className="screen game-screen kt-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={confirmRestart || over}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -60,6 +60,7 @@ export function GameScreen() {
             className="icon-btn"
             aria-label={t('tryAgain')}
             onClick={() => {
+              pausedBeforePrompt.current = paused;
               pauseGame();
               setConfirmRestart(true);
             }}
@@ -162,7 +163,7 @@ export function GameScreen() {
             <button
               type="button"
               className="btn btn-secondary"
-              disabled={session.path.length <= 1}
+              disabled={paused || session.path.length <= 1}
               onClick={onUndo}
             >
               <IconUndo />
@@ -170,15 +171,15 @@ export function GameScreen() {
             </button>
           </div>
         </div>
-        <BannerSlot />
       </div>
+      <BannerSlot />
       <RestartDialog
         open={confirmRestart}
         onRetry={retry}
         newBoard={{ label: t('knightTourNewBoard'), start: fresh }}
         onClose={() => {
           setConfirmRestart(false);
-          resumeGame();
+          if (!pausedBeforePrompt.current) resumeGame();
         }}
       />
       <ResultOverlay

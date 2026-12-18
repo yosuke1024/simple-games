@@ -70,6 +70,14 @@ export const ptBR: Messages = {
   adPrivacyOptions: 'Opções de privacidade de anúncios',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Ajustes por jogo',
+  settingsSaveFailed: 'Não foi possível confirmar se a alteração foi salva.',
+  settingsSectionLoadFailed: 'Não foi possível carregar estes ajustes.',
+  operationPending: 'Processando…',
+  localDataResetDone: 'Dados locais excluídos.',
+  backupReadFailed: 'Não foi possível verificar este backup. Tente de novo.',
+  backupRestoreUnverified:
+    'Não foi possível verificar os dados deste dispositivo. Guarde o backup.',
   backupTitle: 'Backup e restauração',
   backupBody: 'Leve seu progresso para outro aparelho ou guarde uma cópia.',
   backupPrivacyNote:
@@ -110,8 +118,11 @@ export const ptBR: Messages = {
   removeFromFavorites: 'Remover dos favoritos',
   addToHomeScreen: 'Adicionar à tela inicial',
   searchGames: 'Buscar jogos',
+  clearSearch: 'Limpar pesquisa',
   searchNoResults: 'Nenhum jogo corresponde.',
   expandAllCategories: 'Expandir tudo',
+  openCategory: 'Abrir uma categoria',
+  backToTop: 'Voltar ao topo',
   collapseAllCategories: 'Recolher tudo',
   categoryNewGames: 'Novo',
   categoryLogic: 'Lógica',
@@ -127,6 +138,7 @@ export const ptBR: Messages = {
   learnMore: 'Saiba mais',
 
   // About & open source
+  externalLinksNeedInternet: 'Os links precisam de internet',
   aboutTitle: 'Sobre',
   viewSource: 'Ver código-fonte',
   reportBug: 'Relatar um erro',

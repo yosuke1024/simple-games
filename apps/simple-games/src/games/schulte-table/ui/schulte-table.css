@@ -43,6 +43,7 @@
 }
 
 .schulte-target-value {
+  line-height: 1.3;
   color: var(--accent);
   font-family: var(--font-display);
   font-size: 34px;
@@ -60,7 +61,6 @@
 .schulte-board {
   display: grid;
   gap: 4px;
-  width: min(100%, 420px, 52vh);
   aspect-ratio: 1;
   padding: 4px;
   background: var(--surface-recessed);
@@ -182,25 +182,4 @@
   border-color: transparent;
   color: var(--ink-soft);
   opacity: 0.45;
-}
-
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. The board is the
-   only thing that needs a new cap — cells are grid tracks sized from the
-   board's own box, so they grow with it automatically. .schulte-cell's
-   numeral is a vw clamp that already reaches its 30px ceiling below 600px,
-   so it holds steady through both tiers rather than shrinking. */
-
-@media (min-width: 600px) {
-  .schulte-board {
-    width: min(100%, 480px, 56vh);
-  }
-}
-
-@media (min-width: 900px) and (orientation: landscape) {
-  .schulte-board {
-    width: min(100%, 520px, calc(100vh - 300px));
-    width: min(100%, 520px, calc(100svh - 300px));
-  }
 }

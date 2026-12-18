@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GAMES, GAME_CATEGORIES } from './registry';
-import { searchGames } from './gameSearch';
+import { searchChoice, searchGames } from './gameSearch';
 
 const titles = (query: string) => searchGames(query).map((game) => game.title);
 
@@ -44,6 +44,28 @@ describe('searching the collection by name', () => {
 
   it('matches a title that is a number', () => {
     expect(titles('2048')).toEqual(['2048']);
+  });
+
+  it('accepts the same titles typed with ordinary or full-width keyboard characters', () => {
+    expect(titles('２０４８')).toEqual(['2048']);
+    expect(titles('ＳＵＤＯＫＵ　６ｘ６')).toEqual(['Sudoku 6×6']);
+    expect(titles('6 X 6')).toEqual(['Sudoku 6×6']);
+    expect(titles("knight's")).toEqual(['Knight’s Tour']);
+    expect(titles('tic  tac toe')).toEqual(['Nested Tic-Tac-Toe']);
+    expect(titles('hit&blow')).toEqual(['Hit & Blow']);
+  });
+
+  it('can submit a sole match or a full title, never a guess', () => {
+    const choice = (query: string) => searchChoice(query, searchGames(query))?.title;
+    expect(choice('ｓｕｄｏｋｕ')).toBe('Sudoku');
+    expect(choice('6x6')).toBe('Sudoku 6×6');
+    expect(choice('sud')).toBeUndefined();
+    expect(choice('')).toBeUndefined();
+    expect(choice('no title')).toBeUndefined();
+  });
+
+  it('still finds every title by the exact text displayed on its tile', () => {
+    for (const game of offered) expect(searchGames(game.title)).toContain(game);
   });
 
   it('ignores the whitespace around the query, and the query that is only whitespace', () => {

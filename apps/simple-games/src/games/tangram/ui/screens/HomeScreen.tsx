@@ -22,6 +22,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart, IconCheck } from '@/ui/components/icons';
@@ -77,7 +78,7 @@ export function TangramHomeScreen() {
         <WebBetaNotice gameId="tangram" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         {current !== null ? (
           <button
             type="button"
@@ -127,7 +128,7 @@ export function TangramHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

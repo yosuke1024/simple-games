@@ -40,54 +40,26 @@
 /* ---------- board ---------- */
 
 .bg-board-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 12px 4px;
+  /* Reserve two lines below the islands for the hint or connectivity note. */
+  --logic-extra: 34px;
+  --logic-extra-short: 28px;
 }
 
-/*
-  One cell is the smaller of two shares (§13): the width left once the scroll
-  padding (24px) and the border (2px) are taken out, over the columns plus the
-  board's own padding (0.2 cell a side); and the height left once the game
-  chrome and the bottom safe area are taken out, over the rows plus the same
-  padding. The 320px of chrome is the top bar (64), the action bar (77), the
-  two reserved note lines (38), the scroll padding (12) and the web build's
-  anchor-ad reservation (116), with a little to spare — measured, not guessed.
-  The safe area is the home indicator's strip, which the web build's
-  reservation adds on top of its 116px (ui/styles.css).
+@media (max-height: 700px) {
+  .bg-board-scroll.sg-logic-area {
+    padding-block: 5px 6px;
+  }
+}
 
-  The height is the small viewport (`svh`) where the browser has it: a mobile
-  browser's `vh` is the height with its toolbar hidden, so a board sized by it
-  pushes Undo / Hint under the anchor ad while the toolbar shows. Where `svh`
-  is unknown (before Chromium 108 — the Chromium 88 floor) `vh` stays. The
-  `@supports` block, not a second declaration, makes that choice: a custom
-  property takes any value at parse time, so an `svh` line after the `vh` one
-  would replace it even where `svh` means nothing, and every size built on
-  `--bg-cell` would then be invalid there.
-
-  On a 360×640 phone that gives the 10×10 a 30.8px cell (the height share
-  wins), so an island's tap circle is 1.3 cells ≈ 40px and the board, the note
-  and Undo / Hint all fit with no scrolling; from about 360×660 the width share wins
-  and the circle is ≈ 42px. The floor is 28px — a 320px-wide phone lands near
-  it — and the ceiling 72px, which a tablet reaches by width. `min()` inside
-  `clamp()` is Chromium 79+, `env()` 69+, both inside the Chromium 88 floor.
-*/
+/* There is 0.2 cell of space outside the field on every side. */
 .bg-board {
-  --bg-cell: clamp(
-    28px,
-    min(
-      calc((100vw - 26px) / (var(--bg-cols) + 0.4)),
-      calc((100vh - 320px - env(safe-area-inset-bottom, 0px)) / (var(--bg-rows) + 0.4))
-    ),
-    72px
-  );
+  --logic-cols: calc(var(--bg-cols) + 0.4);
+  --logic-rows: calc(var(--bg-rows) + 0.4);
+  --logic-edge: 2px;
+  --logic-floor: 28px;
+  --logic-limit: 72px;
+  --bg-cell: var(--logic-cell);
   position: relative;
-  flex-shrink: 0;
   padding: calc(var(--bg-cell) * 0.2);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -107,19 +79,6 @@
     0 0 0 4px var(--line),
     0 8px 18px var(--accent-ring-soft),
     inset 0 2px 0 var(--bg-water-edge);
-}
-
-@supports (height: 100svh) {
-  .bg-board {
-    --bg-cell: clamp(
-      28px,
-      min(
-        calc((100vw - 26px) / (var(--bg-cols) + 0.4)),
-        calc((100svh - 320px - env(safe-area-inset-bottom, 0px)) / (var(--bg-rows) + 0.4))
-      ),
-      72px
-    );
-  }
 }
 
 /* Solved beat: one wash on the board, not per island (§13). It is the ring
@@ -423,11 +382,11 @@ button.bg-island:active .bg-disc {
    the islands are still apart. Two lines are always reserved — the board's
    height share above counts them — so the board never jumps when it fills. */
 .bg-note {
-  box-sizing: content-box;
+  box-sizing: border-box;
   min-height: 2.6em;
   max-width: 30em;
-  margin: 4px 0 0;
-  padding: 0 4px;
+  margin: 0 auto;
+  padding: 0 10px;
   color: var(--ink-soft);
   font-size: 13px;
   line-height: 1.3;

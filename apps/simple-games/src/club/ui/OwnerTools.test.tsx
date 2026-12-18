@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { settingsSchema, type ClubConnection } from '@/storage/schemas';
+import { preferencesKVWithReadStatus } from '@/storage/kv';
 import { addClubConnection, loadClubConnections } from '../storage/connections';
 import { ClubManagementScreen } from './ClubManagementScreen';
 import { AlbumsScreen } from './AlbumsScreen';
-import { RecordBookScreen } from './RecordBookScreen';
+import { RecordBookScreen, type RecordBookView } from './RecordBookScreen';
 
 const ORIGIN = 'https://managed.example.com';
 const ENDPOINT = `${ORIGIN}/clubs/c_one`;
@@ -81,6 +82,400 @@ afterEach(() => {
 });
 
 describe('owner Club tools', () => {
+  it('filters only loaded game or mode titles, keeping both the results and the cursor on return', async () => {
+    const tables = ['easy', 'normal', 'hard', 'first', 'second', 'third', 'fourth'].map(
+      (paramsKey) => ({ ...RECORDS.tables[0], paramsKey }),
+    );
+    const fetcher = vi.fn(async (url: string) => {
+      if (url.includes('after=second'))
+        return reply({
+          ...RECORDS,
+          tables: [...tables.slice(-1), { ...tables[0], gameId: 'minesweeper' }],
+        });
+      return reply({ ...RECORDS, tables, nextAfter: 'second' });
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    const albums = vi.fn();
+    const view = (saved?: RecordBookView) => (
+      <RecordBookScreen view={saved} connection={CONNECTION} onBack={vi.fn()} onAlbums={albums} />
+    );
+    const page = renderPanel(view());
+    await screen.findByRole('table', { name: 'Sudoku · Hard' });
+    expect(screen.getAllByRole('table')).toHaveLength(7);
+    const query = screen.getByRole('searchbox');
+    fireEvent.change(query, { target: { value: 'Ken' } });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    fireEvent.change(query, { target: { value: 'ＭＩＮＥ' } });
+    await user.click(screen.getByRole('button', { name: 'More records' }));
+    await screen.findByRole('table', { name: /Minesweeper/ });
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'More records' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Record albums' }));
+    page.unmount();
+    expect(albums).toHaveBeenCalledTimes(1);
+    renderPanel(view(albums.mock.calls[0]![1]));
+    expect(screen.getByRole('searchbox')).toHaveValue('ＭＩＮＥ');
+    expect(screen.getByRole('table', { name: /Minesweeper/ })).toBeInTheDocument();
+    await user.clear(screen.getByRole('searchbox'));
+    expect(screen.getAllByRole('table')).toHaveLength(8);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the data and the failure with the pressed More records action and allows a retry', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ ...RECORDS, nextAfter: 'next' }))
+      .mockRejectedValueOnce(Error('offline'))
+      .mockResolvedValueOnce(reply({ ...RECORDS, nextAfter: 'next' }));
+    vi.stubGlobal('fetch', fetcher);
+    renderPanel(<RecordBookScreen connection={CONNECTION} onAlbums={vi.fn()} onBack={vi.fn()} />);
+    const user = userEvent.setup();
+    const more = await screen.findByRole('button', { name: 'More records' });
+    await user.click(more);
+    expect(more.closest('section')).toContainElement(await screen.findByRole('alert'));
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    await user.click(more);
+    await waitFor(() => expect(more).not.toBeInTheDocument());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  const createDraft = async () => {
+    const user = userEvent.setup();
+    const open = await screen.findByRole('button', { name: 'Create album' });
+    await waitFor(() => expect(open).not.toBeDisabled());
+    await user.click(open);
+    const title = await screen.findByRole('textbox', { name: 'Album title' });
+    return { title, user };
+  };
+  const back = () => screen.getByRole('button', { name: 'Back' });
+
+  it('distinguishes drafting from publishing and preserves a selection when querying or cancelling Back', async () => {
+    const tables = ['easy', 'medium', 'hard', 'one', 'two', 'three', 'four'].map((paramsKey) => ({
+      ...RECORDS.tables[0],
+      paramsKey,
+    }));
+    const fetcher = vi.fn(async (url: string) =>
+      url.endsWith('/albums') ? reply({ albums: [] }) : reply({ ...RECORDS, tables }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const exit = vi.fn();
+    renderPanel(<AlbumsScreen connection={CONNECTION} onBack={exit} />);
+    const { title, user } = await createDraft();
+    await user.type(title, ALBUM.title);
+    const boxes = screen.getAllByRole('checkbox');
+    expect(boxes[0]).toHaveAccessibleDescription(/Ken/);
+    await user.click(boxes[0]!);
+    const search = screen.getByRole('searchbox');
+    await user.type(search, 'Hard{Enter}');
+    const hard = screen.getByRole('checkbox');
+    expect(hard).toHaveFocus();
+    await user.click(hard);
+    await screen.findByText('2 of 50 selected');
+    await user.click(screen.getByRole('button', { name: 'Selected only' }));
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
+    await user.click(back());
+    await user.keyboard('{Escape}');
+    expect(title).toHaveValue(ALBUM.title);
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
+    await user.click(back());
+    await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
+    expect(exit).not.toHaveBeenCalled();
+    expect((await createDraft()).title).toHaveValue('');
+    expect(screen.queryByRole('checkbox', { checked: true })).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not resurrect a discarded draft when another page arrives', async () => {
+    let finish!: (response: Response) => void;
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ albums: [] }))
+      .mockResolvedValueOnce(reply({ ...RECORDS, nextAfter: 'later' }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    renderPanel(<AlbumsScreen connection={CONNECTION} onBack={vi.fn()} />);
+    const { user } = await createDraft();
+    await user.click(screen.getByRole('button', { name: 'More records' }));
+    await user.click(back());
+    await act(async () => finish(reply(RECORDS)));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create album' })).toBeEnabled();
+  });
+
+  it('shows publication failures where they can be retried, with a single operation id', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ albums: [] }))
+      .mockResolvedValueOnce(reply(RECORDS))
+      .mockRejectedValueOnce(Error('reply lost'))
+      .mockResolvedValueOnce(reply(ALBUM, 200))
+      .mockResolvedValueOnce(new Response(null, { status: 204, headers: { 'X-Club-Api': '1' } }));
+    vi.stubGlobal('fetch', fetcher);
+    renderPanel(<AlbumsScreen connection={CONNECTION} onBack={vi.fn()} />);
+    const { title, user } = await createDraft();
+    await user.click(screen.getByRole('checkbox'));
+    await user.type(title, ALBUM.title + '{Enter}');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const publish = screen.getByRole('button', { name: 'Publish album' });
+    await user.click(publish);
+    expect(publish.parentElement).toContainElement(await screen.findByRole('alert'));
+    await user.click(publish);
+    await screen.findByRole('heading', { name: ALBUM.title });
+    expect(fetcher.mock.calls[2]![1].body).toEqual(fetcher.mock.calls[3]![1].body);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    await user.click(screen.getByRole('button', { name: 'Delete album' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(ALBUM.title);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await screen.findByRole('button', { name: 'Create album' });
+    expect(screen.queryByText(ALBUM.title)).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(5);
+  });
+
+  it('explains the club limit without retrieving any owner records', async () => {
+    const albums = Array.from({ length: 24 }, (_, i) => ({ ...ALBUM, id: 'a_' + i }));
+    const fetcher = vi.fn().mockResolvedValueOnce(reply({ albums }));
+    vi.stubGlobal('fetch', fetcher);
+    renderPanel(<AlbumsScreen connection={CONNECTION} onBack={vi.fn()} />);
+    expect(await screen.findByText('All 24 album slots are in use.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create album' })).not.toBeEnabled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('independently exhausts the two cursors and submits only the chosen table and daily references', async () => {
+    const daily = (challengeId: string) => ({
+      challengeId,
+      gameId: 'sudoku',
+      params: { difficulty: 'hard' },
+      daily: '2026-10-23',
+      contractVersion: 1,
+      seed: 'do-not-publish',
+      boardDigest: 'sd1:test',
+      participantCount: 1,
+      axis: null,
+      leader: { ...ENTRY, outcome: 'completed' },
+      me: null,
+    });
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ albums: [] }))
+      .mockResolvedValueOnce(reply({ ...RECORDS, daily: [daily('one')], nextDailyAfter: 'd2' }))
+      .mockResolvedValueOnce(
+        reply({
+          ...RECORDS,
+          tables: [{ ...RECORDS.tables[0], gameId: 'unexpected' }],
+          nextAfter: 't2',
+          daily: [daily('one'), daily('two'), daily('two')],
+        }),
+      )
+      .mockResolvedValueOnce(reply(ALBUM, 201));
+    vi.stubGlobal('fetch', fetcher);
+    renderPanel(<AlbumsScreen connection={CONNECTION} onBack={vi.fn()} />);
+    const { user, title } = await createDraft();
+    await user.type(title, ALBUM.title);
+    const [first, second] = screen.getAllByRole('checkbox');
+    await user.click(first!);
+    await user.click(second!);
+    await user.click(screen.getByRole('button', { name: 'More records' }));
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(3));
+    expect(screen.queryByRole('button', { name: 'More records' })).toBeNull();
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
+    expect(fetcher.mock.calls[2]![0]).toContain('dailyAfter=d2');
+    await user.click(screen.getByRole('button', { name: 'Publish album' }));
+    await screen.findByRole('heading', { name: ALBUM.title });
+    expect(JSON.parse(fetcher.mock.calls[3]![1].body)).toEqual({
+      tables: [{ gameId: 'sudoku', paramsKey: 'hard' }],
+      challengeIds: ['one'],
+      title: ALBUM.title,
+      clientId: expect.any(String),
+    });
+  });
+
+  function settingsForm(fetcher: (url: string, options: RequestInit) => Promise<Response>) {
+    vi.stubGlobal('fetch', fetcher);
+    const changed = vi.fn();
+    const back = vi.fn();
+    renderPanel(<ClubManagementScreen connection={CONNECTION} onChanged={changed} onBack={back} />);
+    return { changed, back, user: userEvent.setup() };
+  }
+
+  const initial = {
+    visibility: 'private',
+    approvalRequired: true,
+    allowedGameIds: ['sudoku', 'future-game'],
+  };
+
+  it('keeps a failed decision with its applicant and still has the other requests', async () => {
+    const requests = ['Yu', 'Noa', 'Ken'].map((nickname, i) => ({
+      id: 'jr_' + i,
+      nickname,
+      createdAt: DATE,
+      expiresAt: '2026-10-30T00:00:00.000Z',
+      status: 'pending',
+    }));
+    const { user } = settingsForm(async (url) => {
+      if (url.endsWith('/approve')) throw new Error('offline');
+      return reply(url.endsWith('/settings') ? initial : requests);
+    });
+    const button = (await screen.findAllByRole('button', { name: 'Approve' }))[1]!;
+    await user.click(button);
+    expect(button.closest('section')).toContainElement(await screen.findByRole('alert'));
+    expect(button).toHaveAccessibleDescription('Noa');
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(3);
+  });
+
+  it('does not repeat accepted settings or a rename after a failed local write', async () => {
+    await addClubConnection(CONNECTION);
+    const patch: string[] = [];
+    const { user } = settingsForm(async (url, options) => {
+      if (options.method === 'GET') return reply(url.endsWith('/settings') ? initial : []);
+      patch.push(url);
+      if (url.endsWith('/settings')) return reply({ ...initial, allowedGameIds: null });
+      return reply({ ...CLUB, name: 'Family 2' });
+    });
+    await user.type(await screen.findByRole('textbox', { name: 'Club name' }), ' 2');
+    await user.click(screen.getByRole('radio', { name: 'All supported games' }));
+    const save = screen.getByRole('button', { name: 'Save' });
+    const write = vi.spyOn(preferencesKVWithReadStatus, 'set').mockResolvedValueOnce(undefined);
+    await user.click(save);
+    await screen.findByRole('alert');
+    expect(patch).toHaveLength(1);
+    const normal = write.getMockImplementation()!;
+    write.mockImplementationOnce(normal).mockResolvedValueOnce(undefined);
+    await user.click(save);
+    await screen.findByRole('alert');
+    write.mockRestore();
+    expect(save).toBeEnabled();
+    await user.click(save);
+    await screen.findByText('Settings saved');
+    expect(patch).toHaveLength(2);
+    expect((await loadClubConnections())[0]?.clubName).toBe('Family 2');
+  });
+
+  it('keeps edits while refreshing requests, confirms only an unsaved exit and sends only changed settings', async () => {
+    await addClubConnection(CONNECTION);
+    const reads: string[] = [];
+    const changes: unknown[] = [];
+    const { back, user } = settingsForm(async (url, options) => {
+      if (options.method === 'PATCH') {
+        const patch = JSON.parse(String(options.body));
+        changes.push(patch);
+        return reply({ ...initial, ...patch });
+      }
+      reads.push(url);
+      return reply(url.endsWith('/settings') ? initial : []);
+    });
+    const save = await screen.findByRole('button', { name: 'Save' });
+    const leave = screen.getByRole('button', { name: 'Back' });
+    expect(save).toBeDisabled();
+    const visible = screen.getByRole('radio', { name: 'Public' });
+    await user.click(visible);
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(visible).toBeChecked();
+    expect(reads.filter((url) => url.endsWith('/settings'))).toHaveLength(1);
+    expect(reads.filter((url) => url.endsWith('/join-requests'))).toHaveLength(2);
+    await user.click(leave);
+    expect(screen.getByRole('alertdialog').closest('[inert]')).toBeNull();
+    expect(leave.closest('header')).toHaveAttribute('inert');
+    expect(save.closest('.club-body')).toHaveAttribute('inert');
+    expect(back).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(leave).toHaveFocus();
+    expect(leave.closest('[inert]')).toBeNull();
+    expect(save.closest('[inert]')).toBeNull();
+    expect(changes).toHaveLength(0);
+    await user.click(save);
+    await screen.findByText('Settings saved');
+    expect(changes).toEqual([{ visibility: 'public' }]);
+    expect(save).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: 'Private' }));
+    expect(screen.queryByText('Settings saved')).toBeNull();
+    await user.click(leave);
+    await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
+    expect(back).toHaveBeenCalledOnce();
+    expect(changes).toHaveLength(1);
+  });
+
+  it('narrows game choices locally, preserves selections outside the filter and does not submit on Enter', async () => {
+    await addClubConnection(CONNECTION);
+    const changes: unknown[] = [];
+    const { user } = settingsForm(async (url, options) => {
+      if (options.method === 'PATCH') {
+        const patch = JSON.parse(String(options.body));
+        changes.push(patch);
+        return reply({ ...initial, ...patch });
+      }
+      return reply(url.endsWith('/settings') ? initial : []);
+    });
+    const search = await screen.findByRole('searchbox');
+    await user.type(search, 'Ｍｉｎｅｓｗｅｅｐｅｒ{Enter}');
+    expect(screen.queryByRole('checkbox', { name: 'Sudoku' })).toBeNull();
+    const one = screen.getByRole('checkbox', { name: 'Minesweeper' });
+    expect(one).toHaveFocus();
+    expect(changes).toHaveLength(0);
+    await user.click(screen.getByRole('checkbox', { name: 'Select all matching games' }));
+    expect(one).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'All supported games' }));
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Selected games' }));
+    expect(screen.getByRole('checkbox', { name: 'Sudoku' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Minesweeper' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Settings saved');
+    expect(changes).toEqual([{ allowedGameIds: ['sudoku', 'future-game', 'minesweeper'] }]);
+  });
+
+  it('allows editing when requests are unavailable, never calls an error an empty list', async () => {
+    let requests = 0;
+    const { user } = settingsForm(async (url) => {
+      if (url.endsWith('/settings')) return reply(initial);
+      if (++requests === 1) throw new Error('offline');
+      return reply([]);
+    });
+    await screen.findByRole('alert');
+    expect(screen.queryByText('Nothing here yet.')).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Public' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await screen.findByText('Nothing here yet.');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('retries a failed rename without repeating settings the server already accepted', async () => {
+    await addClubConnection(CONNECTION);
+    const patched: string[] = [];
+    let attempts = 0;
+    const { user } = settingsForm(async (url, options) => {
+      if (options.method === 'GET') return reply(url.endsWith('/settings') ? initial : []);
+      if (url.endsWith('/settings')) {
+        patched.push(url);
+        return reply({ ...initial, visibility: 'public' });
+      }
+      if (++attempts === 1) throw new Error('offline');
+      return reply({ ...CLUB, name: 'Family 2' });
+    });
+    await user.type(await screen.findByRole('textbox', { name: 'Club name' }), ' 2');
+    await user.click(screen.getByRole('radio', { name: 'Public' }));
+    const save = screen.getByRole('button', { name: 'Save' });
+    await user.click(save);
+    await screen.findByRole('alert');
+    expect(screen.queryByText('Settings saved')).toBeNull();
+    expect(save).toBeEnabled();
+    await user.click(save);
+    await screen.findByText('Settings saved');
+    expect(patched).toHaveLength(1);
+    expect(attempts).toBe(2);
+    expect(save).toBeDisabled();
+  });
+
   it('saves independent visibility, approval and game choices and approves a pending member explicitly', async () => {
     await addClubConnection(CONNECTION);
     const request = {
@@ -146,11 +541,11 @@ describe('owner Club tools', () => {
     renderPanel(<AlbumsScreen connection={CONNECTION} onBack={vi.fn()} />);
     const user = userEvent.setup();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Publish album' })).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Create album' })).not.toBeDisabled(),
     );
     expect(screen.getByText(/Members of this Club can read the album/)).toBeInTheDocument();
     expect(fetcher.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false);
-    await user.click(screen.getByRole('button', { name: 'Publish album' }));
+    await user.click(screen.getByRole('button', { name: 'Create album' }));
     fireEvent.change(await screen.findByRole('textbox', { name: 'Album title' }), {
       target: { value: ALBUM.title },
     });
@@ -180,6 +575,7 @@ describe('owner Club tools', () => {
     await user.click(await screen.findByRole('button', { name: /October bests/ }));
     await screen.findByText('1 records are no longer available.');
     expect(screen.queryByRole('button', { name: 'Publish album' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create album' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete album' })).toBeNull();
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('/owner/records'))).toBe(false);
   });

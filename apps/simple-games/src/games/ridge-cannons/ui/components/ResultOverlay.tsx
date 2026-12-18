@@ -1,8 +1,8 @@
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
-import { useDialogDismiss } from '@/ui/useDialogDismiss';
 import { resultValue, type Session } from '../../game';
 export function ResultOverlay({
   session,
@@ -31,7 +31,7 @@ function ResultCard({
   onHome: () => void;
 }) {
   const { t } = useSettings();
-  useDialogDismiss(onHome);
+  const resultCard = useResultFocus(true, onHome);
   const won = session.status === 'won',
     title = t(
       won ? 'ridgeCannonsWon' : session.status === 'draw' ? 'ridgeCannonsDraw' : 'ridgeCannonsLost',
@@ -44,6 +44,7 @@ function ResultCard({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${won ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -58,7 +59,7 @@ function ResultCard({
           ))}
         </dl>
         <div className="result-actions">
-          <button className="btn btn-primary" type="button" autoFocus onClick={onNewBoard}>
+          <button className="btn btn-primary" type="button" data-result-focus onClick={onNewBoard}>
             {t('newGame')}
           </button>
           <button className="btn btn-secondary" type="button" onClick={onRetry}>

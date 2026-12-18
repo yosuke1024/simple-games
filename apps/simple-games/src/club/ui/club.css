@@ -3,6 +3,8 @@
 
 .club-screen {
   min-width: 0;
+  overflow-wrap: anywhere;
+  --club-error: #9c422d;
   /* The first three rows of a table (club.md §16-2, decision 48): a disc of
      gold, silver or bronze behind the number. Muted metals, so the marks read
      as part of the page rather than a prize on top of it. */
@@ -13,7 +15,74 @@
   --medal-sheen: rgba(255, 255, 255, 0.5);
 }
 
+/* Keep the one scrolling list the Club stack remembers. The heading and
+   any web ad clearance are outside it, including on an iPhone in landscape. */
+:root[data-sg-web-ads] .screen.club-screen {
+  height: 100%;
+}
+
+.club-screen > .screen-header,
+.club-screen > .club-body {
+  --club-bottom-space: calc(8px + env(safe-area-inset-bottom));
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.club-screen > .screen-header {
+  flex: none;
+  min-width: 0;
+}
+
+.club-screen > .club-body {
+  /* Keep absolutely positioned accessible rank text in this scrollport.
+     Otherwise an off-screen medal can lengthen the document itself. */
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 6px calc(8px + env(safe-area-inset-bottom));
+  padding-block: 4px 0;
+  gap: 8px;
+}
+
+:root[data-sg-web-ads] .club-screen > .club-body {
+  --club-bottom-space: 8px;
+  scroll-padding-bottom: 8px;
+}
+
+/* A spacer scrolls away. Bottom padding on the scrollport leaves the
+   next checkbox peeking out underneath a sticky Save button. */
+.club-body::after {
+  content: '';
+  flex: none;
+  height: var(--club-bottom-space);
+}
+
+/* Older WebViews still need to ignore taps behind the confirmation. */
+.club-screen > [inert] {
+  pointer-events: none;
+  user-select: none;
+}
+
+.club-title:focus {
+  outline: none;
+}
+
+.club-screen :is(.club-text-btn, .club-chip, [role='tab'], summary, .club-input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (max-height: 480px) {
+  .club-screen > .screen-header {
+    padding-block: 4px;
+  }
+}
+
 [data-theme='dark'] .club-screen {
+  --club-error: #ef9a7a;
   --medal-gold: #c9a94e;
   --medal-silver: #a9b0ba;
   --medal-bronze: #b98a62;
@@ -24,10 +93,31 @@
 .club-title {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   text-align: center;
+  line-height: 1.3;
+}
+
+.club-title:not(.club-title-lead),
+.club-title-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-wrap: balance;
+}
+
+.club-screen .club-title-long {
+  font-size: 17px;
+}
+@media (min-height: 500px) {
+  .club-screen .club-title-long {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* Give the destination room to wrap before committing to a membership. */
+.club-screen:has(.club-join-form) .club-title {
+  -webkit-line-clamp: 5;
 }
 
 /* A game's tables: its tile before its title, as its own home wears it. */
@@ -47,13 +137,6 @@
 
 .club-title-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.club-body {
-  gap: 8px;
-  padding-bottom: 24px;
 }
 
 /* The list is a column flex container that scrolls, so once it overflows every
@@ -64,39 +147,31 @@
   flex-shrink: 0;
 }
 
-/* A ranking row on a narrow phone: the name keeps the first line (with its rank
-   and, for the viewer, the delete button) and the facts take a line of their
-   own, instead of three columns squeezing a name into pieces. */
-@media (max-width: 400px) {
-  .club-line.settings-row-static {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-
-  .club-line.settings-row-static .settings-row-value {
-    flex: 1 1 100%;
-    order: 3;
-  }
-}
-
 .club-header-actions {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
+.club-header-actions button {
+  color: var(--accent);
+}
+
 .club-text-btn {
   min-height: var(--tap-size);
-  padding: 0 8px;
+  padding: 6px 8px;
   font-size: 15px;
   font-weight: 600;
   color: var(--accent);
   background: none;
   border: 0;
+  overflow-wrap: anywhere;
 }
 
-.club-text-btn:disabled {
+.club-text-btn:disabled,
+.club-text-btn[aria-disabled='true'] {
   color: var(--ink-soft);
+  opacity: 0.82;
 }
 
 .club-quiet-btn {
@@ -111,18 +186,87 @@
   padding: 8px 0;
 }
 
-.club-dialog-actions {
+.club-rename .club-actions {
+  flex-flow: row wrap;
+}
+
+.club-rename .btn {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+}
+
+/* The two kinds of removal have different consequences. Keep each
+   explanation with its button. Cancel is first and receives focus. */
+.club-screen .club-remove-dialog {
+  max-width: 580px;
+  max-height: 100%;
+  padding-block: 12px 16px;
+  overscroll-behavior: contain;
+}
+
+.club-remove-heading {
+  display: flex;
   flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.club-remove-heading .dialog-title {
+  margin: 0;
+  flex: 1 1 9em;
+  overflow-wrap: anywhere;
+}
+
+.club-remove-dialog .btn {
+  padding: 8px 12px;
+  min-height: var(--tap-size);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.club-remove-heading .btn {
+  margin-inline-start: auto;
+  color: var(--accent);
+}
+
+.club-dialog-actions {
+  display: grid;
+  gap: 16px;
+}
+
+.club-remove-choice {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.club-remove-choice .dialog-body {
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.club-remove-choice .btn {
+  margin-top: auto;
+  color: var(--club-error);
+  border: 1px solid var(--club-error);
+}
+
+@media (min-width: 620px) {
+  .club-dialog-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .club-danger {
-  color: var(--warn);
+  color: var(--club-error);
 }
 
 .club-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 
 .club-section {
@@ -141,7 +285,7 @@
 }
 
 .club-note-error {
-  color: var(--warn);
+  color: var(--club-error);
 }
 
 .club-disclosure {
@@ -221,16 +365,82 @@
 }
 
 /* Another member's name: opens that member's view (club.md §9「Member」). Text
-   that can be pressed — a faint dotted line says so, nothing louder. The
-   padding widens the target to the row's height without moving the line. */
+   that can be pressed — a faint dotted line says so, nothing louder. */
 .club-name-btn {
-  padding: 12px 0;
-  margin: -12px 0;
+  min-height: var(--tap-size);
+  min-width: var(--tap-size);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 4px 0;
   font-weight: inherit;
   text-align: start;
   text-decoration: underline dotted var(--ink-soft);
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
+}
+
+/* A long nickname can wrap without covering the facts or another target. */
+.club-result-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto;
+  padding: 4px 10px;
+  gap: 2px 10px;
+}
+
+.club-result-line .settings-row-label {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.club-result-line .club-rank {
+  flex-shrink: 0;
+  max-width: 42%;
+  font-size: 14px;
+}
+
+.club-result-line .settings-row-value {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.club-result-line .club-note-error {
+  grid-column: 1 / -1;
+}
+
+.club-result-line .club-text-btn {
+  min-width: var(--tap-size);
+  padding-inline: 4px;
+}
+
+@media (max-width: 519px) {
+  .club-result-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 0 6px;
+  }
+
+  .club-result-line .settings-row-value {
+    grid-column: 1 / -1;
+  }
+
+  .club-result-line .club-text-btn {
+    grid-row: 1;
+    grid-column: 2;
+    max-width: 108px;
+  }
+}
+
+.club-delete-facts {
+  display: block;
+  color: var(--ink);
+  margin-block: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.club-screen .dialog .btn-danger {
+  color: var(--surface);
+  background-color: var(--club-error);
 }
 
 /* The viewer's best row in a table, above the rows: rank · entries · value · gap. */
@@ -336,6 +546,69 @@
   gap: 16px;
 }
 
+.club-directory-filter {
+  position: sticky;
+  /* Cover the four pixels of body padding as records move under the filter. */
+  box-shadow: 0 -4px var(--paper);
+  top: 0;
+  z-index: 1;
+  margin-block: -4px -4px;
+  padding-block: 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.club-directory {
+  display: grid;
+  gap: 10px;
+}
+
+.club-listing {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 12px 14px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.club-listing h2 {
+  margin: 0;
+  flex: 1 1 55%;
+  font-size: 17px;
+  text-wrap: pretty;
+}
+
+.club-listing p {
+  width: 100%;
+}
+
+.club-listing button {
+  margin-inline-start: auto;
+}
+
+.club-directory-filter + .club-directory :is(.club-listing, button),
+.club-directory-filter ~ .btn {
+  scroll-margin-block-start: calc(var(--tap-size) + 12px);
+}
+
+@media (max-height: 360px) {
+  .club-directory-filter {
+    position: static;
+  }
+
+  .club-directory-filter + .club-directory :is(.club-listing, button),
+  .club-directory-filter ~ .btn {
+    scroll-margin-block-start: 0;
+  }
+}
+
 .club-field {
   display: flex;
   flex-direction: column;
@@ -343,12 +616,13 @@
 }
 
 .club-field-label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--ink-soft);
 }
 
 .club-input {
+  min-width: 0;
   width: 100%;
   min-height: 48px;
   padding: 8px 12px;
@@ -358,6 +632,66 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   box-sizing: border-box;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.club-input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.club-input[aria-invalid='true'] {
+  border-color: var(--club-error);
+}
+
+.club-join-form {
+  gap: 12px;
+}
+
+.club-join-form .club-disclosure {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.club-join-form .club-field-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.club-name-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.club-opt-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-size);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 12px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.club-opt-in input {
+  accent-color: var(--accent);
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.club-opt-in:has(:focus-visible),
+.club-choice:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .club-actions {
@@ -366,8 +700,96 @@
   gap: 8px;
 }
 
-.club-join-another {
+.club-invitation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   margin-top: 8px;
+}
+
+.club-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.club-share-actions .btn {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+}
+
+.club-share-actions .btn-ghost {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
+
+.club-share-actions [aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.club-replace-link {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.club-choices {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 14px;
+}
+
+.club-choices .club-door {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  line-height: 1.45;
+  padding-block: 10px;
+}
+
+.club-door:first-child {
+  border-radius: 14px 14px 0 0;
+}
+
+.club-choices .club-door:last-child {
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+
+.club-door + .club-door {
+  border-top: 1px solid var(--line);
+}
+
+.club-tools {
+  margin-top: 0;
+}
+
+.club-tools .club-door {
+  min-height: var(--tap-size);
+}
+
+.club-door .settings-row-label {
+  flex: 1;
+  text-wrap: pretty;
+}
+
+.club-door svg {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 21px;
+}
+
+.club-door svg:last-child {
+  color: var(--ink-soft);
+  font-size: 18px;
+}
+
+.club-door:active,
+.club-entry-row button:active {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
 
 /* The Members screen's one request: the next page, after the last row shown. */
@@ -385,6 +807,59 @@
   margin-top: 8px;
 }
 
+/* A name, its date or report count, and only this person's actions. */
+.club-line.club-member-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  padding: 2px 4px 6px;
+  border-radius: 0;
+  border-bottom-color: var(--line);
+}
+
+.club-member-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  min-width: 0;
+}
+
+.club-member-info > .settings-row-label {
+  overflow-wrap: anywhere;
+}
+
+.club-line.club-member-row .settings-row-value {
+  min-width: 0;
+  order: initial;
+  flex: 0 1 auto;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.club-member-row .club-member-actions {
+  max-width: 260px;
+  margin-top: 0;
+  grid-column: 2;
+  justify-content: flex-end;
+}
+
+.club-member-row :is(.club-rename, .club-note-error) {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 519px) {
+  .club-line.club-member-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .club-member-row .club-member-actions {
+    grid-column: 1;
+    justify-content: flex-start;
+    max-width: none;
+  }
+}
+
 .club-separator {
   text-align: center;
   color: var(--ink-soft);
@@ -397,10 +872,11 @@
 
 /* Managed Club House pages keep the shell's spacing and allow translated copy to wrap. */
 .club-managed-card {
-  margin-block: 1rem;
-  padding: 1rem;
-  border: 1px solid var(--border-color, #d8dadd);
-  border-radius: 1rem;
+  margin-block: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
   min-width: 0;
 }
 .club-managed-card h2,
@@ -410,6 +886,30 @@
   margin-block: 0 0.5rem;
   overflow-wrap: anywhere;
 }
+
+.club-pending-card p {
+  margin-block: 4px;
+}
+
+.club-pending-card .club-actions {
+  margin-block: 12px 4px;
+  flex-flow: row wrap;
+}
+
+.club-pending-card .btn {
+  flex: 1 1 auto;
+  font-size: 16px;
+  padding-inline: 12px;
+}
+
+.club-pending-card [aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.club-pending-card .btn-ghost {
+  color: var(--ink-soft);
+}
 .club-owner-progress {
   display: block;
   width: 100%;
@@ -418,55 +918,264 @@
 }
 .club-managed-fieldset {
   margin: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--border-color, #d8dadd);
+  padding: 4px 12px 12px;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
   min-width: 0;
 }
+.club-managed-fieldset legend {
+  max-width: 100%;
+  padding-inline: 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
 .club-choice {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.6rem;
-  padding-block: 0.5rem;
+  min-height: var(--tap-size);
+  padding-block: 8px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 .club-choice input {
   flex-shrink: 0;
-  margin-block-start: 0.2rem;
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: var(--accent, #44705c);
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
 }
 .club-game-options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: 0 0.75rem;
 }
-.club-comparison-scroll {
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
+.club-edit {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: none;
+}
+.club-edit > .club-choice {
+  padding-inline: 12px;
+}
+.club-requests .club-toolbar {
+  justify-content: space-between;
+}
+.club-requests h2 {
+  margin: 0;
+}
+.club-request .club-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.club-request .club-actions button {
+  flex: 1 1 auto;
+  min-height: var(--tap-size);
+}
+.club-picker-search {
+  padding-block: 6px;
+  background: var(--paper);
+}
+.club-picker-bulk {
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  text-wrap: balance;
+  font-size: 15px;
+}
+.club-picker-bulk span {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.club-picker-expand {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.club-picker-expand svg {
+  flex-shrink: 0;
+  transform: rotate(90deg);
+}
+.club-picker-expand[aria-expanded='true'] svg {
+  transform: rotate(-90deg);
+}
+.club-save {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--paper);
+  padding-block: 8px;
+}
+@media (min-height: 461px) {
+  .club-picker-search {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .club-picker :is(.club-choice, input[type='checkbox'], .club-picker-expand) {
+    scroll-margin-top: calc(var(--tap-size) + 14px);
+  }
+  .club-save[data-edited] {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    border-top: 1px solid var(--line);
+    padding-bottom: var(--club-bottom-space);
+  }
+  .club-screen .club-edit :is(input, button) {
+    scroll-margin-bottom: 104px;
+  }
+}
+.club-album-row .settings-row-value {
+  flex-shrink: 0;
+  max-width: 40%;
+  font-size: 14px;
+  text-align: end;
+}
+.club-record-choice {
+  flex-direction: column;
+  gap: 2px;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+}
+.club-record-choice > span {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.club-record-choice small {
+  margin-inline-start: 30px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.club-record-choice:has(input:checked) > span {
+  color: var(--accent);
+  font-weight: 600;
+}
+.club-record-choice:has(input:disabled) {
+  cursor: default;
+  color: var(--ink-soft);
+}
+.club-album-count {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.club-album-count > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.club-album-count .club-chip {
+  padding-inline: 10px;
+}
+.club-album-count .club-chip[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.club-album-edit .club-save {
+  gap: 4px;
+}
+@media (min-height: 461px) {
+  .club-screen .club-album-edit :is(input, button, .club-record-choice) {
+    scroll-margin-bottom: 130px;
+  }
+  .club-screen .club-album-edit .club-save button {
+    scroll-margin-bottom: 0;
+  }
+}
+.club-record-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.club-directory-filter + .club-record-list :is(h2, input, .club-managed-card, .club-record-choice) {
+  scroll-margin-block-start: calc(var(--tap-size) + 16px);
+}
+.club-record-list h2:focus {
+  outline: none;
 }
 .club-comparison {
   width: 100%;
   border-collapse: collapse;
-  text-align: start;
+  table-layout: fixed;
   line-height: 1.5;
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 .club-comparison th,
 .club-comparison td {
-  padding: 0.6rem;
+  padding: 8px;
   vertical-align: top;
   text-align: start;
-  min-width: 7rem;
-  border-bottom: 1px solid var(--border-color, #d8dadd);
+  border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
+}
+.club-comparison thead,
+.club-comparison small,
+.club-comparison td > span {
+  color: var(--ink-soft);
 }
 .club-comparison small {
   display: block;
-  margin-block-start: 0.3rem;
-  color: var(--text-secondary, #66716b);
+  font-size: inherit;
+}
+.club-comparison td > span {
+  display: none;
+  font-weight: 600;
+}
+
+/* A separate horizontal scroll per game hides the owner's own rank.
+   Keep row and column headers in the accessibility tree at both sizes. */
+@media (max-width: 559px) {
+  .club-comparison,
+  .club-comparison tbody {
+    display: block;
+  }
+  .club-comparison thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .club-comparison tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+  .club-comparison tr + tr {
+    margin-top: 10px;
+  }
+  .club-comparison th,
+  .club-comparison td {
+    padding: 0;
+    border: 0;
+  }
+  .club-comparison td:first-of-type {
+    color: var(--ink-soft);
+  }
+  .club-comparison td + td {
+    display: grid;
+    grid-template-columns: 28% 1fr;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .club-comparison td > span {
+    display: block;
+  }
 }
 
 /* The owner's waiting join requests, at the top of the Club screen (2026-10-24). */
@@ -476,25 +1185,40 @@
 }
 .club-online-tabs {
   display: flex;
-  border-bottom: 1px solid var(--border, #555);
+  border-bottom: 1px solid var(--line);
   gap: 0.25rem;
   margin-bottom: 0.25rem;
 }
 .club-online-tabs button {
-  flex: 1;
-  padding: 0.75rem 0.25rem;
-  color: inherit;
+  flex: 1 1 min-content;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 8px 4px;
+  color: var(--ink-soft);
   font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  hyphens: auto;
   background: transparent;
   border: 0;
   border-bottom: 3px solid transparent;
 }
 .club-online-tabs button[aria-selected='true'] {
+  color: var(--accent);
   border-bottom-color: currentColor;
+}
+@media (max-width: 359px) {
+  .club-online-tabs button {
+    padding-inline: 2px;
+    font-size: 14px;
+  }
 }
 .club-online-balance {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(42%);
   align-items: start;
   column-gap: 8px;
   border: 1px solid var(--line);
@@ -554,15 +1278,20 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
   padding-bottom: 6px;
 }
 .club-online-balance-status .club-note {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  text-wrap: pretty;
 }
 .club-online-balance-status .club-text-btn {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  max-width: 42%;
   margin-inline-start: auto;
 }
 .club-online-room {
@@ -571,12 +1300,55 @@
   align-items: flex-start;
   gap: 0.3rem;
 }
+.club-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+}
+.club-code textarea {
+  resize: vertical;
+  font-family: monospace;
+  word-break: break-all;
+  line-height: 1.45;
+}
+.club-online-position {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.club-online-position .club-standing {
+  flex: 1;
+  min-width: 0;
+}
+.club-online-position .club-chip {
+  color: var(--accent);
+  padding-inline: 12px;
+}
+.club-online-ranking {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
 .club-online-ranking li {
-  padding: 0.75rem 0;
+  display: grid;
+  grid-template-columns: max-content 1fr fit-content(32%);
+  gap: 6px;
+  align-items: baseline;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 .club-online-ranking strong {
-  float: inline-end;
-  margin-inline-start: 1rem;
+  text-align: end;
+}
+.club-online-ranking .club-own {
+  border-radius: 10px;
+  font-weight: 600;
+  outline-offset: -2px;
 }
 
 /* Club identity and the direct Play entry stay visible without a second screen. */
@@ -592,8 +1364,23 @@
 }
 .club-entry-play {
   flex: 0 0 auto;
+  max-width: 40%;
 }
 .club-online-context {
   justify-content: space-between;
   flex-wrap: wrap;
+}
+@media (forced-colors: active) {
+  .club-screen .club-chip[aria-selected='true'],
+  .club-screen .club-chip[aria-pressed='true'],
+  .club-screen .club-online-tabs button[aria-selected='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+
+  .club-screen :is(.club-chip, [role='tab']):focus-visible {
+    outline-color: ButtonText;
+  }
 }

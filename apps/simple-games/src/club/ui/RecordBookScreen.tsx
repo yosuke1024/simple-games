@@ -1,18 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ClubConnection } from '@/storage/schemas';
 import { useSettings } from '@/state/SettingsContext';
+import { IconRetry } from '@/ui/components/icons';
 import { ClubApiError } from '../api/errors';
 import { createManagedClient, type OwnerSpace } from '../api/managed';
 import { clearManagedOwnerAdRemoval } from '../storage/connections';
-import {
-  createRecordsClient,
-  type OwnerRecords,
-  type RecordDaily,
-  type RecordTable,
-} from '../api/ownerRecords';
-import { currentTables, gameTitle, isCurrentBoard } from '../contract/challenge';
+import { type OwnerRecords, type RecordDaily, type RecordTable } from '../api/ownerRecords';
+import { readRecords, tableKey } from './recordPages';
+import { RecordList } from './RecordList';
 import { membershipConnection } from './ManagedScreen';
-import { axisText, errorText, factText, rankingTitle, ScreenFrame, todayLocal } from './common';
+import {
+  ActionFeedback,
+  axisText,
+  errorText,
+  factText,
+  rankingTitle,
+  ScreenFrame,
+  todayLocal,
+  type T,
+} from './common';
 
 interface Read {
   connection: ClubConnection;
@@ -39,17 +45,133 @@ export function dailyComparisonKey(row: RecordDaily): string {
   ]);
 }
 
+export interface RecordBookView {
+  reads: Read[];
+  date: string;
+  query: string;
+  error: string | null;
+}
+
+interface Comparison {
+  key: string;
+  title: string;
+  rows: { read: Read; row: RecordTable | RecordDaily }[];
+}
+
+function comparisons(reads: Read[], t: T): Comparison[] {
+  const tables = new Map<string, Comparison>();
+  const dailies = new Map<string, Comparison>();
+  for (const read of reads) {
+    for (const row of read.data.tables) {
+      const key = tableKey(row);
+      if (!tables.has(key))
+        tables.set(key, { key, title: rankingTitle(row.gameId, row.paramsKey, t), rows: [] });
+      tables.get(key)!.rows.push({ read, row });
+    }
+    for (const row of read.data.daily) {
+      const key = dailyComparisonKey(row);
+      if (!dailies.has(key))
+        dailies.set(key, {
+          key,
+          title: rankingTitle(row.gameId, 'daily', t) + ' · ' + row.daily,
+          rows: [],
+        });
+      dailies.get(key)!.rows.push({ read, row });
+    }
+  }
+  return [...tables.values(), ...dailies.values()];
+}
+
+function ComparisonTable({ item: { title, rows }, t }: { item: Comparison; t: T }) {
+  const id = useId();
+  return (
+    <section className="club-managed-card">
+      <h2 tabIndex={-1} id={id}>
+        {title}
+      </h2>
+      <table className="club-comparison" role="table" aria-labelledby={id}>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">
+              {t('clubName')}
+            </th>
+            <th role="columnheader" scope="col">
+              {t('clubMembers')}
+            </th>
+            <th role="columnheader" scope="col">
+              {t('clubResults')}
+            </th>
+            <th role="columnheader" scope="col">
+              {t('clubYou')}
+            </th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {rows.map(({ read, row }) => (
+            <tr role="row" key={read.connection.endpoint}>
+              <th role="rowheader" scope="row">
+                {read.data.club.name}
+              </th>
+              <td role="cell">{t('clubRecordParticipants', { n: row.participantCount })}</td>
+              <td role="cell">
+                <span aria-hidden="true">{t('clubResults')}</span>
+                <div>
+                  {row.leader ? (
+                    <>
+                      {axisText(row.gameId, row.leader.facts, t)}
+                      <small>{row.leader.nickname}</small>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                  {'medianBestValue' in row && row.medianBestValue !== null ? (
+                    <small>
+                      {t('clubRecordMedian', {
+                        value:
+                          row.axis.fact === 'elapsedSeconds'
+                            ? (factText(row.axis.fact, row.medianBestValue, t) ?? '')
+                            : String(row.medianBestValue),
+                      })}
+                    </small>
+                  ) : null}
+                </div>
+              </td>
+              <td role="cell">
+                <span aria-hidden="true">{t('clubYou')}</span>
+                <div>
+                  {row.me ? (
+                    <>
+                      {t('clubRecordOwnRank', { rank: row.me.rank })}
+                      {'paramsKey' in row ? (
+                        <small>{axisText(row.gameId, row.me.entry.facts, t)}</small>
+                      ) : null}
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 /** Only owned Clubs are read; same-game/mode tables and exactly matching daily boards stay separate. */
 export function RecordBookScreen({
   connection,
   managed,
+  view,
   onAlbums,
   onBack,
   onOwnerSaved,
 }: {
   connection?: ClubConnection;
   managed?: { origin: string; owner: OwnerSpace; token: string };
-  onAlbums: (connection: ClubConnection) => void;
+  view?: RecordBookView;
+  onAlbums: (connection: ClubConnection, view: RecordBookView) => void;
   onBack: () => void;
   /**
    * The device copy of the owner state was cleared: the expiry notice below reads it
@@ -58,13 +180,17 @@ export function RecordBookScreen({
   onOwnerSaved?: () => void;
 }) {
   const { t } = useSettings();
-  const [reads, setReads] = useState<Read[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [reads, setReads] = useState<Read[]>(view?.reads ?? []);
+  const [query, setQuery] = useState(view?.query ?? '');
+  const [busy, setBusy] = useState<string | null>(view ? null : 'reload');
+  const [moreError, setMoreError] = useState<{ endpoint: string; message: string } | null>(null);
+  const [error, setError] = useState<string | null>(view?.error ?? null);
   const alive = useRef(true);
-  const date = useRef(todayLocal());
+  const date = useRef(view?.date ?? todayLocal());
   const load = async () => {
-    setBusy(true);
+    setBusy('reload');
+    setMoreError(null);
+    const day = todayLocal();
     setError(null);
     try {
       let connections: ClubConnection[] = connection ? [connection] : [];
@@ -73,7 +199,7 @@ export function RecordBookScreen({
         // Basic has at most three Clubs. A future plan must retain this explicit batch bound.
         const ready = managed.owner.clubs.filter((club) => club.status === 'ready');
         connections = [];
-        for (let i = 0; i < ready.length; i += 3) {
+        for (let i = 0; i < ready.length && alive.current; i += 3) {
           const batch = await Promise.allSettled(
             ready
               .slice(i, i + 3)
@@ -100,13 +226,11 @@ export function RecordBookScreen({
         }
       }
       const next: Read[] = [];
-      for (let i = 0; i < connections.length; i += 3) {
+      for (let i = 0; i < connections.length && alive.current; i += 3) {
         const settled = await Promise.allSettled(
           connections.slice(i, i + 3).map(async (c) => ({
             connection: c,
-            data: await createRecordsClient(c.endpoint, c.memberToken).records({
-              daily: date.current,
-            }),
+            data: await readRecords(c, day),
           })),
         );
         for (const item of settled) {
@@ -114,91 +238,57 @@ export function RecordBookScreen({
           else if (alive.current) setError(errorText(item.reason, t));
         }
       }
-      if (alive.current) setReads(next);
+      if (alive.current) {
+        date.current = day;
+        setReads(next);
+      }
     } catch (e) {
       if (alive.current) setError(errorText(e, t));
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) setBusy(null);
     }
   };
   useEffect(() => {
     alive.current = true;
-    void load();
+    if (!view) void load();
     return () => {
       alive.current = false;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const more = async (read: Read) => {
-    setBusy(true);
-    setError(null);
+    const { endpoint } = read.connection;
+    setBusy(endpoint);
+    setMoreError(null);
     try {
-      const data = await createRecordsClient(
-        read.connection.endpoint,
-        read.connection.memberToken,
-      ).records({
-        daily: date.current,
-        ...(read.data.nextAfter ? { after: read.data.nextAfter } : {}),
-        ...(read.data.nextDailyAfter ? { dailyAfter: read.data.nextDailyAfter } : {}),
-      });
+      const data = await readRecords(read.connection, date.current, read.data);
       if (alive.current)
-        setReads((rows) =>
-          rows.map((row) =>
-            row.connection.endpoint !== read.connection.endpoint
-              ? row
-              : {
-                  ...row,
-                  data: {
-                    ...data,
-                    tables: [
-                      ...row.data.tables,
-                      ...data.tables.filter(
-                        (item) =>
-                          !row.data.tables.some(
-                            (old) => old.gameId === item.gameId && old.paramsKey === item.paramsKey,
-                          ),
-                      ),
-                    ],
-                    daily: [
-                      ...row.data.daily,
-                      ...data.daily.filter(
-                        (item) =>
-                          !row.data.daily.some((old) => old.challengeId === item.challengeId),
-                      ),
-                    ],
-                    nextAfter: read.data.nextAfter ? data.nextAfter : null,
-                    nextDailyAfter: read.data.nextDailyAfter ? data.nextDailyAfter : null,
-                  },
-                },
-          ),
-        );
+        setReads((rows) => rows.map((row) => (row === read ? { ...read, data } : row)));
     } catch (e) {
-      if (alive.current) setError(errorText(e, t));
+      if (alive.current) setMoreError({ endpoint, message: errorText(e, t) });
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) setBusy(null);
     }
   };
-  const tables = new Map<string, { read: Read; row: RecordTable }[]>();
-  const dailies = new Map<string, { read: Read; row: RecordDaily }[]>();
-  for (const read of reads) {
-    // Not a table the game's contract no longer makes, nor a daily another version of the
-    // game made (104-card Spider): their results are another game's.
-    for (const row of currentTables(read.data.tables)) {
-      const key = `${row.gameId}:${row.paramsKey}`;
-      tables.set(key, [...(tables.get(key) ?? []), { read, row }]);
-    }
-    for (const row of read.data.daily) {
-      if (!isCurrentBoard(row.gameId, row.params)) continue;
-      const key = dailyComparisonKey(row);
-      dailies.set(key, [...(dailies.get(key) ?? []), { read, row }]);
-    }
-  }
+  const items = useMemo(() => comparisons(reads, t), [reads, t]);
   return (
-    <ScreenFrame title={t('clubRecordBook')} onBack={onBack} t={t}>
+    <ScreenFrame
+      title={t('clubRecordBook')}
+      onBack={onBack}
+      t={t}
+      right={
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t('clubReload')}
+          disabled={!!busy}
+          onClick={() => void load()}
+        >
+          <IconRetry />
+        </button>
+      }
+    >
       <p className="club-disclosure">{t('clubRecordBasis')}</p>
-      <button className="club-text-btn" disabled={busy} onClick={() => void load()}>
-        {t('clubReload')}
-      </button>
-      {busy ? (
+      {busy === 'reload' ? (
         <p className="club-quiet" role="status">
           {t('clubLoading')}
         </p>
@@ -208,119 +298,43 @@ export function RecordBookScreen({
           {error}
         </p>
       ) : null}
-      {[...tables.entries()].map(([key, rows]) => (
-        <section key={key} className="club-managed-card">
-          <h2>{rankingTitle(rows[0]!.row.gameId, rows[0]!.row.paramsKey, t)}</h2>
-          <div className="club-comparison-scroll">
-            <table className="club-comparison">
-              <thead>
-                <tr>
-                  <th>{t('clubName')}</th>
-                  <th>{t('clubMembers')}</th>
-                  <th>{t('clubResults')}</th>
-                  <th>{t('clubYou')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ read, row }) => (
-                  <tr key={read.connection.endpoint}>
-                    <th>{read.data.club.name}</th>
-                    <td>{t('clubRecordParticipants', { n: row.participantCount })}</td>
-                    <td>
-                      {row.leader ? (
-                        <>
-                          {axisText(row.gameId, row.leader.facts, t)}
-                          <small>{row.leader.nickname}</small>
-                        </>
-                      ) : (
-                        '—'
-                      )}
-                      {row.medianBestValue === null ? null : (
-                        <small>
-                          {t('clubRecordMedian', {
-                            value:
-                              row.axis.fact === 'elapsedSeconds'
-                                ? (factText(row.axis.fact, row.medianBestValue, t) ?? '')
-                                : String(row.medianBestValue),
-                          })}
-                        </small>
-                      )}
-                    </td>
-                    <td>
-                      {row.me ? (
-                        <>
-                          {t('clubRecordOwnRank', { rank: row.me.rank })}
-                          <small>{axisText(row.gameId, row.me.entry.facts, t)}</small>
-                        </>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
-      {[...dailies.entries()].map(([key, rows]) => (
-        <section key={key} className="club-managed-card">
-          <h2>
-            {gameTitle(rows[0]!.row.gameId)} · {t('clubDaily')} · {rows[0]!.row.daily}
-          </h2>
-          <div className="club-comparison-scroll">
-            <table className="club-comparison">
-              <thead>
-                <tr>
-                  <th>{t('clubName')}</th>
-                  <th>{t('clubMembers')}</th>
-                  <th>{t('clubResults')}</th>
-                  <th>{t('clubYou')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ read, row }) => (
-                  <tr key={read.connection.endpoint}>
-                    <th>{read.data.club.name}</th>
-                    <td>{t('clubRecordParticipants', { n: row.participantCount })}</td>
-                    <td>
-                      {row.leader ? (
-                        <>
-                          {axisText(row.gameId, row.leader.facts, t)}
-                          <small>{row.leader.nickname}</small>
-                        </>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td>{row.me ? t('clubRecordOwnRank', { rank: row.me.rank }) : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
-      {!busy && reads.length > 0 && tables.size === 0 && dailies.size === 0 ? (
-        <p className="club-quiet">{t('clubNothingYet')}</p>
+      {reads.length || (!busy && !error) ? (
+        <RecordList items={items} query={query} onChange={setQuery}>
+          {(item) => <ComparisonTable key={item.key} item={item} t={t} />}
+        </RecordList>
       ) : null}
-      {reads.map((read) => (
-        <section key={read.connection.endpoint} className="club-managed-card">
-          <h2>{read.data.club.name}</h2>
+      {reads.map(({ connection, data }, index) => (
+        <section key={connection.endpoint} className="club-managed-card">
+          <h2 id={'club-read-' + index}>{data.club.name}</h2>
           <div className="club-actions">
-            {read.data.nextAfter || read.data.nextDailyAfter ? (
-              <button className="btn btn-ghost" disabled={busy} onClick={() => void more(read)}>
+            {data.nextAfter || data.nextDailyAfter ? (
+              <button
+                className="btn btn-ghost"
+                disabled={!!busy}
+                aria-describedby={'club-read-' + index}
+                onClick={() => void more(reads[index]!)}
+              >
                 {t('clubMoreRecords')}
               </button>
             ) : null}
             <button
               className="btn btn-ghost"
-              disabled={busy}
-              onClick={() => onAlbums(read.connection)}
+              disabled={!!busy}
+              data-club-place={'albums-' + index}
+              aria-describedby={'club-read-' + index}
+              onClick={() => onAlbums(connection, { reads, date: date.current, query, error })}
             >
               {t('clubAlbums')}
             </button>
           </div>
+          {busy === connection.endpoint ? (
+            <p role="status" className="club-quiet">
+              {t('clubLoading')}
+            </p>
+          ) : null}
+          {moreError?.endpoint === connection.endpoint ? (
+            <ActionFeedback>{moreError.message}</ActionFeedback>
+          ) : null}
         </section>
       ))}
     </ScreenFrame>

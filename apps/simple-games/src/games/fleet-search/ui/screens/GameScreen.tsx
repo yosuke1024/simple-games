@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
+import '@/ui/boards/side-board.css';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
+import { useBoardReveal } from '@/ui/useBoardReveal';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
@@ -15,17 +19,35 @@ export function GameScreen() {
   const [confirmRestart, setConfirmRestart] = useState(false),
     [selected, setSelected] = useState<number | null>(null),
     [ship, setShip] = useState(0),
-    [vertical, setVertical] = useState(false),
+    [rotation, setRotation] = useState<boolean | null>(null),
     [own, setOwn] = useState(false);
   useEffect(() => {
     setPaused(confirmRestart);
     return () => setPaused(false);
   }, [confirmRestart, setPaused]);
+  const sea = useBoardReveal(selected, '.fs-selected');
+  useGameKeys(
+    (event) => {
+      if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey) return false;
+      if (selected === null && !own) return false;
+      if (!event.repeat) {
+        setSelected(null);
+        setRotation(null);
+        setOwn(false);
+      }
+      return true;
+    },
+    session?.status === 'playing' && !confirmRestart,
+  );
   if (!session) return null;
   const setup = session.phase === 'setup',
     over = session.status !== 'playing',
     view = knowledge(session, 0),
     ready = session.phase === 'player';
+  // Before the first edit, and after a shuffle, rotate the actual ship on
+  // the board. Its heading can differ from that of the previous preview.
+  const currentShip = session.fleets[0][ship]!;
+  const vertical = rotation ?? currentShip[1]! - currentShip[0]! === 8;
   const proposed = selected === null ? null : placement(selected, LENGTHS[ship]!, vertical),
     valid =
       proposed !== null && validFleet(session.fleets[0].map((s, i) => (i === ship ? proposed : s)));
@@ -33,12 +55,16 @@ export function GameScreen() {
     hit = last !== undefined && session.fleets[0].some((s) => s.includes(last));
   const reset = (fn: () => void) => {
     setSelected(null);
+    setRotation(null);
     setOwn(false);
     setShip(0);
     fn();
   };
   return (
-    <div className="screen game-screen fs-screen">
+    <div
+      className="screen game-screen sg-side-screen fs-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -58,7 +84,12 @@ export function GameScreen() {
         </header>
         <div className={`fs-body ${setup ? 'fs-setting' : ''}`}>
           {setup ? (
-            <div className="fs-fleet-choices" role="group" aria-label={t('fleetSearchChooseShip')}>
+            <div
+              className="fs-fleet-choices"
+              role="group"
+              aria-label={t('fleetSearchChooseShip')}
+              onKeyDown={moveCardFocus}
+            >
               {LENGTHS.map((length, i) => (
                 <button
                   type="button"
@@ -69,7 +100,7 @@ export function GameScreen() {
                   onClick={() => {
                     setShip(i);
                     setSelected(session.fleets[0][i]![0]!);
-                    setVertical(session.fleets[0][i]![1]! - session.fleets[0][i]![0]! === 8);
+                    setRotation(null);
                   }}
                 >
                   <svg
@@ -110,20 +141,22 @@ export function GameScreen() {
               </button>
             </div>
           )}
-          <Board
-            session={session}
-            own={setup || own}
-            selected={selected}
-            preview={setup ? (proposed ?? []) : []}
-            invalid={setup && !valid}
-            onSelect={(cell) => {
-              if (setup) {
-                setSelected(cell);
-              } else if (!own && ready && !view.blocked.includes(cell)) {
-                setSelected(cell);
-              }
-            }}
-          />
+          <div className="sg-side-stage" ref={sea}>
+            <Board
+              session={session}
+              own={setup || own}
+              selected={selected}
+              preview={setup ? (proposed ?? []) : []}
+              invalid={setup && !valid}
+              onSelect={(cell) => {
+                if (setup) {
+                  setSelected(cell);
+                } else if (!own && ready && !view.blocked.includes(cell)) {
+                  setSelected(cell);
+                }
+              }}
+            />
+          </div>
           {setup ? (
             <>
               <p className="fs-message" role="status">
@@ -138,7 +171,7 @@ export function GameScreen() {
                   type="button"
                   className="btn btn-secondary"
                   onClick={() => {
-                    setVertical(!vertical);
+                    setRotation(!vertical);
                     if (selected === null) setSelected(session.fleets[0][ship]![0]!);
                   }}
                 >
@@ -153,6 +186,7 @@ export function GameScreen() {
                       selected !== null &&
                       play({ type: 'place', ship, cell: selected, vertical })
                     ) {
+                      setRotation(null);
                       setSelected(null);
                       sounds.select();
                     }
@@ -166,6 +200,7 @@ export function GameScreen() {
                   onClick={() => {
                     play({ type: 'shuffle' });
                     setSelected(null);
+                    setRotation(null);
                   }}
                 >
                   {t('fleetSearchShuffle')}

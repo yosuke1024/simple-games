@@ -7,21 +7,22 @@
  * which the accent colour states without a caption.
  */
 import { useSettings } from '@/state/SettingsContext';
-import { digitCount, SIZE, type Board, type Digit } from '../../game';
+import { digitCount, hasBit, SIZE, type Board, type Digit } from '../../game';
 
 export interface DigitPadProps {
   board: Board;
+  selected: number | null;
   notesMode: boolean;
   onDigit: (digit: Digit) => void;
 }
 
-export function DigitPad({ board, notesMode, onDigit }: DigitPadProps) {
+export function DigitPad({ board, selected, notesMode, onDigit }: DigitPadProps) {
   const { t } = useSettings();
   return (
     <div className="s6-pad" role="group" aria-label={t('sudoku6x6PadLabel')}>
       {Array.from({ length: SIZE }, (_, slot) => {
         const digit = (slot + 1) as Digit;
-        const left = SIZE - digitCount(board, digit);
+        const left = Math.max(0, SIZE - digitCount(board, digit));
         // In notes mode a placed-out digit can still be pencilled: the player
         // may be marking a cell they intend to correct.
         const disabled = !notesMode && left <= 0;
@@ -31,10 +32,13 @@ export function DigitPad({ board, notesMode, onDigit }: DigitPadProps) {
             type="button"
             className={`s6-key ${notesMode ? 's6-key-notes' : ''}`}
             disabled={disabled}
+            aria-pressed={
+              notesMode && selected !== null ? hasBit(board.notes[selected]!, digit) : undefined
+            }
             aria-label={
               notesMode
                 ? t('sudoku6x6PadNoteKey', { value: digit })
-                : t('sudoku6x6PadKey', { value: digit, n: Math.max(0, left) })
+                : t('sudoku6x6PadKey', { value: digit, n: left })
             }
             onClick={() => onDigit(digit)}
           >

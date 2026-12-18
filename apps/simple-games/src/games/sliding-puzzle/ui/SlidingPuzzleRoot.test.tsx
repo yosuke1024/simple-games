@@ -685,6 +685,8 @@ describe('keyboard (issue #93)', () => {
     const movingTile = tileAt(candidate.source!);
     const value = movingTile.textContent;
 
+    fireEvent.keyDown(window, { key: candidate.key, repeat: true });
+    expect(spotOf(gap())).toEqual(gapWas);
     fireEvent.keyDown(window, { key: candidate.key });
 
     // The tile that travelled is where the gap was, and the gap is where that

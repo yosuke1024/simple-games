@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import { translate } from '../../i18n';
 import { SettingsProvider } from '@/state/SettingsContext';
+import { preferencesKVWithReadStatus } from '@/storage/kv';
 import {
   settingsSchema,
   type ClubConnection,
@@ -80,6 +81,133 @@ afterEach(() => {
 });
 
 describe('joining a managed Club after a failure', () => {
+  it('retries a refused device write with the same answer, never a second membership', async () => {
+    const fetcher = vi.fn().mockImplementation(async (url: string) => {
+      if (url.endsWith('/admission')) return reply({ ...ADMISSION, approvalRequired: false });
+      if (url.endsWith('/join'))
+        return reply({ club: CLUB, member: MEMBER, memberToken: 'kept-only-on-device' }, 201);
+      throw new Error('unexpected call');
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    const { onJoined } = renderJoin();
+    const nickname = screen.getByRole('textbox', { name: 'Nickname' });
+    await user.type(nickname, 'Ken');
+    const blocked = vi.spyOn(preferencesKVWithReadStatus, 'set').mockResolvedValueOnce(undefined);
+    await user.click(await screen.findByRole('button', { name: 'Join and Play' }));
+    blocked.mockRestore();
+    const retry = await screen.findByRole('button', { name: 'Retry saving' });
+    expect(nickname).toHaveAttribute('readonly');
+    expect(document.body.textContent).not.toContain('kept-only-on-device');
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Retry saving before');
+    await user.keyboard('{Escape}');
+    await user.click(retry);
+    await waitFor(() => expect(onJoined).toHaveBeenCalledTimes(2));
+    expect((await loadClubConnections())[0]?.memberToken).toBe('kept-only-on-device');
+    expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/join'))).toHaveLength(1);
+  });
+
+  function joinWithLink() {
+    render(
+      <JoinScreen
+        online
+        invite={null}
+        connectionCount={0}
+        t={t}
+        onBack={vi.fn()}
+        onJoined={vi.fn()}
+      />,
+    );
+    return screen.getByRole('textbox', { name: 'Invite link' });
+  }
+  const link = ORIGIN + '/join#club=c_one&invite=' + INVITE.token;
+
+  it('keeps the nickname in view when the club details arrive after focus', async () => {
+    let respond!: (result: Response) => void;
+    const response = new Promise<Response>((done) => {
+      respond = done;
+    });
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(response));
+    const linkField = joinWithLink();
+    const name = screen.getByRole('textbox', { name: 'Nickname' });
+    const body = name.closest<HTMLElement>('.club-body')!;
+    vi.spyOn(linkField, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 94, 300, 48));
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 56, 350, 220));
+    vi.spyOn(name, 'getBoundingClientRect').mockImplementation(
+      () =>
+        new DOMRect(
+          0,
+          (screen.queryByRole('heading', { name: 'Family' }) ? 300 : 160) - body.scrollTop,
+          300,
+          48,
+        ),
+    );
+    const user = userEvent.setup();
+    await user.type(linkField, link + '{Enter}');
+    expect(name).toHaveFocus();
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+    expect(body.scrollTop).toBe(0);
+    respond(reply(ADMISSION));
+    await screen.findByRole('heading', { name: 'Family' });
+    expect(name).toHaveFocus();
+    expect(name.getBoundingClientRect().bottom).toBeLessThanOrEqual(276);
+  });
+
+  it('checks a typed link only after entry, moves to the nickname and never joins on link Enter', async () => {
+    const fetcher = vi.fn().mockImplementation(() => reply(ADMISSION));
+    vi.stubGlobal('fetch', fetcher);
+    const field = joinWithLink();
+    expect(field).toHaveAttribute('autocomplete', 'off');
+    const name = screen.getByRole('textbox', { name: 'Nickname' });
+    const user = userEvent.setup();
+    await user.type(name, 'Aki');
+    await user.type(field, link);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    expect(field).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('button', { name: 'Request to join' });
+    expect(name).toHaveFocus();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0]?.[0]).toMatch(/\/admission$/);
+    await user.click(field);
+    await user.keyboard('{Enter}');
+    expect(name).toHaveFocus();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a pasted link outside this build before any preview, then accepts a corrected paste', async () => {
+    const fetcher = vi.fn().mockImplementation(() => reply(ADMISSION));
+    vi.stubGlobal('fetch', fetcher);
+    const field = joinWithLink();
+    fireEvent.change(field, { target: { value: link.replace(ORIGIN, 'https://other.example') } });
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription(t('clubErr_not_invite'));
+    expect(fetcher).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: link } });
+    await screen.findByRole('button', { name: 'Request to join' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a preview separate from joining and forgets the prior club choice on replacement', async () => {
+    const fetcher = vi.fn().mockImplementation(() => new Promise(() => {}));
+    vi.stubGlobal('fetch', fetcher);
+    const field = joinWithLink();
+    fireEvent.change(field, { target: { value: link } });
+    expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled();
+    const check = screen.getByRole('checkbox');
+    fireEvent.click(check);
+    expect(check).toBeChecked();
+    fireEvent.change(field, { target: { value: '' } });
+    expect(check).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Join and Play' })).toBeDisabled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it('retries a failed admission read from the same screen', async () => {
     let online = false;
     const fetcher = vi.fn().mockImplementation(async (url: string) => {

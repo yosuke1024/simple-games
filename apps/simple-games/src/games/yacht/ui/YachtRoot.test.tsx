@@ -291,6 +291,37 @@ describe('a turn (§2, §5)', () => {
 /* Keyboard input is an adapter over the same tap handlers (issue #93): these
    check dice the buttons also produce, never a keyboard-only behaviour. */
 describe('keyboard (issue #93)', () => {
+  it('keeps score sheet navigation aligned with its columns and skips used boxes', async () => {
+    vi.useFakeTimers();
+    try {
+      renderGame(tutorialDone);
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+      expect(fireEvent.keyDown(rollButton(), { key: 'Enter', repeat: true })).toBe(false);
+      fireEvent.click(rollButton());
+      fireEvent.click(boxes()[1]!);
+      await advanceCpuTurn();
+      fireEvent.click(rollButton());
+      const sheet = boxes();
+      sheet[0]!.focus();
+      for (const [key, index] of [
+        ['ArrowDown', 2],
+        ['ArrowRight', 8],
+        ['ArrowUp', 7],
+        ['ArrowLeft', 0],
+        ['ArrowUp', 5],
+        ['End', 11],
+        ['Home', 0],
+      ] as const) {
+        fireEvent.keyDown(window, { key });
+        expect(sheet[index]).toHaveFocus();
+      }
+      expect(sheet.filter((box) => box.hasAttribute('disabled'))).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps dice with 1–5 and throws with R, same as the buttons', async () => {
     renderGame(tutorialDone);
     await settle();

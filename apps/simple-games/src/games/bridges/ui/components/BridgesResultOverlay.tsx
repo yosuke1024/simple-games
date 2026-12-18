@@ -25,6 +25,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
 import { boardDigestOf, type BridgesSession } from '../../game';
@@ -75,6 +76,7 @@ function ResultCard({
   onHome,
 }: BridgesResultOverlayProps) {
   const { t } = useSettings();
+  const resultCard = useResultFocus(true);
   const armedRef = useRef(false);
   const later = useTransientTimeout();
   useEffect(() => {
@@ -113,6 +115,7 @@ function ResultCard({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('bridgesSolvedTitle')}
@@ -156,7 +159,7 @@ function ResultCard({
         <div className="result-actions">
           {/* Retry leads and New board follows (§8): the same board again is the
               first offer, a fresh one the second, and the daily has no second. */}
-          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
             {t('tryAgain')}
           </button>
           {canStartNew ? (

@@ -10,6 +10,8 @@
  * and now a third). Retry is instant and free: an attempt is a minute or
  * two, so there is nothing worth a confirmation dialog.
  */
+import '@/ui/boards/arcade.css';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
@@ -38,7 +40,10 @@ export function BubbleGameScreen() {
   const colorName = (color: BubbleColor) => t(`bubbleColor_${color}`);
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-arcade sg-arcade-side bu-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={settled}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -71,6 +76,7 @@ export function BubbleGameScreen() {
 
         <div className="game-board-body">
           <BubbleBoard
+            enabled={!settled}
             key={`${attempt.level}:${attempt.nonce}`}
             level={attempt.level}
             onRunEnd={reportRunEnd}
@@ -85,9 +91,8 @@ export function BubbleGameScreen() {
             }}
           />
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <BubbleResultOverlay
         result={lastResult}

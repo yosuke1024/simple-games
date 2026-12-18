@@ -20,7 +20,9 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, countLit, litOf, type Hint, type TurnDirection } from '../../game';
 import { usePipeLink, type TileStep } from '../../state/GameContext';
 import { PipeBoard, type PipeBoardHandle, type Spin } from '../components/PipeBoard';
@@ -42,6 +44,7 @@ export function PipeLinkGameScreen() {
   const { t } = useSettings();
 
   const [hint, setHint] = useState<Hint | null>(null);
+  const area = useBoardReveal(hint, '.pn-tile-hint');
   /** The way the last turn went, so the drawing turns the same way (§10). */
   const [spin, setSpin] = useState<Spin | null>(null);
   /** What the last turn did, for a screen reader (polite, never a toast). */
@@ -156,7 +159,7 @@ export function PipeLinkGameScreen() {
   const hinted = hint !== null && !finished ? hint : null;
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -180,7 +183,7 @@ export function PipeLinkGameScreen() {
           </button>
         </header>
 
-        <div className="pn-board-area">
+        <div className="pn-board-area sg-logic-area" ref={area}>
           <PipeBoard
             key={sessionEpoch}
             ref={boardRef}
@@ -192,23 +195,23 @@ export function PipeLinkGameScreen() {
             spin={spin}
             onTurn={onTurn}
           />
-          {/* The one line under the board (§6): what the hint asks, until the
+        </div>
+        {/* The one line under the board (§6): what the hint asks, until the
               next move takes it away. Two lines are reserved, so the board
               never jumps when it fills. */}
-          <p className="pn-note" role="status">
-            {hinted !== null ? t('pipeLinkHintNote') : ''}
-            {hinted !== null ? (
-              <span className="visually-hidden">
-                {' '}
-                {t('pipeLinkHintWhere', {
-                  row: Math.floor(hinted.cell / board.width) + 1,
-                  col: (hinted.cell % board.width) + 1,
-                  pipes: t(pipesKey(board.types[hinted.cell]!, hinted.orientation)),
-                })}
-              </span>
-            ) : null}
-          </p>
-        </div>
+        <p className="pn-note sg-logic-note" role="status">
+          {hinted !== null ? t('pipeLinkHintNote') : ''}
+          {hinted !== null ? (
+            <span className="visually-hidden">
+              {' '}
+              {t('pipeLinkHintWhere', {
+                row: Math.floor(hinted.cell / board.width) + 1,
+                col: (hinted.cell % board.width) + 1,
+                pipes: t(pipesKey(board.types[hinted.cell]!, hinted.orientation)),
+              })}
+            </span>
+          ) : null}
+        </p>
 
         <p className="visually-hidden" aria-live="polite">
           {announcement}
@@ -233,9 +236,8 @@ export function PipeLinkGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <PipeLinkResultOverlay
         session={session}

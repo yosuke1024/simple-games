@@ -24,6 +24,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/boards/side-board.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
@@ -69,6 +72,7 @@ export function LudoGameScreen() {
   // a fresh object per throw and the same object across the move that answers
   // it (game/session.ts), so its identity is the throw's identity.
   const lastRoll = session?.lastRoll ?? null;
+  const boardArea = useBoardReveal(movable.length ? lastRoll : null, '.ld-pawn-live');
   useEffect(() => {
     if (!lastRoll) return;
     const line =
@@ -120,13 +124,22 @@ export function LudoGameScreen() {
   const line = notice ? (canRoll ? `${notice} ${turnLine}` : notice) : turnLine;
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-side-screen ld-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={matchOver || confirmNewGame}>
-        <header className="game-topbar">
+        <header className="game-topbar ld-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
-          <span className="icon-btn-placeholder" />
+          {/* Use the space between the two controls for the four standings,
+              keeping the board and die together even on short phones. */}
+          <LudoPlayers
+            pawns={state.pawns}
+            names={bySeat((seat) => seatLabel(t, seat))}
+            turn={matchOver ? null : state.turn}
+          />
           <button
             type="button"
             className="icon-btn"
@@ -137,25 +150,16 @@ export function LudoGameScreen() {
           </button>
         </header>
 
-        <div className="ld-body">
-          {/* The four seats, each with how many of its pawns are home. A
-              standing, never a target being counted down, and never a clock.
-              Its own row rather than a slot in the top bar: four seats named
-              and counted do not fit between two icon buttons at 320px. */}
-          <LudoPlayers
-            pawns={state.pawns}
-            names={bySeat((seat) => seatLabel(t, seat))}
-            turn={matchOver ? null : state.turn}
-          />
-
-          <LudoBoard
-            pawns={state.pawns}
-            movable={movable}
-            playing={!matchOver && !confirmNewGame}
-            activeSeat={matchOver ? undefined : state.turn}
-            onPawn={onPawn}
-          />
-
+        <div className="ld-body ld-solo">
+          <div className="sg-side-stage" ref={boardArea}>
+            <LudoBoard
+              pawns={state.pawns}
+              movable={movable}
+              playing={!matchOver && !confirmNewGame}
+              activeSeat={matchOver ? undefined : state.turn}
+              onPawn={onPawn}
+            />
+          </div>
           <div className="ld-tray">
             <LudoDie
               face={state.die ?? lastRoll?.die ?? null}
@@ -171,9 +175,8 @@ export function LudoGameScreen() {
             </p>
           </div>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <LudoResultOverlay
         session={session}

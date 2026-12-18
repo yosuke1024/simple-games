@@ -429,6 +429,9 @@ describe('the first tap (§4)', () => {
 
     expect(shutCells()).toHaveLength(cellCount(PRESETS.easy));
     expect(screen.getByText(/first tap is always safe/i)).toBeInTheDocument();
+    // The field is generated on the first tap. The player already knows
+    // the chosen mine count from the board picker.
+    expect(screen.getByText('10')).toBeInTheDocument();
 
     await user.click(cellAt(5, 5));
 
@@ -776,6 +779,34 @@ describe('right click (§3, issue #111)', () => {
   });
 });
 
+describe('navigating the minefield', () => {
+  it('keeps a single tab stop, clamps at edges and plays only on activation', async () => {
+    const user = userEvent.setup();
+    renderMinesweeper(tutorialDone);
+    await startEasy(user);
+    const first = cellAt(1, 1);
+    const field = board();
+    expect(field.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+    first.focus();
+    await user.keyboard('{ArrowLeft}{ArrowUp}');
+    expect(first).toHaveFocus();
+    await user.keyboard('{ArrowDown}{End}{ArrowRight}');
+    expect(cellAt(2, 9)).toHaveFocus();
+    await user.keyboard('{Home}{ArrowRight}');
+    const square = cellAt(2, 2);
+    expect(square).toHaveFocus();
+    expect(fireEvent.keyDown(square, { key: 'Enter', repeat: true })).toBe(false);
+    expect(shutCells()).toHaveLength(81);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Flag mode' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(square).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(square.getAttribute('aria-label')).toMatch(/^Empty/);
+    expect(field.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+  });
+});
+
 describe('hint (§7)', () => {
   it('marks a safe square and its reason without opening anything', async () => {
     const user = userEvent.setup();
@@ -791,9 +822,14 @@ describe('hint (§7)', () => {
     expect(screen.getByRole('status').textContent).toMatch(/safe/i);
     const marked = board().querySelector('.mines-cell-hint')!;
     expect(marked).not.toBeNull();
+    expect(marked).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('button', { name: 'Hint' })).toHaveFocus();
     expect(marked.getAttribute('aria-label')).toMatch(/^Unopened/);
+    expect(screen.getByRole('status')).toHaveTextContent(marked.getAttribute('aria-label')!);
     expect(board().querySelectorAll('.mines-cell-reason').length).toBeGreaterThan(0);
     expect(shutCells()).toHaveLength(before);
+    await user.click(marked);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
 

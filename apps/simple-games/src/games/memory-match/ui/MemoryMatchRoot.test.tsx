@@ -396,6 +396,27 @@ describe('Quick Rules shown again over a suspended board (§10)', () => {
 });
 
 describe('playing', () => {
+  it('keeps one board stop and skips a newly matched pair without turning the next card', async () => {
+    const user = userEvent.setup();
+    renderGame(savedEasyGame);
+    await resumeEasyGame(user);
+    const stops = () => board().querySelectorAll('button[tabindex="0"]');
+    expect(stops()).toHaveLength(1);
+    act(() => downCard(0).focus());
+    await user.keyboard('{ArrowRight}');
+    expect(downCard(1)).toHaveFocus();
+    await user.keyboard('{Home}{Enter}');
+    const partner = partnerOf(0);
+    act(() => downCard(partner).focus());
+    await user.keyboard('{Enter}');
+    expect(stops()).toHaveLength(1);
+    expect(stops()[0]).toHaveFocus();
+    expect(fireEvent.keyDown(stops()[0]!, { key: 'Enter', repeat: true })).toBe(false);
+    expect(stops()[0]).toHaveAccessibleName(/^Face down/);
+    expect(within(board()).getAllByRole('img')).toHaveLength(2);
+    expect(within(board()).getAllByRole('button', { name: /^Face down/ })).toHaveLength(10);
+  });
+
   it('locks a found pair face up and counts the move (§3, §4)', async () => {
     const user = userEvent.setup();
     renderGame(savedEasyGame);

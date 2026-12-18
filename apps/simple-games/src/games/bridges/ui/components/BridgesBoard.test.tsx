@@ -234,6 +234,17 @@ describe('a press (§4)', () => {
     expect(onTapIsland).not.toHaveBeenCalled();
   });
 
+  it('joins two islands on a quick swipe without an intermediate move event', () => {
+    const { islands, field, onDragConnect, onTapIsland } = renderBoard();
+    giveFieldALayout(field);
+    const origin = islands[1]!;
+    fireEvent.pointerDown(origin, { button: 0, pointerId: 1, ...pointAt(10) });
+    fireEvent.pointerUp(origin, { pointerId: 1, ...pointAt(14) });
+    fireEvent.click(origin, { detail: 1 });
+    expect(onDragConnect.mock.calls).toEqual([[1, 2]]);
+    expect(onTapIsland).not.toHaveBeenCalled();
+  });
+
   it('that never leaves its island is still a tap, through the click it leaves', () => {
     const { islands, field, onTapIsland, onDragConnect } = renderBoard();
     giveFieldALayout(field);

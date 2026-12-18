@@ -1,8 +1,10 @@
-import { isGroupGameId, NEARBY_CAPACITY } from '../app/nearbyGameIds';
-import { App as CapacitorApp } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
-import { useEffect, useRef, useState } from 'react';
-import { NEARBY_GAME_CODES } from '../app/nearbyGameIds';
+import { isGroupGameId, NEARBY_GAME_CODES } from '../app/nearbyGameIds';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNearbyBack } from './useNearbyBack';
+import { useWaitingViewport } from './useWaitingViewport';
+import { DiscoveryControls, NearbyListings } from './NearbyListings';
+import { ConductAgreement, ConnectionOptions, NearbyNameField } from './SetupFields';
+import type { DiscoveredPeer } from './discovery';
 import { isWithheldHere } from '../app/iosWithheldGames';
 import { useSettings } from '../state/SettingsContext';
 import { IconBack } from '../ui/components/icons';
@@ -12,18 +14,11 @@ import type { NearbyGameId } from './gameTypes';
 import { useNearbyText } from './i18n';
 import type { Transport } from './native';
 import { isPlayerName } from './session';
-import { loadHistory } from './history';
-import { isAllowedNearbyText } from './contentFilter';
+import { readLocalHistory } from './history';
 import { ReportDialog } from './ReportDialog';
 import { listingKey, type ReportTarget } from './report';
 import type { GroupSelection } from './GroupRoot';
 
-interface Selection {
-  id: string;
-  name: string;
-  roomName: string;
-  gameId: NearbyGameId;
-}
 /** Asked at render, not at import: the iOS app leaves some titles out (app/iosWithheldGames.ts). */
 const supportedGames = (): NearbyGameId[] =>
   (Object.keys(NEARBY_GAME_CODES) as NearbyGameId[]).filter((id) => !isWithheldHere(id));
@@ -51,7 +46,7 @@ export function NearbyBrowser({
   const [transport, setTransport] = useState<Transport>('ble');
   const [controller, setController] = useState<NearbyController | null>(null);
   const controllerRef = useRef<NearbyController | null>(null);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const [selection, setSelection] = useState<DiscoveredPeer | null>(null);
   const [name, setName] = useState('');
   const nameEdited = useRef(false);
   const [storageError, setStorageError] = useState(false);
@@ -65,18 +60,32 @@ export function NearbyBrowser({
   const shown = useRef(visible);
   shown.current = visible;
   const attempt = useRef(0);
-  const backRef = useRef<() => void>(() => {});
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const body = useRef<HTMLElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
+  const place = useRef<{ key: string; index: number; top: number; hidden: Set<string> } | null>(
+    null,
+  );
   const active = !!controller && controller.state !== 'ended';
+  const height = useWaitingViewport(visible && !!selection);
   const available =
     controller?.state === 'discovering' &&
-    controller.peers.some(
-      (p) =>
-        p.id === selection?.id &&
-        p.name === selection.name &&
-        p.gameId === selection.gameId &&
-        p.roomName === selection.roomName,
-    );
+    !!selection &&
+    controller.peers.some((p) => listingKey(p) === listingKey(selection));
+
+  function choose(peer: DiscoveredPeer, row: HTMLButtonElement) {
+    const list = body.current;
+    if (!list || busy) return;
+    place.current = {
+      key: listingKey(peer),
+      hidden: hiddenListings,
+      index: Array.from(list.querySelectorAll('.nearby-peer')).indexOf(row),
+      top: row.getBoundingClientRect().top - list.getBoundingClientRect().top,
+    };
+    setFailed(false);
+    setAccepted(false);
+    setSelection(peer);
+  }
 
   const back = () => {
     if (!visible) return;
@@ -86,13 +95,14 @@ export function NearbyBrowser({
     }
     if (selection && !busy) {
       setSelection(null);
+      setFailed(false);
       return;
     }
     attempt.current += 1;
     void controllerRef.current?.stop();
     onExit();
   };
-  backRef.current = back;
+  useNearbyBack(back, visible);
   useEffect(() => {
     live.current = true;
     return () => {
@@ -108,6 +118,7 @@ export function NearbyBrowser({
     attempt.current += 1;
     setBusy(false);
     setSelection(null);
+    setReport(null);
     if (!handedOff.current) void controllerRef.current?.stop();
   }, [visible]);
   useEffect(() => {
@@ -116,33 +127,42 @@ export function NearbyBrowser({
     });
     return () => onRegisterStop?.(null);
   }, [onRegisterStop]);
-  useEffect(() => {
-    if (!visible) return;
-    let listening = true;
-    const handle = Capacitor.isNativePlatform()
-      ? CapacitorApp.addListener('backButton', () => {
-          if (listening) backRef.current();
-        })
-      : null;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) backRef.current();
-    };
-    window.addEventListener('keydown', escape);
-    return () => {
-      listening = false;
-      window.removeEventListener('keydown', escape);
-      void handle?.then((h) => h.remove()).catch(() => undefined);
-    };
-  }, [visible]);
-  useEffect(() => {
-    if (visible) titleRef.current?.focus({ preventScroll: true });
-  }, [selection, visible]);
+  useLayoutEffect(() => {
+    if (!visible || !body.current) {
+      place.current = null;
+      return;
+    }
+    const list = body.current;
+    const previous = !selection && place.current;
+    if (previous && active) {
+      const rows = list.querySelectorAll<HTMLButtonElement>('.nearby-peer');
+      const index = controller.peers
+        .filter((peer) => peer.roomName && !previous.hidden.has(listingKey(peer)))
+        .findIndex((peer) => listingKey(peer) === previous.key);
+      const row = rows[index >= 0 ? index : Math.min(previous.index, rows.length - 1)];
+      place.current = null;
+      if (row) {
+        const target = Math.max(0, Math.min(previous.top, list.clientHeight - row.offsetHeight));
+        list.scrollTop +=
+          row.getBoundingClientRect().top - list.getBoundingClientRect().top - target;
+        row.focus({ preventScroll: true });
+        return;
+      }
+    }
+    if (!selection) place.current = null;
+    // An expired search must not take a name out from under the keyboard.
+    if (!previous && !active && controller && list.contains(document.activeElement)) return;
+    list.scrollTop = 0;
+    (status.current ?? titleRef.current)?.focus({ preventScroll: true });
+  }, [selection, visible, active, controller]);
   useEffect(() => {
     if (!selection || nameEdited.current) return;
     let current = true;
-    void loadHistory()
+    void readLocalHistory()
       .then((data) => {
-        if (current && !nameEdited.current && data.displayName) setName(data.displayName);
+        if (!current) return;
+        setStorageError(false);
+        if (!nameEdited.current && data.displayName) setName(data.displayName);
       })
       .catch(() => {
         if (current) setStorageError(true);
@@ -193,13 +213,8 @@ export function NearbyBrowser({
       const game = await loadNearbyGame(selection.gameId);
       if (!current()) return;
       if (
-        !controller.peers.some(
-          (p) =>
-            p.id === selection.id &&
-            p.name === selection.name &&
-            p.gameId === selection.gameId &&
-            p.roomName === selection.roomName,
-        )
+        controller.state !== 'discovering' ||
+        !controller.peers.some((peer) => listingKey(peer) === listingKey(selection))
       )
         return;
       const connected = await controller.connectToGame(selection.id, name.trim(), game.adapter);
@@ -234,203 +249,127 @@ export function NearbyBrowser({
     }
   };
 
+  const browsing = active && !selection;
+  const stopped = controller?.state === 'ended' && controller.reason !== 'ended';
+  const method = n(transport === 'ble' ? 'bluetooth' : 'wifi');
   return (
-    <div className="screen nearby-screen">
-      <div inert={report !== null}>
-        <header className="screen-header">
-          <button className="icon-btn" type="button" aria-label={n('back')} onClick={back}>
-            <IconBack />
-          </button>
-          <h1 className="nearby-title" tabIndex={-1} ref={titleRef}>
-            {t('findNearbyOpponents')}
-          </h1>
+    <div className="screen nearby-screen nearby-browser" style={{ height }}>
+      <header className="screen-header" inert={report !== null}>
+        <button className="icon-btn" type="button" aria-label={n('back')} onClick={back}>
+          <IconBack />
+        </button>
+        <h1 className={browsing ? 'visually-hidden' : 'nearby-title'} tabIndex={-1} ref={titleRef}>
+          {selection ? n('join') : t('findNearbyOpponents')}
+        </h1>
+        {browsing ? (
+          <DiscoveryControls
+            method={method}
+            status={status}
+            busy={busy}
+            onStop={() => void controller.stop()}
+          />
+        ) : (
           <span className="icon-btn-placeholder" />
-        </header>
-        <main className="nearby-stack">
-          {selection ? (
-            <form
-              className="nearby-join-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void join();
-              }}
-            >
-              <section className="nearby-card">
-                <h2>{selection.roomName}</h2>
-                <p>{GAME_TITLES[selection.gameId]}</p>
-                <p className="nearby-note">{n(transport === 'ble' ? 'bluetooth' : 'wifi')}</p>
-              </section>
-              {!available && <p role="status">{n('listingUnavailable')}</p>}
-              <label className="nearby-field">
-                {n('name')}
-                <input
-                  value={name}
-                  maxLength={48}
-                  autoComplete="off"
-                  aria-describedby="nearby-join-name-hint"
-                  onChange={(event) => {
-                    nameEdited.current = true;
-                    setName(event.target.value);
-                  }}
-                />
-              </label>
-              <p id="nearby-join-name-hint" className="nearby-note">
-                {n('nameHint')}
+        )}
+      </header>
+      <main ref={body} className="nearby-stack nearby-browser-body" inert={report !== null}>
+        {selection ? (
+          <form
+            className="nearby-join-form"
+            aria-busy={busy}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void join();
+            }}
+          >
+            <section className="nearby-card nearby-selection">
+              <h2 dir="auto">{selection.roomName}</h2>
+              <p>
+                {GAME_TITLES[selection.gameId]} · {method}
               </p>
-              {!isAllowedNearbyText(name) && <p role="alert">{n('contentBlocked')}</p>}
-              <p className="nearby-note">{n('conduct')}</p>
-              <label className="nearby-check">
-                <input
-                  type="checkbox"
-                  checked={accepted}
-                  onChange={(event) => setAccepted(event.target.checked)}
-                />
-                {n('accept')}
-              </label>
-              <button
-                className="btn btn-primary"
-                disabled={busy || !available || !accepted || !isPlayerName(name.trim())}
-              >
-                {n(busy ? 'connecting' : 'join')}
-              </button>
-            </form>
-          ) : (
-            <>
-              <p className="nearby-note">{n('browseHint')}</p>
-              <fieldset className="nearby-choices" disabled={active || busy}>
-                <legend>{n('chooseConnection')}</legend>
-                {(['ble', 'lan'] as const).map((option) => (
-                  <label key={option}>
-                    <input
-                      type="radio"
-                      name="discovery-transport"
-                      checked={transport === option}
-                      onChange={() => setTransport(option)}
-                    />
-                    {n(option === 'ble' ? 'bluetooth' : 'wifi')}
-                  </label>
-                ))}
-              </fieldset>
-              {active ? (
-                <>
-                  <p role="status">{n('searching')}</p>
-                  <div className="nearby-stack nearby-listings">
-                    {controller?.peers.filter((peer) => !hiddenListings.has(listingKey(peer)))
-                      .length === 0 && <p className="nearby-note">{n('noPeers')}</p>}
-                    {controller?.peers
-                      .filter((peer) => !hiddenListings.has(listingKey(peer)))
-                      .map(
-                        (peer) =>
-                          peer.roomName && (
-                            <article className="nearby-listing" key={peer.id}>
-                              <button
-                                type="button"
-                                className="nearby-peer"
-                                aria-label={`${peer.roomName} ${GAME_TITLES[peer.gameId]} ${isGroupGameId(peer.gameId) ? n('groupSeatCount', { count: NEARBY_CAPACITY[peer.gameId] }) : n('participants', { count: 1, capacity: 2 })}`}
-                                onClick={() => setSelection(peer)}
-                              >
-                                <strong>{peer.roomName}</strong>
-                                <span>{GAME_TITLES[peer.gameId]}</span>
-                                <span>
-                                  {isGroupGameId(peer.gameId)
-                                    ? n('groupSeatCount', { count: NEARBY_CAPACITY[peer.gameId] })
-                                    : n('participants', { count: 1, capacity: 2 })}
-                                </span>
-                              </button>
-                              <div className="nearby-actions nearby-listing-actions">
-                                <button
-                                  className="btn btn-ghost"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    setHiddenListings((old) => new Set([...old, listingKey(peer)]))
-                                  }
-                                >
-                                  {n('hideListing')}
-                                </button>
-                                <button
-                                  className="btn btn-ghost"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    setReport({
-                                      title: GAME_TITLES[peer.gameId],
-                                      content: peer.roomName!,
-                                    })
-                                  }
-                                >
-                                  {n('report')}
-                                </button>
-                              </div>
-                            </article>
-                          ),
-                      )}
-                    {hiddenListings.size > 0 && (
-                      <p className="nearby-note" role="status">
-                        {n('hideListingHint')}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => {
-                      void controller?.stop();
+            </section>
+            {!available && !busy && (
+              <p className="nearby-warning" role="status">
+                {n('listingUnavailable')}
+              </p>
+            )}
+            <NearbyNameField
+              disabled={busy}
+              value={name}
+              onChange={(value) => {
+                nameEdited.current = true;
+                setName(value);
+              }}
+            />
+            <ConductAgreement accepted={accepted} disabled={busy} onChange={setAccepted} />
+            <button
+              className="btn btn-primary"
+              disabled={busy || !available || !accepted || !isPlayerName(name.trim())}
+            >
+              {n(busy ? 'connecting' : 'join')}
+            </button>
+          </form>
+        ) : browsing ? (
+          <NearbyListings
+            peers={controller.peers}
+            hidden={hiddenListings}
+            setHidden={setHiddenListings}
+            busy={busy}
+            onChoose={choose}
+            onReport={setReport}
+          />
+        ) : (
+          <>
+            <p className="nearby-note">{n('browseHint')}</p>
+            <ConnectionOptions transport={transport} onChange={setTransport} disabled={busy} />
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() => void search()}
+            >
+              {n('search')}
+            </button>
+          </>
+        )}
+        {stopped && !selection && (
+          <p className="nearby-warning" role="status">
+            {n(controller.reason)}
+          </p>
+        )}
+        {failed && !stopped && !controller?.storageFailed && (
+          <p className="nearby-warning" role="alert">
+            {n('connectionError')}
+          </p>
+        )}
+        {(storageError || controller?.storageFailed) && (
+          <p className="nearby-warning" role="alert">
+            {n('storageError')}
+          </p>
+        )}
+        {!selection && onOpenGame && (
+          <section className="nearby-supported-games" aria-labelledby="nearby-supported-title">
+            <h2 id="nearby-supported-title">{n('supportedGames')}</h2>
+            <ul>
+              {supportedGames().map((gameId) => (
+                <li key={gameId}>
+                  <a
+                    href={`?game=${gameId}`}
+                    aria-disabled={busy || !visible}
+                    tabIndex={busy || !visible ? -1 : undefined}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void openGame(gameId);
                     }}
                   >
-                    {n('stopSearch')}
-                  </button>
-                </>
-              ) : (
-                <button
-                  className="btn btn-primary"
-                  disabled={busy}
-                  onClick={() => {
-                    void search();
-                  }}
-                >
-                  {n('search')}
-                </button>
-              )}
-            </>
-          )}
-          {controller?.state === 'ended' && controller.reason !== 'ended' && (
-            <p className="nearby-warning" role="status">
-              {n(controller.reason)}
-            </p>
-          )}
-          {failed && (
-            <p className="nearby-warning" role="alert">
-              {n('connectionError')}
-            </p>
-          )}
-          {(storageError || controller?.storageFailed) && (
-            <p className="nearby-warning" role="alert">
-              {n('storageError')}
-            </p>
-          )}
-          {!selection && onOpenGame && (
-            <section className="nearby-supported-games" aria-labelledby="nearby-supported-title">
-              <h2 id="nearby-supported-title">{n('supportedGames')}</h2>
-              <ul>
-                {supportedGames().map((gameId) => (
-                  <li key={gameId}>
-                    <a
-                      href={`?game=${gameId}`}
-                      aria-disabled={busy || !visible}
-                      tabIndex={busy || !visible ? -1 : undefined}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        void openGame(gameId);
-                      }}
-                    >
-                      {GAME_TITLES[gameId]}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </main>
-      </div>
+                    {GAME_TITLES[gameId]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </main>
       {visible && report && <ReportDialog target={report} onClose={() => setReport(null)} />}
     </div>
   );

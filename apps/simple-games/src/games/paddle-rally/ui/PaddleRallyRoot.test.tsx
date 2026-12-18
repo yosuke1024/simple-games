@@ -110,6 +110,53 @@ it('releases held movement on pointercancel and spends its trailing click', asyn
   expect(document.querySelector('.pr-player')!.getAttribute('x')).toBe(x);
 });
 
+it('keeps the last held direction through unrelated releases and restores the previous key', async () => {
+  vi.useFakeTimers();
+  mount();
+  await settle();
+  fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+  const paddle = () => Number(document.querySelector('.pr-player')!.getAttribute('x'));
+  const start = paddle();
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  fireEvent.keyUp(window, { key: ' ' });
+  fireEvent.pointerUp(window, { pointerId: 7 });
+  await advance(80);
+  const right = paddle();
+  expect(right).toBeGreaterThan(start);
+  fireEvent.keyDown(window, { key: 'a' });
+  await advance(80);
+  expect(paddle()).toBeLessThan(right);
+  const left = paddle();
+  fireEvent.keyUp(window, { key: 'A' });
+  await advance(80);
+  expect(paddle()).toBeGreaterThan(left);
+  fireEvent.keyUp(window, { key: 'ArrowRight' });
+  const stopped = paddle();
+  await advance(80);
+  expect(paddle()).toBe(stopped);
+});
+
+it('preserves an existing pause on Cancel, ignores repeats and resumes only on request', async () => {
+  vi.useFakeTimers();
+  mount();
+  await settle();
+  fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+  fireEvent.keyDown(window, { key: 'p' });
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'P', repeat: true });
+  expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'p' });
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'p' });
+  expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'p' });
+  fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+});
+
 it('does not count serve-waiting time and allows keyboard aiming before serving', async () => {
   vi.useFakeTimers();
   const kv = createMemoryKV({
@@ -227,7 +274,16 @@ it('accepts two nearby touch taps but never turns a drag or cancel into a serve'
   pointer('pointerdown', 170, 300);
   pointer('pointerup', 170, 330);
   expect(screen.getByRole('button', { name: 'Serve' })).toBeInTheDocument();
-  pointer('pointerdown', 172, 420);
+  // A browser can coalesce the last move into pointerup.
+  pointer('pointerdown', 80, 420);
+  const initialX = Number(document.querySelector('.pr-player')!.getAttribute('x'));
   pointer('pointerup', 172, 450);
+  expect(Number(document.querySelector('.pr-player')!.getAttribute('x'))).toBe(initialX + 92);
+  expect(screen.getByRole('button', { name: 'Serve' })).toBeInTheDocument();
+  pointer('pointerdown', 172, 520);
+  pointer('pointerup', 172, 550);
+  expect(screen.getByRole('button', { name: 'Serve' })).toBeInTheDocument();
+  pointer('pointerdown', 172, 620);
+  pointer('pointerup', 172, 650);
   expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
 });

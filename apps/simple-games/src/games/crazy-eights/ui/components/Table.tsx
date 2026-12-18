@@ -21,24 +21,24 @@ export function Table({
   const legal = legalCards(v);
   const selected = eight !== null && v.hand.includes(eight) ? eight : null;
   return (
-    <div className="ce-table">
-      <section className="ce-felt" aria-label={t('crazyEightsField')}>
+    <div className="sg-table ce-table">
+      <section className="sg-table-felt" aria-label={t('crazyEightsField')}>
         <Seats {...v} names={names} />
-        <div className="ce-center">
-          <div className="ce-pile">
+        <div className="sg-table-center">
+          <div className="sg-table-pile">
             <Back />
             <span>{t('crazyEightsStock')}</span>
           </div>
-          <div className="ce-pile">
+          <div className="sg-table-pile">
             <Face card={v.top} />
             <span>{t('crazyEightsSuit', { suit: SUITS[v.suit]! })}</span>
           </div>
         </div>
         {v.over ? <Results view={v} names={names} /> : null}
       </section>
-      <section className="ce-panel" aria-label={t('crazyEightsHand')}>
+      <section className="sg-table-panel" aria-label={t('crazyEightsHand')}>
         <Status {...v} names={names} />
-        <h2 className="ce-heading">
+        <h2 className="sg-table-heading">
           {t('crazyEightsHand')}
           <small>{t('crazyEightsCards', { n: v.hand.length })}</small>
         </h2>
@@ -56,8 +56,8 @@ export function Table({
         />
         {selected !== null ? (
           <div className="ce-choice">
-            <p className="ce-note">{t('crazyEightsChooseSuit')}</p>
-            <div className="ce-actions">
+            <p className="sg-table-note">{t('crazyEightsChooseSuit')}</p>
+            <div className="sg-table-actions">
               {SUITS.map((suit, n) => (
                 <button
                   type="button"
@@ -76,9 +76,9 @@ export function Table({
             </div>
           </div>
         ) : (
-          <p className="ce-note">{t('crazyEightsMatch')}</p>
+          <p className="sg-table-note">{t('crazyEightsMatch')}</p>
         )}
-        <div className="ce-actions">
+        <div className="sg-table-actions">
           <button
             type="button"
             className="btn btn-primary"
@@ -110,8 +110,8 @@ export function Results({ view: v, names }: { view: View; names?: readonly strin
     name = useTableNames(v.you, names);
   return (
     <div>
-      <p className="ce-note">{t('crazyEightsPenalty')}</p>
-      <dl className="ce-score">
+      <p className="sg-table-note">{t('crazyEightsPenalty')}</p>
+      <dl className="sg-table-score">
         {v.penalties.map((n, seat) => (
           <div key={seat}>
             <dt>{name(seat)}</dt>

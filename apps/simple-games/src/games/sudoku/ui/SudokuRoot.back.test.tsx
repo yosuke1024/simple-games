@@ -110,6 +110,29 @@ afterEach(async () => {
 });
 
 describe('hardware back after a shortcut opened the board directly', () => {
+  it('cancels a restart first, keeping the same board and the same listener', async () => {
+    const user = userEvent.setup();
+    const exit = launch();
+    await settle();
+    await user.click(screen.getByRole('button', { name: /Level 1/ }));
+    const grid = board();
+    const retry = screen.getByRole('button', { name: 'Retry same board' });
+    await user.click(retry);
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    pressBack();
+    await settle();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(board()).toBe(grid);
+    expect(retry).toHaveFocus();
+    expect(exit).not.toHaveBeenCalled();
+    pressBack();
+    await settle();
+    expect(home()).toBeInTheDocument();
+    expect(
+      appMock.App.addListener.mock.calls.filter(([event]) => event === 'backButton'),
+    ).toHaveLength(1);
+  });
+
   it('goes to this game’s home first, and only then out to the collection', async () => {
     const user = userEvent.setup();
     launch();

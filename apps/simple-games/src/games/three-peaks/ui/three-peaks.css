@@ -50,23 +50,23 @@
 .tp-home-content {
   display: contents;
 }
-.tp-game {
+.tp-screen {
   max-width: 680px;
   margin-inline: auto;
   width: 100%;
 }
 /* Keep the ad clearance inside the viewport and scroll only the play area. */
-:root[data-sg-web-ads] .tp-game {
+:root[data-sg-web-ads] .tp-screen {
   height: 100%;
   min-height: 0;
 }
-.tp-game .game-content {
+.tp-screen .game-content {
   overflow: hidden;
 }
-.tp-game .screen-header {
+.tp-screen .screen-header {
   flex-shrink: 0;
 }
-.tp-game .screen-header h1 {
+.tp-screen .screen-header h1 {
   font-family: var(--font-display);
   letter-spacing: -0.025em;
 }
@@ -148,60 +148,6 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.tp-card-art {
-  position: absolute;
-  inset: 0;
-  display: block;
-  overflow: hidden;
-  border-radius: inherit;
-}
-.tp-card-index {
-  position: absolute;
-  top: 5%;
-  left: 8%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1;
-  gap: 1px;
-}
-.tp-card-rank {
-  font-size: clamp(12px, 3.6vw, 21px);
-  font-variant-numeric: tabular-nums;
-  font-weight: 750;
-  letter-spacing: -0.07em;
-}
-.tp-card-small-suit {
-  width: clamp(6px, 1.8vw, 10px);
-  height: clamp(6px, 1.8vw, 10px);
-  fill: currentColor;
-}
-.tp-card-index-bottom {
-  top: auto;
-  left: auto;
-  bottom: 5%;
-  right: 8%;
-  transform: rotate(180deg);
-}
-.tp-card .tp-card-index-bottom {
-  display: none;
-}
-.tp-card-pip {
-  position: absolute;
-  width: 44%;
-  height: 34%;
-  top: 35%;
-  left: 28%;
-  fill: currentColor;
-}
-.tp-card .tp-card-pip {
-  top: 51%;
-  left: 43%;
-}
-/* A back is paper too: the title's accent is printed inside a paper margin
-   (the card's own border plus the 7% of the artwork outside the panel), the way
-   a real back is, not poured over the whole card. It reveals nothing about the
-   face (§6). The marks are drawn in --accent-ink on the accent panel. */
 .tp-card.tp-covered,
 .tp-example-card.tp-covered,
 .tp-stock {
@@ -209,29 +155,6 @@
   color: var(--accent-ink);
   border-color: var(--tp-face-line);
   opacity: 1;
-}
-.tp-card-back {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  /* stroke-opacity rather than opacity: the panel is a fill and must stay
-     solid against the paper around it. */
-  stroke-opacity: 0.72;
-}
-/* No stroke on the panel: half of it would fall on the paper, white on paper
-   in the light theme and near-black in the dark one. The edge is the fill. */
-.tp-card-back .tp-back-panel {
-  fill: var(--accent);
-  stroke: none;
-}
-.tp-back-weave {
-  opacity: 0.3;
-}
-.tp-back-medallion {
-  fill: var(--accent);
 }
 .tp-face,
 .tp-stock {
@@ -271,6 +194,9 @@
   box-shadow:
     0 0 0 3px var(--tp-ink),
     var(--tp-lift);
+}
+.tp-draw {
+  display: contents;
 }
 .tp-piles {
   display: grid;
@@ -341,15 +267,6 @@
       1px 1px 0 var(--tp-face-line),
       var(--tp-lift-raised);
   }
-}
-.tp-waste .tp-card-rank,
-.tp-example-card .tp-card-rank {
-  font-size: 18px;
-}
-.tp-waste .tp-card-small-suit,
-.tp-example-card .tp-card-small-suit {
-  width: 8px;
-  height: 8px;
 }
 .tp-stock:disabled {
   background: var(--surface-recessed);
@@ -426,6 +343,28 @@
 .tp-keyboard {
   display: none;
   margin-top: 6px;
+}
+/* Preserve the ten exposed cards and the stock target at their full width.
+   Spend less of a short screen on gaps, so Undo's explanation also fits. */
+@media (max-height: 800px) {
+  .tp-screen .screen-header {
+    padding-block: 4px;
+  }
+  .tp-body {
+    padding-bottom: 8px;
+  }
+  .tp-screen .tp-playfield {
+    padding-block: 10px;
+  }
+  .tp-status {
+    margin-bottom: 10px;
+  }
+  .tp-screen .tp-piles {
+    margin-top: 12px;
+  }
+  .tp-help {
+    margin-top: 10px;
+  }
 }
 .tp-example {
   display: flex;
@@ -567,5 +506,100 @@
   .tp-example-card {
     flex-basis: 48px;
     height: 68px;
+  }
+}
+
+/* Keep the four rows, the stock and Undo in the same view. A short
+   desktop window has room for the tableau on the left. Keep the cards
+   proportional, with a minimum based on a 320px phone. */
+@media (min-width: 440px) and (max-height: 800px) {
+  .tp-playfield {
+    width: min(100%, clamp(310px, (var(--sg-play-height) - 310px) * 10 / 5.2 + 34px, 640px));
+    margin-inline: auto;
+  }
+}
+@media (min-width: 560px) and (max-height: 620px) {
+  .tp-screen {
+    max-width: none;
+  }
+  .game-screen.sg-side-screen.tp-screen .game-content {
+    grid-template-rows: clamp(48px, (var(--sg-play-height) - 128px) / 2, 188px) minmax(0, 1fr);
+  }
+  .tp-body {
+    display: contents;
+  }
+  .tp-screen .screen-header {
+    align-self: end;
+    width: 100%;
+    padding: 0;
+  }
+  .tp-screen .screen-header h1 {
+    font-size: 17px;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .tp-body .sg-side-stage {
+    padding-block: 2px 6px;
+  }
+  .tp-screen .tp-playfield {
+    width: min(100%, clamp(290px, (var(--sg-play-height) - 48px) * 10 / 5.2 + 18px, 628px));
+    padding: 6px 8px;
+    border-radius: 14px;
+  }
+  .tp-status {
+    margin-bottom: 4px;
+    line-height: 1.2;
+  }
+  .tp-card {
+    border-radius: 5px;
+  }
+  .tp-draw {
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 3px 0 5px;
+  }
+  .tp-screen .tp-piles {
+    flex: none;
+    margin-top: 0;
+  }
+  .tp-pile {
+    gap: 5px;
+  }
+  .tp-pile-label {
+    min-height: 1.5em;
+    line-height: 1.2;
+    gap: 3px;
+  }
+  .tp-pile-caption {
+    line-height: 1.25;
+    margin-top: 3px;
+  }
+  .tp-controls {
+    padding-top: 24px;
+  }
+  .tp-undo {
+    max-width: 100%;
+    min-width: 48px;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+    gap: 4px;
+  }
+  .tp-help,
+  .tp-keyboard {
+    margin-top: 5px;
+    line-height: 1.3;
+  }
+}
+@media (min-width: 560px) and (max-height: 380px) {
+  .tp-stock,
+  .tp-waste {
+    width: 50px;
+    height: 70px;
   }
 }

@@ -81,6 +81,7 @@ describe('the reserved slot is there from the first render and only grows (issue
     const slot = container.querySelector('.banner-slot');
     expect(slot).not.toBeNull();
     expect(slot).toHaveStyle({ height: '64px' });
+    expect(slot).toHaveStyle({ '--sg-slot-height': '64px' });
     // Decorative: nothing here is meant to reach a screen reader.
     expect(slot).toHaveAttribute('aria-hidden', 'true');
     // Shown from mount, not deferred until a size arrives — a delayed show
@@ -101,10 +102,12 @@ describe('the reserved slot is there from the first render and only grows (issue
 
     act(() => bannerMock.fireBannerSize(90));
     expect(slot()).toHaveStyle({ height: '90px' });
+    expect(slot()).toHaveStyle({ '--sg-slot-height': '90px' });
 
     // A later, smaller report must not pull the board back up underneath it.
     act(() => bannerMock.fireBannerSize(50));
     expect(slot()).toHaveStyle({ height: '90px' });
+    expect(slot()).toHaveStyle({ '--sg-slot-height': '90px' });
   });
 
   it('hides the banner and unsubscribes on unmount (docs/GAME_LIFECYCLE.md)', async () => {

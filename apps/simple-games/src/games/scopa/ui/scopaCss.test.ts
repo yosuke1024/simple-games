@@ -98,7 +98,9 @@ describe('the marks, and a third row (§11.1, §11.2)', () => {
       expect(body, mark).toMatch(/top:\s*\d+px/);
       expect(body, mark).not.toMatch(/bottom:/);
     }
-    expect(ruleBody('.sc-card-index')).toMatch(/top:\s*\d+px/);
+    // The printed corners are now inside the shared SVG. Keep the hand's
+    // bar clear of the index in the lower right (checked in ScopaRoot).
+    expect(ruleBody('.sc-can-take::after')).toMatch(/right:\s*28%/);
   });
 
   // A card is `width` × 1.4 tall; a percentage margin resolves against the
@@ -137,6 +139,19 @@ describe('the marks, and a third row (§11.1, §11.2)', () => {
     const [app, web] = builds;
     expect(app).toMatchObject({ card: 16, overlap: 6.5 });
     expect(web).toMatchObject({ card: 15, overlap: 5 });
+  });
+  it('keeps 48px visible on a short landscape table with a narrower column', () => {
+    const sizes = ruleBody(
+      '.sc-screen .sc-table-card,\n.sc-screen .sc-slot,\n.sc-screen .sc-fold-card,\n.sc-screen .sc-hand-card',
+    );
+    const min = Number(/min-width:\s*(\d+)px/.exec(sizes)?.[1]);
+    expect(min).toBeGreaterThanOrEqual(48);
+    for (const build of builds) {
+      for (let width = 270; width <= 420; width++) {
+        const card = Math.max(min, (width * build.card) / 100);
+        expect(card * 1.4 - (width * build.overlap) / 100).toBeGreaterThanOrEqual(48);
+      }
+    }
   });
 });
 

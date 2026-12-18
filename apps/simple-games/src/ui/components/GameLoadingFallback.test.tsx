@@ -16,7 +16,7 @@
  *   app. Registration is native-only and unregisters cleanly, following the
  *   listener harness in src/games/sudoku/ui/SudokuRoot.back.test.tsx.
  */
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { settingsSchema } from '@/storage/schemas';
@@ -75,6 +75,29 @@ afterEach(() => {
 });
 
 describe('the loading text (no flash on a fast load)', () => {
+  it('listens for Escape only while the way back is visible and active', () => {
+    vi.useFakeTimers();
+    const onExit = vi.fn();
+    const fallback = (active: boolean) => (
+      <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
+        <GameLoadingFallback onExit={onExit} active={active} />
+      </SettingsProvider>
+    );
+    const view = render(fallback(true));
+    const escape = () => fireEvent.keyDown(document, { key: 'Escape' });
+    expect(escape()).toBe(true);
+    act(() => vi.advanceTimersByTime(200));
+    expect(escape()).toBe(false);
+    view.rerender(fallback(false));
+    expect(escape()).toBe(true);
+    expect(screen.queryByRole('button')).toBeNull();
+    view.rerender(fallback(true));
+    expect(escape()).toBe(false);
+    view.unmount();
+    expect(escape()).toBe(true);
+    expect(onExit).toHaveBeenCalledTimes(2);
+  });
+
   it('waits out SHOW_AFTER_MS before the text appears', () => {
     vi.useFakeTimers();
     const { container } = renderFallback();

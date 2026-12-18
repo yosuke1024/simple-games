@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
@@ -38,7 +39,7 @@ export function HomeScreen() {
           <p className="home-tagline">{t('tagline')}</p>
           <WebBetaNotice gameId="maze-escape" />
         </div>
-        <div className="home-actions">
+        <GameHomeMenu>
           <p className="me-choose">{t('mazeEscapeChoose')}</p>
           {SIZES.map((size) => (
             <button
@@ -70,7 +71,7 @@ export function HomeScreen() {
               {t('howToPlay')}
             </button>
           </div>
-        </div>
+        </GameHomeMenu>
       </div>
       <ConfirmDialog
         open={pending !== null}

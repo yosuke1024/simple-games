@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, renderHook } from '@testing-library/react';
-import { isEditableTarget, isUndoKey, useGameKeys } from './useGameKeys';
+import { createElement } from 'react';
+import { cleanup, fireEvent, render, renderHook } from '@testing-library/react';
+import { isEditableTarget, isUndoKey, preventRepeatActivation, useGameKeys } from './useGameKeys';
 
 // This suite leans on window-level listeners, so hooks from one test must
 // not survive into the next (RTL auto-cleanup is off without test globals).
@@ -12,7 +13,43 @@ function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
   return event;
 }
 
+describe('one deliberate activation', () => {
+  it('protects the next button but leaves held navigation and text alone', () => {
+    const { getByRole } = render(
+      createElement(
+        'div',
+        { onKeyDownCapture: preventRepeatActivation },
+        createElement('button', null, 'Draw'),
+        createElement('button', null, 'Discard'),
+        createElement('input', { type: 'search' }),
+      ),
+    );
+    const first = getByRole('button', { name: 'Draw' });
+    const second = getByRole('button', { name: 'Discard' });
+    first.focus();
+    expect(fireEvent.keyDown(first, { key: 'Enter' })).toBe(true);
+    second.focus();
+    for (const key of ['Enter', ' ']) {
+      expect(fireEvent.keyDown(second, { key, repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(second, { key, repeat: false })).toBe(true);
+      expect(fireEvent.keyDown(second, { key, repeat: true, isComposing: true })).toBe(true);
+      expect(fireEvent.keyDown(second, { key, repeat: true, keyCode: 229 })).toBe(true);
+      expect(fireEvent.keyDown(getByRole('searchbox'), { key, repeat: true })).toBe(true);
+    }
+    expect(fireEvent.keyDown(second, { key: 'ArrowLeft', repeat: true })).toBe(true);
+  });
+});
+
 describe('useGameKeys', () => {
+  it('does not let the Escape that dismissed a dialog also exit the game', () => {
+    const handler = vi.fn(() => true);
+    renderHook(() => useGameKeys(handler));
+    press('Escape', { repeat: true });
+    expect(handler).not.toHaveBeenCalled();
+    press('Escape');
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
   it('offers keys to the handler and suppresses the default only when handled', () => {
     const handler = vi.fn((event: KeyboardEvent) => event.key === 'a');
     renderHook(() => useGameKeys(handler));
@@ -23,6 +60,14 @@ describe('useGameKeys', () => {
     expect(handler).toHaveBeenCalledTimes(2);
     expect(handled.defaultPrevented).toBe(true);
     expect(passed.defaultPrevented).toBe(false);
+  });
+
+  it('does not play a move when an IME is still choosing a character', () => {
+    const handler = vi.fn(() => true);
+    renderHook(() => useGameKeys(handler));
+    expect(press('Enter', { isComposing: true }).defaultPrevented).toBe(false);
+    expect(press('Process', { keyCode: 229 }).defaultPrevented).toBe(false);
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it('never offers keys typed into a real input', () => {

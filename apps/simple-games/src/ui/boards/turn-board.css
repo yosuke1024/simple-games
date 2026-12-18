@@ -1,0 +1,133 @@
+/* Solo Chess, Nested Tic-Tac-Toe, Reversi, Connect Four, Gomoku,
+   Checkers, Mancala and Dots and Boxes. A turn announcement, board and Undo
+   action. Each title supplies its own limits; the room keeps its layout. */
+.sg-turn-screen .game-topbar,
+.sg-turn-screen .action-bar {
+  flex: none;
+}
+
+.sg-turn-screen .sg-turn-body {
+  /* Bar 64, text 36, gap + padding 22, controls 77 and rounding. */
+  --turn-chrome: 200px;
+  --turn-width: clamp(
+    var(--turn-min),
+    (var(--sg-play-height) - var(--turn-chrome)) * var(--turn-ratio, 1),
+    var(--turn-cap)
+  );
+  justify-content: flex-start;
+  overflow-y: auto;
+  gap: 6px;
+  padding-block: 4px 12px;
+}
+
+.sg-turn-body.db-body {
+  padding-inline: 12px;
+}
+
+.sg-turn-body > [role='status'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 36px;
+  height: auto;
+  margin: 0;
+  line-height: 18px;
+  overflow: visible;
+}
+
+.sg-turn-stage {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 100%;
+}
+
+.sg-turn-stage > [role='group'] {
+  flex: none;
+  width: min(100%, var(--turn-width));
+  margin: auto;
+}
+
+/* The turn line can come before or after the board. Put any late banner
+   growth in the spare space below both, keeping the squares still. */
+.sg-turn-body > :first-child {
+  margin-top: max(
+    0px,
+    (
+        var(--sg-play-height) - var(--turn-chrome) - min(100%, var(--turn-width)) /
+          var(--turn-ratio, 1)
+      ) /
+      2
+  );
+}
+
+@media (max-height: 700px) {
+  .sg-turn-screen .sg-turn-body {
+    --turn-chrome: 160px;
+    gap: 4px;
+    padding-block: 2px 6px;
+  }
+  .sg-turn-screen .action-bar {
+    padding-block: 4px 6px;
+  }
+  .sg-turn-screen .action-btn {
+    flex-direction: row;
+    gap: 6px;
+    min-height: 44px;
+  }
+}
+
+/* 432px above a short portrait browser's anchor leaves 144px around
+   a 288px board. Keep both status lines and full-height controls. */
+@media (max-width: 559px) and (max-height: 610px) {
+  .sg-turn-screen .game-topbar {
+    padding-block: 0;
+  }
+  .sg-turn-screen .sg-turn-body {
+    --turn-chrome: 144px;
+    gap: 2px;
+    padding-block: 0 4px;
+  }
+  .sg-turn-screen .action-bar {
+    padding-block: 2px 4px;
+  }
+}
+
+/* A short browser window can be shorter than a minimum-size board.
+   Keep controls visible and let only the board column scroll. */
+@media (min-width: 560px) and (max-height: 540px) {
+  .sg-turn-screen .game-content {
+    display: grid;
+    grid-template-columns: minmax(304px, 1.35fr) minmax(218px, 1fr);
+    grid-template-rows: minmax(60px, 1fr) auto minmax(60px, 1fr);
+    width: 100%;
+    max-width: 848px;
+    margin-inline: auto;
+    align-items: center;
+    overflow: auto;
+  }
+  .sg-turn-screen .sg-turn-body {
+    display: contents;
+    --turn-chrome: 16px;
+  }
+  .sg-turn-body > :first-child {
+    margin-top: 0;
+  }
+  .sg-turn-screen .game-topbar {
+    grid-column: 2;
+    padding-inline: 6px;
+  }
+  .sg-turn-body > [role='status'] {
+    grid-area: 2 / 2;
+    padding-inline: 8px;
+  }
+  .sg-turn-stage {
+    grid-area: 1 / 1 / 4 / 2;
+    align-self: stretch;
+    width: auto;
+    min-height: 0;
+    padding: 8px;
+    overflow: auto;
+  }
+}

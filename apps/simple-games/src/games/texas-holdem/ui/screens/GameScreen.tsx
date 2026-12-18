@@ -4,7 +4,7 @@ import { sounds } from '@/services/sound';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { useTexasHoldem } from '../../state/GameContext';
 import { project } from '../../game/view';
 import { Table } from '../components/Table';
@@ -31,7 +31,10 @@ export function GameScreen() {
   if (!session) return null;
   const over = session.status !== 'playing';
   return (
-    <div className="screen game-screen th-screen">
+    <div
+      className="screen game-screen sg-table-screen th-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>

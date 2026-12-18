@@ -1,6 +1,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { Session } from '../../game';
 export function ResultOverlay({
@@ -14,6 +15,7 @@ export function ResultOverlay({
 }) {
   const { t } = useSettings();
   const revealed = useResultReveal(session.status !== 'playing');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
   const won = session.status === 'won',
     title = t(won ? 'paddleRallyWon' : 'paddleRallyLost');
@@ -24,6 +26,7 @@ export function ResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${won ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -37,7 +40,7 @@ export function ResultOverlay({
           </div>
         </dl>
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" autoFocus onClick={onNewGame}>
+          <button type="button" className="btn btn-primary" data-result-focus onClick={onNewGame}>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

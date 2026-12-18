@@ -653,9 +653,9 @@ describe('the owner’s record book and albums leave the 104-card Spider records
     const user = userEvent.setup();
     renderPanel(<AlbumsScreen connection={OWNER} onBack={vi.fn()} />);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Publish album' })).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Create album' })).not.toBeDisabled(),
     );
-    await user.click(screen.getByRole('button', { name: 'Publish album' }));
+    await user.click(screen.getByRole('button', { name: 'Create album' }));
     await screen.findByRole('textbox', { name: 'Album title' });
     expect(screen.getAllByRole('checkbox').map((box) => box.parentElement?.textContent)).toEqual([
       'Spider Solitaire · 1 suit',

@@ -322,13 +322,12 @@ export const reviewSchema: SchemaDef<ReviewState> = {
  * The Clubs this device has joined (docs/architecture/club.md §4-1). Owned by
  * the shell like `sg.iap` — the Club layer reads and writes it, but the boot
  * check "is this device connected?" and the backup / reset gates must read it
- * without loading that layer. One element per server; the member token is the
- * device's secret and the reason the record never travels in a backup
- * (src/backup/keys.ts).
+ * without loading that layer. One element per endpoint. The user's private
+ * export carries the member tokens (src/backup/keys.ts and owners.ts).
  *
  * Validation is per element: a broken connection is dropped and the others
- * stay. Nothing of Core's depends on this record, so the worst a corrupt one
- * can do is make the device look unconnected (PRODUCT_PRINCIPLES「Club House」).
+ * stay. Core can fall back to no connections. The Club UI distinguishes an
+ * unreadable record from a missing one before making credential changes.
  */
 export interface ClubConnection {
   /** An origin, or a managed Club's `/clubs/:id` endpoint. No query or trailing slash. */
@@ -395,7 +394,7 @@ export interface ClubConnections {
    * Clubs this device disconnected from, kept so joining the same Club again
    * returns the same member instead of making a new one (club.md §4-1,
    * decision 43). Same shape and secret as a connection, so the record's
-   * rules apply (never in a backup, wiped by Reset Local Data). Never sends,
+   * rules apply (in a private export, wiped by Reset Local Data). Never sends,
    * never queues and never loads the Club layer at boot: the shell reads only
    * `connections`. Additive: absent means none, schemaVersion stays 1.
    */

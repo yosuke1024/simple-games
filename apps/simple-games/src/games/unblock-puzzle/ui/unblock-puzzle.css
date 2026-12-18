@@ -52,29 +52,8 @@
   --ub-grain: rgba(255, 226, 180, 0.07);
 }
 
-/* ---------- the board's size ----------
-
-   The cell is the smaller of two shares: the width left once the side gutters
-   (2 × 16px), the board's padding and border and the exit mark (16px) are
-   taken out (with 4px to spare), and the height left once everything stacked above and below the
-   board is — the top bar, the arrow row, the action bar and the banner slot
-   (`--ub-chrome`). With the web build's bottom ad reservation (116px instead
-   of the app's 64px banner, styles.css `:root[data-sg-web-ads] .screen`) the
-   chrome is taller. The safe-area insets the shell pads the screen with
-   (`.screen` on top, the banner slot or the ad reservation below) come out
-   of the height too (`--ub-safe-y`). At 360×640 that is about 48px a cell
-   either way: the board and every control fit without scrolling (§14). The
-   size never depends on the language.
-
-   The height is `100svh` where the engine has it, `100vh` where it does not
-   (the Chromium 88 floor, styles.css「wide viewports」). On a phone's
-   browser `100vh` is the height with the address bar hidden, while the page
-   is laid out with it showing — so a vh-only cell overflows by the bar's
-   height there. A custom property does not fall back to an earlier
-   declaration the way an ordinary one does (an engine without svh would
-   keep the svh value and lose the board's size), so the svh share lives in
-   an `@supports` block instead of a second declaration. */
-
+/* Allow for the rim and the exit in the width. The height is stable
+   across late banner callbacks and depends only on the available rows. */
 .ub-board {
   --ub-cols: 6;
   --ub-rows: 6;
@@ -83,17 +62,14 @@
   --ub-border: 2px;
   --ub-gap: 4px;
   --ub-exit-room: 16px;
-  --ub-chrome: 300px;
-  --ub-safe-y: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+  --ub-chrome: 236px;
   --ub-cell-max: 64px;
+  --ub-room: calc(100vw - 36px - 2 * var(--ub-pad) - 2 * var(--ub-border) - var(--ub-exit-room));
   --ub-cell: clamp(
     28px,
     min(
-      calc(
-        (100vw - 36px - 2 * var(--ub-pad) - 2 * var(--ub-border) - var(--ub-exit-room)) /
-          var(--ub-cols)
-      ),
-      calc((100vh - var(--ub-chrome) - var(--ub-safe-y)) / var(--ub-rows))
+      var(--ub-room) / var(--ub-cols),
+      (var(--sg-play-height) - var(--ub-chrome)) / var(--ub-rows)
     ),
     var(--ub-cell-max)
   );
@@ -118,37 +94,6 @@
     0 0 0 3px var(--paper),
     0 0 0 4px var(--line),
     0 8px 18px var(--accent-ring-soft);
-}
-
-/* Before `.ub-figure` below, whose fixed cell must keep winning. */
-@supports (height: 100svh) {
-  .ub-board {
-    --ub-cell: clamp(
-      28px,
-      min(
-        calc(
-          (100vw - 36px - 2 * var(--ub-pad) - 2 * var(--ub-border) - var(--ub-exit-room)) /
-            var(--ub-cols)
-        ),
-        calc((100svh - var(--ub-chrome) - var(--ub-safe-y)) / var(--ub-rows))
-      ),
-      var(--ub-cell-max)
-    );
-  }
-}
-
-:root[data-sg-web-ads] .ub-board {
-  --ub-chrome: 352px;
-}
-
-/* In the app the chrome's banner term is the native strip's worst case, 90px
-   (`--sg-app-banner-reserve`, ui/styles.css; the bottom inset is already in
-   --ub-safe-y), not the 64px the slot starts at: an ad that grows the slot
-   must not push the board into the top bar or change its size (centred, it
-   still rises by half the growth). Measured on the Android emulator at 360×640,
-   the board rose 4px over the top bar with a 90px slot (§14). */
-:root[data-sg-app-banner] .ub-board {
-  --ub-chrome: 326px;
 }
 
 .ub-grid {
@@ -476,14 +421,13 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
 }
 
 .ub-board-area {
   display: flex;
   flex: 1;
-  min-height: 0;
+  min-height: 196px;
   align-items: center;
   justify-content: center;
   padding: 4px 16px 8px;
@@ -498,8 +442,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 0 16px 8px;
+  /* Three lines of hint fit without moving the selected block or the arrows. */
+  min-height: 60px;
+  gap: 8px;
+  padding: 0 8px 8px;
 }
 
 .ub-move-btn {
@@ -738,31 +684,7 @@
   .ub-board {
     --ub-chrome: 120px;
     --ub-cell-max: 92px;
-    --ub-cell: clamp(
-      28px,
-      calc((100vh - var(--ub-chrome) - var(--ub-safe-y)) / var(--ub-rows)),
-      var(--ub-cell-max)
-    );
-  }
-
-  @supports (height: 100svh) {
-    .ub-board {
-      --ub-cell: clamp(
-        28px,
-        calc((100svh - var(--ub-chrome) - var(--ub-safe-y)) / var(--ub-rows)),
-        var(--ub-cell-max)
-      );
-    }
-  }
-
-  :root[data-sg-web-ads] .ub-board {
-    --ub-chrome: 236px;
-  }
-
-  /* 120px holds no banner term (the web's 236px adds its whole 116px to
-     it), so the app adds the strip's whole worst case. */
-  :root[data-sg-app-banner] .ub-board {
-    --ub-chrome: 210px;
+    --ub-room: calc(100vw - 468px);
   }
 
   .ub-figure {
@@ -781,5 +703,27 @@
     padding: 0;
     border-top: none;
     background: transparent;
+  }
+}
+
+@media (min-width: 520px) and (max-height: 560px) {
+  .ub-screen .ub-board {
+    --ub-chrome: 32px;
+    --ub-room: calc(
+      100vw - var(--tray-column) - 56px - env(safe-area-inset-left) - env(safe-area-inset-right)
+    );
+  }
+  .ub-screen .ub-board-area {
+    padding: 6px 8px;
+  }
+  .ub-screen .ub-controls {
+    width: 100%;
+  }
+  .ub-move-row {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+  .ub-move-btn {
+    width: 48px;
   }
 }

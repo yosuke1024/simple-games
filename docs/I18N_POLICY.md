@@ -867,3 +867,45 @@ IP開示と公開募集の開示について、独立逆翻訳と作者レビュ
 (その言語の既存のタブ名を引いた文で、違いはタブ名の訳から来る)。承認の記録(34 キー × 12 言語の 408 件)と母語話者の確認は
 未実施で、門はオーナーの言語ごとの承認を受けて出荷前に通す。それまで strict の門は赤のまま。ユーザーの
 機能承認を翻訳の承認に読み替えない。
+
+## 2026-12-18 の検索欄
+
+入力中の検索語だけを空にするボタンの読み上げ名 `clearSearch` を 14 言語に追加。
+英語・日本語を含め AI 作成で、独立逆翻訳・母語話者による確認は未実施。
+ゲームや保存データを削除する操作ではなく、既存の高リスクキーに変更はない。
+
+## 2026-12-18 の共通設定
+
+個別設定への入口と読み込み失敗、保存の確認、処理中の表示、初期化の結果、
+バックアップの読み取り失敗と復元結果を確認できない場合の案内、外部リンクを開くための
+接続の案内を 14 言語に追加。
+`settingsByGame`、`settingsSectionLoadFailed`、`settingsSaveFailed`、`operationPending`、
+`localDataResetDone`、`backupReadFailed`、`backupRestoreUnverified`、`externalLinksNeedInternet` が対象。
+英語を原文とし、英語・日本語を含め AI 作成で、独立逆翻訳・母語話者による確認は未実施。
+復元・削除の同意文、購入、プライバシーの文言と承認記録は変更していない。
+
+## 2026-12-18 の一覧内の移動
+
+カテゴリを選ぶ操作 `openCategory` と一覧の先頭へ戻る操作 `backToTop` を 14 言語に追加。
+英語を原文とし、英語・日本語を含め AI 作成で、独立逆翻訳・母語話者による確認は未実施。
+高リスクキーに変更はない。
+
+## 2026-12-18 の Club House の一覧・編集・再試行
+
+以下の 22 キーを 14 言語に追加。英語を原文とし、英語・日本語を含め AI 作成。
+独立逆翻訳・母語話者による確認は未実施。参加同意、契約、購入の文言と承認記録は変更していない。
+
+- 公開クラブの一覧に `clubFilterClubs`、`clubNoClubMatch`、`clubMoreClubs`。
+- クラブ設定と編集中の確認に `clubManageClub`、`clubSelectMatches`、`clubLeaveDraft`、`clubLeaveWithoutSaving`。
+- 招待リンクと問い合わせコードに `clubCopyLink`、`clubManualCopy`、`clubLinkUpdated`、`clubCopyCodeManually`。
+- 端末での読み書きと参加申請に `clubDeviceReadError`、`clubRetrySave`、`clubKeepForRetry`、`clubRequestCancelled`、`clubRequestUntil`。
+- 記録帳とアルバムに `clubFilterRecords`、`clubNoRecordMatch`、`clubCreateAlbum`、`clubAlbumSelected`、`clubAlbumsFull`、`clubSelectedOnly`。
+
+## 2026-12-18 の Nearby の履歴、待合画面と任意チャット
+
+12 キーを `src/nearby/i18n/` の 14 言語に追加。英語を原文とし、英語・日本語を含め AI 作成。
+独立逆翻訳・母語話者による確認は未実施。参加同意、ブロック、通報、削除の文言や承認記録は変更していない。
+
+- 履歴の検索と追加表示に `historyFilter`、`historyNoMatch`、`historyOlder`、`historyEarlierRounds`、`historyEarlierMessages`。
+- 待合画面で自分の席、準備状況、空席を示す `groupYou`、`groupReady`、`groupPreparing`、`groupOpenSlot`。
+- 最新の発言への移動、件数上限、送信失敗に `chatLatest`、`chatFull`、`chatUnsent`。

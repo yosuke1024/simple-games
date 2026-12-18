@@ -16,7 +16,8 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { blankIndex, canUndo, colOf, indexOf, rowOf } from '../../game';
 import { useSlidingPuzzle } from '../../state/GameContext';
 import { SlidingBoard } from '../components/SlidingBoard';
@@ -59,6 +60,7 @@ export function SlidingPuzzleGameScreen() {
     if (key !== 'ArrowLeft' && key !== 'ArrowRight' && key !== 'ArrowUp' && key !== 'ArrowDown') {
       return false;
     }
+    if (event.repeat) return true;
     const { size, tiles } = session;
     const blank = blankIndex(tiles);
     if (blank < 0) return true;
@@ -79,7 +81,7 @@ export function SlidingPuzzleGameScreen() {
   const solved = session.status === 'solved';
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={solved || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -106,7 +108,7 @@ export function SlidingPuzzleGameScreen() {
           </button>
         </header>
 
-        <div className="slide-body">
+        <div className="slide-body sg-logic-area">
           <SlidingBoard tiles={session.tiles} size={session.size} onTileTap={onTileTap} />
         </div>
 
@@ -123,9 +125,8 @@ export function SlidingPuzzleGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <SlidingPuzzleResultOverlay
         session={session}

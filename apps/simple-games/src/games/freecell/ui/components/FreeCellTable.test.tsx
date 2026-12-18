@@ -98,14 +98,18 @@ describe('FreeCellTable drag reporting', () => {
    * bounds the carry is clamped to. Without them, the table falls back to the
    * fingertip and clamps nothing, which is what the other tests here rely on.
    */
-  function giveTableALayout(cards = false, felt: DOMRect = rect(-10, -10, 400, 400)): void {
+  function giveTableALayout(
+    cards = false,
+    felt: DOMRect = rect(-10, -10, 400, 400),
+    pileTop = 75,
+  ): void {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
       const el = this as HTMLElement;
       if (el.dataset.topRow !== undefined) return rect(0, 0, COL * 8 - (COL - CARD_W), 63);
       if (el.dataset.pile !== undefined)
-        return rect(Number(el.dataset.pile) * COL, 75, CARD_W, 200);
+        return rect(Number(el.dataset.pile) * COL, pileTop, CARD_W, 200);
       if (el.dataset.cell !== undefined) return rect(Number(el.dataset.cell) * COL, 0, CARD_W, 63);
       if (el.dataset.foundation !== undefined) {
         return rect((4 + Number(el.dataset.foundation)) * COL, 0, CARD_W, 63);
@@ -331,6 +335,17 @@ describe('FreeCellTable drag reporting', () => {
     // A little lower, and the middle crosses back into the column below.
     fireEvent.pointerMove(el, { pointerId: 1, buttons: 1, clientX: 22, clientY: 110 });
     expect(props.onDragTarget).toHaveBeenLastCalledWith({ type: 'cascade', pile: 0 });
+  });
+
+  it('can drop into the bottom of a cell above a scrolled cascade', () => {
+    const props = renderTable();
+    giveTableALayout(false, undefined, -90);
+    const el = six();
+    fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, ...PRESS });
+    fireEvent.pointerMove(el, { pointerId: 1, buttons: 1, clientX: 72, clientY: 60 });
+    expect(props.onDragTarget).toHaveBeenLastCalledWith({ type: 'cell', cell: 1 });
+    fireEvent.pointerMove(el, { pointerId: 1, buttons: 1, clientX: 72, clientY: 71 });
+    expect(props.onDragTarget).toHaveBeenLastCalledWith({ type: 'cascade', pile: 1 });
   });
 
   it('keeps the carried card on the felt', () => {

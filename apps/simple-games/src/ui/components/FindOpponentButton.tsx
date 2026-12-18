@@ -15,6 +15,7 @@ export function FindOpponentButton({
   return (
     <button
       type="button"
+      data-home-door="nearby"
       className={`home-play-together${appOnly ? ' play-together-app-only' : ''}`}
       disabled={appOnly}
       onClick={appOnly ? undefined : onFindOpponent}

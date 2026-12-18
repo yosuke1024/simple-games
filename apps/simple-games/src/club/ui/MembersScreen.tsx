@@ -16,14 +16,14 @@
  * then handed to ClubRoot, which keeps the lists the Club screen will show when
  * it is back.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import type { ClubConnection } from '@/storage/schemas';
 import { createClient, type ClubClient } from '../api/client';
 import { ClubApiError } from '../api/errors';
 import type { Member, MembersPage, ReportedMember } from '../api/types';
-import { dateLabel, errorText, ScreenFrame, useRestoredScroll } from './common';
-import { RemoveDialog, RenamePanel } from './memberActions';
+import { ActionFeedback, dateLabel, errorText, ScreenFrame, useRestoredScroll } from './common';
+import { MemberTools, RemoveDialog } from './memberActions';
 
 export function MembersScreen({
   connection,
@@ -65,11 +65,14 @@ export function MembersScreen({
   const { t, locale } = useSettings();
   const [paging, setPaging] = useState(false);
   const [pagingError, setPagingError] = useState<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState<Member | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<{ key: string; member: Member } | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{ key: string; message: string } | null>(null);
   const clientRef = useRef<ClubClient | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const older = useRef<HTMLButtonElement>(null);
+  const start = useRef<{ index: number; scroll: number } | null>(null);
   const alive = useRef(true);
   useRestoredScroll(bodyRef, scrollTop);
 
@@ -89,9 +92,29 @@ export function MembersScreen({
   const last = members[members.length - 1];
   const more = !exhausted && last !== undefined && members.length < memberCount;
 
+  // Continue at the first newly added person, not the end of the new page.
+  // Never drag someone back who has since scrolled or chosen a different row.
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const from = start.current;
+    if (paging || !body || !from) return;
+    start.current = null;
+    if (
+      Math.abs(from.scroll - body.scrollTop) > 4 ||
+      (document.activeElement !== document.body && document.activeElement !== older.current)
+    )
+      return;
+    const name = body.querySelector<HTMLButtonElement>(
+      `#club-members-nickname-${from.index} button`,
+    );
+    name?.focus({ preventScroll: true });
+    name?.closest('.club-member-row')?.scrollIntoView?.({ block: 'nearest' });
+  }, [members, paging]);
+
   /** The members who joined before the last one shown, one server page of them (club.md §5-3). */
   const showOlder = async () => {
-    if (last === undefined) return;
+    if (paging || last === undefined) return;
+    start.current = { index: members.length, scroll: bodyRef.current?.scrollTop ?? 0 };
     setPaging(true);
     setPagingError(null);
     try {
@@ -109,26 +132,35 @@ export function MembersScreen({
     }
   };
 
-  const rename = async (member: Member, nickname: string) => {
+  function edit(key: string | null) {
+    setRenaming(key);
+    setActionError(null);
+  }
+
+  const rename = async (member: Member, nickname: string, key: string) => {
     setActionError(null);
     try {
       const renamed = await client().renameMember(member.id, nickname);
       // The lists are ClubRoot's, so they follow even if this screen was left meanwhile.
       onRenamed(renamed);
-      if (alive.current) setRenaming(null);
+      if (alive.current) setRenaming((active) => (active === key ? null : active));
     } catch (e) {
-      if (alive.current) setActionError(errorText(e, t, connection.clubName));
+      if (alive.current) setActionError({ key, message: errorText(e, t, connection.clubName) });
     }
   };
 
-  const remove = async (member: Member, purge: boolean) => {
+  const remove = async (member: Member, key: string, purge: boolean) => {
+    if (removing) return;
+    setRemoving(member.id);
     setConfirmRemove(null);
     setActionError(null);
     try {
       await client().removeMember(member.id, { purge });
       onRemoved(member.id, purge);
     } catch (e) {
-      if (alive.current) setActionError(errorText(e, t, connection.clubName));
+      if (alive.current) setActionError({ key, message: errorText(e, t, connection.clubName) });
+    } finally {
+      if (alive.current) setRemoving(null);
     }
   };
 
@@ -136,50 +168,42 @@ export function MembersScreen({
    * One member line. A name opens that member's view for anyone but oneself;
    * the Owner also gets Rename / Remove on everyone else (club.md §17-3).
    */
-  const memberLine = (section: string, m: Member, value: string) => {
+  const memberLine = (section: string, m: Member, value: string, index: number) => {
     const key = `${section}:${m.id}`;
-    if (renaming === key) {
-      return (
-        <RenamePanel
-          key={key}
-          member={m}
-          t={t}
-          onCancel={() => setRenaming(null)}
-          onSave={(nickname) => rename(m, nickname)}
-        />
-      );
-    }
+    const nameId = `club-${section}-nickname-${index}`;
     const other = m.id !== connection.memberId;
     return (
-      <div className="settings-row settings-row-static club-line" key={key}>
-        <span className="settings-row-label">
-          {other ? (
-            <button
-              type="button"
-              className="club-name-btn"
-              onClick={() => onOpenMember(m.id, m.nickname, bodyRef.current?.scrollTop ?? 0)}
-            >
-              {m.nickname}
-            </button>
-          ) : (
-            m.nickname
-          )}
-        </span>
-        <span className="settings-row-value">{value}</span>
+      <div className="settings-row settings-row-static club-line club-member-row" key={key}>
+        <div className="club-member-info">
+          <span className="settings-row-label" id={nameId}>
+            {other ? (
+              <button
+                type="button"
+                className="club-name-btn"
+                onClick={() => onOpenMember(m.id, m.nickname, bodyRef.current?.scrollTop ?? 0)}
+              >
+                {m.nickname}
+              </button>
+            ) : (
+              m.nickname
+            )}
+          </span>
+          <span className="settings-row-value">{value}</span>
+        </div>
         {other && isOwner ? (
-          <>
-            <button type="button" className="club-text-btn" onClick={() => setRenaming(key)}>
-              {t('clubRename')}
-            </button>
-            <button
-              type="button"
-              className="club-text-btn club-danger"
-              onClick={() => setConfirmRemove(m)}
-            >
-              {t('clubRemove')}
-            </button>
-          </>
+          <MemberTools
+            member={m}
+            t={t}
+            editing={renaming === key}
+            pending={removing === m.id}
+            removalLocked={removing !== null}
+            describedBy={nameId}
+            onEdit={(active) => edit(active ? key : null)}
+            onSave={(nickname) => rename(m, nickname, key)}
+            onRemove={() => setConfirmRemove({ member: m, key })}
+          />
         ) : null}
+        {actionError?.key === key ? <ActionFeedback>{actionError.message}</ActionFeedback> : null}
       </div>
     );
   };
@@ -187,18 +211,27 @@ export function MembersScreen({
   const reportedOthers = isOwner ? reported.filter((r) => r.member.id !== connection.memberId) : [];
 
   return (
-    <ScreenFrame title={t('clubMembers')} onBack={onBack} bodyRef={bodyRef} t={t}>
-      {actionError ? (
-        <p className="club-note club-note-error" role="alert">
-          {actionError}
-        </p>
-      ) : null}
-
+    <ScreenFrame
+      title={t('clubMembers')}
+      onBack={renaming ? () => edit(null) : onBack}
+      bodyRef={bodyRef}
+      t={t}
+      dialog={
+        confirmRemove ? (
+          <RemoveDialog
+            member={confirmRemove.member}
+            t={t}
+            onCancel={() => setConfirmRemove(null)}
+            onRemove={(purge) => void remove(confirmRemove.member, confirmRemove.key, purge)}
+          />
+        ) : null
+      }
+    >
       {reportedOthers.length > 0 ? (
         <>
           <h2 className="home-section-label club-section">{t('clubReported')}</h2>
-          {reportedOthers.map((r) =>
-            memberLine('reported', r.member, t('clubReportCount', { n: r.reportCount })),
+          {reportedOthers.map((r, index) =>
+            memberLine('reported', r.member, t('clubReportCount', { n: r.reportCount }), index),
           )}
         </>
       ) : null}
@@ -206,34 +239,23 @@ export function MembersScreen({
       <h2 className="home-section-label club-section">
         {t('clubMembersCount', { n: memberCount })}
       </h2>
-      {members.map((m) =>
-        memberLine('members', m, t('clubJoinedOn', { date: dateLabel(m.joinedAt, locale) })),
+      {members.map((m, index) =>
+        memberLine('members', m, t('clubJoinedOn', { date: dateLabel(m.joinedAt, locale) }), index),
       )}
 
       {more ? (
         <button
+          ref={older}
           type="button"
           className="btn btn-ghost club-older"
-          disabled={paging}
+          aria-busy={paging}
+          aria-disabled={paging}
           onClick={() => void showOlder()}
         >
-          {t('clubOlderMembers')}
+          {t(paging ? 'clubLoading' : 'clubOlderMembers')}
         </button>
       ) : null}
-      {pagingError ? (
-        <p className="club-note club-note-error" role="alert">
-          {pagingError}
-        </p>
-      ) : null}
-
-      {confirmRemove ? (
-        <RemoveDialog
-          member={confirmRemove}
-          t={t}
-          onCancel={() => setConfirmRemove(null)}
-          onRemove={(purge) => void remove(confirmRemove, purge)}
-        />
-      ) : null}
+      {pagingError ? <ActionFeedback>{pagingError}</ActionFeedback> : null}
     </ScreenFrame>
   );
 }

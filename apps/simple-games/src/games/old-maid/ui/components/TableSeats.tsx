@@ -22,7 +22,7 @@ export function TableSeats({
 }) {
   const { t } = useSettings();
   return (
-    <div className="om-opponents" aria-label={t('oldMaidOpponents')}>
+    <div className="sg-four-opponents" aria-label={t('oldMaidOpponents')}>
       {[1, 2, 3]
         .map((offset) => (offset + perspective) % 4)
         .map((seat) => {
@@ -34,14 +34,14 @@ export function TableSeats({
           return (
             <div
               key={seat}
-              className={`om-seat ${active ? 'om-seat-active' : ''} ${place >= 0 || resting ? 'is-resting' : ''} ${source === seat ? 'is-source' : ''}`}
+              className={`sg-four-seat ${active ? 'sg-four-seat-active' : ''} ${place >= 0 || resting ? 'is-resting' : ''} ${source === seat ? 'is-source' : ''}`}
               aria-current={active ? 'true' : undefined}
             >
-              <div className="om-seat-fan" aria-hidden="true">
+              <div className="sg-four-seat-fan" aria-hidden="true">
                 {Array.from({ length: backs }, (_, i) => (
                   <span
                     key={i}
-                    className="om-seat-back"
+                    className="sg-four-seat-back"
                     style={
                       {
                         '--fan-x': `${(i - (backs - 1) / 2) * 10}px`,
@@ -52,10 +52,12 @@ export function TableSeats({
                     <CardBack />
                   </span>
                 ))}
-                {!count ? <span className="om-seat-finished">✓</span> : null}
+                {!count ? <span className="sg-four-seat-finished">✓</span> : null}
               </div>
-              <span className="om-seat-name">{names?.[seat] ?? t('oldMaidCpu', { n: seat })}</span>
-              <span className="om-seat-cards">{t('oldMaidCards', { n: count })}</span>
+              <span className="sg-four-seat-name">
+                {names?.[seat] ?? t('oldMaidCpu', { n: seat })}
+              </span>
+              <span className="sg-four-seat-cards">{t('oldMaidCards', { n: count })}</span>
               {place >= 0 ? (
                 <span className="om-seat-state">{t('oldMaidPlaceValue', { n: place + 1 })}</span>
               ) : null}

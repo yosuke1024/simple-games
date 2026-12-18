@@ -22,7 +22,8 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/turn-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, isPlayerTurn, playerMark } from '../../game';
 import { useNestedTicTacToe } from '../../state/GameContext';
 import { NestedBoard } from '../components/NestedBoard';
@@ -99,7 +100,7 @@ export function NestedTicTacToeGameScreen() {
         : t('nestedTicTacToeYourTurnSent');
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-turn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -116,17 +117,19 @@ export function NestedTicTacToeGameScreen() {
           </button>
         </header>
 
-        <div className="nt-body">
+        <div className="nt-body sg-turn-body">
           <p className="nt-turn-line" role="status">
             {turnLine}
           </p>
-          <NestedBoard
-            view={session.view}
-            playerMark={playerMark(session)}
-            playersTurn={playersTurn}
-            lastMove={lastMove}
-            onPlay={onPlay}
-          />
+          <div className="sg-turn-stage">
+            <NestedBoard
+              view={session.view}
+              playerMark={playerMark(session)}
+              playersTurn={playersTurn}
+              lastMove={lastMove}
+              onPlay={onPlay}
+            />
+          </div>
         </div>
 
         <div className="action-bar nt-actions">
@@ -142,9 +145,8 @@ export function NestedTicTacToeGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <NestedTicTacToeResultOverlay
         session={session}

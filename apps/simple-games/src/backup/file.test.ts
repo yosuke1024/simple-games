@@ -22,7 +22,8 @@ vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }));
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { currentPlatform, pickBackupFile, saveBackupFile } from './file';
+import { currentPlatform, saveBackupFile } from './file';
+import { pickBackupFile } from './picker';
 
 const FILE = 'simple-games-backup-2026-09-08.json';
 const TEXT = '{"formatVersion":1}';
@@ -68,6 +69,15 @@ describe('exporting on a device', () => {
   it('reports failure only when the file itself could not be written', async () => {
     vi.mocked(Filesystem.writeFile).mockRejectedValue(new Error('no space'));
     expect(await saveBackupFile(FILE, TEXT)).toBe(false);
+    expect(Share.share).not.toHaveBeenCalled();
+  });
+
+  it('does not open a late share sheet over a screen that has left Settings', async () => {
+    const request = new AbortController();
+    vi.mocked(Filesystem.writeFile).mockResolvedValue({ uri: 'file:///cache/backup.json' });
+    const saving = saveBackupFile(FILE, TEXT, request.signal);
+    request.abort();
+    await saving;
     expect(Share.share).not.toHaveBeenCalled();
   });
 
@@ -126,6 +136,46 @@ describe('picking a file to restore', () => {
     openedInput()?.dispatchEvent(new Event('cancel'));
     expect(await pending).toBeNull();
     expect(openedInput()).toBeNull();
+  });
+
+  it('releases the pending chooser and its fallback when the settings screen closes', async () => {
+    vi.useFakeTimers();
+    try {
+      const request = new AbortController();
+      const pending = pickBackupFile(request.signal);
+      window.dispatchEvent(new Event('focus'));
+      request.abort();
+      expect(openedInput()).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(await pending).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cleans up after a blocked document picker', async () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      await expect(pickBackupFile()).rejects.toThrow();
+      expect(openedInput()).toBeNull();
+    } finally {
+      click.mockRestore();
+    }
+  });
+
+  it('recovers on a WebView that only delivers visibilitychange on return', async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = pickBackupFile();
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(openedInput()).toBeNull();
+      expect(await pending).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   /**

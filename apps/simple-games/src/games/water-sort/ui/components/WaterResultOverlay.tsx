@@ -12,6 +12,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, challengeTierOf, MAX_LEVEL, type WaterSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -38,6 +39,7 @@ export function WaterResultOverlay({
   // The sorted tubes get their beat before the card covers them (§12).
   const solved = session.status === 'solved';
   const revealed = useResultReveal(solved);
+  const resultCard = useResultFocus(revealed);
   // The board's identity for the Club (§14). A daily is one board for
   // everyone that day and goes to Today: its date, its digest, and the
   // contract's `daily` params (its six colours at an even mix match no tier).
@@ -88,6 +90,7 @@ export function WaterResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('waterSolvedTitle')}
@@ -138,11 +141,16 @@ export function WaterResultOverlay({
 
         <div className="result-actions">
           {hasNextLevel ? (
-            <button type="button" className="btn btn-primary" onClick={onNextLevel} autoFocus>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onNextLevel}
+              data-result-focus
+            >
               {t('nextLevel')}
             </button>
           ) : session.mode === 'free' ? (
-            <button type="button" className="btn btn-primary" onClick={onNewFree} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onNewFree} data-result-focus>
               {t('newGame')}
             </button>
           ) : null}
@@ -150,7 +158,7 @@ export function WaterResultOverlay({
             type="button"
             className={`btn ${hasNext ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={!hasNext}
+            data-result-focus={!hasNext}
           >
             {t('tryAgain')}
           </button>

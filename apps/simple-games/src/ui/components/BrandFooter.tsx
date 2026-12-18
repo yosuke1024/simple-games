@@ -15,17 +15,20 @@
  * link (docs/BRAND.md「名称」).
  */
 import { PUBLISHER_NAME, PUBLISHER_URL, SERIES_NAME } from '@simple-games/brand';
-import { openExternal } from '../openExternal';
+import { useSyncExternalStore } from 'react';
+import { isOnline, subscribeOnline } from '../../services/network';
+import { ExternalButton } from './ExternalButton';
 
 export function BrandFooter() {
+  const online = useSyncExternalStore(subscribeOnline, isOnline);
   return (
     <footer className="brand-footer">
       <span className="brand-name">{SERIES_NAME}</span>
       <span className="brand-by">
         by{' '}
-        <button type="button" className="brand-link" onClick={() => openExternal(PUBLISHER_URL)}>
+        <ExternalButton className="brand-link" available={online} destination={PUBLISHER_URL}>
           {PUBLISHER_NAME}
-        </button>
+        </ExternalButton>
       </span>
     </footer>
   );

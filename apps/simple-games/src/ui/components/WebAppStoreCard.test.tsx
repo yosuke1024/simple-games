@@ -10,7 +10,7 @@
  * that decide whether it appears are the component's own and are pinned here:
  * never on the app build, never while offline.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,6 +51,21 @@ beforeEach(() => {
   capacitorMock.native = false;
   networkMock.online = true;
   stubAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126');
+});
+
+it('ignores a tap begun offline even if the store is reachable on release', () => {
+  renderCard();
+  const link = screen.getByRole('button', { name: 'Google Play' });
+  networkMock.online = false;
+  fireEvent.pointerDown(link);
+  networkMock.online = true;
+  fireEvent.pointerUp(link);
+  fireEvent.click(link, { detail: 1 });
+  expect(openExternalMock).not.toHaveBeenCalled();
+  fireEvent.pointerDown(link);
+  fireEvent.pointerUp(link);
+  fireEvent.click(link, { detail: 1 });
+  expect(openExternalMock).toHaveBeenCalledTimes(1);
 });
 
 afterEach(() => {

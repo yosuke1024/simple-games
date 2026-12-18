@@ -34,6 +34,15 @@ header[data-global-header] {
   display: none;
 }
 
+/* Only after a delayed, successful load during interaction. Even short
+   results must have enough room to scroll the new header out of the way. */
+:root body .screen[data-sg-chrome-anchored] {
+  min-height: calc(100% + 64px);
+  /* Even the 0.01ms reduced-motion duration would delay the new scroll
+     range by one frame. It must be available in the same layout. */
+  transition-property: none;
+}
+
 .sg-web-chrome header[data-global-header] {
   display: block;
   /* Relative, not static: the nav dropdowns position themselves absolutely
@@ -90,4 +99,98 @@ header[data-global-header] {
 :root[data-theme='dark'] .global-header-accordion-trigger:hover,
 :root[data-theme='dark'] .global-header-accordion-link:hover {
   background: var(--surface-recessed);
+}
+
+/* A partial stylesheet load must not leave the body-level drawer in the
+   tab order. Hide it immediately on the way to a board, including while
+   the site's delayed focus callback is outstanding. */
+.global-header-drawer:not(.open) {
+  display: none;
+}
+
+.global-header-drawer.open {
+  height: 100%;
+  z-index: 25;
+  overflow: hidden;
+  background: var(--surface);
+  padding: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+    calc(var(--sg-drawer-bottom, 0px) + env(safe-area-inset-bottom))
+    calc(16px + env(safe-area-inset-left));
+}
+
+:root[data-sg-web-ads] .global-header-drawer {
+  --sg-drawer-bottom: 116px;
+}
+
+.global-header-drawer .global-header-drawer-content {
+  min-height: 0;
+  padding: 8px 6px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sg-chrome-close {
+  align-self: flex-end;
+  flex-shrink: 0;
+  min-height: var(--tap-size);
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sg-web-chrome [data-global-header] a:focus-visible,
+.sg-web-chrome [data-global-header] button:focus-visible,
+.global-header-drawer a:focus-visible,
+.global-header-drawer button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sg-web-chrome .global-header-brand,
+.sg-web-chrome .global-header-dropdown-btn,
+.sg-web-chrome .global-header-link,
+.sg-web-chrome .global-header-menuitem,
+.global-header-drawer .global-header-accordion-trigger,
+.global-header-drawer .global-header-accordion-link,
+.global-header-drawer .global-header-mobile-link {
+  min-height: 44px;
+}
+
+.sg-web-chrome [data-global-header] .global-header-menuitem {
+  padding: 6px 12px;
+}
+.sg-web-chrome .global-header-dropdown-menu {
+  max-height: calc(100vh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+:root[data-sg-web-ads] .sg-web-chrome .global-header-dropdown-menu {
+  max-height: calc(100vh - 196px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+/* Both columns of a game's home share the same site header. */
+@media (min-width: 520px) and (orientation: landscape) {
+  .illustrated-game-home .sg-web-chrome {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  :root body .screen[data-sg-chrome-anchored] {
+    min-height: calc(100% + var(--tap-size));
+  }
+  .sg-web-chrome header[data-global-header] {
+    height: var(--tap-size);
+  }
+  .sg-web-chrome .global-header-nav {
+    padding-inline: 16px;
+  }
+  .sg-web-chrome [data-global-header] .global-header-burger {
+    width: var(--tap-size);
+    height: var(--tap-size);
+    padding: 12px;
+  }
 }

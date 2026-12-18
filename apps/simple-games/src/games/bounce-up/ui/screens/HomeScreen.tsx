@@ -11,6 +11,7 @@
  * once, quietly, on the button — never a target.
  */
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -41,7 +42,7 @@ export function BounceUpHomeScreen() {
         <WebBetaNotice gameId="bounce-up" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <button type="button" className="btn btn-primary btn-big" onClick={startRun}>
           {t('bounceUpPlay')}
           {best > 0 ? (
@@ -80,7 +81,7 @@ export function BounceUpHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
     </div>
   );
 }

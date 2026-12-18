@@ -40,19 +40,8 @@
 
 /* ---------- board ---------- */
 
-.sr-board-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 12px 12px;
-}
-
 /*
-  The cell is whatever is left of the viewport once the scroll padding (24px),
+  The width budget is what is left of the viewport once the scroll padding (24px),
   the board's own padding and border are taken out, divided by the columns.
   That is 40px per cell for a 7×7 on a 320px screen — the widest board on the
   narrowest phone this app supports (§1). Anything narrower clamps at 34px and
@@ -60,8 +49,12 @@
   count at once, and below that they stop being readable.
 */
 .sr-board {
-  --sr-pad: 4px;
-  --sr-cell: clamp(34px, calc((100vw - 24px - 2 * var(--sr-pad) - 2px) / var(--sr-cols)), 48px);
+  --sr-pad: var(--logic-pad, 4px);
+  --logic-edge: calc(2px + 2 * var(--sr-pad));
+  --logic-cols: var(--sr-cols);
+  --logic-rows: var(--sr-rows);
+  --logic-limit: 48px;
+  --sr-cell: var(--logic-cell);
   --sr-round: 6px;
   position: relative;
   overflow: hidden;
@@ -351,6 +344,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The opaque tile can hide its button's outline. */
+.sr-cell:focus-visible::before {
+  outline: 2px dotted var(--ink);
+  outline-offset: -4px;
+}
+
 /* ---------- home ---------- */
 
 .sr-choose-label {
@@ -376,138 +375,14 @@
   cursor: default;
 }
 
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. Compact above is
-   untouched; both tiers only raise the ceiling of the board's own clamp, so a
-   wide screen gets bigger cells without moving the 320px floor. The icon and
-   the count are shares of `--sr-cell`, so they scale with it. */
-
 @media (min-width: 600px) {
   .sr-board {
-    --sr-cell: clamp(34px, calc((100vw - 24px - 2 * var(--sr-pad) - 2px) / var(--sr-cols)), 54px);
+    --logic-limit: 54px;
   }
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
   .sr-board {
-    --sr-cell: clamp(34px, calc((100vw - 24px - 2 * var(--sr-pad) - 2px) / var(--sr-cols)), 60px);
-  }
-}
-
-/* ---------- the app's banner strip ----------
-
-   In the app the board is a flex item of .sr-board-scroll's column, so it gives up
-   height when the column runs short. Measured on the Android emulator at
-   360×640 (37px notch, 24px bottom inset), the 7×7 board is 336×336 beside
-   the 64px slot and 336×328 beside a 90px one: the box loses 8px of height
-   while the cells do not shrink, so 8px of the bottom row is clipped. The
-   board keeps its size when an ad grows the slot (ADS_POLICY.md), so under
-   `:root[data-sg-app-banner]` the cell is also no larger than the height
-   left at the strip's worst case, shared by the rows once the board's own
-   frame (padding and border: 2 × --sr-pad and 2px) is taken out. --sr-chrome
-   is everything else in the column — the top bar 64, the action bar 77 and
-   this scroll area's padding 20 — measured 161px, so 164px for a longer line
-   in another language; --sr-edges is the notch (.screen's top padding) and
-   the strip's worst case (`--sg-app-banner-reserve`, ui/styles.css: 90px and
-   the bottom inset). At 360×640 that leaves 325px for the box: a 45px cell
-   on a 7×7, square, and the same with a 64px or a 90px slot. The smaller
-   boards already fit and keep the cell they had. The clamp's floor stays;
-   each wide tier keeps its own ceiling (54px, 60px) and adds the same height
-   term — neither has a web height term to take the strip from. The web build
-   keeps its board as published. The Quick Rules figure is this same element
-   with `.sr-figure` on it; it sits in a card, not in this column, so it is
-   left out. The svh forms sit under `@supports`: a var() makes a declaration
-   parse, so on a WebView without svh (Chromium 88) it would win over the vh
-   form and then compute to nothing. */
-
-.sr-board-scroll {
-  --sr-chrome: 164px;
-  --sr-edges: calc(env(safe-area-inset-top, 0px) + var(--sg-app-banner-reserve, 0px));
-}
-
-:root[data-sg-app-banner] .sr-board:not(.sr-figure) {
-  --sr-cell: clamp(
-    34px,
-    min(
-      calc((100vw - 24px - 2 * var(--sr-pad) - 2px) / var(--sr-cols)),
-      calc((100vh - var(--sr-chrome) - var(--sr-edges) - 2 * var(--sr-pad) - 2px) / var(--sr-rows))
-    ),
-    48px
-  );
-}
-
-@supports (height: 100svh) {
-  :root[data-sg-app-banner] .sr-board:not(.sr-figure) {
-    --sr-cell: clamp(
-      34px,
-      min(
-        calc((100vw - 24px - 2 * var(--sr-pad) - 2px) / var(--sr-cols)),
-        calc(
-          (100svh - var(--sr-chrome) - var(--sr-edges) - 2 * var(--sr-pad) - 2px) / var(--sr-rows)
-        )
-      ),
-      48px
-    );
-  }
-}
-
-@media (min-width: 600px) {
-  :root[data-sg-app-banner] .sr-board:not(.sr-figure) {
-    --sr-cell: clamp(
-      34px,
-      min(
-        calc((100vw - 24px - 2 * var(--sr-pad) - 2px) / var(--sr-cols)),
-        calc(
-          (100vh - var(--sr-chrome) - var(--sr-edges) - 2 * var(--sr-pad) - 2px) / var(--sr-rows)
-        )
-      ),
-      54px
-    );
-  }
-
-  @supports (height: 100svh) {
-    :root[data-sg-app-banner] .sr-board:not(.sr-figure) {
-      --sr-cell: clamp(
-        34px,
-        min(
-          calc((100vw - 24px - 2 * var(--sr-pad) - 2px) / var(--sr-cols)),
-          calc(
-            (100svh - var(--sr-chrome) - var(--sr-edges) - 2 * var(--sr-pad) - 2px) / var(--sr-rows)
-          )
-        ),
-        54px
-      );
-    }
-  }
-}
-
-@media (min-width: 900px) and (orientation: landscape) {
-  :root[data-sg-app-banner] .sr-board:not(.sr-figure) {
-    --sr-cell: clamp(
-      34px,
-      min(
-        calc((100vw - 24px - 2 * var(--sr-pad) - 2px) / var(--sr-cols)),
-        calc(
-          (100vh - var(--sr-chrome) - var(--sr-edges) - 2 * var(--sr-pad) - 2px) / var(--sr-rows)
-        )
-      ),
-      60px
-    );
-  }
-
-  @supports (height: 100svh) {
-    :root[data-sg-app-banner] .sr-board:not(.sr-figure) {
-      --sr-cell: clamp(
-        34px,
-        min(
-          calc((100vw - 24px - 2 * var(--sr-pad) - 2px) / var(--sr-cols)),
-          calc(
-            (100svh - var(--sr-chrome) - var(--sr-edges) - 2 * var(--sr-pad) - 2px) / var(--sr-rows)
-          )
-        ),
-        60px
-      );
-    }
+    --logic-limit: 60px;
   }
 }

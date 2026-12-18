@@ -1,3 +1,4 @@
+import { usePileKeys } from '@/ui/cards/usePileKeys';
 import { PlayingCardFace, PLAYING_CARD_SUITS } from '@/ui/cards/PlayingCardFace';
 /**
  * The whole table (docs/FREECELL_RULES.md §1, §3, §12): four free cells and
@@ -189,7 +190,9 @@ function readDropZones(root: HTMLElement): DropZones | null {
   const gap = piles.length > 1 ? piles[1]!.left - first.right : 0;
   // The row and the cascades are separated by the table's gap; halfway across
   // it is where one stops being the other.
-  const rowBottom = row.bottom + (first.top - row.bottom) / 2;
+  // On a short screen a scrolled cascade can start behind the pinned row.
+  // The visible cells must still be targets right down to their lower edge.
+  const rowBottom = row.bottom + Math.max(0, first.top - row.bottom) / 2;
   const cellSlots = Array.from(root.querySelectorAll<HTMLElement>('[data-cell]')).map((el) => {
     const rect = el.getBoundingClientRect();
     return {
@@ -411,6 +414,15 @@ export const FreeCellTable = memo(function FreeCellTable({
   const { t } = useSettings();
   const reducedMotion = useReducedMotion();
   const tableRef = useRef<HTMLDivElement>(null);
+  const onPileKey = usePileKeys(tableRef, board);
+  // Open at the playable end when the cells stay visible. Do this once,
+  // before the first card measurement, never during a move or a drag.
+  useLayoutEffect(() => {
+    const felt = tableRef.current?.parentElement;
+    if (!felt || felt.scrollHeight <= felt.clientHeight) return;
+    const row = felt.querySelector('[data-top-row]');
+    if (row && getComputedStyle(row).position === 'sticky') felt.scrollTop = felt.scrollHeight;
+  }, []);
   const layoutRef = useRef<TableLayout | null>(null);
   const tickRef = useRef(moveTick);
   const dragRef = useRef<Drag | null>(null);
@@ -844,6 +856,7 @@ export const FreeCellTable = memo(function FreeCellTable({
         .filter(Boolean)
         .join(' ')}
       aria-label={label}
+      aria-pressed={isSelected(source)}
       onPointerDown={(event) => onCardPointerDown(event, source)}
       onClick={(event) => onTap(event, onClick)}
     >
@@ -854,6 +867,7 @@ export const FreeCellTable = memo(function FreeCellTable({
   return (
     <div
       ref={tableRef}
+      onKeyDown={onPileKey}
       className="fc-table"
       role="group"
       aria-label={t('fcTableLabel')}

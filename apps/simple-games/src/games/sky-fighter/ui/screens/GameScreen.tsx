@@ -7,6 +7,8 @@
  * letter and a level per axis, small enough to ignore mid-fight. Retry is
  * instant and free (§8).
  */
+import '@/ui/boards/arcade.css';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
@@ -44,7 +46,10 @@ export function SkyGameScreen() {
   const pickup = hud.pickup;
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-arcade sg-arcade-side sf-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={settled}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -94,6 +99,7 @@ export function SkyGameScreen() {
 
         <div className="game-board-body sf-board-area">
           <SkyBoard
+            enabled={!settled}
             key={`${attempt.level}:${attempt.nonce}`}
             level={attempt.level}
             runSeed={attempt.runSeed}
@@ -114,9 +120,8 @@ export function SkyGameScreen() {
             </div>
           ) : null}
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <SkyResultOverlay result={lastResult} onRetry={retryLevel} onHome={goHome} />
     </div>

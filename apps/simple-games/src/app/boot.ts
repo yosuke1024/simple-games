@@ -15,7 +15,8 @@ import { initHomeShortcuts } from '../services/homeShortcut/homeShortcut';
 import { initQuickActions } from '../services/homeShortcut/quickActions';
 import { initNetwork } from '../services/network';
 import { initReview } from '../services/review';
-import { loadRecord } from '../storage/repo';
+import { preferencesKVWithReadStatus } from '../storage/kv';
+import { loadRecordWithStatus, type RecordLoad } from '../storage/repo';
 import { settingsSchema, type Settings } from '../storage/schemas';
 import { initCategoryDisclosure } from './categoryDisclosure';
 import { initClubGate } from './clubGate';
@@ -36,8 +37,8 @@ async function bootStep(step: () => Promise<void>): Promise<void> {
 /**
  * Reads the shared records and returns the settings the first render needs.
  * Each game loads its own records when it is opened; the shell loads none of
- * them. Sequential because these are cheap local reads and the order is the
- * one `main.tsx` has always used — not because any step depends on another.
+ * them. Start independent reads together so the first frame doesn't wait
+ * for a round trip through the native bridge for every single record.
  *
  * The three shortcut steps are local plugin calls rather than record reads:
  * which game, if any, a home-screen shortcut launched us into (issues #110 and
@@ -51,22 +52,22 @@ async function bootStep(step: () => Promise<void>): Promise<void> {
  * the Club layer and sends nothing; the shell decides from its answer whether
  * the layer is wanted at all (app/clubGate.ts).
  */
-export async function initShellState(): Promise<Settings> {
-  await bootStep(initNetwork);
-  await bootStep(initAdRemoval);
-  await bootStep(initReview);
-  await bootStep(initRecentGames);
-  await bootStep(initFavoriteGames);
-  await bootStep(initCategoryDisclosure);
-  await bootStep(initShortcutLaunch);
-  await bootStep(initHomeShortcuts);
-  await bootStep(initQuickActions);
-  await bootStep(initClubGate);
-
-  let settings = settingsSchema.defaultValue();
-  await bootStep(async () => {
-    settings = await loadRecord(settingsSchema);
-  });
+export async function initShellState(): Promise<RecordLoad<Settings>> {
+  let settings: RecordLoad<Settings> = { value: settingsSchema.defaultValue(), readable: false };
+  await Promise.all([
+    bootStep(initNetwork),
+    bootStep(initAdRemoval),
+    bootStep(initReview),
+    bootStep(initRecentGames),
+    bootStep(initFavoriteGames).then(() => bootStep(initQuickActions)),
+    bootStep(initCategoryDisclosure),
+    bootStep(initShortcutLaunch),
+    bootStep(initHomeShortcuts),
+    bootStep(initClubGate),
+    bootStep(async () => {
+      settings = await loadRecordWithStatus(settingsSchema, preferencesKVWithReadStatus);
+    }),
+  ]);
   return settings;
 }
 
