@@ -114,7 +114,8 @@ PRODUCT_PRINCIPLES「Core が Shared から受け取る変更は次の 3 つま�
 - 設定画面に **Advanced** の節を 1 つ足し(現状この節は無い。Backup & Restore の
   下、ローカルデータ削除の上)、行を 1 つ置く: `Club House`。副題は無し。
 - 押すと `src/app/` が `club/` を動的 import し(§3)、Club の入口画面(§9「入口」)
-  を開く。接続が 1 つも無ければ「参加する / 自分の Club を作る」、あれば Club 一覧。
+  を開く。未参加なら参加案内、参加先が 1 件ならその Club の名前変更・切断の設定、
+  複数なら Club を選んでからその設定を開く。
 - Core が持つ文言はこの 2 キー(`advancedTitle` / `clubEntry`)だけ。
 - 設定画面はコレクションホームからしか到達しないので、ゲームが起動中にこの行が
   描かれることはない(既存の `SettingsSection` と同じ性質)。
@@ -1199,7 +1200,11 @@ claim the Club again.`(§8-3)。確認すれば切断できる — 端末を手�
 - 接続 0 件: `Join the Public Club House`(§15-1)/ `Join with an invite link`(招待 URL を
   貼る)/ `Create my Club`(§8)。
   `entry: 'invite'` なら §7-4 の Join 画面。
-- 接続 1 件: その Club。
+- 設定の入口で参加済みの場合は、ランキングを読み込まずに「あなたの名前を変える」と
+  「この端末を切断」の画面を開く。複数の Club に参加していれば、先に一覧から選ぶ。
+  戻ると、一覧から来た場合は選んだ行へ、直接来た場合はアプリ設定の Club House 行へ戻る。
+  ホームのクラブ名からは従来どおりその Club のランキングを開く。
+- ほかの入口で接続 1 件: その Club。
 - 接続 2 件以上: **All Clubs** — Club 名の一覧だけ(件数・未読・バッジ無し)、末尾に
   `Join the Public Club House`(Public に未接続のときだけ)、`Join another Club`、
   `Create your own Club`(§13-3)。

@@ -88,6 +88,8 @@ export interface ClubData {
  */
 const FLUSH_WAIT_MS = REQUEST_TIMEOUT_MS + 1_000;
 
+const isManagedClub = (endpoint: string) => /\/clubs\/[A-Za-z0-9_-]+$/.test(endpoint);
+
 export type ClubPanel = 'none' | 'invite' | 'settings';
 
 export function challengeTitle(challenge: Challenge, t: T): string {
@@ -163,7 +165,7 @@ export function ClubScreen({
 
   const clubName = data?.clubName ?? connection.clubName;
   const isOwner = connection.role === 'owner';
-  const isManaged = /\/clubs\/[A-Za-z0-9_-]+$/.test(connection.endpoint);
+  const isManaged = isManagedClub(connection.endpoint);
   const inviteEnabled = PRIVATE_CLUBS_ENABLED || isManaged;
 
   const client = () => {
@@ -333,23 +335,6 @@ export function ClubScreen({
     onOpenRanking(gameId, modes.find((key) => own.has(key)) ?? modes[0] ?? null, tables);
   };
 
-  /**
-   * Your own name (club.md §5-3, §9): the server renames the member and the
-   * name on their results; reports against them stay. Throws for the panel to show.
-   */
-  const acceptedName = useRef<string | null>(null);
-  const changeName = async (nickname: string) => {
-    // A retry after a local failure only needs to save the accepted name.
-    if (acceptedName.current !== nickname) {
-      const member = await client().renameSelf(nickname);
-      acceptedName.current = member.nickname;
-    }
-    await onRenamedMe(acceptedName.current);
-    acceptedName.current = null;
-    // Your row in the lists carries the new name.
-    if (alive.current) void load();
-  };
-
   const accept = async () => {
     if (savingConsent) return;
     setSavingConsent(true);
@@ -377,18 +362,17 @@ export function ClubScreen({
   }
   if (panel === 'settings') {
     return (
-      <SettingsPanel
+      <MemberSettings
+        connection={connection}
         clubName={clubName}
-        isOwner={isOwner}
-        isPublic={connection.endpoint === PUBLIC_CLUB_ENDPOINT}
-        isManaged={isManaged}
         members={data?.members ?? null}
-        selfId={connection.memberId}
-        nickname={connection.nickname}
-        t={t}
         onBack={() => onPanel('none')}
         onDisconnect={onDisconnect}
-        onChangeName={changeName}
+        onRenamedMe={async (nickname) => {
+          await onRenamedMe(nickname);
+          // Refresh the lists only when the player came from them.
+          if (alive.current) void load();
+        }}
       />
     );
   }
@@ -611,32 +595,63 @@ function ChallengeRow({
  * the others carry on. How to stop paying for the server is said only to an owner
  * of a Club someone hosts themselves — a Public member has no server to delete.
  */
-function SettingsPanel({
-  clubName,
-  isOwner,
-  isPublic,
-  isManaged,
+export function MemberSettings({
+  connection,
+  clubName = connection.clubName,
   members,
-  selfId,
-  nickname,
-  t,
+  expiryNotice,
   onBack,
   onDisconnect,
-  onChangeName,
+  onRenamedMe,
 }: {
-  clubName: string;
-  isOwner: boolean;
-  isPublic: boolean;
-  isManaged: boolean;
-  members: Member[] | null;
-  selfId: string;
-  /** This member's name as the device has it. */
-  nickname: string;
-  t: T;
+  connection: ClubConnection;
+  clubName?: string;
+  members?: Member[] | null;
+  expiryNotice?: ReactNode;
   onBack: () => void;
   onDisconnect: () => Promise<void>;
-  onChangeName: (nickname: string) => Promise<void>;
+  onRenamedMe: (nickname: string) => Promise<void>;
 }) {
+  const { t } = useSettings();
+  const { nickname, memberId: selfId, endpoint, memberToken } = connection;
+  const isOwner = connection.role === 'owner';
+  const isPublic = endpoint === PUBLIC_CLUB_ENDPOINT;
+  const isManaged = isManagedClub(endpoint);
+  // Only a self-hosted owner needs the member list for the disconnect warning.
+  // The gear already has it. The direct entry never requests the rankings.
+  const [ownerMembers, setOwnerMembers] = useState<Member[] | null>(null);
+  useEffect(() => {
+    if (members !== undefined || !isOwner || isPublic || isManaged) return;
+    let active = true;
+    void createClient(endpoint, memberToken)
+      .club()
+      .then(
+        (club) => {
+          if (active) setOwnerMembers(club.members);
+        },
+        () => {
+          /* Disconnect must remain available offline. */
+        },
+      );
+    return () => {
+      active = false;
+    };
+  }, [members, isOwner, isPublic, isManaged, endpoint, memberToken]);
+  /**
+   * Your own name (club.md §5-3, §9): the server renames the member and the
+   * name on their results; reports against them stay. Throws for the panel to show.
+   */
+  const acceptedName = useRef<string | null>(null);
+  const changeName = async (nickname: string) => {
+    // A retry after a local failure only needs to save the accepted name.
+    if (acceptedName.current !== nickname) {
+      const member = await createClient(endpoint, memberToken).renameSelf(nickname);
+      acceptedName.current = member.nickname;
+    }
+    await onRenamedMe(acceptedName.current);
+    acceptedName.current = null;
+  };
+
   const [confirm, setConfirm] = useState(false);
   const [text, setText] = useState(nickname);
   // An owner rename learned after load: follow it while the field is still the name it showed.
@@ -654,9 +669,11 @@ function SettingsPanel({
       alive.current = false;
     };
   }, []);
-  // Known from the list this screen already read; no extra request.
+  const knownMembers = members ?? ownerMembers;
   const onlyOwner =
-    isOwner && members !== null && !members.some((m) => m.role === 'owner' && m.id !== selfId);
+    isOwner &&
+    knownMembers !== null &&
+    !knownMembers.some((m) => m.role === 'owner' && m.id !== selfId);
 
   const trimmed = text.trim();
   const nameOk = trimmed.length >= 1 && trimmed.length <= NICKNAME_MAX && trimmed !== nickname;
@@ -669,7 +686,7 @@ function SettingsPanel({
       if (action === 'disconnect') {
         await onDisconnect();
       } else {
-        await onChangeName(trimmed);
+        await changeName(trimmed);
         if (alive.current) {
           setText(trimmed);
           setNote({ kind: 'saved', text: t('clubNameSaved') });
@@ -712,6 +729,7 @@ function SettingsPanel({
         )
       }
     >
+      {expiryNotice}
       <h2 className="home-section-label club-section">{t('clubChangeName')}</h2>
       <form
         className="club-rename"

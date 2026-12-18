@@ -51,7 +51,7 @@ function renderRoot() {
   return render(
     <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
       <ClubRoot
-        entry="settings"
+        entry="home"
         onBack={vi.fn()}
         onPlayChallenge={vi.fn()}
         onConnectionsChanged={vi.fn()}
