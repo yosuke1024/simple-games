@@ -15,6 +15,8 @@ import { useCallback } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/boards/drill.css';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { IconBack } from '@/ui/components/icons';
 import { isMemorising, nextTarget } from '../../game';
@@ -46,12 +48,15 @@ export function RecallGameScreen() {
   const target = nextTarget(session);
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-drill-screen recall-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       {/* Only the win is inert behind a dialog. A missed round stays live
           because its board *is* the answer being shown (§4), and its panel
           sits in the flow below rather than on top. Taps are harmless either
           way — the engine ignores them once a round is over. */}
-      <div className="game-content" inert={cleared}>
+      <div className="game-content" data-missed={missed ? '' : undefined} inert={cleared}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
@@ -69,10 +74,10 @@ export function RecallGameScreen() {
           <span className="icon-btn-placeholder" />
         </header>
 
-        <div className="recall-body">
+        <div className="sg-drill-body recall-body">
           {/* One line, two states. Announced politely rather than
               interrupting, so a screen reader hears each number as it comes. */}
-          <p className="recall-prompt" aria-live="polite">
+          <p className="recall-prompt" hidden={missed} aria-live="polite" aria-atomic="true">
             {memorising ? (
               <span className="recall-prompt-memorise">{t('recallMemorise')}</span>
             ) : (
@@ -83,15 +88,14 @@ export function RecallGameScreen() {
             )}
           </p>
 
-          <RecallBoard session={session} onCellTap={onCellTap} />
+          <RecallBoard key={session.seed} session={session} onCellTap={onCellTap} />
         </div>
 
         {/* In the flow, under the board: it pushes the board up instead of
             covering the tile it has just ringed (§4). */}
         {missed ? <RecallRevealPanel onRetry={retryRound} onHome={goHome} /> : null}
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <RecallResultOverlay
         session={session}

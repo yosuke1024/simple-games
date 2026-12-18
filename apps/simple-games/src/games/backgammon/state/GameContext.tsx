@@ -12,6 +12,7 @@
  * second mutation in that task would otherwise read what the first one just
  * replaced (docs/ARCHITECTURE.md「状態と ref」, src/test/refLeading.test.ts).
  */
+import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -40,7 +41,15 @@ import {
   undoStep,
   type BackgammonSession,
 } from '../game/session';
-import { CPU, opponentOf, PLAYER, sideIndex, type Difficulty, type Side, type Step } from '../game/types';
+import {
+  CPU,
+  opponentOf,
+  PLAYER,
+  sideIndex,
+  type Difficulty,
+  type Side,
+  type Step,
+} from '../game/types';
 import { clearSavedGame, saveGame } from '../storage/gamePersistence';
 import {
   flagsSchema,
@@ -163,7 +172,9 @@ export function BackgammonProvider({
   const finalizedRef = useRef(false);
 
   const withElapsed = useCallback((s: BackgammonSession): BackgammonSession => {
-    return s.elapsedSeconds === elapsedRef.current ? s : { ...s, elapsedSeconds: elapsedRef.current };
+    return s.elapsedSeconds === elapsedRef.current
+      ? s
+      : { ...s, elapsedSeconds: elapsedRef.current };
   }, []);
 
   const navigate = useCallback((next: Screen) => setScreen(next), []);
@@ -405,22 +416,16 @@ export function BackgammonProvider({
 
   // Android hardware back: leave sub-screens; from the game's home, hand
   // control back to the collection (src/test/gameBackButtonWiring.test.ts).
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const backHandle = CapacitorApp.addListener('backButton', () => {
-      if (screen === 'home') {
-        exitToCollection();
-      } else {
-        // Leaving Quick Rules by Back counts as having seen them (issue #142).
-        if (screen === 'tutorial') completeTutorial();
-        syncActiveGame();
-        setScreen('home');
-      }
-    });
-    return () => {
-      void backHandle.then((handle) => handle.remove()).catch(() => undefined);
-    };
-  }, [screen, exitToCollection, syncActiveGame, completeTutorial]);
+  useHardwareBackExit(() => {
+    if (screen === 'home') {
+      exitToCollection();
+    } else {
+      // Leaving Quick Rules by Back counts as having seen them (issue #142).
+      if (screen === 'tutorial') completeTutorial();
+      syncActiveGame();
+      setScreen('home');
+    }
+  });
 
   const value = useMemo<BackgammonContextValue>(
     () => ({

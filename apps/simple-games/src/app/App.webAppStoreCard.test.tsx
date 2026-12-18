@@ -51,6 +51,7 @@ vi.mock('@capacitor/app', () => ({
 
 vi.mock('../services/network', () => ({
   isOnline: () => networkMock.online,
+  subscribeOnline: () => () => undefined,
   initNetwork: () => Promise.resolve(),
   setOnlineForTesting: () => undefined,
 }));

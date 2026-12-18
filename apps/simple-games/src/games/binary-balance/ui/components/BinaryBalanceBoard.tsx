@@ -20,6 +20,7 @@
  * activation is the same tap. There is no drag and no long press.
  */
 import { memo, type CSSProperties } from 'react';
+import { useCellKeys } from '@/ui/boards/useCellKeys';
 import { useSettings } from '@/state/SettingsContext';
 import {
   SUN,
@@ -52,6 +53,8 @@ export const BinaryBalanceBoard = memo(function BinaryBalanceBoard({
   const { t } = useSettings();
   const { size, givens, marks, links } = session;
   const violations = violationsOf(session);
+  const keys = useCellKeys(size);
+  const entry = givens.indexOf(EMPTY);
 
   // The links each cell sends right and down, read aloud on that cell (§13).
   const linkWords: string[][] = givens.map(() => []);
@@ -78,6 +81,7 @@ export const BinaryBalanceBoard = memo(function BinaryBalanceBoard({
     <div
       className={solved ? 'bn-board bn-board-solved' : 'bn-board'}
       role="group"
+      {...keys}
       aria-label={t('binaryBalanceBoardLabel', { size })}
       style={{ '--bn-size': size } as CSSProperties}
     >
@@ -122,6 +126,7 @@ export const BinaryBalanceBoard = memo(function BinaryBalanceBoard({
           return (
             <button
               key={index}
+              tabIndex={index === entry ? 0 : -1}
               type="button"
               className={classes}
               disabled={fixed}

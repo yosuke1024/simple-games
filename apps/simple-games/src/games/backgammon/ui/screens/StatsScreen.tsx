@@ -3,7 +3,8 @@
  * time played, stated as counts. No streak, no gammon tally, no ranking.
  */
 import { useSettings } from '@/state/SettingsContext';
-import { IconBack } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
+import { StatsBody } from '@/ui/components/StatsBody';
 import { formatDuration } from '@/ui/format';
 import { DIFFICULTIES } from '../../game/types';
 import { useBackgammon } from '../../state/GameContext';
@@ -14,20 +15,15 @@ export function BackgammonStatsScreen() {
 
   return (
     <div className="screen stats-screen">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('statistics')}</h1>
-      </header>
+      <GameSectionHeader onBack={goHome}>{t('statistics')}</GameSectionHeader>
 
-      <div className="stats-list">
+      <StatsBody>
         {DIFFICULTIES.map((difficulty) => {
           const record = stats[difficulty];
           return (
-            <section key={difficulty} className="stats-card">
-              <h2 className="stats-card-title">{t(`backgammonDifficulty_${difficulty}`)}</h2>
-              <dl className="stats-rows">
+            <section key={difficulty} className="stats-section">
+              <h2 className="stats-title">{t(`backgammonDifficulty_${difficulty}`)}</h2>
+              <dl className="stats-grid">
                 <div className="stats-row">
                   <dt>{t('played')}</dt>
                   <dd>{record.played}</dd>
@@ -44,15 +40,15 @@ export function BackgammonStatsScreen() {
             </section>
           );
         })}
-        <section className="stats-card">
-          <dl className="stats-rows">
+        <section className="stats-section">
+          <dl className="stats-grid">
             <div className="stats-row">
               <dt>{t('backgammonStatsTime')}</dt>
               <dd>{formatDuration(stats.totalPlaySeconds)}</dd>
             </div>
           </dl>
         </section>
-      </div>
+      </StatsBody>
     </div>
   );
 }

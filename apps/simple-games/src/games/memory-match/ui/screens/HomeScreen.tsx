@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart, IconCheck } from '@/ui/components/icons';
@@ -61,7 +62,7 @@ export function MemoryHomeScreen() {
         <p className="home-tagline">{t('tagline')}</p>
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <p className="mm-choose-label">{t('memoryChooseBoard')}</p>
 
         {DIFFICULTIES.map((difficulty: Difficulty) => {
@@ -118,7 +119,7 @@ export function MemoryHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

@@ -1,5 +1,6 @@
 import { useSettings } from '@/state/SettingsContext';
-import { IconBack } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
+import { StatsBody } from '@/ui/components/StatsBody';
 import { formatDuration } from '@/ui/format';
 import { DIFFICULTIES } from '../../game';
 import { useGinRummy } from '../../state/GameContext';
@@ -20,15 +21,9 @@ export function GinRummyStatsScreen() {
 
   return (
     <div className="screen stats-screen">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('statistics')}</h1>
-        <span className="icon-btn-placeholder" />
-      </header>
+      <GameSectionHeader onBack={goHome}>{t('statistics')}</GameSectionHeader>
 
-      <div className="stats-body">
+      <StatsBody>
         {DIFFICULTIES.map((difficulty) => {
           const record = stats[difficulty];
           return (
@@ -60,7 +55,7 @@ export function GinRummyStatsScreen() {
             </div>
           </dl>
         </section>
-      </div>
+      </StatsBody>
     </div>
   );
 }

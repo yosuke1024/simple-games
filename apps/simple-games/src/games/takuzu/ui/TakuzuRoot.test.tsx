@@ -646,3 +646,24 @@ describe('leaving by the browser’s Back (docs/GAME_LIFECYCLE.md「アンマウ
     }
   });
 });
+
+it('lets Tab leave the board after one stop and arrows skip the givens', async () => {
+  const user = userEvent.setup();
+  renderGame(tutorialDone);
+  await startLevelOne(user);
+  const open = Array.from(board().querySelectorAll<HTMLButtonElement>('button:enabled'));
+  expect(open.length).toBeGreaterThan(2);
+  open[0]!.focus();
+  await user.keyboard('{ArrowRight}');
+  expect(open[1]).toHaveFocus();
+  await user.keyboard('{End}');
+  expect(open[open.length - 1]).toHaveFocus();
+  await user.keyboard('{Home}');
+  expect(open[0]).toHaveFocus();
+  const label = open[0]!.getAttribute('aria-label');
+  await user.keyboard('{Enter}');
+  expect(open[0]).not.toHaveAttribute('aria-label', label);
+  expect(open.filter((button) => button.tabIndex === 0)).toEqual([open[0]]);
+  await user.tab();
+  expect(board()).not.toContainElement(document.activeElement as HTMLElement);
+});

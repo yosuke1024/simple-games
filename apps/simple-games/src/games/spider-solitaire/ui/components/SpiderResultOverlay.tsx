@@ -11,6 +11,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type SpiderSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -33,6 +34,7 @@ export function SpiderResultOverlay({
   const { t } = useSettings();
   // The completed foundations get their beat before the card covers them (§12).
   const revealed = useResultReveal(session.status === 'won');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   // Same facts the card shows; hints only when the card shows them.
@@ -54,6 +56,7 @@ export function SpiderResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('spiderWonTitle')}
@@ -120,7 +123,7 @@ export function SpiderResultOverlay({
 
         <div className="result-actions">
           {session.mode === 'free' ? (
-            <button type="button" className="btn btn-primary" onClick={onNewDeal} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onNewDeal} data-result-focus>
               {t('spiderNewDeal')}
             </button>
           ) : null}
@@ -128,7 +131,7 @@ export function SpiderResultOverlay({
             type="button"
             className={`btn ${session.mode === 'free' ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={session.mode !== 'free'}
+            data-result-focus={session.mode !== 'free'}
           >
             {t('tryAgain')}
           </button>

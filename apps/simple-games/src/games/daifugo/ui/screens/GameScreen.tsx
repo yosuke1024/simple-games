@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   beats,
   legalGroups,
@@ -25,7 +26,6 @@ export function GameScreen() {
     useDaifugo();
   const [confirmRestart, setConfirmRestart] = useState(false);
   const handRef = useRef<HTMLDivElement>(null),
-    drawRef = useRef<HTMLDivElement>(null),
     passRef = useRef<HTMLButtonElement>(null),
     hadHandFocus = useRef(false);
   const [choice, setChoice] = useState<{ key: string; cards: number[] }>({ key: '', cards: [] });
@@ -49,30 +49,6 @@ export function GameScreen() {
   }, [blocked, setPaused]);
   const send = (action: Action) => {
     if (play(action)) sounds.select();
-  };
-  const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
-    if (!keys.includes(event.key)) return;
-    const buttons = Array.from(
-      (event.target as HTMLElement)
-        .closest('.df-hand, .df-draw-hand')
-        ?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
-    );
-    if (!buttons.length) return;
-    const current = buttons.indexOf(document.activeElement as HTMLButtonElement),
-      offset =
-        event.key === 'ArrowLeft'
-          ? -1
-          : event.key === 'ArrowRight'
-            ? 1
-            : event.key === 'ArrowUp'
-              ? -7
-              : 7;
-    buttons[
-      (((Math.max(0, current) + offset) % buttons.length) + buttons.length) % buttons.length
-    ]?.focus();
-    event.preventDefault();
   };
   useGameKeys(
     (e) => {
@@ -125,7 +101,7 @@ export function GameScreen() {
     fn();
   };
   return (
-    <div className="screen game-screen df-screen">
+    <div className="screen game-screen sg-four-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -142,24 +118,22 @@ export function GameScreen() {
           </button>
         </header>
         <div
-          className="df-body"
-          onKeyDown={moveFocus}
-          onFocusCapture={(e) => {
-            hadHandFocus.current =
-              !!handRef.current?.contains(e.target) || !!drawRef.current?.contains(e.target);
+          className="sg-four-body df-body"
+          onFocusCapture={() => {
+            hadHandFocus.current = true;
           }}
           onBlurCapture={(e) => {
             if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
               hadHandFocus.current = false;
           }}
         >
-          <div className="df-arena">
+          <div className="sg-four-arena">
             <TableSeats
               session={session}
               activeSeat={playback ? session.event.seat : session.turn}
             />
-            <section className="df-table" aria-label={t('daifugoField')}>
-              <p className="df-table-label">
+            <section className="sg-four-table df-table" aria-label={t('daifugoField')}>
+              <p className="sg-four-table-label df-table-label">
                 {exchange
                   ? t('daifugoExchangeCount', { n: count })
                   : tableCards.length
@@ -173,7 +147,7 @@ export function GameScreen() {
                   tableCards.map((card) => (
                     <span
                       key={card}
-                      className={`${cardClass(card)} ${playback && session.event.kind !== 'pass' ? 'df-event-card' : ''}`}
+                      className={`${cardClass(card)} ${playback && session.event.kind !== 'pass' ? 'sg-four-event-card' : ''}`}
                       role="img"
                       aria-label={cardLabel(card)}
                     >
@@ -191,14 +165,17 @@ export function GameScreen() {
               </span>
             </section>
           </div>
-          <p className={`df-status ${yourTurn && !playback ? 'is-yours' : ''}`} role="status">
+          <p
+            className={`sg-four-status df-status ${yourTurn && !playback ? 'is-yours' : ''}`}
+            role="status"
+          >
             {playback
               ? eventText
               : yourTurn
                 ? t('daifugoYourTurn')
                 : t('daifugoTurn', { name: seatName(session.turn) })}
           </p>
-          <div className="df-hand-heading">
+          <div className="sg-four-hand-heading">
             <strong>{t('daifugoHand')}</strong>
             {selected.length > 0 ? (
               <span className="df-selection-count">
@@ -207,7 +184,12 @@ export function GameScreen() {
             ) : null}
             <span>{t('daifugoCards', { n: hand.length })}</span>
           </div>
-          <div className="df-hand" ref={handRef} aria-label={t('daifugoHand')}>
+          <div
+            className="sg-four-hand df-hand"
+            onKeyDown={moveCardFocus}
+            ref={handRef}
+            aria-label={t('daifugoHand')}
+          >
             {hand.map((card) => (
               <button
                 type="button"
@@ -222,7 +204,7 @@ export function GameScreen() {
               </button>
             ))}
           </div>
-          <div className="df-controls">
+          <div className="sg-four-controls df-controls">
             <button
               type="button"
               className="btn btn-primary"
@@ -249,7 +231,7 @@ export function GameScreen() {
               </button>
             ) : null}
           </div>
-          <p className="df-note">
+          <p className="sg-four-note">
             {exchange
               ? t('daifugoExchangeNote')
               : yourTurn && !options.length

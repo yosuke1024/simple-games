@@ -1,0 +1,60 @@
+/* Drills keep their prompt and targets together. A missed round reveals
+   its answer beside the board or below it, without a blocking dialog. */
+.sg-drill-screen .game-content {
+  overflow: auto;
+  max-height: var(--sg-play-height);
+}
+.sg-drill-screen .game-topbar {
+  flex: none;
+}
+.sg-drill-screen .sg-drill-body {
+  min-height: min-content;
+}
+.sg-drill-screen .sg-drill-grid {
+  /* Budget 64px for the header, 48 for the prompt and 28 around them. */
+  width: min(100%, var(--drill-cap, 420px), max(220px, var(--sg-play-height) - 140px));
+  flex: none;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.sg-drill-grid > button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -4px;
+}
+@media (min-width: 600px) {
+  .sg-drill-screen {
+    --drill-cap: 480px;
+  }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .sg-drill-screen {
+    --drill-cap: 520px;
+  }
+}
+
+@media (min-width: 480px) and (max-height: 600px) {
+  .sg-drill-screen .game-content {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.15fr) minmax(206px, 1fr);
+    grid-template-rows: repeat(2, auto);
+    width: 100%;
+    max-width: 992px;
+    margin-inline: auto;
+    align-items: center;
+    justify-items: center;
+    gap: 0 12px;
+    padding-inline: 10px;
+  }
+  .sg-drill-screen .game-topbar {
+    width: 100%;
+    grid-area: 1 / var(--drill-header-column, 2);
+    padding-inline: 0;
+  }
+  .sg-drill-screen .sg-drill-body {
+    display: contents;
+  }
+  .sg-drill-screen .sg-drill-grid {
+    grid-area: 1 / 1 / -1 / 2;
+    width: min(100%, var(--drill-cap, 420px), max(196px, var(--sg-play-height) - 8px));
+    margin-block: 4px;
+  }
+}

@@ -1,9 +1,16 @@
 import { useSettings } from '@/state/SettingsContext';
-import { availableColours, COLOURS, region, SYMBOLS, type Session } from '../../game';
+import { availableColours, COLOURS, SYMBOLS, type Session } from '../../game';
 import { ColourMark } from './ColourMark';
-export function Board({ session, onPlay }: { session: Session; onPlay: (colour: number) => void }) {
+export function Board({
+  session,
+  connected,
+  onPlay,
+}: {
+  session: Session;
+  connected: ReadonlySet<number>;
+  onPlay: (colour: number) => void;
+}) {
   const { t } = useSettings();
-  const connected = new Set(region(session.board, session.size));
   const available = availableColours(session.board, session.size);
   return (
     <>

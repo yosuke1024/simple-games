@@ -26,12 +26,13 @@
  * chosen heading) and the controls only for the run's status and heading — a
  * turn queued while running changes nothing either of them draws (§13).
  */
+import '@/ui/boards/arcade.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { IconBack, IconRetry } from '@/ui/components/icons';
 import { RestartDialog } from '@/ui/components/RestartDialog';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   BOARD_SIZE,
   isFinished,
@@ -222,7 +223,10 @@ export function SnakeGameScreen() {
   };
 
   return (
-    <div className="screen game-screen sn-screen">
+    <div
+      className="screen game-screen sg-arcade sg-arcade-side sn-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={finished || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -289,9 +293,8 @@ export function SnakeGameScreen() {
             toggleRef={toggleRef}
           />
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       {/* Outside .game-content, so the ending is still heard while the board
           behind the result card is inert. */}

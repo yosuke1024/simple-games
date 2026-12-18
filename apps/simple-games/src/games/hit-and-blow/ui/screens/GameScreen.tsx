@@ -1,8 +1,8 @@
 /**
  * The Hit & Blow game screen (docs/HIT_AND_BLOW_RULES.md §3, §4, §10).
  *
- * The history is on top and scrolls inside its own region; the row being
- * composed, the palette and Check stay fixed at the bottom, so the controls
+ * The history above (or beside) the controls scrolls in its own region.
+ * The draft, the palette and Check stay together, so the controls
  * never move as the history grows. There is no clock (§10) and no help
  * button (§6): the history, always in view, is the help.
  *
@@ -10,15 +10,15 @@
  * (issue #93): 1–8 put a symbol, Backspace takes the last one off, Enter
  * checks — never a keyboard-only behaviour.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
-import { guessCount, isDraftFull, judge, POOL_FOR } from '../../game';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
+import { guessCount, isDraftFull, judge, POOL_FOR, type Code } from '../../game';
 import { useHitAndBlow } from '../../state/GameContext';
 import { DIFFICULTY_KEY } from '../difficultyKey';
 import { GuessRow } from '../components/GuessRow';
@@ -46,7 +46,6 @@ export function HitAndBlowGameScreen() {
   } = useHitAndBlow();
   const { t } = useSettings();
   const [confirmNewGame, setConfirmNewGame] = useState(false);
-  const historyRef = useRef<HTMLDivElement>(null);
 
   const onPush = useCallback(
     (symbol: number) => {
@@ -95,19 +94,6 @@ export function HitAndBlowGameScreen() {
     previousStatus.current = status;
   }, [status]);
 
-  // The newest row into view, inside the history's own region (§10). Its own
-  // scrollTop rather than scrollIntoView: the page itself must never move.
-  const rows = session?.guesses.length ?? 0;
-  useEffect(() => {
-    const history = historyRef.current;
-    if (history) history.scrollTop = history.scrollHeight;
-  }, [rows]);
-
-  const feedback = useMemo(
-    () => (session ? session.guesses.map((guess) => judge(session.secret, guess)) : []),
-    [session],
-  );
-
   const onKey = (event: KeyboardEvent): boolean => {
     if (session === null) return false;
     if (event.ctrlKey || event.metaKey || event.altKey) return false;
@@ -138,7 +124,7 @@ export function HitAndBlowGameScreen() {
   const counter = won ? guessCount(session) : guessCount(session) + 1;
 
   return (
-    <div className="screen game-screen hb-screen">
+    <div className="screen game-screen hb-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={won || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -159,32 +145,7 @@ export function HitAndBlowGameScreen() {
         </header>
 
         <div className="hb-body">
-          <div className="hb-history" ref={historyRef}>
-            {session.guesses.length === 0 ? (
-              <p className="hb-history-empty">{t('hitAndBlowHistoryEmpty')}</p>
-            ) : (
-              <ol className="hb-history-list" aria-label={t('hitAndBlowHistoryLabel')}>
-                {session.guesses.map((guess, index) => {
-                  const result = feedback[index]!;
-                  return (
-                    <li key={index}>
-                      <GuessRow
-                        guess={guess}
-                        feedback={result}
-                        number={index + 1}
-                        label={t('hitAndBlowRowLabel', {
-                          n: index + 1,
-                          symbols: guess.map(nameOf).join(', '),
-                          hits: result.hits,
-                          blows: result.blows,
-                        })}
-                      />
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </div>
+          <GuessHistory guesses={session.guesses} secret={session.secret} />
 
           <div className="hb-input">
             <div className="hb-draft" role="group" aria-label={t('hitAndBlowDraftLabel')}>
@@ -239,9 +200,8 @@ export function HitAndBlowGameScreen() {
             </button>
           </div>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <HitAndBlowResultOverlay
         session={session}
@@ -265,3 +225,58 @@ export function HitAndBlowGameScreen() {
     </div>
   );
 }
+
+// Typing and correcting a guess change only the draft. Reuse the history
+// until a check actually adds a row or a different puzzle is opened.
+const GuessHistory = memo(function GuessHistory({
+  guesses,
+  secret,
+}: {
+  guesses: readonly Code[];
+  secret: Code;
+}) {
+  const { t } = useSettings();
+  const historyRef = useRef<HTMLDivElement>(null);
+  // The newest row into view, inside the history's own region (§10). Its own
+  // scrollTop rather than scrollIntoView: the page itself must never move.
+  const rows = guesses.length;
+  useLayoutEffect(() => {
+    const history = historyRef.current;
+    if (history) history.scrollTop = history.scrollHeight;
+  }, [rows]);
+
+  return (
+    <div
+      className="hb-history"
+      ref={historyRef}
+      tabIndex={rows > 0 ? 0 : undefined}
+      aria-live="polite"
+      aria-relevant="additions"
+    >
+      {rows === 0 ? (
+        <p className="hb-history-empty">{t('hitAndBlowHistoryEmpty')}</p>
+      ) : (
+        <ol className="hb-history-list" aria-label={t('hitAndBlowHistoryLabel')}>
+          {guesses.map((guess, index) => {
+            const result = judge(secret, guess);
+            return (
+              <li key={index}>
+                <GuessRow
+                  guess={guess}
+                  feedback={result}
+                  number={index + 1}
+                  label={t('hitAndBlowRowLabel', {
+                    n: index + 1,
+                    symbols: guess.map((symbol) => t(symbolKey(symbol))).join(', '),
+                    hits: result.hits,
+                    blows: result.blows,
+                  })}
+                />
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+});

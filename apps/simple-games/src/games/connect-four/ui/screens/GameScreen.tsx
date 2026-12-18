@@ -15,7 +15,8 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/turn-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, CPU, PLAYER } from '../../game';
 import { useConnectFour } from '../../state/GameContext';
 import { ConnectFourBoard } from '../components/ConnectFourBoard';
@@ -78,7 +79,7 @@ export function ConnectFourGameScreen() {
   const playersTurn = session.toMove === PLAYER && !over;
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-turn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -104,14 +105,16 @@ export function ConnectFourGameScreen() {
           </button>
         </header>
 
-        <div className="c4-body">
-          <ConnectFourBoard
-            board={session.board}
-            playing={playersTurn}
-            lastMove={lastMove}
-            winningLine={session.winningLine}
-            onDrop={onDrop}
-          />
+        <div className="c4-body sg-turn-body">
+          <div className="sg-turn-stage">
+            <ConnectFourBoard
+              board={session.board}
+              playing={playersTurn}
+              lastMove={lastMove}
+              winningLine={session.winningLine}
+              onDrop={onDrop}
+            />
+          </div>
           {/* One line, always present, so the board never jumps (§10). */}
           <p className="c4-turn-line" role="status">
             {over ? '' : playersTurn ? t('fourYourTurn') : t('fourCpuTurn')}
@@ -131,9 +134,8 @@ export function ConnectFourGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <ConnectFourResultOverlay
         session={session}

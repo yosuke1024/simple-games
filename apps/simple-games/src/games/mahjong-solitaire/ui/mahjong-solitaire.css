@@ -26,41 +26,69 @@
 }
 
 /*
-  Tiles are sized from the viewport and the layout's column count in one
-  place. Layers lift up-left (0.14 / 0.12 of a tile per layer — measured
-  legible on the static mock at 320px, §12); the `+ 0.62` in the width share
-  reserves that lift margin so eight columns plus a five-deck pyramid still
-  fit a 320px viewport without horizontal scroll.
+  Use only the lift needed for this layout. Width must fit even the turtle.
+  Fit shorter boards between the two bars too. A tall layout can scroll to
+  keep its faces legible. A received banner size never moves the tiles.
 */
 .mj-board {
-  --mj-tile-w: clamp(24px, calc((100vw - 32px) / (var(--mj-cols) + 0.62)), 54px);
+  --mj-ceiling: 54px;
+  --mj-bars: 162px;
+  --mj-decks: calc(var(--mj-top) + 0.5);
+  --mj-by-width: calc(
+    (100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)) /
+      (var(--mj-cols) + var(--mj-decks) * 0.14)
+  );
+  --mj-by-height: calc(
+    (var(--sg-play-height) - var(--mj-bars)) * 0.75 / (var(--mj-rows) + var(--mj-decks) * 0.12)
+  );
+  --mj-tile-w: clamp(
+    24px,
+    min(var(--mj-by-width), max(36px, var(--mj-by-height))),
+    var(--mj-ceiling)
+  );
   --mj-tile-h: calc(var(--mj-tile-w) * 4 / 3);
   --mj-lift-x: calc(var(--mj-tile-w) * 0.14);
   --mj-lift-y: calc(var(--mj-tile-h) * 0.12);
   position: relative;
-  width: calc(var(--mj-cols) * var(--mj-tile-w) + 4.5 * var(--mj-lift-x));
-  height: calc(var(--mj-rows) * var(--mj-tile-h) + 4.5 * var(--mj-lift-y));
-  margin: 0 auto;
+  width: calc(var(--mj-cols) * var(--mj-tile-w) + var(--mj-decks) * var(--mj-lift-x));
+  height: calc(var(--mj-rows) * var(--mj-tile-h) + var(--mj-decks) * var(--mj-lift-y));
+  flex: none;
+  margin: auto;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
 }
 
+@media (max-height: 700px) {
+  .mj-board {
+    --mj-bars: 154px;
+  }
+}
+
 /* ---------- tiles ---------- */
 
-/* Positioned by half-units; the (4 - z) term turns the up-left layer lift
+/* Positioned by half-units; the (top - z) term turns the up-left layer lift
    into positive offsets so nothing leaves the container. DOM order is paint
    order (the layout data is sorted z, y, x). */
 .mj-tile {
   position: absolute;
-  left: calc(var(--mj-x) * var(--mj-tile-w) / 2 + (4 - var(--mj-z)) * var(--mj-lift-x));
-  top: calc(var(--mj-y) * var(--mj-tile-h) / 2 + (4 - var(--mj-z)) * var(--mj-lift-y));
+  left: calc(var(--mj-x) * var(--mj-tile-w) / 2 + (var(--mj-top) - var(--mj-z)) * var(--mj-lift-x));
+  top: calc(var(--mj-y) * var(--mj-tile-h) / 2 + (var(--mj-top) - var(--mj-z)) * var(--mj-lift-y));
   width: var(--mj-tile-w);
   height: var(--mj-tile-h);
   padding: 0;
   border: none;
   background: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Blocked faces stay readable. Keyboard navigation skips unavailable tiles. */
+.mj-tile:disabled {
+  opacity: 1;
+}
+.mj-tile:focus-visible .mj-tile-body {
+  outline: 3px dashed var(--accent);
+  outline-offset: -3px;
 }
 
 /* The tile object: paper face in both themes (see the header comment), a
@@ -193,6 +221,7 @@
 
 .mj-figure {
   display: flex;
+  flex-direction: row;
   justify-content: center;
   gap: 8px;
 }
@@ -235,12 +264,12 @@
 
 @media (min-width: 600px) {
   .mj-board {
-    --mj-tile-w: clamp(24px, calc((100vw - 32px) / (var(--mj-cols) + 0.62)), 60px);
+    --mj-ceiling: 60px;
   }
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
   .mj-board {
-    --mj-tile-w: clamp(24px, calc((100vw - 32px) / (var(--mj-cols) + 0.62)), 66px);
+    --mj-ceiling: 66px;
   }
 }

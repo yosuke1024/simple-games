@@ -27,6 +27,7 @@
  * - Coming back from a background or a blur never resumes: only the player
  *   does (§2).
  */
+import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -376,22 +377,16 @@ export function OvertakeProvider({
   // cost the race; from anything else, this game's home. Registered once, on
   // native only, and the handle goes with the effect
   // (docs/ARCHITECTURE.md「ハードウェア戻るボタン」).
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const backHandle = CapacitorApp.addListener('backButton', () => {
-      if (screen === 'home') {
-        exitToCollection();
-      } else {
-        // Leaving Quick Rules by Back counts as having seen them (issue #142).
-        if (screen === 'tutorial') completeTutorial();
-        if (screen === 'game' && sessionRef.current?.status === 'running') pauseRace();
-        else goHome();
-      }
-    });
-    return () => {
-      void backHandle.then((handle) => handle.remove()).catch(() => undefined);
-    };
-  }, [screen, exitToCollection, goHome, completeTutorial, pauseRace]);
+  useHardwareBackExit(() => {
+    if (screen === 'home') {
+      exitToCollection();
+    } else {
+      // Leaving Quick Rules by Back counts as having seen them (issue #142).
+      if (screen === 'tutorial') completeTutorial();
+      if (screen === 'game' && sessionRef.current?.status === 'running') pauseRace();
+      else goHome();
+    }
+  });
 
   const value = useMemo<OvertakeContextValue>(
     () => ({

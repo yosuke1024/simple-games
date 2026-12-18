@@ -4,6 +4,11 @@ Adopted 2026-11-05; implemented for CPU and native Nearby play. Four seats, part
 (0+2 and 1+3), ordinary 52-card deck. Short match to 200 points; explain the
 target on the home and table. No blind nil or reaction timer.
 
+Once the bidding ends, reserve the trick area before the first lead. The
+last-trick notice shares a line with the target so a new lead need not move
+the cards under a finger. On short portrait phones, the solo turn indicator
+and hand heading sit side by side above the two rows of cards.
+
 - Deal thirteen each. Bidding and the first lead begin left of the dealer;
   dealer rotates between hands. Each seat bids 0 (nil) through 13 in order.
 - Follow suit when possible. Highest spade wins a trick containing spades;

@@ -21,12 +21,8 @@
 
 import { useEffect, useRef } from 'react';
 
-export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-}
+import { isEditableTarget } from './keyboard';
+export { isEditableTarget, preventRepeatActivation } from './keyboard';
 
 /* Ctrl+Z / Cmd+Z, and nothing that shadows redo or system chords: Shift or
    Alt present means it is not the undo this app answers to. */
@@ -54,8 +50,10 @@ export function useGameKeys(
     const onKeyDown = (event: KeyboardEvent) => {
       // Another layer (an earlier listener, a game's own canvas handler)
       // already answered this key — do not answer it twice.
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (isEditableTarget(event.target)) return;
+      // A previous layer may just have dismissed itself with this press.
+      if (event.key === 'Escape' && event.repeat) return;
       if (handlerRef.current(event)) event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);

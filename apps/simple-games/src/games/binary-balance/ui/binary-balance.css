@@ -8,19 +8,18 @@
 
 /* ---------- board ---------- */
 
-.bn-board-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 12px 12px;
+/* Leave a fourth line for the mark and its reason on a narrow phone. */
+@media (max-width: 359px) {
+  .bn-board-scroll {
+    --logic-extra: 24px;
+  }
+  [data-game='binary-balance'] .game-notice-bar {
+    min-height: 80px;
+  }
 }
 
 /*
-  The cell is whatever is left of the viewport once the scroll padding (24px),
+  The width budget is what is left of the viewport once the scroll padding (24px),
   the board's own padding and border, and the gaps between cells are taken
   out (docs/BINARY_BALANCE_RULES.md §13). The gap is wider than Takuzu's
   because a link (`=` / `×`) sits in it: on the 6×6 at 320px that leaves
@@ -31,14 +30,12 @@
 .bn-board {
   --bn-gap: 8px;
   --bn-pad: 4px;
-  --bn-cell: clamp(
-    24px,
-    calc(
-      (100vw - 24px - 2 * var(--bn-pad) - 2px - (var(--bn-size) - 1) * var(--bn-gap)) /
-        var(--bn-size)
-    ),
-    46px
-  );
+  --logic-cols: var(--bn-size);
+  --logic-rows: var(--bn-size);
+  --logic-floor: 24px;
+  --logic-edge: calc(2 * var(--bn-pad) + 2px + (var(--bn-size) - 1) * var(--bn-gap));
+  --logic-limit: 46px;
+  --bn-cell: var(--logic-cell);
   padding: var(--bn-pad);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -387,33 +384,14 @@
   box-shadow: 0 0 0 2px var(--accent-ring);
 }
 
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. Compact above is
-   untouched; both tiers only raise the ceiling of the board's own clamp. */
-
 @media (min-width: 600px) {
   .bn-board {
-    --bn-cell: clamp(
-      24px,
-      calc(
-        (100vw - 24px - 2 * var(--bn-pad) - 2px - (var(--bn-size) - 1) * var(--bn-gap)) /
-          var(--bn-size)
-      ),
-      52px
-    );
+    --logic-limit: 52px;
   }
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
   .bn-board {
-    --bn-cell: clamp(
-      24px,
-      calc(
-        (100vw - 24px - 2 * var(--bn-pad) - 2px - (var(--bn-size) - 1) * var(--bn-gap)) /
-          var(--bn-size)
-      ),
-      56px
-    );
+    --logic-limit: 56px;
   }
 }

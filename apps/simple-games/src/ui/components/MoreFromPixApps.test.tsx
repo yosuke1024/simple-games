@@ -8,7 +8,7 @@
  * must not read as a game, an ad or a lure, and it must not borrow Simple
  * Games' promises for apps that do not make them.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,6 +68,21 @@ beforeEach(() => {
   capacitorMock.platform = 'web';
   networkMock.online = true;
   stubAgent(DESKTOP);
+});
+
+it('ignores a tap begun offline even if the store is reachable on release', () => {
+  renderSection();
+  const link = screen.getByRole('button', { name: 'PixMeal' });
+  networkMock.online = false;
+  fireEvent.pointerDown(link);
+  networkMock.online = true;
+  fireEvent.pointerUp(link);
+  fireEvent.click(link, { detail: 1 });
+  expect(openExternalMock).not.toHaveBeenCalled();
+  fireEvent.pointerDown(link);
+  fireEvent.pointerUp(link);
+  fireEvent.click(link, { detail: 1 });
+  expect(openExternalMock).toHaveBeenCalledTimes(1);
 });
 
 afterEach(() => {

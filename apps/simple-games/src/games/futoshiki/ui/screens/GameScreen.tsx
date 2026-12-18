@@ -20,7 +20,9 @@ import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   canUndo,
   colOf,
@@ -138,6 +140,7 @@ export function FutoshikiGameScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const [notesMode, setNotesMode] = useState(false);
   const [hint, setHint] = useState<Hint | null>(null);
+  const playArea = useBoardReveal(hint ?? selected, '.futoshiki-cell-selected');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const toastTimeout = useTransientTimeout();
@@ -173,6 +176,7 @@ export function FutoshikiGameScreen() {
   const onCellTap = useCallback((index: number) => {
     setSelected(index);
     setHint(null);
+    setToast(null);
     sounds.select();
     void haptics.tap();
   }, []);
@@ -182,6 +186,7 @@ export function FutoshikiGameScreen() {
       if (selected === null || session === null) return;
       if (isGiven(session.board, selected)) return;
       setHint(null);
+      setToast(null);
       if (notesMode) {
         if (toggleNote(selected, digit)) sounds.select();
         return;
@@ -203,11 +208,13 @@ export function FutoshikiGameScreen() {
   const onErase = useCallback(() => {
     if (selected === null) return;
     setHint(null);
+    setToast(null);
     if (erase(selected)) sounds.undo();
   }, [erase, selected]);
 
   const onUndo = useCallback(() => {
     setHint(null);
+    setToast(null);
     if (applyUndo()) sounds.undo();
   }, [applyUndo]);
 
@@ -255,6 +262,7 @@ export function FutoshikiGameScreen() {
         current === null ? centreOf(session) : (stepFrom(session, current, step) ?? current),
       );
       setHint(null);
+      setToast(null);
       return true;
     }
     if (key.length === 1 && key >= '1' && key <= String(session.size)) {
@@ -283,12 +291,20 @@ export function FutoshikiGameScreen() {
   const finished = session.status !== 'playing';
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-logic-screen sg-digit-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={finished || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="futoshiki-status">
             <span className="futoshiki-mode">
               {session.mode === 'daily'
@@ -311,8 +327,8 @@ export function FutoshikiGameScreen() {
           </button>
         </header>
 
-        <div className="futoshiki-body">
-          <div className="futoshiki-board-scroll">
+        <div className="futoshiki-body sg-digit-body">
+          <div className="futoshiki-board-scroll sg-logic-port" ref={playArea}>
             <FutoshikiBoard
               session={session}
               selected={selected}
@@ -323,12 +339,6 @@ export function FutoshikiGameScreen() {
           </div>
           <DigitPad session={session} notesMode={notesMode} onDigit={onDigit} />
         </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
-          </div>
-        ) : null}
 
         <div className="action-bar">
           <button
@@ -371,9 +381,8 @@ export function FutoshikiGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <FutoshikiResultOverlay
         session={session}

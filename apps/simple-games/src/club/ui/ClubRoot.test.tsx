@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import { SettingsProvider } from '@/state/SettingsContext';
+import { preferencesKVWithReadStatus } from '@/storage/kv';
 import { settingsSchema } from '@/storage/schemas';
 import { catalogs } from '../i18n';
 import {
@@ -380,6 +381,31 @@ afterEach(() => {
 });
 
 describe('ClubRoot', () => {
+  it('opens a fresh page at its heading, then returns to the pressed control without another fetch', async () => {
+    const requests = stubServer();
+    await joinedConnection();
+    renderRoot();
+    const button = () => screen.getByRole('button', { name: 'Settings' });
+    await screen.findByRole('heading', { name: 'Rankings' });
+    const heading = () => screen.getByRole('heading', { level: 1 });
+    expect(heading()).toHaveFocus();
+    const count = requests.mock.calls.length;
+    bodyOf().scrollTop = 151;
+    // In WebKit a tapped button can still be unfocused.
+    fireEvent.click(button());
+    expect(heading()).toHaveFocus();
+    expect(bodyOf().scrollTop).toBe(0);
+    const field = screen.getByRole('textbox');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    fireEvent.keyDown(heading(), { key: 'Escape', isComposing: true });
+    fireEvent.keyDown(heading(), { key: 'Escape', repeat: true });
+    expect(field).toBeInTheDocument();
+    fireEvent.keyDown(heading(), { key: 'Escape' });
+    expect(button()).toHaveFocus();
+    expect(bodyOf().scrollTop).toBe(151);
+    expect(requests).toHaveBeenCalledTimes(count);
+  });
+
   it('opens on Discover with no connections, and offers Join but not Create', async () => {
     stubServer();
     renderRoot({ entry: 'discover' });
@@ -827,6 +853,49 @@ describe('Disconnect this device', () => {
 describe('a connection from before automatic sending (club.md §4-1)', () => {
   const ACCEPT = 'Send my results automatically';
 
+  it('reads the membership list and owner notice from one device snapshot', async () => {
+    const read = vi.spyOn(Storage.prototype, 'getItem');
+    try {
+      renderRoot();
+      await screen.findByRole('button', { name: 'Join with an invite link' });
+      expect(read.mock.calls.filter(([key]) => key.endsWith('sg.club'))).toHaveLength(1);
+    } finally {
+      read.mockRestore();
+    }
+  });
+  it('retries an unreadable club list without showing an empty join screen', async () => {
+    const server = stubServer();
+    await joinedConnection();
+    const blocked = vi
+      .spyOn(preferencesKVWithReadStatus, 'get')
+      .mockRejectedValueOnce(new Error('read failed'));
+    const user = userEvent.setup();
+    renderRoot();
+    await screen.findByRole('alert');
+    blocked.mockRestore();
+    expect(screen.queryByRole('button', { name: 'Join with an invite link' })).toBeNull();
+    expect(server).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByRole('heading', { name: 'Rankings' })).toBeInTheDocument();
+  });
+
+  it('keeps consent off when it could not be saved, then allows a retry', async () => {
+    stubServer();
+    await joinedConnection({ autoSend: undefined });
+    const user = userEvent.setup();
+    const handlers = renderRoot();
+    await screen.findByRole('heading', { name: 'Rankings' });
+    const blocked = vi.spyOn(preferencesKVWithReadStatus, 'set').mockResolvedValueOnce(undefined);
+    await user.click(screen.getByRole('button', { name: ACCEPT }));
+    blocked.mockRestore();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm');
+    expect(handlers.onConnectionsChanged).not.toHaveBeenCalled();
+    expect((await loadClubConnections())[0]).not.toHaveProperty('autoSend');
+    await user.click(screen.getByRole('button', { name: ACCEPT }));
+    await waitFor(() => expect(screen.queryByText(AUTO_SEND)).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('shows the disclosure and one button at the top of the Club, and still lists everything', async () => {
     stubServer();
     await joinedConnection({ autoSend: undefined });
@@ -962,6 +1031,72 @@ describe('Private Clubs switched off (club.md §14, decision 44)', () => {
 });
 
 describe('Private Clubs switched on', () => {
+  const invite = { token: 'a'.repeat(24), url: ENDPOINT + '/join#invite=' + 'a'.repeat(24) };
+  async function owner() {
+    const server = stubServer();
+    clubMe = { ...KEN, role: 'owner' };
+    clubMembers = [clubMe];
+    const user = userEvent.setup();
+    await joinedConnection({ role: 'owner' });
+    renderRoot();
+    await screen.findByRole('button', { name: /^Members · / });
+    return { server, user };
+  }
+
+  it('can retry a failed invite read, and copies only the current link on request', async () => {
+    const { server, user } = await owner();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText');
+    server.mockRejectedValueOnce(new Error('offline'));
+    await user.click(screen.getByRole('button', { name: 'Invite' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    server.mockResolvedValueOnce(reply(invite));
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    const field = await screen.findByLabelText('Invite link');
+    expect(field).toHaveValue(invite.url);
+    expect(copy).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(copy).toHaveBeenCalledWith(invite.url);
+    expect(await screen.findByRole('status')).toHaveTextContent('Link copied');
+    copy.mockRejectedValueOnce(new Error('unavailable'));
+    await user.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText(/copy it manually/)).toBeInTheDocument();
+    expect(screen.queryByText('Link copied')).not.toBeInTheDocument();
+    expect(field).toHaveFocus();
+    expect((field as HTMLInputElement).selectionEnd).toBe(invite.url.length);
+    copy.mockRestore();
+    expect(callsTo(server, 'GET', '/invite')).toHaveLength(2);
+    expect(callsTo(server, 'POST', '/invite')).toHaveLength(0);
+  });
+
+  it('never offers a possibly invalid old link, or repeats a rotation when retrying', async () => {
+    const { server, user } = await owner();
+    server.mockResolvedValueOnce(reply(invite));
+    await user.click(screen.getByRole('button', { name: 'Invite' }));
+    await user.click(await screen.findByRole('button', { name: 'New link' }));
+    expect(callsTo(server, 'POST', '/invite')).toHaveLength(0);
+    let reject!: (error: Error) => void;
+    server.mockImplementationOnce(
+      () =>
+        new Promise<Response>((_, refuse) => {
+          reject = refuse;
+        }),
+    );
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'New link' }),
+    );
+    expect(screen.queryByDisplayValue(invite.url)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    reject(new Error('lost reply'));
+    await screen.findByRole('alert');
+    expect(screen.queryByDisplayValue(invite.url)).toBeNull();
+    const updated = { token: 'b'.repeat(24), url: ENDPOINT + '/join#invite=' + 'b'.repeat(24) };
+    server.mockResolvedValueOnce(reply(updated));
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByLabelText('Invite link')).toHaveValue(updated.url);
+    expect(callsTo(server, 'POST', '/invite')).toHaveLength(1);
+    expect(callsTo(server, 'GET', '/invite')).toHaveLength(2);
+  });
+
   it('shows Join with a link and the owner Invite button', async () => {
     stubServer();
     clubMe = { ...KEN, role: 'owner' };
@@ -1146,6 +1281,43 @@ describe('Settings: change your name', () => {
     return { user, handlers };
   }
 
+  it('confirms the local copy of a nickname, and retries only that write', async () => {
+    const server = stubServer();
+    await joinedConnection();
+    const { user } = await openSettings();
+    const name = screen.getByLabelText('Change your name');
+    const blocked = vi.spyOn(preferencesKVWithReadStatus, 'set').mockResolvedValueOnce(undefined);
+    await user.clear(name);
+    await user.type(name, 'Kenji{Enter}');
+    blocked.mockRestore();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect((await loadClubConnections())[0]?.nickname).toBe('Ken');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Name saved');
+    expect(callsTo(server, 'PATCH', '/me')).toHaveLength(1);
+    await user.type(name, '2');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('keeps Disconnect available if the device did not save it', async () => {
+    stubServer();
+    await joinedConnection();
+    const { user } = await openSettings();
+    const button = screen.getByRole('button', { name: 'Disconnect this device' });
+    await user.click(button);
+    const blocked = vi.spyOn(preferencesKVWithReadStatus, 'set').mockResolvedValueOnce(undefined);
+    await user.click(screen.getByRole('button', { name: 'Disconnect' }));
+    blocked.mockRestore();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm');
+    expect(await loadClubConnections()).toHaveLength(1);
+    expect(button).toBeEnabled();
+    await user.click(button);
+    await user.click(screen.getByRole('button', { name: 'Disconnect' }));
+    expect(await screen.findByRole('heading', { name: 'Play together' })).toBeInTheDocument();
+    expect(await loadClubConnections()).toHaveLength(0);
+  });
+
   it('saves through PATCH /me, updates the cached nickname and tells the shell', async () => {
     const fetchMock = stubServer();
     await joinedConnection();
@@ -1292,11 +1464,49 @@ describe('Ranking: deleting one of your results (decisions 42, 51)', () => {
     await user.click(deleteButtons()[0]!);
     const dialog = screen.getByRole('alertdialog', { name: 'Delete this result?' });
     expect(dialog).toHaveTextContent('Only this result is deleted.');
+    expect(dialog).toHaveTextContent('5:00 Mistakes 1 Hints 0');
     expect(dialog).toHaveTextContent('Your other results stay.');
     expect(dialog).toHaveTextContent('This cannot be undone.');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(0);
     expect(deleteButtons()).toHaveLength(2);
+  });
+
+  it('names the exact row before deletion and keeps any failure there', async () => {
+    const server = stubServer();
+    const user = await openRanking();
+    const facts = '6:40 Mistakes 2 Hints 2';
+    const row = rowOf(facts);
+    const remove = within(row).getByRole('button');
+    expect(remove).toHaveAccessibleDescription(facts);
+    await user.click(remove);
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent(facts);
+    expect(dialog).not.toHaveTextContent('5:00 Mistakes 1 Hints 0');
+    server.mockRejectedValueOnce(new Error('offline'));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await within(row).findByRole('alert')).toBeInTheDocument();
+    expect(remove).toBeEnabled();
+    expect(deletedRows).toHaveLength(0);
+    expect(rankingReads(server)).toBe(1);
+  });
+
+  it('does not offer the deleted row again if the read after deletion fails', async () => {
+    const server = stubServer();
+    const user = await openRanking();
+    await user.click(deleteButtons()[0]!);
+    server
+      .mockImplementationOnce(server.getMockImplementation()!)
+      .mockRejectedValueOnce(new Error('offline'));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(deletedRows).toHaveLength(1);
+    expect(screen.queryByText('5:00 Mistakes 1 Hints 0')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByText('6:40 Mistakes 2 Hints 2')).toBeInTheDocument();
+    expect(deleteButtons()).toHaveLength(1);
   });
 
   it('deletes that one row by its id, keeps the queue, and reads the table again', async () => {
@@ -1419,6 +1629,7 @@ describe('Today challenge: deleting your own result (decision 42)', () => {
       name: 'Remove your result from this challenge?',
     });
     expect(dialog).toHaveTextContent('You cannot send another result to this challenge.');
+    expect(dialog).toHaveTextContent('8:20 Mistakes 2 Hints 0');
     expect(dialog).toHaveTextContent('This cannot be undone.');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(callsTo(fetchMock, 'DELETE', '/challenges/ch_d/results/me')).toHaveLength(0);
@@ -2035,6 +2246,92 @@ describe('Ranking screen: one game, its modes as chips (club.md §16-2, decision
     expect(callsTo(fetchMock, 'GET', '/rankings')).toHaveLength(lists);
   });
 
+  it('keeps the selected table when a slow request resolves after switching back to the first chip', async () => {
+    const server = stubServer();
+    rankingList = [sudokuTable('hard', 24), sudokuTable('easy', 1)];
+    const user = await openSudoku();
+    await screen.findByText('1:40 Mistakes 0 Hints 0');
+    const request = server.getMockImplementation()!;
+    let resume!: () => void;
+    const wait = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    server.mockImplementationOnce(async (...args) => {
+      await wait;
+      return request(...args);
+    });
+    await user.click(screen.getByRole('tab', { name: 'Hard' }));
+    await user.click(screen.getByRole('tab', { name: 'Easy' }));
+    await act(async () => {
+      resume();
+    });
+    expect(selectedTab()).toHaveTextContent('Easy');
+    expect(screen.queryByText('3:58 Mistakes 0 Hints 1')).toBeNull();
+    expect(await screen.findByText('1:40 Mistakes 0 Hints 0')).toBeInTheDocument();
+    expect(tableReads(server, 'easy')).toBe(2);
+    expect(tableReads(server, 'hard')).toBe(1);
+  });
+
+  it('does not replace a different table when a previous deletion finishes', async () => {
+    const server = stubServer();
+    rankingList = [sudokuTable('hard', 24), sudokuTable('easy', 1)];
+    const user = await openSudoku();
+    await user.click(screen.getByRole('tab', { name: 'Hard' }));
+    await screen.findByText('3:58 Mistakes 0 Hints 1');
+    const remove = screen.getAllByRole('button', { name: 'Delete my record' })[0]!;
+    await user.click(remove);
+    const request = server.getMockImplementation()!;
+    let resume!: () => void;
+    const wait = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    server.mockImplementationOnce(async (...args) => {
+      await wait;
+      return request(...args);
+    });
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+    );
+    await user.click(screen.getByRole('tab', { name: 'Easy' }));
+    await screen.findByText('1:40 Mistakes 0 Hints 0');
+    await act(async () => {
+      resume();
+    });
+    await waitFor(() => expect(deletedRows).toHaveLength(1));
+    expect(tableReads(server, 'hard')).toBe(1);
+    expect(selectedTab()).toHaveTextContent('Easy');
+    expect(screen.getByText('1:40 Mistakes 0 Hints 0')).toBeInTheDocument();
+  });
+
+  it('moves among modes without asking for a table until activation', async () => {
+    const server = stubServer();
+    rankingList = [sudokuTable('hard', 24), sudokuTable('medium', 3), sudokuTable('easy', 1)];
+    const user = await openSudoku();
+    await screen.findByText('1:40 Mistakes 0 Hints 0');
+    expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+    selectedTab()!.focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(tabs()[2]).toHaveFocus();
+    await user.keyboard('{Home}{ArrowRight}');
+    expect(tabs()[1]).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(tabs()[2]).toHaveFocus();
+    expect(selectedTab()).toBe(tabs()[0]);
+    expect(tableReads(server, 'hard')).toBe(0);
+    expect(tableReads(server, 'medium')).toBe(0);
+    await user.keyboard('{Enter}');
+    await screen.findByText('3:58 Mistakes 0 Hints 1');
+    expect(selectedTab()).toHaveFocus();
+    expect(tableReads(server, 'hard')).toBe(1);
+    await user.keyboard('{ArrowLeft}');
+    expect(tabs()[1]).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('tablist')).not.toContainElement(document.activeElement as HTMLElement);
+    await user.tab({ shift: true });
+    expect(selectedTab()).toHaveFocus();
+    expect(tableReads(server, 'medium')).toBe(0);
+  });
+
   it('draws no chips for a game whose one table is its only mode', async () => {
     stubServer();
     rankingList = [{ gameId: 'freecell', paramsKey: 'standard', entryCount: 5, leader: LEADER }];
@@ -2151,6 +2448,7 @@ describe('Ranking screen: one game, its modes as chips (club.md §16-2, decision
 
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(bodyOf().scrollTop).toBe(321);
+    expect(screen.getAllByRole('button', { name: 'Ken' })[0]).toHaveFocus();
     expect(tableReads(fetchMock, 'hard')).toBe(1);
 
     await user.click(screen.getByRole('button', { name: 'Reload' }));
@@ -2288,7 +2586,7 @@ describe('Members screen (club.md §9「Members」, §17-2)', () => {
     await user.click(screen.getByRole('button', OLDER_BUTTON));
 
     expect(await screen.findByRole('button', { name: 'Old2' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Old1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Old1' })).toHaveFocus();
     const calls = beforeCalls(fetchMock);
     expect(calls).toHaveLength(1);
     expect(String(calls[0]![0])).toBe(`${ENDPOINT}/api/v1/members?before=m_2`);
@@ -2307,11 +2605,13 @@ describe('Members screen (club.md §9「Members」, §17-2)', () => {
 
     await user.click(screen.getByRole('button', OLDER_BUTTON));
     expect(await screen.findByRole('button', { name: 'Old50' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Old1' })).toHaveFocus();
     // 52 of 200 shown after the next one: more to ask for.
     expect(screen.getByRole('button', OLDER_BUTTON)).toBeEnabled();
 
     await user.click(screen.getByRole('button', OLDER_BUTTON));
     expect(await screen.findByRole('button', { name: 'Old52' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Old51' })).toHaveFocus();
     // A short page does not end it: the page size is the server's own (an operator may set it)
     // and the total drifts, so only a page that adds nobody says there is nothing older.
     expect(screen.getByRole('button', OLDER_BUTTON)).toBeEnabled();
@@ -2431,6 +2731,41 @@ describe('Members screen (club.md §9「Members」, §17-2)', () => {
     expect(bodyOf().scrollTop).toBe(77);
   });
 
+  it('keeps the nickname editor, its errors and the return focus on the same row', async () => {
+    const fetcher = stubServer();
+    clubMe = { ...KEN, role: 'owner' };
+    clubMembers = [clubMe, MIKA];
+    reportedList = [{ member: MIKA, reportCount: 3 }];
+    const user = userEvent.setup();
+    await joinedConnection({ role: 'owner' });
+    renderRoot();
+    await openMembers(user);
+    const lastRename = () => screen.getAllByRole('button', { name: 'Rename' }).at(-1)!;
+    expect(lastRename()).toHaveAccessibleDescription('Mika');
+    await user.click(lastRename());
+    const input = screen.getByLabelText('New nickname');
+    expect(input).toHaveFocus();
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+    expect(input).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(lastRename()).toHaveFocus();
+    await user.click(lastRename());
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(lastRename()).toHaveFocus();
+    await user.click(lastRename());
+    fetcher.mockRejectedValueOnce(new Error('offline'));
+    await user.type(screen.getByLabelText('New nickname'), '2{Enter}');
+    const issue = await screen.findByRole('alert');
+    expect(issue.closest('.club-member-row')).toContainElement(
+      screen.getByLabelText('New nickname'),
+    );
+    expect(screen.getByLabelText('New nickname')).toHaveValue('Mika2');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(lastRename()).toHaveFocus();
+    expect(fetcher.mock.calls.filter(([, options]) => options?.method === 'PATCH')).toHaveLength(1);
+  });
+
   it('shows the owner the reported members above the list and lets them rename; the Club’s lists follow without a request', async () => {
     const fetchMock = stubServer();
     clubMe = { ...KEN, role: 'owner' };
@@ -2482,6 +2817,14 @@ describe('Members screen (club.md §9「Members」, §17-2)', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Remove Mika?' });
     expect(dialog).toHaveTextContent('every result and ranking row of theirs is erased');
+    expect(dialog.closest('[inert]')).toBeNull();
+    const frame = dialog.closest('.club-screen')!;
+    expect(frame.querySelector('.screen-header')).toHaveAttribute('inert');
+    expect(frame.querySelector('.club-body')).toHaveAttribute('inert');
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(
+      within(dialog).getByRole('button', { name: 'Remove and erase results' }),
+    ).toHaveAccessibleDescription(/every result and ranking row/);
     await user.click(screen.getByRole('button', { name: 'Remove and erase results' }));
 
     expect(await screen.findByRole('heading', { name: '1 members' })).toBeInTheDocument();
@@ -2497,6 +2840,36 @@ describe('Members screen (club.md §9「Members」, §17-2)', () => {
     expect(callsTo(fetchMock, 'POST', '/rankings/results')).toHaveLength(0);
   });
 
+  it('does not offer another confirmation while a member removal is pending', async () => {
+    const server = stubServer();
+    clubMe = { ...KEN, role: 'owner' };
+    clubMembers = [clubMe, MIKA, { ...MIKA, id: 'm_extra', nickname: 'Jun' }];
+    clubMemberCount = 3;
+    const user = userEvent.setup();
+    await joinedConnection({ role: 'owner' });
+    renderRoot();
+    await openMembers(user);
+    const request = server.getMockImplementation()!;
+    let resume!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    await user.click(screen.getAllByRole('button', { name: 'Remove' })[0]!);
+    server.mockImplementationOnce(async (...args) => {
+      await hold;
+      return request(...args);
+    });
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
+    );
+    const next = screen.getByRole('button', { name: 'Remove' });
+    expect(next).toBeDisabled();
+    await user.click(next);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await act(async () => resume());
+    await waitFor(() => expect(next).toBeEnabled());
+    expect(server.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
+  });
   it('removes without ?purge when only Remove is chosen; the Club is not read again', async () => {
     const fetchMock = stubServer();
     clubMe = { ...KEN, role: 'owner' };
@@ -2641,7 +3014,7 @@ describe('Member screen (club.md §9「Member」)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Mika' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /^Sudoku · Hard · #2/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Sudoku · Hard · #2/ })).toHaveFocus();
   });
 
   it('Report asks first; Cancel and Escape send nothing, Report sends one POST and says Reported', async () => {
@@ -2717,6 +3090,7 @@ describe('Member screen (club.md §9「Member」)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Mi' })).toBeInTheDocument();
     expect(screen.queryByLabelText('New nickname')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rename' })).toHaveFocus();
     const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH');
     expect(new URL(String(patch![0])).pathname).toBe('/api/v1/members/m_2');
     expect(JSON.parse(String(patch![1]!.body))).toEqual({ nickname: 'Mi' });

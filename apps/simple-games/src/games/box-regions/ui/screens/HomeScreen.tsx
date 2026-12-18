@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart, IconCheck } from '@/ui/components/icons';
@@ -66,7 +67,7 @@ export function BoxRegionsHomeScreen() {
         <WebBetaNotice gameId="box-regions" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <p className="br-choose-label">{t('boxRegionsChooseBoard')}</p>
 
         {DIFFICULTIES.map((difficulty: Difficulty) => {
@@ -119,7 +120,7 @@ export function BoxRegionsHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

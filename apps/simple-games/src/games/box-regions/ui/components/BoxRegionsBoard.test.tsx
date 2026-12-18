@@ -188,6 +188,58 @@ describe('what a cell reads aloud and shows (§5, §13)', () => {
 });
 
 describe('the stroke (§4)', () => {
+  it('previews a keyboard rectangle and commits just once on Shift release', () => {
+    const { cells, onDraw } = renderBoard();
+    cells[0]!.focus();
+    fireEvent.keyDown(cells[0]!, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(cells[1]!, { key: 'ArrowDown', shiftKey: true });
+    expect(cells[4]).toHaveFocus();
+    expect(cells.filter((cell) => cell.tabIndex === 0)).toEqual([cells[4]]);
+    expect(cells[3]).toHaveClass('br-cell-preview');
+    expect(onDraw).not.toHaveBeenCalled();
+    fireEvent.keyUp(cells[4]!, { key: 'Shift' });
+    expect(cells[3]).not.toHaveClass('br-cell-preview');
+    expect(onDraw.mock.calls).toEqual([[0, 4]]);
+  });
+
+  it('drops a pending keyboard preview on Escape or blur', () => {
+    const { cells, onDraw } = renderBoard();
+    for (const end of ['Escape', 'blur']) {
+      cells[0]!.focus();
+      fireEvent.keyDown(cells[0]!, { key: 'ArrowRight', shiftKey: true });
+      expect(cells[1]).toHaveClass('br-cell-preview');
+      if (end === 'blur') fireEvent.blur(cells[1]!);
+      else fireEvent.keyDown(cells[1]!, { key: end, shiftKey: true });
+      expect(cells[1]).not.toHaveClass('br-cell-preview');
+      fireEvent.keyUp(cells[1]!, { key: 'Shift' });
+      expect(onDraw).not.toHaveBeenCalled();
+    }
+  });
+
+  it('uses the far corner on release even before the first move event', () => {
+    const { cells, onDraw, onTap } = renderBoard();
+    giveCellsALayout();
+    const origin = cells[0]!;
+    press(origin, 0);
+    release(origin, 4);
+    fireEvent.click(origin, { detail: 1 });
+    expect(onDraw.mock.calls).toEqual([[0, 4]]);
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
+  it('drops the preview on capture loss and never draws on the later release', () => {
+    const { cells, onDraw } = renderBoard();
+    giveCellsALayout();
+    const origin = cells[0]!;
+    press(origin, 0);
+    dragTo(origin, 4);
+    expect(cells[1]).toHaveClass('br-cell-preview');
+    fireEvent.lostPointerCapture(origin, { pointerId: 1 });
+    expect(cells[1]).not.toHaveClass('br-cell-preview');
+    release(origin, 4);
+    expect(onDraw).not.toHaveBeenCalled();
+  });
+
   it('previews the rectangle while dragging, and draws it on release', () => {
     const { cells, onDraw } = renderBoard();
     giveCellsALayout();

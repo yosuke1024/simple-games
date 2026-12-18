@@ -17,6 +17,7 @@
  * final is told nothing, because nothing is wrong with it yet.
  */
 import { memo, type CSSProperties } from 'react';
+import { useCellKeys } from '@/ui/boards/useCellKeys';
 import { useSettings } from '@/state/SettingsContext';
 import {
   EMPTY,
@@ -39,6 +40,8 @@ export const TakuzuBoard = memo(function TakuzuBoard({ session, hint, onTap }: T
   const { t } = useSettings();
   const { size, givens, marks } = session;
   const violations = violationsOf(session);
+  const keys = useCellKeys(size);
+  const entry = givens.indexOf(EMPTY);
 
   // What the hint points at: the cell it proves, the written digits that carry
   // the proof, and the line (or pair of lines) they were read off (§8).
@@ -56,6 +59,7 @@ export const TakuzuBoard = memo(function TakuzuBoard({ session, hint, onTap }: T
     <div
       className="takuzu-board"
       role="group"
+      {...keys}
       aria-label={t('takuzuBoardLabel', { size })}
       style={{ '--takuzu-size': size } as CSSProperties}
     >
@@ -97,6 +101,7 @@ export const TakuzuBoard = memo(function TakuzuBoard({ session, hint, onTap }: T
         return (
           <button
             key={index}
+            tabIndex={index === entry ? 0 : -1}
             type="button"
             className={classes}
             disabled={fixed}

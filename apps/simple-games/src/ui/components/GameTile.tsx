@@ -14,10 +14,10 @@
 import type { GameDefinition } from '../../app/registry';
 import { GameArtwork } from './GameArtwork';
 
-export function GameTile({ game }: { game: GameDefinition }) {
+export function GameTile({ game, draw = true }: { game: GameDefinition; draw?: boolean }) {
   return (
     <span className={`game-tile accent-${game.id}`} aria-hidden="true">
-      <GameArtwork id={game.id} />
+      {draw && <GameArtwork id={game.id} />}
     </span>
   );
 }

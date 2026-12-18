@@ -164,6 +164,11 @@ it('explains the exact next tap, previews only its neighbours and never plays a 
   fireEvent.keyDown(first, { key: 'ArrowRight' });
   expect(screen.getByRole('button', { name: /Row 1, column 2:/ })).toHaveFocus();
   const hintButton = screen.getByRole('button', { name: 'Hint' });
+  fireEvent.keyDown(window, { key: 'h', repeat: true });
+  expect(document.querySelector('.lg-hint-marker')).toBeNull();
+  fireEvent.keyDown(window, { key: 'h' });
+  expect(document.querySelector('.lg-hint-marker')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Row 1, column 2:/ })).toHaveFocus();
   hintButton.focus();
   fireEvent.click(hintButton);
   const hinted = screen.getByRole('button', { name: /Row .*Hint/ });

@@ -9,6 +9,7 @@ import { BestDelta } from '@/ui/components/BestDelta';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { LastResult } from '../../state/GameContext';
 
@@ -22,6 +23,7 @@ export function SkyResultOverlay({ result, onRetry, onHome }: SkyResultOverlayPr
   const { t } = useSettings();
   // The settled sky gets its beat before the card covers it (§12).
   const revealed = useResultReveal(result !== null);
+  const resultCard = useResultFocus(revealed);
   const score = result?.score ?? 0;
   const stage = result?.stage ?? 0;
   // The run's facts, once: the share's strings and the Club's figures are
@@ -42,6 +44,7 @@ export function SkyResultOverlay({ result, onRetry, onHome }: SkyResultOverlayPr
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${cleared ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -83,7 +86,7 @@ export function SkyResultOverlay({ result, onRetry, onHome }: SkyResultOverlayPr
         )}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
             {t('tryAgain')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

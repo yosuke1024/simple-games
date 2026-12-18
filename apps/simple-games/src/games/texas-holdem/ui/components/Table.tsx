@@ -40,8 +40,8 @@ export function Table({
   const validRaise =
     value.trim() !== '' && Number.isInteger(amount) && amount >= min && amount <= max;
   return (
-    <div className="th-table">
-      <section className="th-felt" aria-label={t('texasHoldemField')}>
+    <div className="sg-table th-table">
+      <section className="sg-table-felt" aria-label={t('texasHoldemField')}>
         <Seats
           {...v}
           names={names}
@@ -71,34 +71,40 @@ export function Table({
             </>
           )}
         />
-        <p className="th-pot">
-          {t('texasHoldemPot', {
-            n:
-              v.phase === 'hand'
-                ? v.pots.reduce((n, p) => n + p.amount, 0)
-                : v.contributions.reduce((a, b) => a + b, 0),
-          })}
-        </p>
-        <div className="th-center th-community">
+        <div className="th-street">
+          <p className="th-pot">
+            {t('texasHoldemPot', {
+              n:
+                v.phase === 'hand'
+                  ? v.pots.reduce((n, p) => n + p.amount, 0)
+                  : v.contributions.reduce((a, b) => a + b, 0),
+            })}
+          </p>
+          <p className="sg-table-note">{t(`texasHoldemPhase_${v.phase}`)}</p>
+        </div>
+        <div className="sg-table-center th-community">
           {Array.from({ length: 5 }, (_, i) =>
             v.board[i] !== undefined ? <Face key={i} card={v.board[i]!} /> : <Back key={i} />,
           )}
         </div>
-        <p className="th-note">{t(`texasHoldemPhase_${v.phase}`)}</p>
         {v.phase === 'hand' ? <Results view={v} names={names} /> : null}
       </section>
-      <section className="th-panel" aria-label={t('texasHoldemHand')}>
+      <section className="sg-table-panel" aria-label={t('texasHoldemHand')}>
         <Status {...v} names={names}>
           {v.phase === 'hand' ? t('texasHoldemHandComplete') : undefined}
         </Status>
-        <h2 className="th-heading">
-          {t('texasHoldemHand')}
-          <small>{t('texasHoldemRound', { n: v.handNumber })}</small>
-        </h2>
-        <Hand cards={v.hand} />
-        {v.hand.length === 2 && v.board.length >= 3 ? (
-          <p className="th-note">{t(rankKeys[evaluate([...v.hand, ...v.board]).category]!)}</p>
-        ) : null}
+        <div className="th-pocket">
+          <h2 className="sg-table-heading">
+            {t('texasHoldemHand')}
+            <small>{t('texasHoldemRound', { n: v.handNumber })}</small>
+          </h2>
+          <Hand cards={v.hand} />
+          {v.hand.length === 2 && v.board.length >= 3 ? (
+            <p className="sg-table-note">
+              {t(rankKeys[evaluate([...v.hand, ...v.board]).category]!)}
+            </p>
+          ) : null}
+        </div>
         {v.phase === 'hand' ? (
           <>
             {!v.over ? (
@@ -112,12 +118,12 @@ export function Table({
               </button>
             ) : null}
             {!v.over && v.you !== 0 ? (
-              <p className="th-note">{t('texasHoldemContinueBy', { name: name(0) })}</p>
+              <p className="sg-table-note">{t('texasHoldemContinueBy', { name: name(0) })}</p>
             ) : null}
           </>
         ) : (
           <>
-            <div className="th-actions">
+            <div className="sg-table-actions">
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -151,7 +157,7 @@ export function Table({
               }}
             >
               <label htmlFor="th-raise">{t('texasHoldemRaiseTo')}</label>
-              <div className="th-actions">
+              <div className="sg-table-actions">
                 <input
                   id="th-raise"
                   inputMode="numeric"
@@ -171,7 +177,7 @@ export function Table({
                   {t('texasHoldemRaise')}
                 </button>
               </div>
-              <p className="th-note">{t('texasHoldemMinimum', { n: min })}</p>
+              <p className="sg-table-note">{t('texasHoldemMinimum', { n: min })}</p>
             </form>
           </>
         )}
@@ -184,7 +190,7 @@ export function Results({ view: v, names }: { view: View; names?: readonly strin
     name = useTableNames(v.you, names);
   return (
     <div className="th-settlement">
-      <dl className="th-score">
+      <dl className="sg-table-score">
         {v.stacks.map((n, seat) => (
           <div key={seat}>
             <dt>{name(seat)}</dt>
@@ -202,7 +208,7 @@ export function Results({ view: v, names }: { view: View; names?: readonly strin
         cards.length ? (
           <div className="th-showdown" key={seat}>
             <strong>{name(seat)}</strong>
-            <div className="th-center">
+            <div className="sg-table-center">
               {cards.map((card) => (
                 <Face key={card} card={card} />
               ))}

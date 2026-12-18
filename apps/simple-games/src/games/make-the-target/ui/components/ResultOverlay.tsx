@@ -39,6 +39,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, solutionLines, type MakeTheTargetSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -67,6 +68,7 @@ export function MakeTheTargetResultOverlay({
   const { t } = useSettings();
   // The made target gets its beat before the card covers it (§4).
   const revealed = useResultReveal(session.status === 'solved');
+  const resultCard = useResultFocus(revealed || session.status === 'revealed');
   // The Club's one figure (§16), from the same clear seconds the card's time
   // and the share's `details` read below — nothing recomputed (docs/
   // architecture/club.md §6-1). Built above every return, as a hook must be.
@@ -87,6 +89,7 @@ export function MakeTheTargetResultOverlay({
       <div className="overlay overlay-result">
         <div
           className="dialog result tg-result"
+          ref={resultCard}
           role="alertdialog"
           aria-modal="true"
           aria-label={title}
@@ -109,7 +112,12 @@ export function MakeTheTargetResultOverlay({
             </div>
           </dl>
           <div className="result-actions">
-            <button type="button" className="btn btn-primary" onClick={onNewBoard} autoFocus>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onNewBoard}
+              data-result-focus
+            >
               {t('makeTheTargetNewBoard')}
             </button>
             <button type="button" className="btn btn-ghost" onClick={onHome}>
@@ -148,6 +156,7 @@ export function MakeTheTargetResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear tg-result"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -197,7 +206,12 @@ export function MakeTheTargetResultOverlay({
         <div className="result-actions">
           {canStartNew ? (
             <>
-              <button type="button" className="btn btn-primary" onClick={onNewBoard} autoFocus>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={onNewBoard}
+                data-result-focus
+              >
                 {t('makeTheTargetNewBoard')}
               </button>
               <button type="button" className="btn btn-secondary" onClick={onRetry}>
@@ -205,7 +219,7 @@ export function MakeTheTargetResultOverlay({
               </button>
             </>
           ) : (
-            <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
               {t('tryAgain')}
             </button>
           )}

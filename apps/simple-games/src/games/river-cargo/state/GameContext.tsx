@@ -1,3 +1,4 @@
+import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -300,21 +301,15 @@ export function RiverCargoProvider({
     };
   }, [syncActiveGame]);
   useOnUnmount(syncActiveGame);
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const backHandle = CapacitorApp.addListener('backButton', () => {
-      if (screen === 'home') {
-        exitToCollection();
-      } else {
-        if (screen === 'tutorial') completeTutorial();
-        syncActiveGame();
-        setScreen('home');
-      }
-    });
-    return () => {
-      void backHandle.then((handle) => handle.remove()).catch(() => undefined);
-    };
-  }, [screen, exitToCollection, syncActiveGame, completeTutorial]);
+  useHardwareBackExit(() => {
+    if (screen === 'home') {
+      exitToCollection();
+    } else {
+      if (screen === 'tutorial') completeTutorial();
+      syncActiveGame();
+      setScreen('home');
+    }
+  });
   return (
     <GameContext.Provider
       value={{

@@ -10,20 +10,21 @@ import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
-import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
+import {
+  IconBack,
+  IconErase,
+  IconHint,
+  IconPencil,
+  IconRetry,
+  IconUndo,
+} from '@/ui/components/icons';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
-import {
-  colOf,
-  indexOf,
-  isGiven,
-  rowOf,
-  SIZE,
-  unitsCompletedBy,
-  type Digit,
-  type Hint,
-} from '../../game';
+import '@/ui/boards/sudoku.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { focusSudokuCell, sudokuArrow } from '@/ui/boards/sudokuCursor';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
+import { digitCount, isGiven, SIZE, unitsCompletedBy, type Digit, type Hint } from '../../game';
 import { useSudoku } from '../../state/GameContext';
 import { DigitPad } from '../components/DigitPad';
 import { SudokuGrid } from '../components/SudokuGrid';
@@ -71,6 +72,7 @@ export function SudokuGameScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const [notesMode, setNotesMode] = useState(false);
   const [hint, setHint] = useState<Hint | null>(null);
+  const viewport = useBoardReveal(hint ?? selected, 'button[aria-pressed="true"]');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   /** The cells of the units the last digit finished, while they glow. */
@@ -83,6 +85,7 @@ export function SudokuGameScreen() {
   useEffect(() => {
     setSelected(null);
     setHint(null);
+    setToast(null);
     setNotesMode(false);
     setCompleted(null);
   }, [sessionEpoch]);
@@ -99,6 +102,7 @@ export function SudokuGameScreen() {
   const onCellTap = useCallback((index: number) => {
     setSelected(index);
     setHint(null);
+    setToast(null);
     sounds.select();
     void haptics.tap();
   }, []);
@@ -106,8 +110,13 @@ export function SudokuGameScreen() {
   const onDigit = useCallback(
     (digit: Digit) => {
       if (selected === null || session === null) return;
-      if (isGiven(session.board, selected)) return;
+      if (
+        isGiven(session.board, selected) ||
+        (!notesMode && digitCount(session.board, digit) >= SIZE)
+      )
+        return;
       setHint(null);
+      setToast(null);
       if (notesMode) {
         if (toggleNote(selected, digit)) sounds.select();
         return;
@@ -141,11 +150,13 @@ export function SudokuGameScreen() {
   const onErase = useCallback(() => {
     if (selected === null) return;
     setHint(null);
+    setToast(null);
     if (erase(selected)) sounds.undo();
   }, [erase, selected]);
 
   const onUndo = useCallback(() => {
     setHint(null);
+    setToast(null);
     if (applyUndo()) sounds.undo();
   }, [applyUndo]);
 
@@ -156,7 +167,10 @@ export function SudokuGameScreen() {
       return;
     }
     setHint(next);
-    setSelected(next.target ?? next.focus[0] ?? null);
+    const cell = next.target ?? next.focus[0] ?? null;
+    setSelected(cell);
+    if (cell !== null && viewport.current?.contains(document.activeElement))
+      focusSudokuCell(viewport.current, cell);
     sounds.select();
     showToast(
       t(HINT_MESSAGE[next.kind], {
@@ -164,10 +178,10 @@ export function SudokuGameScreen() {
         n: next.focus.length,
       }),
     );
-  }, [showToast, t, takeHint]);
+  }, [showToast, t, takeHint, viewport]);
 
   /* Keyboard as an adapter over the tap handlers above (issue #93): arrows
-     move the selection, 1-9 place (or note), Backspace/Delete erase, N flips
+     move the selection, 1-9 place (or note), Backspace/Delete/0 erase, N flips
      notes, H asks for the hint, Ctrl/Cmd+Z undoes. State-changing keys ignore
      key repeat — holding 5 must not place a digit per repeat frame — while
      arrows accept it, because held-arrow travel is the point of arrows.
@@ -182,25 +196,18 @@ export function SudokuGameScreen() {
     if (event.ctrlKey || event.metaKey || event.altKey) return false;
     const { key } = event;
     if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
-      setSelected((current) => {
-        // The first arrow lands in the middle of the board — where the eyes
-        // already are — and edges clamp instead of wrapping.
-        if (current === null) return indexOf(4, 4);
-        const row = rowOf(current);
-        const col = colOf(current);
-        if (key === 'ArrowUp') return row > 0 ? indexOf(row - 1, col) : current;
-        if (key === 'ArrowDown') return row < SIZE - 1 ? indexOf(row + 1, col) : current;
-        if (key === 'ArrowLeft') return col > 0 ? indexOf(row, col - 1) : current;
-        return col < SIZE - 1 ? indexOf(row, col + 1) : current;
-      });
+      const next = sudokuArrow(SIZE, selected, key);
+      setSelected(next);
+      focusSudokuCell(viewport.current, next);
       setHint(null);
+      setToast(null);
       return true;
     }
     if (key.length === 1 && key >= '1' && key <= '9') {
       if (!event.repeat) onDigit(Number(key) as Digit);
       return true;
     }
-    if (key === 'Backspace' || key === 'Delete') {
+    if (key === 'Backspace' || key === 'Delete' || key === '0') {
       if (!event.repeat) onErase();
       return true;
     }
@@ -221,12 +228,20 @@ export function SudokuGameScreen() {
   const solved = session.status === 'solved';
 
   return (
-    <div className="screen game-screen sudoku-game-screen">
+    <div
+      className="screen game-screen sg-sudoku sudoku-game-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={solved || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="sudoku-status">
             <span className="sudoku-mode">
               {session.mode === 'daily'
@@ -247,24 +262,26 @@ export function SudokuGameScreen() {
           </button>
         </header>
 
-        <div className="sudoku-body">
-          <SudokuGrid
-            board={session.board}
-            solution={session.solution}
-            selected={selected}
-            hint={hint}
-            completed={completed}
-            highlightMistakes={prefs.highlightMistakes}
-            onCellTap={onCellTap}
-          />
-          <DigitPad board={session.board} notesMode={notesMode} onDigit={onDigit} />
-        </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
+        <div className="sudoku-body sg-sudoku-body">
+          <div className="sg-sudoku-stage" ref={viewport}>
+            <SudokuGrid
+              board={session.board}
+              solution={session.solution}
+              selected={selected}
+              hint={hint}
+              completed={completed}
+              highlightMistakes={prefs.highlightMistakes}
+              onCellTap={onCellTap}
+              onCellFocus={setSelected}
+            />
           </div>
-        ) : null}
+          <DigitPad
+            board={session.board}
+            selected={selected}
+            notesMode={notesMode}
+            onDigit={onDigit}
+          />
+        </div>
 
         <div className="action-bar">
           <button
@@ -285,20 +302,7 @@ export function SudokuGameScreen() {
             disabled={selected === null || isGiven(session.board, selected)}
           >
             <span className="action-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                width="1em"
-                height="1em"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                focusable="false"
-              >
-                <path d="m3 12 6-7h11v14H9Z" />
-                <path d="m11 9 6 6m0-6-6 6" />
-              </svg>
+              <IconErase />
             </span>
             {t('sudokuErase')}
           </button>
@@ -309,20 +313,7 @@ export function SudokuGameScreen() {
             onClick={() => setNotesMode((current) => !current)}
           >
             <span className="action-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                width="1em"
-                height="1em"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                focusable="false"
-              >
-                <path d="m4 20 1-5L16 4a2.1 2.1 0 0 1 3 3L8 18Z" />
-                <path d="m14 6 4 4M4 20h16" />
-              </svg>
+              <IconPencil />
             </span>
             {t('sudokuNotes')}
           </button>
@@ -333,9 +324,8 @@ export function SudokuGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <SudokuResultOverlay
         session={session}

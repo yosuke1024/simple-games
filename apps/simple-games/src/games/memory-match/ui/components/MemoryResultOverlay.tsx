@@ -12,6 +12,7 @@ import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import type { ShareDetail } from '@/services/share/message';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type MemorySession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -32,6 +33,7 @@ export function MemoryResultOverlay({
   const { t } = useSettings();
   // The face-up board gets its beat before the card covers it (§12).
   const revealed = useResultReveal(session.status === 'solved');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   const details: ShareDetail[] = [
@@ -50,6 +52,7 @@ export function MemoryResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('memoryClearTitle')}
@@ -109,7 +112,7 @@ export function MemoryResultOverlay({
         ) : null}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
             {t('tryAgain')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

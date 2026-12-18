@@ -20,16 +20,21 @@ import { useAdRemovalActive } from '../../monetization/useAdRemoval';
 // (native-mode) build this whole expression folds to `null` and the dynamic
 // import — and with it every ad-network identifier — is dropped from the
 // bundle.
-const AdUnit =
-  import.meta.env.MODE === 'web' ? lazy(() => import('../../services/ads/web/AdUnit')) : null;
+// A lost connection or a content blocker can also stop the local module
+// from loading. Leave the space quiet in both placements, without letting a
+// rejected import unmount the game or its results.
+export const WebDisplayAd =
+  import.meta.env.MODE === 'web'
+    ? lazy(() => import('../../services/ads/web/AdUnit').catch(() => ({ default: () => null })))
+    : null;
 
 export function WebAdSlot() {
   const removed = useAdRemovalActive();
-  if (!AdUnit || removed || !webAdsSlotEnabled('home')) return null;
+  if (!WebDisplayAd || removed || !webAdsSlotEnabled('home')) return null;
   return (
     <div className="web-ad-slot">
       <Suspense fallback={null}>
-        <AdUnit placement="home" />
+        <WebDisplayAd placement="home" />
       </Suspense>
     </div>
   );

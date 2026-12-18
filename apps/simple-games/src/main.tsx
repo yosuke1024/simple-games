@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { App } from './app/App';
 import { initShellState, startAdsUnlessRemoved } from './app/boot';
@@ -7,11 +8,8 @@ import { resolveLocale } from './i18n';
 import { initNativeStore } from './monetization/nativeStore';
 import { isAdRemovalActive } from './monetization/adRemoval';
 import { webAnchorEnabled } from './services/ads/web/config';
+import { watchForFirstPress } from './services/chrome/web/host';
 import { SettingsProvider } from './state/SettingsContext';
-// Display font (title, tiles, scores): bundled latin subsets only, ~36 KB —
-// body text and non-latin scripts stay on system fonts (offline-first).
-import '@fontsource/nunito/latin-700.css';
-import '@fontsource/nunito/latin-800.css';
 import './ui/styles.css';
 
 /**
@@ -25,7 +23,7 @@ async function boot(): Promise<void> {
   const container = document.getElementById('root');
   if (!container) return;
 
-  const settings = await initShellState();
+  const { value: settings, readable } = await initShellState();
 
   // Web build only — the whole block folds out of the native bundle
   // (import.meta.env.MODE is a build-time constant). The data attribute
@@ -70,7 +68,7 @@ async function boot(): Promise<void> {
 
   createRoot(container).render(
     <StrictMode>
-      <SettingsProvider initialSettings={settings}>
+      <SettingsProvider initialSettings={settings} initialReadable={readable}>
         <App />
       </SettingsProvider>
     </StrictMode>,
@@ -83,6 +81,7 @@ async function boot(): Promise<void> {
   // from an effect, so reading the DOM here would race the first commit.
   if (import.meta.env.MODE === 'web') {
     const locale = resolveLocale(settings.language);
+    watchForFirstPress();
     void import('./services/chrome/web/boot')
       .then((m) => m.initWebChrome(locale))
       .catch(() => undefined);
@@ -91,9 +90,13 @@ async function boot(): Promise<void> {
   // Fire-and-forget: ad SDK init, billing availability and splash hide never
   // gate the app. With the ad removal in effect the ad SDK is never
   // initialized at all (battery, and no ad code runs for paying users).
-  startAdsUnlessRemoved();
-  void initNativeStore();
-  void SplashScreen.hide().catch(() => undefined);
+  // The web build has its own banner boot above, no store and no native
+  // splash. Even calling hide() there fetches a plugin that does nothing.
+  if (Capacitor.isNativePlatform()) {
+    startAdsUnlessRemoved();
+    void initNativeStore();
+    void SplashScreen.hide().catch(() => undefined);
+  }
 }
 
 void boot();

@@ -5,7 +5,8 @@
  * streak, and nothing to compare against but the player's own numbers.
  */
 import { useSettings } from '@/state/SettingsContext';
-import { IconBack } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
+import { StatsBody } from '@/ui/components/StatsBody';
 import { formatDuration } from '@/ui/format';
 import { useBounceUp } from '../../state/GameContext';
 import { WIDTHS } from '../../storage/schemas';
@@ -21,15 +22,9 @@ export function BounceUpStatsScreen() {
 
   return (
     <div className="screen stats-screen">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('statistics')}</h1>
-        <span className="icon-btn-placeholder" />
-      </header>
+      <GameSectionHeader onBack={goHome}>{t('statistics')}</GameSectionHeader>
 
-      <div className="stats-body">
+      <StatsBody>
         {WIDTHS.map((width) => (
           <section key={width} className="stats-section">
             <h2 className="stats-title">{t(WIDTH_KEYS[width])}</h2>
@@ -57,7 +52,7 @@ export function BounceUpStatsScreen() {
             </div>
           </dl>
         </section>
-      </div>
+      </StatsBody>
     </div>
   );
 }

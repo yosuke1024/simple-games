@@ -5,7 +5,7 @@ import { haptics } from '@/services/haptics';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { encodeMove, topDisk } from '../../game';
 import { useHanoiTowers } from '../../state/GameContext';
 import { Board } from '../components/Board';
@@ -65,6 +65,7 @@ export function GameScreen() {
       }
       if (event.key === 'Escape' && selected !== null) {
         setSelected(null);
+        setInvalid(false);
         return true;
       }
       return false;
@@ -74,7 +75,7 @@ export function GameScreen() {
   if (!session) return null;
   const over = session.status === 'over';
   return (
-    <div className="screen game-screen hn-screen">
+    <div className="screen game-screen hn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>

@@ -1,10 +1,6 @@
-import {
-  useLayoutEffect,
-  useRef,
-  type KeyboardEvent,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import '@/ui/cards/card-table.css';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { suitOf, type Card } from '../../game';
 import { CardFace, CardBack, cardClass, rankText, isJoker, SUITS } from './CardFace';
@@ -31,7 +27,7 @@ export function Face({ card }: { card: Card }) {
 }
 export function Back() {
   return (
-    <span className="du-card" aria-hidden="true">
+    <span className="sg-table-card" aria-hidden="true">
       <CardBack />
     </span>
   );
@@ -54,15 +50,15 @@ export function Seats({
   const { t } = useSettings(),
     name = useTableNames(you, names);
   return (
-    <div className="du-seats">
+    <div className="sg-table-seats">
       {counts.map((n, seat) => (
         <div
           key={seat}
-          className={`du-seat ${!over && turn === seat ? 'is-active' : ''}`}
+          className={`sg-table-seat ${!over && turn === seat ? 'is-active' : ''}`}
           aria-current={!over && turn === seat ? 'true' : undefined}
         >
           {seat !== you && n > 0 ? (
-            <span className="du-seat-back" aria-hidden="true">
+            <span className="sg-table-seat-back" aria-hidden="true">
               <CardBack />
             </span>
           ) : null}
@@ -90,7 +86,7 @@ export function Status({
   const { t } = useSettings(),
     name = useTableNames(you, names);
   return (
-    <p className={`du-status ${!over && you === turn ? 'is-yours' : ''}`} role="status">
+    <p className={`sg-table-status ${!over && you === turn ? 'is-yours' : ''}`} role="status">
       {children ??
         (over
           ? t('durakLost')
@@ -124,48 +120,18 @@ export function Hand({
     )
       ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   }, [signature, active]);
-  const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)
-    )
-      return;
-    const buttons = Array.from(
-      ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
-    );
-    if (!buttons.length) return;
-    const current = buttons.indexOf(document.activeElement as HTMLButtonElement),
-      offset =
-        event.key === 'ArrowLeft'
-          ? -1
-          : event.key === 'ArrowRight'
-            ? 1
-            : event.key === 'ArrowUp'
-              ? -7
-              : 7;
-    const index =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? buttons.length - 1
-          : (((Math.max(0, current) + offset) % buttons.length) + buttons.length) % buttons.length;
-    buttons[index]?.focus();
-    event.preventDefault();
-  };
   return (
     <div
-      className="du-hand"
+      className="sg-table-hand"
       style={
         {
-          '--du-hand-columns': Math.max(1, Math.min(7, cards.length)),
-          '--du-hand-compact-columns': Math.max(1, Math.min(6, cards.length)),
+          '--sg-table-hand-columns': Math.max(1, Math.min(7, cards.length)),
+          '--sg-table-hand-compact-columns': Math.max(1, Math.min(6, cards.length)),
         } as CSSProperties
       }
       ref={ref}
       aria-label={t('durakHand')}
-      onKeyDown={moveFocus}
+      onKeyDown={moveCardFocus}
       onFocusCapture={() => {
         hadFocus.current = true;
       }}

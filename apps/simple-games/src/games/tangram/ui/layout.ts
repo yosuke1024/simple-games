@@ -4,8 +4,8 @@
  * §10). Pure arithmetic from the play area's measured size, so the screen,
  * the pointer mapping and the tests all read the same numbers.
  *
- * The play area is the column between the top bar and the action bar. The
- * tray takes two rows at the bottom (L1 L2 M P / SQ S1 S2, §5), sized so each
+ * In portrait the tray takes two rows at the bottom (L1 L2 M P / SQ S1 S2,
+ * §5). On a low or wide board it sits to the right. In either layout each
  * cell holds its piece in any of the eight turns; the board is the largest
  * square the rest leaves below `BOARD_TOP_PX` (room for its frame), and the
  * figure's bounding box is fitted inside its `BOARD_MARGIN_PX`. On a tablet
@@ -35,13 +35,7 @@ export const TRAY_GAP_PX = 8;
 export const BOARD_TOP_PX = 4;
 /** The board never grows past this on a large screen. */
 export const BOARD_MAX_PX = 560;
-/**
- * Nor shrinks below this. A play area shorter than about 246 px (245.7 —
- * the web build on a phone held sideways; the apps are portrait-only) then
- * pushes the tray past `.tn-play`'s `overflow: hidden`, and at 172 px or less
- * the whole tray is gone: a known limit, not reflowed —
- * docs/TANGRAM_RULES.md §13「横持ちと低い画面」, pinned in layout.test.ts.
- */
+/** The floor fits even in a 168px-high area with the tray alongside. */
 export const BOARD_MIN_PX = 160;
 /** At most this share of the play area's height goes to the tray. */
 export const TRAY_SHARE = 0.3;
@@ -96,6 +90,47 @@ const ROW1_WIDTH = ROW1.reduce((sum, id) => sum + cellUnits(id), 0);
 const ROW1_HEIGHT = Math.max(...ROW1.map(cellUnits));
 const ROW2_HEIGHT = Math.max(...ROW2.map(cellUnits));
 
+// Preserve reading order and a common scale, using three rows so the large
+// triangles do not force every piece into an unnecessarily narrow cell.
+const SIDE_ROWS: readonly (readonly PieceId[])[] = [['L1', 'L2'], ['M', 'P'], ROW2];
+const SIDE_HEIGHTS = SIDE_ROWS.map((row) => Math.max(...row.map(cellUnits)));
+const SIDE_HEIGHT = SIDE_HEIGHTS.reduce((sum, h) => sum + h, 0);
+const SIDE_WIDTH = Math.max(
+  ...SIDE_ROWS.map((row) => row.length * Math.max(...row.map(cellUnits))),
+);
+
+function sideLayout(width: number, height: number) {
+  const available = Math.max(BOARD_MIN_PX, width - 2 * GUTTER_PX - TRAY_GAP_PX);
+  const side = Math.max(
+    BOARD_MIN_PX,
+    Math.min(
+      BOARD_MAX_PX,
+      height - 2 * BOARD_TOP_PX,
+      available - Math.min(available * 0.39, TRAY_MAX_PPU * SIDE_WIDTH),
+    ),
+  );
+  const trayPpu = Math.min(
+    TRAY_MAX_PPU,
+    (available - side) / SIDE_WIDTH,
+    Math.max(0, height - 2 * BOARD_TOP_PX) / SIDE_HEIGHT,
+  );
+  const w = SIDE_WIDTH * trayPpu;
+  const h = SIDE_HEIGHT * trayPpu;
+  const x = (width - side - TRAY_GAP_PX - w) / 2;
+  const board: Box = { x, y: (height - side) / 2, w: side, h: side };
+  const tray: Box = { x: x + side + TRAY_GAP_PX, y: (height - h) / 2, w, h };
+  const cells = {} as Record<PieceId, readonly [number, number]>;
+  let top = tray.y;
+  SIDE_ROWS.forEach((row, index) => {
+    const rowHeight = SIDE_HEIGHTS[index]! * trayPpu;
+    row.forEach((id, i) => {
+      cells[id] = [tray.x + ((i + 0.5) * w) / row.length, top + rowHeight / 2];
+    });
+    top += rowHeight;
+  });
+  return { board, tray, trayPpu, cells };
+}
+
 /** The figure's bounding box in units (its top left is the origin, §2). */
 export function figureExtent(outline: readonly Pt[]): { w: number; h: number } {
   const points = outline.map(ptToFloat);
@@ -105,7 +140,7 @@ export function figureExtent(outline: readonly Pt[]): { w: number; h: number } {
   };
 }
 
-export function playLayout(width: number, height: number, outline: readonly Pt[]): PlayLayout {
+function stackedLayout(width: number, height: number) {
   const inner = Math.max(0, width - 2 * GUTTER_PX);
   const trayPpu = Math.min(
     TRAY_MAX_PPU,
@@ -118,11 +153,6 @@ export function playLayout(width: number, height: number, outline: readonly Pt[]
     Math.min(BOARD_MAX_PX, inner, height - BOARD_TOP_PX - trayH - TRAY_GAP_PX),
   );
   const board: Box = { x: (width - side) / 2, y: BOARD_TOP_PX, w: side, h: side };
-
-  const { w, h } = figureExtent(outline);
-  const ppu = (side - 2 * BOARD_MARGIN_PX) / Math.max(w, h);
-  const originX = board.x + (side - w * ppu) / 2;
-  const originY = board.y + (side - h * ppu) / 2;
 
   const trayW = ROW1_WIDTH * trayPpu;
   const tray: Box = {
@@ -142,7 +172,21 @@ export function playLayout(width: number, height: number, outline: readonly Pt[]
   ROW2.forEach((id, i) => {
     cells[id] = [tray.x + cw2 * (i + 0.5), tray.y + (ROW1_HEIGHT + ROW2_HEIGHT / 2) * trayPpu];
   });
-  return { width, height, board, ppu, originX, originY, tray, trayPpu, cells };
+  return { board, tray, trayPpu, cells };
+}
+
+export function playLayout(width: number, height: number, outline: readonly Pt[]): PlayLayout {
+  const alongside =
+    height < 246 ||
+    (width >= 360 && width > height * 1.3) ||
+    (width >= 460 && width > height * 1.1);
+  const area = alongside ? sideLayout(width, height) : stackedLayout(width, height);
+  const { board } = area;
+  const { w, h } = figureExtent(outline);
+  const ppu = (board.w - 2 * BOARD_MARGIN_PX) / Math.max(w, h);
+  const originX = board.x + (board.w - w * ppu) / 2;
+  const originY = board.y + (board.h - h * ppu) / 2;
+  return { width, height, ppu, originX, originY, ...area };
 }
 
 /**

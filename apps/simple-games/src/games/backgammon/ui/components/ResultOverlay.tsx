@@ -8,6 +8,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { BackgammonSession } from '../../game/session';
 import type { Stats } from '../../storage/schemas';
@@ -28,6 +29,7 @@ export function BackgammonResultOverlay({
   const { t } = useSettings();
   // The final position gets its beat before the card covers it (§11).
   const revealed = useResultReveal(session.status !== 'playing');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   const won = session.status === 'won';
@@ -49,6 +51,7 @@ export function BackgammonResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${won ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -74,7 +77,7 @@ export function BackgammonResultOverlay({
         </p>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRematch} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

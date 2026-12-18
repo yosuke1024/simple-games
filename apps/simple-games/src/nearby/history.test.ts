@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   clearHistory,
   deleteGathering,
   deleteGroup,
   loadHistory,
+  readLocalHistory,
   saveDisplayName,
   saveGathering,
   saveGroup,
@@ -53,6 +54,55 @@ const group = (): SavedGroup => ({
       finished: true,
     },
   ],
+});
+
+describe('local history without starting a room', () => {
+  it('leaves an unused or explicitly cleared device without an identity', async () => {
+    const io = store();
+    const write = vi.spyOn(io, 'writeHistory');
+    for (const reset of [false, true]) {
+      if (reset) {
+        await saveDisplayName('Yuki', io);
+        await clearHistory(io);
+        write.mockClear();
+      }
+      expect(await readLocalHistory(io)).toEqual({ blocked: [], gatherings: [] });
+      expect(write).not.toHaveBeenCalled();
+      expect((await io.readHistory()).data).toBeNull();
+    }
+  });
+  it('shows an existing file on read-only storage, without exposing its identity', async () => {
+    const io = store();
+    await saveDisplayName('Yuki', io);
+    await saveGathering(gathering(), io);
+    await saveGroup(group(), io);
+    const write = vi.spyOn(io, 'writeHistory').mockRejectedValue(new Error('full'));
+    const view = await readLocalHistory(io);
+    expect(view).toEqual({
+      displayName: 'Yuki',
+      blocked: [],
+      gatherings: [gathering()],
+      groups: [group()],
+    });
+    expect(write).not.toHaveBeenCalled();
+    // Starting a radio session still requires durable local state.
+    await expect(loadHistory(io)).rejects.toThrow('full');
+  });
+  it('honours save and deletion barriers and never rewrites invalid data', async () => {
+    const io = store();
+    const save = saveGathering(gathering(), io);
+    const earlier = readLocalHistory(io);
+    const remove = deleteGathering(gathering().id, io);
+    const later = readLocalHistory(io);
+    await Promise.all([save, remove]);
+    expect((await earlier).gatherings).toHaveLength(1);
+    expect((await later).gatherings).toEqual([]);
+    for (const data of ['{not json', '{"version":999}', 'x'.repeat(1024 * 1024 + 1)]) {
+      await io.writeHistory({ data });
+      await expect(readLocalHistory(io)).rejects.toThrow();
+      expect((await io.readHistory()).data).toBe(data);
+    }
+  });
 });
 
 describe('additive four-seat nearby history', () => {

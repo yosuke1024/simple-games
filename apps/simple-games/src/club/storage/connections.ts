@@ -1,10 +1,5 @@
-/** Club credentials through `sg.club`: never exported, and wiped by Reset Local Data. */
-import {
-  loadRecord,
-  loadRecordWithStatus,
-  recordRemovalVersion,
-  updateRecord,
-} from '@/storage/repo';
+/** Club credentials in sg.club. Backup and Reset use their own explicit boundaries. */
+import { checkedRecord, loadRecord, RecordAccessError, recordRemovalVersion } from '@/storage/repo';
 import { noteManagedOwnerAdRemoval, revokeManagedOwnerAdRemoval } from '@/monetization/adRemoval';
 import {
   asManagedAdRemovalBenefit,
@@ -17,7 +12,7 @@ import {
   type ManagedAdRemovalBenefit,
   type PendingClubJoin,
 } from '@/storage/schemas';
-import { preferencesKV, preferencesKVWithReadStatus, type KVStore } from '@/storage/kv';
+import { preferencesKVWithReadStatus, type KVStore } from '@/storage/kv';
 import type { ClubConnectionSummary } from '@/ui/clubBridge';
 import { MANAGED_CLUB_ORIGIN } from '@/ui/clubFeatures';
 
@@ -25,16 +20,41 @@ import { MANAGED_CLUB_ORIGIN } from '@/ui/clubFeatures';
 // A separate queue would let a delayed credential write outlive that reset.
 function change(
   update: (record: ClubConnections) => ClubConnections,
-  kv: KVStore = preferencesKV,
+  kv?: KVStore,
 ): Promise<ClubConnections> {
-  return updateRecord(
+  return checkedRecord(
     clubConnectionsSchema,
     (record) => {
       const updated = update(record);
+      if (updated === record) return record;
       return clubConnectionsSchema.validate(updated) ?? updated;
     },
     kv,
   );
+}
+
+/** The entrance uses one snapshot, so its rows, pending count and term
+ * notice agree even if a separate membership update is queued next.
+ * Only an explicit game entry needs the last Club, never the online key. */
+export async function readClubOverview(withLastClub: boolean, kv?: KVStore) {
+  const record = await checkedRecord(clubConnectionsSchema, null, kv);
+  return {
+    connections: record.connections,
+    pending: record.pending ?? [],
+    owner: record.managedOwner ?? null,
+    lastClub: withLastClub ? record.online?.lastClubEndpoint : undefined,
+  };
+}
+
+/** One snapshot for the pre-join check. Never expose
+ * the stored owner's key or the online identity to these readers. */
+export async function readMemberships(kv?: KVStore) {
+  const {
+    connections,
+    pending = [],
+    departed = [],
+  } = await checkedRecord(clubConnectionsSchema, null, kv);
+  return { connections, pending, departed };
 }
 
 export async function loadClubConnections(kv?: KVStore): Promise<ClubConnection[]> {
@@ -69,6 +89,12 @@ export async function addClubConnection(
   return (await change((record) => withConnection(record, connection), kv)).connections;
 }
 
+function sameRequest(a: PendingClubJoin, b: PendingClubJoin) {
+  return (
+    a.endpoint === b.endpoint && a.requestId === b.requestId && a.requestToken === b.requestToken
+  );
+}
+
 /**
  * The membership an approved request became, stored only while this device still
  * holds that request: a Reset or a Cancel since the check means the person let it go,
@@ -76,15 +102,18 @@ export async function addClubConnection(
  */
 export async function admitPendingJoin(
   connection: ClubConnection,
+  request: PendingClubJoin,
   kv?: KVStore,
 ): Promise<ClubConnection[] | null> {
-  // Read first: with no receipt there is nothing to write, not even an unchanged record
-  // after a Reset removed it.
-  const held = (await loadRecord(clubConnectionsSchema, kv)).pending ?? [];
-  if (!held.some((p) => p.endpoint === connection.endpoint)) return null;
+  // Compare inside the same operation as the update. An expired request
+  // may already have been replaced by another one at this very endpoint.
   let admitted = false;
   const next = await change((record) => {
-    if (!(record.pending ?? []).some((p) => p.endpoint === connection.endpoint)) return record;
+    if (
+      connection.endpoint !== request.endpoint ||
+      !record.pending?.some((p) => sameRequest(p, request))
+    )
+      return record;
     admitted = true;
     return withConnection(record, connection);
   }, kv);
@@ -191,25 +220,21 @@ export async function loadPendingJoins(kv?: KVStore): Promise<PendingClubJoin[]>
 }
 
 export async function savePendingJoin(pending: PendingClubJoin, kv?: KVStore): Promise<void> {
-  await change(
-    (r) => ({
-      ...r,
-      pending: [...(r.pending ?? []).filter((p) => p.endpoint !== pending.endpoint), pending].slice(
-        -CLUB_CONNECTIONS_MAX,
-      ),
-    }),
-    kv,
-  );
+  await change((record) => {
+    const others = (record.pending ?? []).filter((p) => p.endpoint !== pending.endpoint);
+    // Recheck the reserved space inside the queue, even if two replies
+    // arrived after the same successful preflight.
+    if (others.length + record.connections.length >= CLUB_CONNECTIONS_MAX)
+      throw new Error('too_many_connections');
+    return { ...record, pending: [...others, pending] };
+  }, kv);
 }
 
-export async function forgetPendingJoin(endpoint: string, kv?: KVStore): Promise<void> {
-  await change(
-    (r) => ({
-      ...r,
-      ...(r.pending ? { pending: r.pending.filter((p) => p.endpoint !== endpoint) } : {}),
-    }),
-    kv,
-  );
+export async function forgetPendingJoin(request: PendingClubJoin, kv?: KVStore): Promise<void> {
+  await change((record) => {
+    if (!record.pending?.some((p) => sameRequest(p, request))) return record;
+    return { ...record, pending: record.pending.filter((p) => !sameRequest(p, request)) };
+  }, kv);
 }
 
 export async function loadManagedOwner(kv?: KVStore): Promise<ManagedClubOwner | null> {
@@ -283,44 +308,38 @@ async function changeManagedOwner(
   revokedCredential?: OwnerCredential,
 ): Promise<boolean> {
   let saved = false;
-  let readable = true;
   const removalVersion = recordRemovalVersion(clubConnectionsSchema.key);
   const current = () => removalVersion === recordRemovalVersion(clubConnectionsSchema.key);
-  const verifiedKV: KVStore = {
-    get: async (key) => {
-      // A 401 or verified inactive answer is authoritative for this key even
-      // when disk is unreadable. Run in the queue, after older publications,
-      // and compare the runtime key so a stale denial cannot affect its replacement.
-      if (current() && revokedCredential) revokeManagedOwnerAdRemoval(revokedCredential);
-      try {
-        return await kv.get(key);
-      } catch (error) {
-        readable = false;
-        throw error;
-      }
-    },
-    remove: (key) => kv.remove(key),
-    set: async (key, payload) => {
-      // updateRecord normally permits defaults on an unreadable preference.
-      // An owner-key change must not replace unknown credentials/connections.
-      if (!readable) return;
-      await kv.set(key, payload);
-      if ((await kv.get(key)) !== payload || !current()) return;
-      const next = clubConnectionsSchema.validate(JSON.parse(payload));
-      saved = true;
-      noteManagedOwnerAdRemoval(next?.managedOwner ?? null);
-      tellOwnerListeners();
-    },
-  };
-  await change((record) => {
-    if (!current() || !readable) return record;
-    const next = update(record);
-    // Revocation/replacement takes effect even if storage has stopped
-    // accepting writes. Granting waits for the verified write above.
-    if (!next.managedOwner?.adRemoval?.active || next.managedOwner.pendingTrial)
-      noteManagedOwnerAdRemoval(next.managedOwner ?? null);
-    return next;
-  }, verifiedKV);
+  try {
+    await checkedRecord(
+      clubConnectionsSchema,
+      (record) => {
+        if (!current()) return record;
+        const next = update(record);
+        if (next === record) return record;
+        // Revocation/replacement takes effect even when writes fail.
+        if (!next.managedOwner?.adRemoval?.active || next.managedOwner.pendingTrial)
+          noteManagedOwnerAdRemoval(next.managedOwner ?? null);
+        return clubConnectionsSchema.validate(next) ?? next;
+      },
+      kv,
+      {
+        beforeRead() {
+          // A 401 or verified inactive answer is authoritative for this key even
+          // on unreadable storage. A stale refusal must not affect a new owner.
+          if (current() && revokedCredential) revokeManagedOwnerAdRemoval(revokedCredential);
+        },
+        afterWrite(next) {
+          if (!current()) return;
+          saved = true;
+          noteManagedOwnerAdRemoval(next.managedOwner ?? null);
+          tellOwnerListeners();
+        },
+      },
+    );
+  } catch (error) {
+    if (!(error instanceof RecordAccessError)) throw error;
+  }
   return saved;
 }
 
@@ -396,9 +415,8 @@ export async function snapshotManagedOwner(
   // Both happen before the first await: a Reset requested after this call
   // moves the generation, and the read is queued behind every earlier write.
   const removalVersion = recordRemovalVersion(clubConnectionsSchema.key);
-  const loaded = await loadRecordWithStatus(clubConnectionsSchema, kv);
-  if (!loaded.readable) return null;
-  return { owner: loaded.value.managedOwner ?? null, removalVersion };
+  const record = await checkedRecord(clubConnectionsSchema, null, kv).catch(() => null);
+  return record ? { owner: record.managedOwner ?? null, removalVersion } : null;
 }
 
 /** The stored owner is not the one the request was sent for: nothing is written. */

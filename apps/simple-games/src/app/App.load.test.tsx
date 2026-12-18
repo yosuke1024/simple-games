@@ -9,25 +9,26 @@
  * - **No flash for a fast load.** Loading a bundled chunk normally finishes
  *   in a frame or two; GameLoadingFallback.test.tsx pins the component's own
  *   200ms gate in isolation. This file pins the same promise through the
- *   real wiring: App.tsx's Suspense around the real `getLazyRoot` (`
- *   app/lazyRoots.ts`), not a stand-in.
+ *   real wiring in App.tsx and app/lazyRoots.ts. Only the import is stubbed.
  * - **Hardware back follows ownership.** App.tsx keeps exactly one
  *   `backButton` listener registered at a time (docs/ARCHITECTURE.md「ハード
  *   ウェア戻るボタン」). While a game is showing but nothing has mounted —
  *   loading, or failed — the shell itself registers none; ownership sits
  *   with `useHardwareBackExit` inside the fallback or the error screen
- *   (ui/useHardwareBackExit.ts). The settings screen has no listener of its
- *   own either; App.tsx's `view.kind === 'settings'` effect owns it. Nobody
+ *   (ui/useHardwareBackExit.ts). Settings uses that same hook and decides
+ *   whether to cancel a pending confirmation or leave the screen. Nobody
  *   has ever pinned that the collection reclaims sole ownership the moment
  *   any of these three screens gives it back — that hand-off is this file's
  *   subject.
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { lazy, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameRootProps } from './registry';
+import { GAMES, type GameRootProps } from './registry';
+import { resetLazyRoot } from './lazyRoots';
+import { shortcutUrlFor } from './shortcutLaunch';
 
-const { capacitorMock, appMock, loader, lazyCache } = vi.hoisted(() => {
+const { capacitorMock, appMock, loader } = vi.hoisted(() => {
   type Listener = (event: unknown) => void;
   // Each call is its own subscription, the way Capacitor's real event
   // emitter behaves — keyed by a fresh object per call, not by the listener
@@ -65,10 +66,6 @@ const { capacitorMock, appMock, loader, lazyCache } = vi.hoisted(() => {
     // What every game's chunk import becomes here — programmed per test, so
     // a case can hold it pending, resolve it, or reject it on command.
     loader: vi.fn<(id: string) => Promise<{ default: ComponentType<GameRootProps> }>>(),
-    // Mirrors app/lazyRoots.ts's own cache: one lazy() per id, made once and
-    // reused, so the retry case (F) is only meaningful if resetLazyRoot really
-    // drops the entry rather than handing back the same, already-rejected one.
-    lazyCache: new Map<string, ReturnType<typeof lazy>>(),
   };
 });
 
@@ -92,23 +89,6 @@ vi.mock('@capacitor/app', () => ({ App: appMock.App }));
 vi.mock('../services/sound', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/sound')>()),
   releaseSound: vi.fn(),
-}));
-
-// A stand-in for app/lazyRoots.ts, not a bypass of it: getLazyRoot still
-// creates one React.lazy() per id and caches it, and resetLazyRoot still
-// drops the cache entry — the only thing swapped out is what the lazy
-// wrapper loads, so each test can drive that import directly.
-vi.mock('./lazyRoots', () => ({
-  getLazyRoot: (id: string) => {
-    const cached = lazyCache.get(id);
-    if (cached) return cached;
-    const created = lazy(() => loader(id));
-    lazyCache.set(id, created);
-    return created;
-  },
-  resetLazyRoot: (id: string) => {
-    lazyCache.delete(id);
-  },
 }));
 
 import { releaseSound } from '../services/sound';
@@ -158,16 +138,6 @@ const collectionHeading = () => screen.getByRole('heading', { name: 'Simple Game
  * has nothing left (react/act). Any chain of already-resolved promises, and the
  * renders they schedule, has therefore settled by the time this resolves; the
  * two ticks inside only put the first flush after the loader's own `.then`.
- *
- * It is also why the assertions below reach for this instead of `findBy`.
- * `findBy` turns the act environment off while it polls, which hands React back
- * its own scheduler — and there a Suspense boundary that has already committed
- * a fallback is held back for up to FALLBACK_THROTTLE_MS (300ms of real clock,
- * react-dom) before the content is revealed. Measured, every reveal in this
- * file spent a flat ~300ms of `findBy`'s 1000ms deadline waiting out that
- * timer, leaving the rest of the deadline as the only margin against a loaded
- * runner. Settled through `act` the same reveals take 1–12ms and no clock is
- * consulted at all (issue #158).
  */
 const flushMicrotasks = () =>
   act(async () => {
@@ -182,7 +152,10 @@ beforeEach(() => {
   appMock.App.minimizeApp.mockClear();
   vi.mocked(releaseSound).mockClear();
   loader.mockReset();
-  lazyCache.clear();
+  for (const game of GAMES.filter((game) => game.id === 'sudoku' || game.id === 'reversi')) {
+    resetLazyRoot(game.id);
+    vi.spyOn(game, 'loadRoot').mockImplementation(() => loader(game.id));
+  }
   // Otherwise a game this file opened earlier still sits in the "Recently
   // played" row (app/recentGames.ts's cache is in memory, not just storage),
   // and the tile this file is about would then match twice.
@@ -202,12 +175,33 @@ afterEach(() => {
 });
 
 describe('the loading indicator (no flash while a chunk loads)', () => {
+  it('removes the title stylesheet selector before the collection measures the returning tile', async () => {
+    loader.mockImplementation((id) => Promise.resolve({ default: makeStubGameRoot(id) }));
+    renderShell();
+    openSudoku();
+    await flushMicrotasks();
+    expect(document.documentElement.dataset.game).toBe('sudoku');
+    const measured: (string | undefined)[] = [];
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.matches('.game-sections [data-game-id="sudoku"]')) {
+        measured.push(document.documentElement.dataset.game);
+      }
+      return original.call(this);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'All games' }));
+    expect(measured.length).toBeGreaterThan(0);
+    expect(measured.every((game) => game === undefined)).toBe(true);
+  });
+
   it('never shows "Loading…" for a chunk that resolves at once', async () => {
     loader.mockImplementation((id) => Promise.resolve({ default: makeStubGameRoot(id) }));
     renderShell();
 
     openSudoku();
-    // The instant the tile is tapped, Suspense has already swapped in the
+    // The instant the tile is tapped, the shell has already swapped in the
     // fallback — this is the moment a flash would show if the gate did not
     // hold it back.
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
@@ -234,6 +228,7 @@ describe('the loading indicator (no flash while a chunk loads)', () => {
       vi.advanceTimersByTime(199);
     });
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(1);
@@ -249,9 +244,88 @@ describe('the loading indicator (no flash while a chunk loads)', () => {
     expect(screen.getByText('playing sudoku')).toBeInTheDocument();
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
   });
+
+  it('can leave a slow load on screen, and a late resolution cannot replace the next game', async () => {
+    let finish!: (module: { default: ComponentType<GameRootProps> }) => void;
+    loader
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockImplementation((id) => Promise.resolve({ default: makeStubGameRoot(id) }));
+    vi.useFakeTimers();
+    renderShell();
+    openSudoku();
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(collectionHeading()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reversi' }));
+    await flushMicrotasks();
+    expect(screen.getByText('playing reversi')).toBeInTheDocument();
+    await act(async () => finish({ default: makeStubGameRoot('sudoku') }));
+    expect(screen.getByText('playing reversi')).toBeInTheDocument();
+    expect(screen.queryByText('playing sudoku')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All games' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sudoku' })[0]!);
+    expect(screen.getByText('playing sudoku')).toBeInTheDocument();
+    expect(loader).toHaveBeenCalledTimes(2);
+  });
+
+  it('joins a pending import when the same game is chosen again', async () => {
+    let finish!: (module: { default: ComponentType<GameRootProps> }) => void;
+    loader.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderShell();
+    openSudoku();
+    await flushMicrotasks();
+    act(() => appMock.fire('backButton', {}));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sudoku' })[0]!);
+    await act(async () => finish({ default: makeStubGameRoot('sudoku') }));
+    expect(screen.getByText('playing sudoku')).toBeInTheDocument();
+    expect(loader).toHaveBeenCalledOnce();
+  });
 });
 
 describe('a failed chunk', () => {
+  it('explains the focused way out and takes Escape back to the correct tile', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    loader.mockRejectedValue(new Error('chunk missing'));
+    renderShell();
+    openSudoku();
+    await flushMicrotasks();
+    const exit = screen.getByRole('button', { name: 'All games' });
+    expect(exit).toHaveFocus();
+    expect(exit).toHaveAccessibleDescription('The game could not be loaded.');
+    fireEvent.keyDown(exit, { key: 'Escape', repeat: true });
+    expect(exit).toHaveFocus();
+    fireEvent.keyDown(exit, { key: 'Escape' });
+    expect(document.querySelector('.game-sections [data-game-id="sudoku"]')).toHaveFocus();
+  });
+
+  it('lets a shortcut open a different game even if the previous game failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    loader
+      .mockRejectedValueOnce(new Error('chunk missing'))
+      .mockImplementation((id) => Promise.resolve({ default: makeStubGameRoot(id) }));
+    renderShell();
+    openSudoku();
+    await flushMicrotasks();
+    expect(screen.getByText('The game could not be loaded.')).toBeInTheDocument();
+    act(() => appMock.fire('appUrlOpen', { url: shortcutUrlFor('reversi') }));
+    await flushMicrotasks();
+    expect(screen.getByText('playing reversi')).toBeInTheDocument();
+    expect(screen.getByTestId('entry')).toHaveTextContent('shortcut');
+  });
+
   it('shows the error screen, and "All games" tears the game down like any other exit', async () => {
     // The boundary's own console.error (and React's matching log for the
     // same thrown error) are the expected shape of this case, not a defect.
@@ -266,6 +340,10 @@ describe('a failed chunk', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All games' }));
 
     expect(collectionHeading()).toBeInTheDocument();
+    // The new recent row is a second copy. Back belongs to the original tile.
+    expect(document.activeElement).toBe(
+      document.querySelector('.game-sections [data-game-id="sudoku"]'),
+    );
     expect(releaseSound).toHaveBeenCalledTimes(1);
   });
 
@@ -282,9 +360,7 @@ describe('a failed chunk', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    // Reachable only if resetLazyRoot really dropped the cached wrapper:
-    // React caches a rejected lazy() forever, so a retry that reused it would
-    // replay the same rejection without the loader ever being asked again.
+    // A retry asks the loader again, without replaying the failure.
     await flushMicrotasks();
     expect(screen.getByText('playing sudoku')).toBeInTheDocument();
     expect(screen.getByTestId('entry')).toHaveTextContent('collection');
@@ -344,6 +420,44 @@ describe('the hardware back button while no game is mounted', () => {
     expect(appMock.App.minimizeApp).not.toHaveBeenCalled();
   });
 
+  it('cancels a destructive question in Settings before leaving Settings', async () => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await flushMicrotasks();
+    const reset = screen.getByRole('button', { name: 'Reset Local Data' });
+    reset.focus();
+    fireEvent.click(reset);
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(document.querySelector('.settings-screen')).toHaveAttribute('inert');
+    expect(appMock.listeners.get('backButton')?.size).toBe(1);
+    act(() => appMock.fire('backButton', {}));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(reset).toHaveFocus();
+    expect(document.querySelector('.settings-screen')).not.toHaveAttribute('inert');
+    act(() => appMock.fire('backButton', {}));
+    expect(collectionHeading()).toBeInTheDocument();
+    expect(appMock.App.minimizeApp).not.toHaveBeenCalled();
+  });
+
+  it('closes the active favorite search before leaving Settings without taking a second listener', async () => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await flushMicrotasks();
+    const toggle = screen.getByRole('button', { name: 'Favorites' });
+    fireEvent.click(toggle);
+    const search = screen.getByRole('searchbox');
+    search.focus();
+    fireEvent.change(search, { target: { value: 'chess' } });
+    expect(appMock.listeners.get('backButton')?.size).toBe(1);
+    act(() => appMock.fire('backButton', {}));
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    act(() => appMock.fire('backButton', {}));
+    expect(collectionHeading()).toBeInTheDocument();
+    expect(appMock.App.minimizeApp).not.toHaveBeenCalled();
+  });
+
   it('on the settings screen: it returns to the collection, which then owns back alone', async () => {
     renderShell();
     await screen.findByRole('heading', { name: 'Simple Games' });
@@ -364,5 +478,6 @@ describe('the hardware back button while no game is mounted', () => {
     // collection's — not two owners quietly stacked on top of each other.
     await flushMicrotasks();
     expect(appMock.listeners.get('backButton')?.size).toBe(1);
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
   });
 });

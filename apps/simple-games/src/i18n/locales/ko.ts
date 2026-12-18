@@ -70,6 +70,13 @@ export const ko: Messages = {
   adPrivacyOptions: '광고 개인정보 설정',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: '게임별 설정',
+  settingsSaveFailed: '변경 사항이 저장되었는지 확인할 수 없습니다.',
+  settingsSectionLoadFailed: '설정을 불러올 수 없습니다.',
+  operationPending: '처리 중…',
+  localDataResetDone: '로컬 데이터를 삭제했습니다.',
+  backupReadFailed: '백업을 확인할 수 없습니다. 다시 시도해 주세요.',
+  backupRestoreUnverified: '이 기기의 데이터를 확인할 수 없습니다. 백업 파일을 보관해 주세요.',
   backupTitle: '백업 및 복원',
   backupBody: '진행 상황을 다른 기기로 옮기거나, 사본을 보관할 수 있습니다.',
   backupPrivacyNote:
@@ -108,8 +115,11 @@ export const ko: Messages = {
   removeFromFavorites: '즐겨찾기에서 제거',
   addToHomeScreen: '홈 화면에 추가',
   searchGames: '게임 검색',
+  clearSearch: '검색어 지우기',
   searchNoResults: '일치하는 게임이 없습니다.',
   expandAllCategories: '모두 펼치기',
+  openCategory: '카테고리 열기',
+  backToTop: '맨 위로',
   collapseAllCategories: '모두 접기',
   categoryNewGames: '신규',
   categoryLogic: '로직',
@@ -125,6 +135,7 @@ export const ko: Messages = {
   learnMore: '자세히 보기',
 
   // About & open source
+  externalLinksNeedInternet: '인터넷 연결이 필요해요',
   aboutTitle: '앱 정보',
   viewSource: '소스 코드 보기',
   reportBug: '버그 신고',

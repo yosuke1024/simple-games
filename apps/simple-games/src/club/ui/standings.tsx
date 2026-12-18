@@ -8,13 +8,92 @@
  * a retired table follow the current ones (`retiredByShelf`). Pure drawing and
  * ordering; the screens decide what a press does.
  */
+import { useId } from 'react';
 import { availableGames } from '@/app/gameChannel';
 import { GAME_CATEGORIES, type GameDefinition } from '@/app/registry';
 import { GameTile } from '@/ui/components/GameTile';
 import { IconChevronRight } from '@/ui/components/icons';
 import type { RankingMine } from '../api/types';
 import { isCurrentTable } from '../contract/challenge';
-import { axisGap, axisText, compareModes, rankingTitle, RankMark, type T } from './common';
+import {
+  ActionFeedback,
+  axisGap,
+  axisText,
+  compareModes,
+  rankingTitle,
+  RankMark,
+  type T,
+} from './common';
+
+/** One result, either in a table or on today's challenge. A deletion
+ * always identifies the individual result, including in a screen reader. */
+export function ResultLine({
+  nickname,
+  rank,
+  own,
+  daily = false,
+  facts,
+  t,
+  busy,
+  error,
+  onOpen,
+  onDelete,
+}: {
+  nickname: string;
+  rank: number | null;
+  own: boolean;
+  daily?: boolean;
+  facts: string;
+  t: T;
+  busy: boolean;
+  error?: string;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  const id = useId();
+  return (
+    <div
+      className={`settings-row settings-row-static club-line club-result-line${own ? ' club-own' : ''}`}
+    >
+      <span className="settings-row-label">
+        {!daily || rank !== null ? <RankMark rank={rank} t={t} /> : null}
+        {own ? (
+          daily ? (
+            <span>
+              {nickname} <span className="club-you">{t('clubYou')}</span>
+            </span>
+          ) : (
+            t('clubYou')
+          )
+        ) : (
+          <button type="button" className="club-name-btn" onClick={onOpen} aria-describedby={id}>
+            {nickname}
+          </button>
+        )}
+      </span>
+      <span className="settings-row-value" id={id}>
+        {facts}
+      </span>
+      {own ? (
+        <button
+          type="button"
+          className="club-text-btn club-quiet-btn"
+          aria-label={t('clubDeleteRecord')}
+          aria-describedby={id}
+          aria-disabled={busy}
+          onClick={(event) => {
+            if (busy) return;
+            event.currentTarget.focus({ preventScroll: true });
+            onDelete();
+          }}
+        >
+          {t('clubDeleteConfirm')}
+        </button>
+      ) : null}
+      {error ? <ActionFeedback>{error}</ActionFeedback> : null}
+    </div>
+  );
+}
 
 /** A shelf game with its place in registry order. */
 export type ShelfGames = Map<string, { game: GameDefinition; index: number }>;
@@ -98,6 +177,7 @@ export function StandingRow({
     <button
       type="button"
       className="settings-row club-line club-mine"
+      data-club-place={title}
       aria-label={label}
       onClick={onOpen}
     >

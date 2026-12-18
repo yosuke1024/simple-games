@@ -322,3 +322,17 @@
     );
   }
 }
+
+/* The tray is beside the canvas in a short window. Use all the height
+   for the actual trajectory, including the target and the launcher. */
+@media (min-width: 480px) and (max-height: 600px) {
+  .bu-screen.sg-arcade .bu-canvas,
+  :root[data-sg-web-ads] .bu-screen .bu-canvas {
+    width: min(100% - 16px, (var(--sg-play-height) - 12px) * 320 / 672);
+  }
+  .bu-screen .game-status {
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+  }
+}

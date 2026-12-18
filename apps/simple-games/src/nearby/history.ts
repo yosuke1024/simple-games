@@ -236,14 +236,34 @@ function queue<T>(operation: () => Promise<T>, barrier = true): Promise<T> {
   operations = task.catch(() => undefined);
   return task;
 }
-async function read(io: HistoryIO): Promise<HistoryData> {
+async function readStored(io: HistoryIO): Promise<HistoryData | null> {
   const { data } = await io.readHistory();
-  if (data === null) return { version: 1, identity: randomId(), blocked: [], gatherings: [] };
+  if (data === null) return null;
   if (new TextEncoder().encode(data).length > MAX_BYTES) throw new Error('History unavailable');
   const valid = validateHistory(JSON.parse(data));
   if (!valid) throw new Error('History unavailable');
   return valid;
 }
+async function read(io: HistoryIO): Promise<HistoryData> {
+  return (
+    (await readStored(io)) ?? { version: 1, identity: randomId(), blocked: [], gatherings: [] }
+  );
+}
+
+/** Reading names or past gatherings must work even when storage is full.
+ * Keep the same deletion barriers without creating an identity or writing
+ * a transcript just to show it. Controllers still use loadHistory below. */
+export function readLocalHistory(
+  io: HistoryIO = nearbyPlugin,
+): Promise<Pick<HistoryData, 'displayName' | 'blocked' | 'gatherings' | 'groups'>> {
+  return queue(async () => {
+    const stored = await readStored(io);
+    if (!stored) return { blocked: [], gatherings: [] };
+    const { displayName, blocked, gatherings, groups } = stored;
+    return { displayName, blocked, gatherings, groups };
+  });
+}
+
 async function write(value: HistoryData, io: HistoryIO) {
   const data = JSON.stringify(value);
   if (!validateHistory(value) || new TextEncoder().encode(data).length > MAX_BYTES)

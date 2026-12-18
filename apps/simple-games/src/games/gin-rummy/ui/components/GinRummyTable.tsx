@@ -41,13 +41,16 @@ import { PlayingCardFace, PlayingCardBack, PLAYING_CARD_SUITS } from '@/ui/cards
  * tints so neighbouring melds read apart. A card that starts a new group also
  * casts a felt-coloured sliver to its left, which separates the groups without
  * moving anything.
+ *
+ * Exception for very short landscape windows: 18% width with 2% overlap
+ * still exposes 16% (48px at the 300px floor) and gives the status two lines.
  */
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import { bestMeldPlan } from '../../game/melds';
 import { isRed, suitOf, type Card } from '../../game/cards';
-import { canDiscard, canKnock } from '../../game/engine';
-import { topDiscard, YOU, CPU, type HandState } from '../../game/types';
+import type { HandState } from '../../game/types';
 import { cardLabel } from './cardText';
 
 /**
@@ -123,9 +126,8 @@ export interface GinTableView {
 }
 
 export interface GinRummyTableProps {
-  hand?: HandState;
   /** A seat-local projection; hidden hands and stock order never enter the table. */
-  view?: GinTableView;
+  view: GinTableView;
   opponentLabel?: string;
   /** Whether the player may act at all right now (their turn, hand alive). */
   active: boolean;
@@ -139,8 +141,7 @@ export interface GinRummyTableProps {
 }
 
 export const GinRummyTable = memo(function GinRummyTable({
-  hand,
-  view,
+  view: shown,
   opponentLabel,
   active,
   knockMode,
@@ -151,28 +152,15 @@ export const GinRummyTable = memo(function GinRummyTable({
 }: GinRummyTableProps) {
   const { t } = useSettings();
 
-  const shown =
-    view ??
-    (hand
-      ? {
-          cards: hand.hands[YOU],
-          opponentCount: hand.hands[CPU].length,
-          stockCount: hand.stock.length,
-          discardTop: topDiscard(hand),
-          phase: hand.phase,
-          mustDrawStock: hand.mustDrawStock,
-          discardable: hand.hands[YOU].filter((card) => canDiscard(hand, card)),
-          knockable: hand.hands[YOU].filter((card) => canKnock(hand, card)),
-        }
-      : null);
-  if (!shown) return null;
   const top = shown.discardTop;
   const drawing = active && shown.phase === 'draw';
   const discarding = active && shown.phase === 'discard';
 
-  const fan = arrangeHand(shown.cards);
-  const cut = splitIndex(fan);
-  const rows = [fan.slice(0, cut), fan.slice(cut)].filter((row) => row.length > 0);
+  const rows = useMemo(() => {
+    const fan = arrangeHand(shown.cards);
+    const cut = splitIndex(fan);
+    return [fan.slice(0, cut), fan.slice(cut)].filter((row) => row.length > 0);
+  }, [shown.cards]);
 
   /**
    * Whether this card can be put down this turn. A card just taken from the
@@ -238,7 +226,12 @@ export const GinRummyTable = memo(function GinRummyTable({
         )}
       </div>
 
-      <div className="gr-hand" role="group" aria-label={t('ginHandLabel')}>
+      <div
+        className="gr-hand"
+        role="group"
+        aria-label={t('ginHandLabel')}
+        onKeyDown={moveCardFocus}
+      >
         {rows.map((row, rowIndex) => (
           <div key={rowIndex} className="gr-hand-row">
             {row.map((entry, index) => {

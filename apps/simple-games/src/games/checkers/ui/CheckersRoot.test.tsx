@@ -269,6 +269,11 @@ describe('playing', () => {
       expect(screen.getByText('Your turn')).toBeInTheDocument();
       // Pick up, then put down: the destination is only offered once a piece
       // is held, which is what the second label proves.
+      const from = screen.getByRole('button', { name: 'Row 6, column 3: your piece' });
+      fireEvent.click(from);
+      expect(from).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(from).toHaveAttribute('aria-pressed', 'false');
       fireEvent.click(screen.getByRole('button', { name: 'Row 6, column 3: your piece' }));
       expect(
         screen.getByRole('button', { name: 'Row 6, column 3: your piece, selected' }),

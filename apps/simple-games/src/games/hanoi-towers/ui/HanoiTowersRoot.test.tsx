@@ -189,6 +189,9 @@ it('shows legal destinations, rejects a larger disk, and supports peg keyboard c
   expect(screen.getByRole('status')).toHaveTextContent(
     'Choose an empty peg or a peg with a larger top disk.',
   );
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(document.querySelector('.hn-selected')).toBeNull();
+  expect(screen.getByRole('status')).toHaveTextContent('Choose a peg to lift its top disk.');
   expect((await loadSavedGame(kv))?.history).toHaveLength(1);
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
   await settle();

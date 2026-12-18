@@ -8,7 +8,8 @@
  * inside the tinted unit that makes them matter. Notes sit in a 3×2 shadow of
  * a box, so a digit is always in the same corner.
  */
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
+import { sudokuCentre } from '@/ui/boards/sudokuCursor';
 import { useSettings } from '@/state/SettingsContext';
 import {
   BOXES,
@@ -16,6 +17,7 @@ import {
   colOf,
   COLS,
   conflictingCells,
+  digitsOf,
   hasBit,
   mistakenCells,
   rowOf,
@@ -37,6 +39,7 @@ export interface Sudoku6x6GridProps {
   completed?: ReadonlySet<number> | null;
   /** Whether a wrong digit is shown as soon as it lands (§4, setting). */
   highlightMistakes: boolean;
+  onCellFocus: (index: number) => void;
   onCellTap: (index: number) => void;
 }
 
@@ -53,10 +56,14 @@ export const Sudoku6x6Grid = memo(function Sudoku6x6Grid({
   completed = null,
   highlightMistakes,
   onCellTap,
+  onCellFocus,
 }: Sudoku6x6GridProps) {
   const { t } = useSettings();
-  const conflicts = conflictingCells(board);
-  const mistakes = highlightMistakes ? mistakenCells(board, solution) : NO_CELLS;
+  const conflicts = useMemo(() => conflictingCells(board), [board]);
+  const mistakes = useMemo(
+    () => (highlightMistakes ? mistakenCells(board, solution) : NO_CELLS),
+    [board, solution, highlightMistakes],
+  );
   const selectedValue = selected === null ? 0 : valueAt(board, selected);
   const hintCells = hint ? new Set(hint.focus) : NO_CELLS;
   const hintUnit = hint?.unit ? new Set(unitCells(hint.unit)) : NO_CELLS;
@@ -108,7 +115,12 @@ export const Sudoku6x6Grid = memo(function Sudoku6x6Grid({
             className={classes}
             data-seam-right={col === 3}
             data-seam-bottom={row === 2 || row === 4}
-            aria-label={label}
+            aria-label={
+              notes ? [label, t('sudoku6x6Notes'), digitsOf(notes).join(' ')].join(', ') : label
+            }
+            aria-invalid={isWrong || undefined}
+            tabIndex={(selected ?? sudokuCentre(SIZE)) === index ? 0 : -1}
+            onFocus={() => onCellFocus(index)}
             aria-pressed={isSelected}
             onClick={() => onCellTap(index)}
           >

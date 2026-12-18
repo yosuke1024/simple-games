@@ -16,12 +16,14 @@
  * else dimmed, so the result does not rest on colour alone. Reduced Motion
  * turns the pop off and the stone is simply where it landed (§10).
  */
-import { memo } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import {
   BLACK,
   CELL_COUNT,
+  CENTRE,
   EMPTY,
   SIZE,
   colOf,
@@ -32,6 +34,93 @@ import {
 
 /** The five marked crossings a 15×15 board carries. */
 const STARS = new Set([3 * SIZE + 3, 3 * SIZE + 11, 7 * SIZE + 7, 11 * SIZE + 3, 11 * SIZE + 11]);
+
+/** All 225 points stay in row order. Only two tab stops change on an
+ * arrow, without rendering the board again or moving the aiming mark. */
+function usePointFocus(board: Board, playing: boolean) {
+  const grid = useRef<HTMLDivElement>(null);
+  const cursor = useRef(CENTRE);
+  const restore = useRef(false);
+  const point = useCallback(
+    (index: number) => grid.current?.children[index] as HTMLButtonElement | undefined,
+    [],
+  );
+  const remember = useCallback(
+    (index: number) => {
+      const before = point(cursor.current);
+      if (before) before.tabIndex = -1;
+      cursor.current = index;
+      const entry = point(index);
+      if (entry) entry.tabIndex = 0;
+    },
+    [point],
+  );
+  useLayoutEffect(() => {
+    if (!playing) return;
+    // The point we just confirmed is occupied. Keep Tab near the move.
+    const start = cursor.current;
+    for (let distance = 0; distance < CELL_COUNT; distance++) {
+      const index = (start + distance) % CELL_COUNT;
+      if (board[index] !== EMPTY) continue;
+      remember(index);
+      const active = document.activeElement;
+      if (
+        restore.current &&
+        (!active || active === document.body || active.matches(':disabled')) &&
+        !grid.current?.closest('[hidden], [inert]')
+      )
+        point(index)?.focus();
+      restore.current = false;
+      break;
+    }
+  }, [board, playing, remember, point]);
+
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    preventRepeatActivation(event);
+    if (
+      !playing ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.nativeEvent.isComposing
+    )
+      return;
+    let from = cursor.current;
+    let step: number;
+    switch (event.key) {
+      case 'ArrowLeft':
+        step = -1;
+        break;
+      case 'ArrowRight':
+        step = 1;
+        break;
+      case 'ArrowUp':
+        step = -SIZE;
+        break;
+      case 'ArrowDown':
+        step = SIZE;
+        break;
+      case 'Home':
+        from = -1;
+        step = 1;
+        break;
+      case 'End':
+        from = CELL_COUNT;
+        step = -1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    for (let index = from + step; index >= 0 && index < CELL_COUNT; index += step) {
+      if (board[index] !== EMPTY) continue;
+      point(index)?.focus();
+      return;
+    }
+  };
+  return { grid, restore, remember, move };
+}
 
 export interface GomokuBoardProps {
   board: Board;
@@ -59,11 +148,14 @@ export const GomokuBoard = memo(function GomokuBoard({
 }: GomokuBoardProps) {
   const { t } = useSettings();
   const reducedMotion = useReducedMotion();
+  const focus = usePointFocus(board, playing);
   const winners = winningLine ? new Set(winningLine) : null;
 
   return (
     <div
       className={`gm-board ${reducedMotion ? 'gm-board-still' : ''}`}
+      ref={focus.grid}
+      onKeyDown={focus.move}
       role="group"
       aria-label={t('gomokuBoardLabel')}
     >
@@ -101,7 +193,12 @@ export const GomokuBoard = memo(function GomokuBoard({
               .join(' ')}
             aria-label={label}
             disabled={!playing || piece !== EMPTY}
-            onClick={() => onPoint(cell)}
+            tabIndex={-1}
+            onFocus={() => focus.remember(cell)}
+            onClick={(event) => {
+              focus.restore.current = isPending && event.detail === 0;
+              onPoint(cell);
+            }}
           >
             {STARS.has(cell) && piece === EMPTY && !isPending ? (
               <span className="gm-star" aria-hidden="true" />

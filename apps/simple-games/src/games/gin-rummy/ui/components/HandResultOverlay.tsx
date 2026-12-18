@@ -12,6 +12,7 @@
  * screen on its own (state/GameContext.tsx says the same from the other side).
  */
 import { useSettings } from '@/state/SettingsContext';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { CPU, YOU, type Seat } from '../../game/types';
 import type { HandOutcome } from '../../game/engine';
@@ -50,6 +51,7 @@ export function HandResultOverlay({
   // the moment: the knock gets its beat before the settlement covers it
   // (§11.2).
   const revealed = useResultReveal(true);
+  const resultCard = useResultFocus(revealed && !inline);
   if (!revealed) return null;
 
   const title = t(TITLE_KEYS[outcome.kind]);
@@ -74,7 +76,8 @@ export function HandResultOverlay({
   return (
     <div className={inline ? 'gr-settlement-inline' : 'overlay overlay-result'}>
       <div
-        className="dialog result"
+        className={dead || inline ? 'dialog result' : 'dialog result sg-fan-summary'}
+        ref={resultCard}
         role={inline ? 'region' : 'alertdialog'}
         aria-modal={inline ? undefined : true}
         aria-label={title}
@@ -138,7 +141,7 @@ export function HandResultOverlay({
             className="btn btn-primary"
             onClick={onNext}
             disabled={nextDisabled}
-            autoFocus={!inline}
+            data-result-focus={!inline}
           >
             {t('ginNextHand')}
           </button>

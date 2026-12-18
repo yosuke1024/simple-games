@@ -1,5 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ConfirmDialog } from './components/ConfirmDialog';
 import { useHardwareBackExit } from './useHardwareBackExit';
 
 const { subscriptions } = vi.hoisted(() => ({
@@ -47,4 +48,44 @@ it('ignores a hidden surface immediately, even while native registration or remo
 it('does not claim back-button ownership while initially hidden', () => {
   render(<Surface active={false} onExit={vi.fn()} />);
   expect(subscriptions).toHaveLength(0);
+});
+
+it('cancels the top visible question with the current callback and the same listener', () => {
+  const exit = vi.fn();
+  const cancel = vi.fn();
+  const latest = vi.fn();
+  const hidden = vi.fn();
+  const confirm = vi.fn();
+  const question = (onCancel: () => void) => (
+    <ConfirmDialog
+      open
+      title="Restart?"
+      cancelLabel="Cancel"
+      confirmLabel="Restart"
+      onCancel={onCancel}
+      onConfirm={confirm}
+    />
+  );
+  const tree = (onCancel?: () => void) => (
+    <>
+      <Surface active onExit={exit} />
+      {onCancel && question(onCancel)}
+      <div hidden inert>
+        {question(hidden)}
+      </div>
+    </>
+  );
+  const view = render(tree(cancel));
+  view.rerender(tree(latest));
+  expect(subscriptions).toHaveLength(1);
+  act(subscriptions[0]!.callback);
+  expect(latest).toHaveBeenCalledTimes(1);
+  expect(exit).not.toHaveBeenCalled();
+  view.rerender(tree());
+  act(subscriptions[0]!.callback);
+  expect(exit).toHaveBeenCalledTimes(1);
+  expect(cancel).not.toHaveBeenCalled();
+  expect(confirm).not.toHaveBeenCalled();
+  expect(hidden).not.toHaveBeenCalled();
+  expect(subscriptions).toHaveLength(1);
 });

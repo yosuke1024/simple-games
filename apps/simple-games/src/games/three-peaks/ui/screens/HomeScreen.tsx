@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
@@ -21,7 +22,7 @@ export function ThreePeaksHomeScreen() {
           <p className="home-tagline">{t('tagline')}</p>
           <WebBetaNotice gameId="three-peaks" />
         </div>
-        <div className="home-actions">
+        <GameHomeMenu>
           {canResume && (
             <button type="button" className="btn btn-primary btn-big" onClick={resumeGame}>
               {t('resume')}
@@ -44,7 +45,7 @@ export function ThreePeaksHomeScreen() {
               {t('howToPlay')}
             </button>
           </div>
-        </div>
+        </GameHomeMenu>
       </div>
       <ConfirmDialog
         open={confirmNew}

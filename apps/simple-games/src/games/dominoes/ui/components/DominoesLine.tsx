@@ -20,6 +20,7 @@
  */
 import { memo } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { isDouble, lineEnds, tileId } from '../../game/engine';
 import type { End, Line } from '../../game/types';
@@ -70,6 +71,7 @@ export const DominoesLine = memo(function DominoesLine({
     <div
       className={`dm-line ${reducedMotion ? 'dm-line-still' : ''}`}
       role="group"
+      onKeyDown={moveCardFocus}
       aria-label={
         ends === null
           ? undefined

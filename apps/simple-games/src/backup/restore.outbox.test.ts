@@ -26,6 +26,7 @@ vi.mock('@capacitor/preferences', () => ({
 }));
 
 import { createMemoryKV } from '../storage/kv';
+import { Preferences } from '@capacitor/preferences';
 import { STORAGE_KEYS } from '../storage/schemas';
 import { createBackup } from './export';
 import { serializeBackup } from './format';
@@ -43,8 +44,47 @@ const connection = {
 };
 
 beforeEach(() => {
+  vi.clearAllMocks();
   store.map.clear();
   store.failOn = null;
+});
+
+describe('a failed device read is never an empty record', () => {
+  it('does not offer an incomplete export when one key could not be read', async () => {
+    store.failOn = STORAGE_KEYS.favorites;
+    await expect(createBackup({ appVersion: 'test', platform: 'android' })).rejects.toThrow();
+  });
+
+  it('refuses before writing if the rollback snapshot would be incomplete', async () => {
+    store.failOn = 'sd.progress';
+    store.map.set(store.failOn, 'only copy');
+    const outcome = await applyBackup({ createdAt: '', appVersion: 'test', records: new Map() });
+    expect(outcome).toBe('failed');
+    expect(Preferences.set).not.toHaveBeenCalled();
+    expect(Preferences.remove).not.toHaveBeenCalled();
+    expect(store.map.get('sd.progress')).toBe('only copy');
+  });
+
+  it('does not report a successful removal when the verification read fails', async () => {
+    const key = STORAGE_KEYS.recent;
+    store.map.set(key, 'before');
+    const get = vi.mocked(Preferences.get);
+    const original = get.getMockImplementation()!;
+    let reads = 0;
+    get.mockImplementation((args) =>
+      args.key === key && ++reads === 2
+        ? Promise.reject(new Error('offline device store'))
+        : original(args),
+    );
+    try {
+      const result = await applyBackup({ createdAt: '', appVersion: 'test', records: new Map() });
+      expect(result).toBe('failed');
+      expect(store.map.get(key)).toBe('before');
+      expect(reads).toBe(3);
+    } finally {
+      get.mockImplementation(original);
+    }
+  });
 });
 
 describe('restoring over a Club outbox the device cannot read', () => {

@@ -10,6 +10,7 @@ import { BestDelta } from '@/ui/components/BestDelta';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { cpuTotalOf, outcomeOf, statusOf, totalOf, type YachtSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -30,6 +31,7 @@ export function YachtResultOverlay({
   const { t } = useSettings();
   // The full sheets get their beat before the card covers them (§10).
   const revealed = useResultReveal(statusOf(session) === 'finished');
+  const resultCard = useResultFocus(revealed);
   const total = totalOf(session);
   const cpuTotal = cpuTotalOf(session);
   // The match's facts, once: the share's strings and the Club's figures are
@@ -63,6 +65,7 @@ export function YachtResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${outcome === 'won' ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -100,7 +103,7 @@ export function YachtResultOverlay({
         ) : null}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onNewGame} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onNewGame} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

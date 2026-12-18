@@ -22,14 +22,15 @@
 import { useState } from 'react';
 import { TutorialFigure } from '../components/TutorialFigure';
 import { useSettings } from '@/state/SettingsContext';
-import { IconClose } from '@/ui/components/icons';
+import { TutorialHeader, TutorialClose, TutorialStart } from '@/ui/components/TutorialHeader';
 import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
 import { gameLandingUrl } from '@/ui/landing';
 import { openExternal } from '@/ui/openExternal';
 import { useFleetSearch } from '../../state/GameContext';
 
 export function TutorialScreen() {
-  const { tutorialCompleted, completeTutorial, startBoard, goHome } = useFleetSearch();
+  const { tutorialCompleted, completeTutorial, canResume, resumeGame, startBoard, goHome } =
+    useFleetSearch();
   const { t, locale } = useSettings();
   const learnMoreUrl = gameLandingUrl('fleet-search', locale);
   const [step, setStep] = useState(0);
@@ -45,7 +46,8 @@ export function TutorialScreen() {
   const finish = () => {
     if (!tutorialCompleted) {
       completeTutorial();
-      startBoard('easy');
+      if (canResume) resumeGame();
+      else startBoard('easy');
     } else {
       goHome();
     }
@@ -53,18 +55,17 @@ export function TutorialScreen() {
 
   return (
     <div className="screen tutorial-screen">
-      <header className="screen-header">
-        <h1>{t('howToPlay')}</h1>
+      <TutorialHeader>
         {tutorialCompleted ? (
-          <button type="button" className="icon-btn" aria-label={t('close')} onClick={goHome}>
-            <IconClose />
-          </button>
+          <TutorialClose onClick={goHome} />
+        ) : !lastStep ? (
+          <TutorialStart onClick={finish} />
         ) : null}
-      </header>
+      </TutorialHeader>
 
       <WebBetaNotice gameId="fleet-search" />
 
-      <div className="tutorial-card">
+      <div className="tutorial-card" aria-live="polite" aria-atomic="true">
         <div className="tutorial-step-count" aria-hidden="true">
           {steps.map((_, index) => (
             <span key={index} className={`dot ${index === step ? 'dot-active' : ''}`} />

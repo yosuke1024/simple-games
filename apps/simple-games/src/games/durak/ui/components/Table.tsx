@@ -19,8 +19,8 @@ export function Table({
     attacking = v.attacker === v.you;
   const done = v.table.length > 0 && (v.taking || v.table.every((p) => p.defense !== null));
   return (
-    <div className="du-table">
-      <section className="du-felt" aria-label={t('durakField')}>
+    <div className="sg-table du-table">
+      <section className="sg-table-felt" aria-label={t('durakField')}>
         <Seats {...v} names={names} />
         <div className="du-trump">
           <span>{t('durakTrump', { suit: SUITS[suitOf(v.trump)]! })}</span>
@@ -31,7 +31,7 @@ export function Table({
           ) : null}
           <span>{t('durakStockCount', { n: v.stockCount })}</span>
         </div>
-        <div className="du-center">
+        <div className="sg-table-center">
           {v.table.map((pair, i) => (
             <div className="du-pair" key={i}>
               <Face card={pair.attack} />
@@ -41,12 +41,12 @@ export function Table({
         </div>
         {v.over ? <Results view={v} names={names} /> : null}
       </section>
-      <section className="du-panel" aria-label={t('durakHand')}>
+      <section className="sg-table-panel" aria-label={t('durakHand')}>
         <Status {...v} names={names} />
-        <p className="du-note">
+        <p className="sg-table-note">
           {t(v.taking ? 'durakTaking' : attacking ? 'durakAttackHint' : 'durakDefendHint')}
         </p>
-        <h2 className="du-heading">
+        <h2 className="sg-table-heading">
           {t('durakHand')}
           <small>{t('durakCards', { n: v.hand.length })}</small>
         </h2>
@@ -55,7 +55,7 @@ export function Table({
           enabled={yours ? legalCards(v) : []}
           onChoose={(card) => act({ kind: attacking ? 'attack' : 'defend', card })}
         />
-        <div className="du-actions">
+        <div className="sg-table-actions">
           {attacking ? (
             <button
               type="button"
@@ -84,7 +84,7 @@ export function Results({ view: v, names }: { view: View; names?: readonly strin
   const { t } = useSettings(),
     name = useTableNames(v.you, names);
   return (
-    <dl className="du-score">
+    <dl className="sg-table-score">
       {v.counts.map((n, seat) => (
         <div key={seat}>
           <dt>{name(seat)}</dt>

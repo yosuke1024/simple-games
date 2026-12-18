@@ -8,6 +8,8 @@
  * step reads.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { preferencesKVWithReadStatus } from '../storage/kv';
+import type { RecordLoad } from '../storage/repo';
 import { settingsSchema, type Settings } from '../storage/schemas';
 import { initShellState, startAdsUnlessRemoved } from './boot';
 
@@ -22,7 +24,7 @@ const mocks = vi.hoisted(() => ({
   initHomeShortcuts: vi.fn<() => Promise<void>>(),
   initQuickActions: vi.fn<() => Promise<void>>(),
   initClubGate: vi.fn<() => Promise<void>>(),
-  loadRecord: vi.fn<() => Promise<Settings>>(),
+  loadRecordWithStatus: vi.fn<() => Promise<RecordLoad<Settings>>>(),
   isAdRemovalActive: vi.fn<() => boolean>(),
   initAds: vi.fn<() => Promise<void>>(),
 }));
@@ -34,7 +36,7 @@ vi.mock('../monetization/adRemoval', () => ({
 vi.mock('../services/ads/banner', () => ({ initAds: mocks.initAds }));
 vi.mock('../services/network', () => ({ initNetwork: mocks.initNetwork }));
 vi.mock('../services/review', () => ({ initReview: mocks.initReview }));
-vi.mock('../storage/repo', () => ({ loadRecord: mocks.loadRecord }));
+vi.mock('../storage/repo', () => ({ loadRecordWithStatus: mocks.loadRecordWithStatus }));
 vi.mock('./recentGames', () => ({ initRecentGames: mocks.initRecentGames }));
 vi.mock('./categoryDisclosure', () => ({ initCategoryDisclosure: mocks.initCategoryDisclosure }));
 vi.mock('./favoriteGames', () => ({ initFavoriteGames: mocks.initFavoriteGames }));
@@ -47,7 +49,10 @@ vi.mock('../services/homeShortcut/quickActions', () => ({
 }));
 vi.mock('./clubGate', () => ({ initClubGate: mocks.initClubGate }));
 
-const storedSettings: Settings = { ...settingsSchema.defaultValue(), theme: 'dark' };
+const storedSettings: RecordLoad<Settings> = {
+  value: { ...settingsSchema.defaultValue(), theme: 'dark' },
+  readable: true,
+};
 
 const failing = () => Promise.reject(new Error('storage unavailable'));
 
@@ -62,7 +67,7 @@ beforeEach(() => {
   mocks.initHomeShortcuts.mockReset().mockResolvedValue(undefined);
   mocks.initQuickActions.mockReset().mockResolvedValue(undefined);
   mocks.initClubGate.mockReset().mockResolvedValue(undefined);
-  mocks.loadRecord.mockReset().mockResolvedValue(storedSettings);
+  mocks.loadRecordWithStatus.mockReset().mockResolvedValue(storedSettings);
   mocks.isAdRemovalActive.mockReset().mockReturnValue(false);
   mocks.initAds.mockReset().mockResolvedValue(undefined);
 });
@@ -95,12 +100,50 @@ describe('initShellState (issue #96)', () => {
     expect(quickActions).toBeGreaterThan(favorites);
   });
 
+  it('overlaps independent reads but waits for the shelf before mirroring and for ads before returning', async () => {
+    let finishFavorites!: () => void;
+    let finishEntitlement!: () => void;
+    mocks.initFavoriteGames.mockReturnValue(
+      new Promise((done) => {
+        finishFavorites = done;
+      }),
+    );
+    mocks.initAdRemoval.mockReturnValue(
+      new Promise((done) => {
+        finishEntitlement = done;
+      }),
+    );
+    let mirrored!: () => void;
+    const quickActionsStarted = new Promise<void>((resolve) => {
+      mirrored = resolve;
+    });
+    mocks.initQuickActions.mockImplementation(async () => mirrored());
+    const ready = vi.fn();
+    const boot = initShellState().then(ready);
+
+    expect(mocks.initAdRemoval).toHaveBeenCalledOnce();
+    expect(mocks.initFavoriteGames).toHaveBeenCalledOnce();
+    expect(mocks.initShortcutLaunch).toHaveBeenCalledOnce();
+    expect(mocks.loadRecordWithStatus).toHaveBeenCalledOnce();
+    expect(mocks.loadRecordWithStatus).toHaveBeenCalledWith(
+      settingsSchema,
+      preferencesKVWithReadStatus,
+    );
+    expect(mocks.initQuickActions).not.toHaveBeenCalled();
+    finishFavorites();
+    await quickActionsStarted;
+    expect(mocks.initQuickActions).toHaveBeenCalledOnce();
+    expect(ready).not.toHaveBeenCalled();
+    finishEntitlement();
+    await boot;
+    expect(ready).toHaveBeenCalledWith(storedSettings);
+  });
+
   it('runs the later steps even when an earlier one fails', async () => {
     mocks.initAdRemoval.mockImplementation(failing);
     mocks.initReview.mockImplementation(failing);
 
-    // The settings read is last, so it is the step the old shared `try`
-    // dropped first — the player's language and theme, gone for the launch.
+    // A shared `try` used to drop the player's language and theme here.
     await expect(initShellState()).resolves.toEqual(storedSettings);
     expect(mocks.initRecentGames).toHaveBeenCalledTimes(1);
     expect(mocks.initFavoriteGames).toHaveBeenCalledTimes(1);
@@ -120,8 +163,11 @@ describe('initShellState (issue #96)', () => {
   });
 
   it('falls back to the default settings when their own read fails', async () => {
-    mocks.loadRecord.mockImplementation(failing);
-    await expect(initShellState()).resolves.toEqual(settingsSchema.defaultValue());
+    mocks.loadRecordWithStatus.mockImplementation(failing);
+    await expect(initShellState()).resolves.toEqual({
+      value: settingsSchema.defaultValue(),
+      readable: false,
+    });
   });
 
   it('never rejects, whatever every step does', async () => {
@@ -135,8 +181,11 @@ describe('initShellState (issue #96)', () => {
     mocks.initHomeShortcuts.mockImplementation(failing);
     mocks.initQuickActions.mockImplementation(failing);
     mocks.initClubGate.mockImplementation(failing);
-    mocks.loadRecord.mockImplementation(failing);
-    await expect(initShellState()).resolves.toEqual(settingsSchema.defaultValue());
+    mocks.loadRecordWithStatus.mockImplementation(failing);
+    await expect(initShellState()).resolves.toEqual({
+      value: settingsSchema.defaultValue(),
+      readable: false,
+    });
   });
 });
 

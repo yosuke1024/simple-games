@@ -14,6 +14,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { HOME_PROGRESS, SEATS, YOU, type LudoSession, type Seat } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -38,6 +39,7 @@ export function LudoResultOverlay({
   const { t } = useSettings();
   // The final board gets its beat before the card covers it (§12).
   const revealed = useResultReveal(session.status !== 'playing' && lastResult !== null);
+  const resultCard = useResultFocus(revealed);
   if (!revealed || !lastResult) return null;
 
   const result = session.state.result;
@@ -62,6 +64,7 @@ export function LudoResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${status === 'won' ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -93,7 +96,7 @@ export function LudoResultOverlay({
         </p>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRematch} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

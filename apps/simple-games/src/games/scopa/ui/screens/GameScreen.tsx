@@ -31,10 +31,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/boards/side-board.css';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
+import { useBoardReveal } from '@/ui/useBoardReveal';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
 import {
@@ -198,6 +200,7 @@ export function ScopaGameScreen() {
     [deal, heldUp],
   );
   const tappable = useMemo(() => tappableCards(lift, picked), [lift, picked]);
+  const tableArea = useBoardReveal(lift, '.sc-table button:enabled');
   const canTake = useMemo(() => {
     const out = new Set<Card>();
     if (deal === null) return out;
@@ -316,7 +319,12 @@ export function ScopaGameScreen() {
   // Escape first (ui/useDialogDismiss.ts), and the listener is off while one
   // is open or the table is covered.
   const onKey = (event: KeyboardEvent): boolean => {
-    if (event.key !== 'Escape' || heldUp === null) return false;
+    if (event.key !== 'Escape' || heldUp === null || event.altKey || event.ctrlKey || event.metaKey)
+      return false;
+    if (event.repeat) return true;
+    if (tableArea.current?.contains(document.activeElement)) {
+      boardRef.current?.querySelector<HTMLButtonElement>('.sc-lifted')?.focus();
+    }
     lower();
     return true;
   };
@@ -337,7 +345,10 @@ export function ScopaGameScreen() {
   const spoken = notice ? notice.spoken : line;
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-side-screen sc-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={matchOver || deciding || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -361,46 +372,48 @@ export function ScopaGameScreen() {
         />
 
         <div className="sc-body" ref={boardRef}>
-          <TableArea
-            deal={deal}
-            tappable={tappable}
-            picked={picked}
-            canPlace={lift !== null && lift.kind === 'place'}
-            folding={folding}
-            onTableTap={onTableTap}
-            onPlace={onPlace}
-          />
-
-          {/* One line, always present, so the table never jumps. What is on
+          <div className="sg-side-stage" ref={tableArea}>
+            <TableArea
+              deal={deal}
+              tappable={tappable}
+              picked={picked}
+              canPlace={lift !== null && lift.kind === 'place'}
+              folding={folding}
+              onTableTap={onTableTap}
+              onPlace={onPlace}
+            />
+          </div>
+          <div className="sc-player">
+            {/* One line, always present, so the table never jumps. What is on
               screen names cards by their printed faces; what is read aloud
               names every card in words (§11.2). */}
-          <p className="sc-line" aria-hidden="true">
-            {notice?.scopa ? <ScopaMark /> : null}
-            <span className="sc-line-text">{line}</span>
-            {notice?.cards.map((card) => (
-              <MiniCard key={card} card={card} />
-            ))}
-            {notice && notice.taken.length > 0 ? <span className="sc-line-arrow">→</span> : null}
-            {notice?.taken.map((card) => (
-              <MiniCard key={card} card={card} />
-            ))}
-          </p>
-          <p className="visually-hidden" role="status">
-            {spoken}
-          </p>
+            <p className="sc-line" aria-hidden="true">
+              {notice?.scopa ? <ScopaMark /> : null}
+              <span className="sc-line-text">{line}</span>
+              {notice?.cards.map((card) => (
+                <MiniCard key={card} card={card} />
+              ))}
+              {notice && notice.taken.length > 0 ? <span className="sc-line-arrow">→</span> : null}
+              {notice?.taken.map((card) => (
+                <MiniCard key={card} card={card} />
+              ))}
+            </p>
+            <p className="visually-hidden" role="status">
+              {spoken}
+            </p>
 
-          <Hand
-            hand={deal.hands[YOU]}
-            active={yourTurn}
-            canTake={canTake}
-            lifted={heldUp}
-            onHandTap={onHandTap}
-          />
-          <PrimieraStrip taken={deal.captured[YOU]} />
+            <Hand
+              hand={deal.hands[YOU]}
+              active={yourTurn}
+              canTake={canTake}
+              lifted={heldUp}
+              onHandTap={onHandTap}
+            />
+            <PrimieraStrip taken={deal.captured[YOU]} />
+          </div>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       {deciding && dealResult ? (
         <DealResultOverlay

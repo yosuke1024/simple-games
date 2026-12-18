@@ -20,7 +20,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   canHold,
   canRoll,
@@ -41,6 +41,47 @@ import { useYacht } from '../../state/GameContext';
 import { YachtPlaySurface } from '../components/YachtPlaySurface';
 import { YachtResultOverlay } from '../components/YachtResultOverlay';
 import type { SheetFlash } from '../components/YachtSheet';
+
+/** The sheet is column-major. Stay in the column on a vertical arrow
+ * and keep the row where possible when switching columns. */
+function moveSheetFocus(key: string) {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key))
+    return false;
+  const sheet = document.activeElement?.closest('.yt-screen .yt-sheet');
+  if (!sheet) return false;
+  const boxes = Array.from(sheet.querySelectorAll('button'));
+  const current = boxes.findIndex((box) => box === document.activeElement);
+  if (current < 0) return false;
+  const rows = CATEGORY_COUNT / 2;
+  const row = current % rows;
+  const column = current - row;
+  let next: HTMLButtonElement | undefined;
+  if (key === 'Home' || key === 'End') {
+    next = (key === 'Home' ? boxes : boxes.reverse()).find((box) => !box.disabled);
+  } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const target = key === 'ArrowLeft' ? 0 : rows;
+    if (target !== column) {
+      let distance = rows;
+      boxes.slice(target, target + rows).forEach((box, i) => {
+        if (!box.disabled && Math.abs(i - row) < distance) {
+          next = box;
+          distance = Math.abs(i - row);
+        }
+      });
+    }
+  } else {
+    const step = key === 'ArrowUp' ? -1 : 1;
+    for (let i = 1; i < rows; i++) {
+      const box = boxes[column + ((row + step * i + rows) % rows)];
+      if (box && !box.disabled) {
+        next = box;
+        break;
+      }
+    }
+  }
+  next?.focus();
+  return true;
+}
 
 export function YachtGameScreen() {
   const {
@@ -157,7 +198,7 @@ export function YachtGameScreen() {
       if (!event.repeat) onToggle(digit - 1);
       return true;
     }
-    return false;
+    return !event.shiftKey && moveSheetFocus(event.key);
   };
   useGameKeys(onKey, session !== null && statusOf(session) === 'playing' && !confirmNewGame);
 
@@ -169,7 +210,7 @@ export function YachtGameScreen() {
   const turn = Math.min(turnsPlayed(session) + 1, CATEGORY_COUNT);
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen yt-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -207,9 +248,8 @@ export function YachtGameScreen() {
           total={totalOf(session)}
           cpuTotal={cpuTotalOf(session)}
         />
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <YachtResultOverlay
         session={session}

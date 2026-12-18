@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
+import '@/ui/boards/side-board.css';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { isCpuTurn } from '../../game';
 import { useNim } from '../../state/GameContext';
 import { NimPlaySurface } from '../components/NimPlaySurface';
@@ -33,17 +34,22 @@ export function GameScreen() {
   const last = session.moves[session.moves.length - 1];
   return (
     <div
-      className="screen game-screen nim-screen"
-      onKeyDownCapture={(event) => {
-        if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-      }}
+      className="screen game-screen sg-side-screen nim-screen"
+      onKeyDownCapture={preventRepeatActivation}
     >
       <div className="game-content" inert={confirmNewGame || over}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
-          <div className="game-title">{t('nimName')}</div>
+          <div className="nim-meta">
+            <div className="game-title">
+              {t('nimName')} <span className="nim-mode">{t(`nimMode_${session.mode}`)}</span>
+            </div>
+            <p className="nim-turn" role="status">
+              {paused ? t('nimPaused') : cpu ? t('nimCpuTurn') : t('nimYourTurn')}
+            </p>
+          </div>
           <button
             type="button"
             className="icon-btn"
@@ -57,12 +63,6 @@ export function GameScreen() {
           </button>
         </header>
         <div className="nim-play-area">
-          <div className="nim-meta">
-            <span className="nim-mode">{t(`nimMode_${session.mode}`)}</span>
-            <p className="nim-turn" role="status">
-              {paused ? t('nimPaused') : cpu ? t('nimCpuTurn') : t('nimYourTurn')}
-            </p>
-          </div>
           <NimPlaySurface
             heaps={session.heaps}
             last={last ?? null}
@@ -77,8 +77,8 @@ export function GameScreen() {
             onResume={resumeGame}
           />
         </div>
-        <BannerSlot />
       </div>
+      <BannerSlot />
       <ConfirmDialog
         open={confirmNewGame}
         title={t('confirmNewGameTitle')}

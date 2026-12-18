@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
@@ -29,7 +30,7 @@ export function HomeScreen() {
           <p className="home-tagline">{t('tagline')}</p>
           <WebBetaNotice gameId="river-cargo" />
         </div>
-        <div className="home-actions">
+        <GameHomeMenu>
           <p className="rg-choose">{t('riverCargoChoosePuzzle')}</p>
           {canResume && session ? (
             <button type="button" className="btn btn-primary btn-big" onClick={resumeGame}>
@@ -71,7 +72,7 @@ export function HomeScreen() {
               {t('howToPlay')}
             </button>
           </div>
-        </div>
+        </GameHomeMenu>
       </div>
       <ConfirmDialog
         open={pending !== null}

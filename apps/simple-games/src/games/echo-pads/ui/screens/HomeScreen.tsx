@@ -18,6 +18,7 @@
  */
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart, IconCheck, IconGrid } from '@/ui/components/icons';
@@ -72,7 +73,7 @@ export function EchoPadsHomeScreen() {
         <WebBetaNotice gameId="echo-pads" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         {current !== null ? (
           <button
             type="button"
@@ -135,7 +136,7 @@ export function EchoPadsHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ReplaceRunDialog
         pendingLevel={pending}

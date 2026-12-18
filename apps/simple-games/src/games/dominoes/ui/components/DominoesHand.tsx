@@ -12,6 +12,7 @@
  */
 import { memo } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import { legalEnds, needsEndChoice, sameTile, tileId } from '../../game/engine';
 import type { Line, Tile } from '../../game/types';
 import { TileFace } from './TileFace';
@@ -22,7 +23,7 @@ export interface DominoesHandProps {
   /** The player's action, and nothing in the way of it. */
   active: boolean;
   selected: Tile | null;
-  onTile: (tile: Tile) => void;
+  onTile: (tile: Tile, fromKeyboard: boolean) => void;
 }
 
 export const DominoesHand = memo(function DominoesHand({
@@ -34,7 +35,12 @@ export const DominoesHand = memo(function DominoesHand({
 }: DominoesHandProps) {
   const { t } = useSettings();
   return (
-    <div className="dm-hand" role="group" aria-label={t('dominoesHandLabel')}>
+    <div
+      className="dm-hand"
+      role="group"
+      aria-label={t('dominoesHandLabel')}
+      onKeyDown={moveCardFocus}
+    >
       {hand.map((tile) => {
         const fits = legalEnds(line, tile).length > 0;
         const isSelected = selected !== null && sameTile(selected, tile);
@@ -52,7 +58,9 @@ export const DominoesHand = memo(function DominoesHand({
             aria-label={t('dominoesTileLabel', { a: tile[0], b: tile[1] })}
             aria-pressed={needsEndChoice(line, tile) ? isSelected : undefined}
             disabled={!active || !fits}
-            onClick={() => onTile(tile)}
+            onClick={(event) =>
+              onTile(tile, event.detail === 0 && event.currentTarget === document.activeElement)
+            }
           >
             <TileFace first={tile[0]} second={tile[1]} upright />
           </button>

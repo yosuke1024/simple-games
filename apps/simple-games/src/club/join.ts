@@ -8,15 +8,10 @@
  * is an ordinary new one. A network failure changes nothing.
  */
 import type { KVStore } from '@/storage/kv';
-import type { ClubConnection, PendingClubJoin } from '@/storage/schemas';
+import { CLUB_CONNECTIONS_MAX, type ClubConnection, type PendingClubJoin } from '@/storage/schemas';
 import { createClient } from './api/client';
 import { ClubApiError } from './api/errors';
-import {
-  findDeparted,
-  forgetDeparted,
-  loadClubConnections,
-  loadPendingJoins,
-} from './storage/connections';
+import { forgetDeparted, readMemberships } from './storage/connections';
 
 /** The server no longer knows this token: the way back is closed, not merely out of reach. */
 const isGone = (e: unknown): boolean =>
@@ -59,13 +54,17 @@ export async function joinOrRestore(
   // An invite may be pasted again or a listed Club opened after joining.
   // Reuse the local receipt before any unauthenticated join can create a
   // second member and replace the credentials for the original one.
-  const existing = (await loadClubConnections(kv)).find((c) => c.endpoint === endpoint);
+  const saved = await readMemberships(kv);
+  const existing = saved.connections.find((c) => c.endpoint === endpoint);
   if (existing) return { connection: existing, restored: true };
   if (allowPending) {
-    const pending = (await loadPendingJoins(kv)).find((p) => p.endpoint === endpoint);
+    const pending = saved.pending.find((p) => p.endpoint === endpoint);
     if (pending) return { pending };
   }
-  const departed = await findDeparted(endpoint, kv);
+  // Each open request reserves space for its eventual membership.
+  if (saved.connections.length + saved.pending.length >= CLUB_CONNECTIONS_MAX)
+    throw new Error('too_many_connections');
+  const departed = saved.departed.find((c) => c.endpoint === endpoint) ?? null;
   if (departed !== null) {
     const client = createClient(endpoint, departed.memberToken, fetchImpl);
     let club;

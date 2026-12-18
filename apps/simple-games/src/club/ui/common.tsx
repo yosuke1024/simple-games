@@ -3,11 +3,13 @@
  * Club reads as a screen of the app, not a second app), the one-line error
  * text, and the formatting of a game's facts. No state lives here.
  */
-import { useLayoutEffect, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type FocusEvent, type ReactNode, type RefObject } from 'react';
 import { ClubApiError } from '../api/errors';
+import { RecordAccessError } from '@/storage/repo';
 import { contractFor, gameTitle, isCurrentTable } from '../contract/challenge';
 import { formatDuration } from '@/ui/format';
-import { IconBack } from '@/ui/components/icons';
+import { IconBack, IconChevronRight } from '@/ui/components/icons';
+import { useClubFrame } from './navigation';
 import type { MessageKey, TranslateVars } from '@/i18n';
 
 /** The nickname rule joining and renaming share (club.md §17-1): 1 to 24 characters once trimmed. */
@@ -15,12 +17,88 @@ export const NICKNAME_MAX = 24;
 
 export type T = (key: MessageKey, vars?: TranslateVars) => string;
 
+/** Responses to an explicit action may land just past the bottom of the
+ * list, below the keyboard or safe area. Leave a reader who moved on alone. */
+export function ActionFeedback({
+  children,
+  success = false,
+}: {
+  children: string;
+  success?: boolean;
+}) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const message = ref.current;
+    const body = message?.closest('.club-body');
+    if (!message || !body) return;
+    const viewport = body.getBoundingClientRect();
+    const entry = message.parentElement?.getBoundingClientRect();
+    if (entry && entry.bottom >= viewport.top && entry.top < viewport.bottom)
+      message.scrollIntoView?.({ block: 'nearest' });
+  }, [children]);
+  return (
+    <p
+      ref={ref}
+      className={success ? 'club-quiet' : 'club-note club-note-error'}
+      role={success ? 'status' : 'alert'}
+    >
+      {children}
+    </p>
+  );
+}
+
+/** Tab scrolls a checkbox into view, without accounting for its label,
+ * score or a sticky save bar that just grew to explain a failed request.
+ * Measure only on keyboard focus. Moving a choice between a pointer press
+ * and release could cancel the click. */
+export function revealClubChoice({ target, currentTarget }: FocusEvent<HTMLElement>) {
+  const choice = target.closest('.club-choice');
+  if (
+    !choice ||
+    !window.CSS?.supports?.('selector(:focus-visible)') ||
+    !target.matches(':focus-visible')
+  )
+    return;
+  const save = currentTarget.querySelector('.club-save[data-edited]');
+  const body = currentTarget.closest('.club-body');
+  if (!save || !body) return;
+  const rect = choice.getBoundingClientRect();
+  const overlap = rect.bottom + 4 - save.getBoundingClientRect().top;
+  if (overlap <= 0) return;
+  // On very short screens keep at least the checkbox above the fold.
+  const top = body.getBoundingClientRect().top;
+  const filter = currentTarget.querySelector('.club-picker-search, .club-directory-filter');
+  const inset = filter && filter.getBoundingClientRect().top < rect.top ? filter.clientHeight : 0;
+  body.scrollTop += Math.max(0, Math.min(Math.ceil(overlap), rect.top - top - inset - 4));
+}
+
+export function ClubLink({
+  icon,
+  title,
+  onOpen,
+}: {
+  icon: ReactNode;
+  title: string;
+  onOpen: () => void;
+}) {
+  return (
+    <button type="button" className="settings-row club-door" onClick={onOpen}>
+      {icon}
+      <span className="settings-row-label">{title}</span>
+      <IconChevronRight />
+    </button>
+  );
+}
+
 export function ScreenFrame({
   title,
   lead,
   onBack,
   right,
   bodyRef,
+  subpage,
+  waiting = false,
+  dialog,
   t,
   children,
 }: {
@@ -31,28 +109,47 @@ export function ScreenFrame({
   right?: ReactNode;
   /** The scrolling body, for a screen that keeps its place across a member's view (`useRestoredScroll`). */
   bodyRef?: RefObject<HTMLDivElement | null>;
+  /** One extra step inside a tab or the albums screen. */
+  subpage?: string;
+  /** The rows must arrive before we can return to one of them. */
+  waiting?: boolean;
+  /** Only the open dialog belongs here. Keep it outside both inert surfaces. */
+  dialog?: ReactNode;
   t: T;
   children: ReactNode;
 }) {
+  const frame = useClubFrame(onBack, subpage, waiting);
   return (
-    <div className="screen club-screen">
-      <header className="screen-header">
+    <div className="screen club-screen" {...frame}>
+      <header className="screen-header" inert={!!dialog}>
         <button type="button" className="icon-btn" aria-label={t('clubBack')} onClick={onBack}>
           <IconBack />
         </button>
         {lead ? (
-          <h1 className="club-title club-title-lead">
+          <h1 className="club-title club-title-lead" tabIndex={-1}>
             {lead}
             <span className="club-title-text">{title}</span>
           </h1>
         ) : (
-          <h1 className="club-title">{title}</h1>
+          <h1
+            className={title.length > 20 ? 'club-title club-title-long' : 'club-title'}
+            tabIndex={-1}
+            title={title}
+          >
+            {title}
+          </h1>
         )}
         {right ?? <span className="icon-btn-placeholder" />}
       </header>
-      <div className="settings-list club-body" ref={bodyRef}>
+      <div
+        className="settings-list club-body"
+        ref={bodyRef}
+        aria-busy={waiting || undefined}
+        inert={!!dialog}
+      >
         {children}
       </div>
+      {dialog}
     </div>
   );
 }
@@ -100,6 +197,8 @@ export function RankMark({ rank, t }: { rank: number | null; t: T }) {
 
 /** One line for any failure; the club's name is in it when we know it (club.md §10). */
 export function errorText(error: unknown, t: T, clubName?: string): string {
+  if (error instanceof RecordAccessError)
+    return t(error.operation === 'read' ? 'clubDeviceReadError' : 'settingsSaveFailed');
   if (error instanceof ClubApiError) {
     switch (error.code) {
       case 'unreachable':

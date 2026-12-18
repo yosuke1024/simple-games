@@ -2,6 +2,7 @@
   "extends": "@simple-games/typescript-config/base.json",
   "compilerOptions": {
     "lib": ["ES2023"],
+    "allowImportingTsExtensions": true,
     "types": ["node"]
   },
   "include": ["vite.config.ts", "capacitor.config.ts"]

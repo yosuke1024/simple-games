@@ -25,20 +25,15 @@
  * While anything modal is up — the result card, the ↻ question — the board
  * behind it is `inert` and the keys are off (src/test/modalIsolationWiring.test.ts).
  */
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/tray.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { TARGET_INDEX, canUndo, moveCount, slideRange, type Board, type Hint } from '../../game';
 import { useUnblockPuzzle } from '../../state/GameContext';
 import { UnblockBoard, blockLabel, type BoardHint } from '../components/UnblockBoard';
@@ -53,15 +48,6 @@ const ARROWS: Readonly<Record<string, { orientation: 'h' | 'v'; step: -1 | 1 }>>
   ArrowUp: { orientation: 'v', step: -1 },
   ArrowDown: { orientation: 'v', step: 1 },
 };
-
-/**
- * A held Enter or Space presses a button once, not once per repeat (§5): the
- * blocks, the arrow buttons and Undo / Hint are buttons, whose own click a
- * held Enter would otherwise fire again on every repeat.
- */
-function swallowRepeatedPress(event: ReactKeyboardEvent<HTMLDivElement>) {
-  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-}
 
 /** The Hint read aloud and shown (§6): which block, from where, to where — never a guess. */
 function hintMessage(t: Translate, board: Board, hint: BoardHint): string {
@@ -319,7 +305,10 @@ export function UnblockPuzzleGameScreen() {
           : '';
 
   return (
-    <div className="screen game-screen ub-screen">
+    <div
+      className="screen game-screen sg-tray-screen ub-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={finished || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -348,7 +337,7 @@ export function UnblockPuzzleGameScreen() {
           </button>
         </header>
 
-        <div className="ub-play" onKeyDownCapture={swallowRepeatedPress}>
+        <div className="ub-play">
           <div className="ub-board-area">
             <UnblockBoard
               board={session.board}
@@ -417,9 +406,8 @@ export function UnblockPuzzleGameScreen() {
         <p className="visually-hidden" aria-live="polite">
           {spokenText}
         </p>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <UnblockPuzzleResultOverlay
         session={session}

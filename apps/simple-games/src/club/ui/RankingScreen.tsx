@@ -12,7 +12,9 @@
  * retired table (104-card Spider's) is shown alone, without chips, under its
  * own name — the viewer reaches it only from their own row, to delete it.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { clubTabKeys } from './navigation';
+import { ResultLine } from './standings';
 import { GAMES } from '@/app/registry';
 import { useSettings } from '@/state/SettingsContext';
 import type { ClubConnection } from '@/storage/schemas';
@@ -28,7 +30,6 @@ import {
   errorText,
   factsLine,
   modeLabel,
-  RankMark,
   rankingTitle,
   ScreenFrame,
   sortModes,
@@ -115,19 +116,23 @@ export function RankingScreen({
   const [loading, setLoading] = useState(kept === null || refresh);
   const [confirmDelete, setConfirmDelete] = useState<RankingEntry | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<{ id: string | null; message: string } | null>(
+    null,
+  );
   const bodyRef = useRef<HTMLDivElement>(null);
   useRestoredScroll(bodyRef, scrollTop);
-  const alive = useRef(true);
+  const activeMode = useRef<string | null>(null);
   /** The newest read: an answer for a mode the person has already left is dropped. */
   const latest = useRef(0);
 
   const client = () => createClient(connection.endpoint, connection.memberToken);
 
-  const load = async (mode: string) => {
+  const load = async (mode: string, afterDelete = false) => {
     const ticket = ++latest.current;
-    const current = () => alive.current && ticket === latest.current;
+    const current = () => activeMode.current === mode && ticket === latest.current;
     setLoading(true);
     setError(null);
+    setDeleteError(null);
     try {
       const next = await client().ranking(gameId, mode, TOP);
       if (current()) {
@@ -135,21 +140,25 @@ export function RankingScreen({
         onRead({ key: mode, table: next });
       }
     } catch (e) {
-      if (current()) setError(errorText(e, t, connection.clubName));
+      if (current()) {
+        // A confirmed deletion must never leave a retryable stale row.
+        if (afterDelete) setTable(null);
+        setError(errorText(e, t, connection.clubName));
+      }
     } finally {
       if (current()) setLoading(false);
     }
   };
 
-  useEffect(() => {
-    alive.current = true;
+  useLayoutEffect(() => {
+    activeMode.current = key;
     const held = cached !== undefined && cached.key === key;
     // A mode of its own: nothing of the last table stays on screen under the new chip.
     if (!held) setTable(null);
     // A table handed back is not asked for again, unless something changed it meanwhile.
     if (!held || refresh) void load(key);
     return () => {
-      alive.current = false;
+      activeMode.current = null;
     };
     // Once per open and once per chip pressed; `Reload` is the only other fetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -166,6 +175,7 @@ export function RankingScreen({
   const deleteEntry = async (entry: RankingEntry) => {
     setConfirmDelete(null);
     setDeleting(true);
+    setDeleteError(null);
     setError(null);
     try {
       try {
@@ -175,50 +185,32 @@ export function RankingScreen({
         if (!(e instanceof ClubApiError && e.code === 'not_found')) throw e;
       }
       onChanged();
-      if (alive.current) await load(key);
+      // The delete belongs to the original mode. It may complete after
+      // another chip has already shown its own table on the same screen.
+      if (activeMode.current === key) await load(key, true);
     } catch (e) {
-      if (alive.current) setError(errorText(e, t, connection.clubName));
+      if (activeMode.current === key)
+        setDeleteError({ id: entry.id, message: errorText(e, t, connection.clubName) });
     } finally {
-      if (alive.current) setDeleting(false);
+      if (activeMode.current !== null) setDeleting(false);
     }
   };
 
   const row = (entry: RankingEntry, rank: number | null, rowKey: string) => {
     const own = entry.memberId === connection.memberId;
     return (
-      <div
-        className={`settings-row settings-row-static club-line${own ? ' club-own' : ''}`}
+      <ResultLine
         key={rowKey}
-      >
-        <span className="settings-row-label">
-          <RankMark rank={rank} t={t} />
-          {own ? (
-            t('clubYou')
-          ) : (
-            <button
-              type="button"
-              className="club-name-btn"
-              onClick={() =>
-                onOpenMember(entry.memberId, entry.nickname, bodyRef.current?.scrollTop ?? 0)
-              }
-            >
-              {entry.nickname}
-            </button>
-          )}
-        </span>
-        <span className="settings-row-value">{factsLine(gameId, entry.facts, t)}</span>
-        {own ? (
-          <button
-            type="button"
-            className="club-text-btn club-quiet-btn"
-            aria-label={t('clubDeleteRecord')}
-            disabled={deleting}
-            onClick={() => setConfirmDelete(entry)}
-          >
-            {t('clubDeleteConfirm')}
-          </button>
-        ) : null}
-      </div>
+        nickname={entry.nickname}
+        rank={rank}
+        own={own}
+        t={t}
+        busy={deleting || loading}
+        facts={factsLine(gameId, entry.facts, t)}
+        error={own && deleteError?.id === entry.id ? deleteError.message : undefined}
+        onOpen={() => onOpenMember(entry.memberId, entry.nickname, bodyRef.current?.scrollTop ?? 0)}
+        onDelete={() => setConfirmDelete(entry)}
+      />
     );
   };
 
@@ -253,10 +245,37 @@ export function RankingScreen({
       onBack={onBack}
       bodyRef={bodyRef}
       t={t}
+      dialog={
+        confirmDelete !== null && (
+          <ConfirmDialog
+            open
+            readFromStart
+            title={t('clubDeleteEntryTitle')}
+            body={
+              <>
+                <strong className="club-delete-facts">
+                  {factsLine(gameId, confirmDelete.facts, t)}
+                </strong>
+                {t('clubDeleteEntryBody')}
+              </>
+            }
+            cancelLabel={t('cancel')}
+            confirmLabel={t('clubDeleteConfirm')}
+            danger
+            onCancel={() => setConfirmDelete(null)}
+            onConfirm={() => void deleteEntry(confirmDelete)}
+          />
+        )
+      }
     >
       {chips ? (
         // The game's accent on its own chips, as its home wears it.
-        <div className={`club-chips accent-${gameId}`} role="tablist" aria-label={title}>
+        <div
+          className={`club-chips accent-${gameId}`}
+          role="tablist"
+          aria-label={title}
+          {...clubTabKeys}
+        >
           {modes.map((mode) => (
             <button
               key={mode}
@@ -264,6 +283,7 @@ export function RankingScreen({
               role="tab"
               id={`club-tab-${mode}`}
               aria-selected={mode === key}
+              tabIndex={mode === key ? 0 : -1}
               aria-controls="club-ranking-panel"
               className="club-chip"
               onClick={() => {
@@ -285,7 +305,7 @@ export function RankingScreen({
           <button
             type="button"
             className="club-text-btn"
-            disabled={loading}
+            disabled={loading || deleting}
             onClick={() => void load(key)}
           >
             {t('clubReload')}
@@ -320,18 +340,6 @@ export function RankingScreen({
           </>
         ) : null}
       </div>
-      <ConfirmDialog
-        open={confirmDelete !== null}
-        title={t('clubDeleteEntryTitle')}
-        body={t('clubDeleteEntryBody')}
-        cancelLabel={t('cancel')}
-        confirmLabel={t('clubDeleteConfirm')}
-        danger
-        onCancel={() => setConfirmDelete(null)}
-        onConfirm={() => {
-          if (confirmDelete) void deleteEntry(confirmDelete);
-        }}
-      />
     </ScreenFrame>
   );
 }

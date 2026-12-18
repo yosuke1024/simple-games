@@ -55,6 +55,43 @@ const conn = (n: number, extra: Partial<ClubConnection> = {}): ClubConnection =>
 });
 
 describe('connections', () => {
+  it('never overwrites unreadable membership data with an empty starting point', async () => {
+    const kv = createMemoryKV();
+    await addClubConnection(conn(1), kv);
+    const set = vi.spyOn(kv, 'set');
+    const failed = {
+      ...kv,
+      get: async () => {
+        throw new Error('temporary');
+      },
+    };
+    await expect(addClubConnection(conn(2), failed)).rejects.toMatchObject({ operation: 'read' });
+    await expect(acceptAutoSend(conn(1).endpoint, failed)).rejects.toMatchObject({
+      operation: 'read',
+    });
+    await expect(departClubConnection(conn(1).endpoint, failed)).rejects.toMatchObject({
+      operation: 'read',
+    });
+    expect(set).not.toHaveBeenCalled();
+    expect(await loadClubConnections(kv)).toEqual([conn(1)]);
+  });
+
+  it('refuses to claim a join, consent or disconnect when a write is ignored', async () => {
+    const kv = createMemoryKV();
+    await addClubConnection(conn(1), kv);
+    const readOnly = { ...kv, set: async () => undefined };
+    await expect(addClubConnection(conn(2), readOnly)).rejects.toMatchObject({ operation: 'save' });
+    await expect(acceptAutoSend(conn(1).endpoint, readOnly)).rejects.toMatchObject({
+      operation: 'save',
+    });
+    await expect(departClubConnection(conn(1).endpoint, readOnly)).rejects.toMatchObject({
+      operation: 'save',
+    });
+    expect(await loadClubConnections(kv)).toEqual([conn(1)]);
+    await addClubConnection(conn(2), kv);
+    expect(await loadClubConnections(kv)).toEqual([conn(1), conn(2)]);
+  });
+
   it('adds, replaces by endpoint, renames and removes', async () => {
     const kv = createMemoryKV();
     expect(await loadClubConnections(kv)).toEqual([]);
@@ -497,7 +534,7 @@ describe('snapshotManagedOwner', () => {
         get: () => Promise.reject(new Error('storage unavailable')),
       }),
     ).toBeNull();
-    for (const initial of [{}, stored(), { [STORAGE_KEYS.club]: '{not json' }]) {
+    for (const initial of [{}, stored()]) {
       expect(await snapshotManagedOwner(createMemoryKV(initial))).toEqual({
         owner: null,
         removalVersion: clubVersion(),
@@ -508,6 +545,18 @@ describe('snapshotManagedOwner', () => {
       removalVersion: clubVersion(),
     });
   });
+
+  it.each(['{not json', '{"v":999,"managedOwner":"future"}'])(
+    'never replaces an undecodable owner with a new key (%s)',
+    async (raw) => {
+      const memory = createMemoryKV({ [STORAGE_KEYS.club]: raw });
+      expect(await snapshotManagedOwner(memory)).toBeNull();
+      expect(await replaceManagedOwnerIfUnchanged(null, clubVersion(), next, memory)).toBe(
+        'failed',
+      );
+      expect(await memory.get(STORAGE_KEYS.club)).toBe(raw);
+    },
+  );
 });
 
 describe('subscribeManagedOwner', () => {

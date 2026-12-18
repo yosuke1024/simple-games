@@ -206,6 +206,17 @@ describe('the tap (§4)', () => {
 });
 
 describe('the drag (§4)', () => {
+  it('paints through the release point when a press finishes between samples', () => {
+    const { cells, onTap, onStroke } = renderBoard();
+    giveCellsALayout();
+    const origin = cells[indexAt(2, 1)]!;
+    press(origin, 2, 1);
+    release(origin, 2, 3);
+    fireEvent.click(origin, { detail: 1 });
+    expect(strokeCells(onStroke)).toEqual([indexAt(2, 1), indexAt(2, 2), indexAt(2, 3)]);
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
   it('writes × across the run, origin included, and spends the click it leaves behind', () => {
     const { cells, onTap, onStroke } = renderBoard();
     giveCellsALayout();

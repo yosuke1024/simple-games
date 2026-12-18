@@ -314,6 +314,30 @@ describe('gameplay', () => {
    checks board state the Undo button also produces, never a keyboard-only
    behaviour. */
 describe('keyboard (issue #93)', () => {
+  it('reads both hinted positions and keeps the keyboard on a live cell after a match', async () => {
+    const user = userEvent.setup();
+    renderApp(done);
+    await user.click(screen.getByRole('button', { name: /Level 1/ }));
+    const board = screen.getByRole('group', { name: 'Game board' });
+    await user.keyboard('h');
+    const pair = board.querySelectorAll<HTMLButtonElement>('button.cell-hint');
+    expect(pair).toHaveLength(2);
+    const message = board.querySelector('[aria-live]')!;
+    for (const cell of pair) expect(message).toHaveTextContent(cell.getAttribute('aria-label')!);
+    pair[0]!.focus();
+    await user.keyboard('{Enter}{Escape}');
+    expect(board.querySelector('[aria-pressed="true"]')).toBeNull();
+    expect(board.querySelector('.cell-hint')).toBeNull();
+    await user.keyboard('{Enter}');
+    pair[1]!.focus();
+    await user.keyboard('{Enter}');
+    const remaining = board.querySelectorAll('button[tabindex="0"]');
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]).toHaveFocus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(board.querySelectorAll('button[tabindex="0"]')).toHaveLength(1);
+  });
+
   it('Ctrl+Z undoes the last match, same as the Undo button', async () => {
     const user = userEvent.setup();
     renderApp(done);

@@ -24,6 +24,7 @@
  * whole in every language, where a row would fold "Retry same board" against
  * "New board" on a narrow phone.
  */
+import { useId } from 'react';
 import { useSettings } from '../../state/SettingsContext';
 import { useDialogDismiss } from '../useDialogDismiss';
 
@@ -65,19 +66,24 @@ export function RestartDialog(props: RestartDialogProps) {
 
 function RestartDialogCard({ onRetry, newBoard, body, onClose }: RestartDialogProps) {
   const { t } = useSettings();
-  useDialogDismiss(onClose);
+  const card = useDialogDismiss(onClose);
+  const description = useId();
   const title = t('restartTitle');
   return (
     <div className="overlay" onClick={onClose}>
       <div
+        ref={card}
         className="dialog"
         role="alertdialog"
         aria-modal="true"
+        aria-describedby={description}
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
       >
         <h2 className="dialog-title">{title}</h2>
-        <p className="dialog-body">{body ?? t('confirmNewGameBody')}</p>
+        <p className="dialog-body" id={description}>
+          {body ?? t('confirmNewGameBody')}
+        </p>
         <div className="dialog-actions dialog-actions-column">
           <button
             type="button"

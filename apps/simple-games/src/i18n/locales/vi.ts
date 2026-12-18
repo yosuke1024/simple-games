@@ -70,6 +70,13 @@ export const vi: Messages = {
   adPrivacyOptions: 'Tùy chọn quyền riêng tư quảng cáo',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Cài đặt từng trò chơi',
+  settingsSaveFailed: 'Không thể xác nhận thay đổi đã được lưu.',
+  settingsSectionLoadFailed: 'Không tải được các cài đặt này.',
+  operationPending: 'Đang xử lý…',
+  localDataResetDone: 'Đã xóa dữ liệu trên thiết bị.',
+  backupReadFailed: 'Không thể kiểm tra bản sao lưu này. Vui lòng thử lại.',
+  backupRestoreUnverified: 'Không thể xác minh dữ liệu trên thiết bị này. Hãy giữ lại bản sao lưu.',
   backupTitle: 'Sao lưu & Khôi phục',
   backupBody: 'Chuyển tiến trình của bạn sang máy khác, hoặc giữ một bản sao.',
   backupPrivacyNote:
@@ -111,8 +118,11 @@ export const vi: Messages = {
   removeFromFavorites: 'Bỏ khỏi yêu thích',
   addToHomeScreen: 'Thêm vào màn hình chính',
   searchGames: 'Tìm trò chơi',
+  clearSearch: 'Xóa nội dung tìm kiếm',
   searchNoResults: 'Không có trò chơi nào khớp.',
   expandAllCategories: 'Mở rộng tất cả',
+  openCategory: 'Mở danh mục',
+  backToTop: 'Về đầu trang',
   collapseAllCategories: 'Thu gọn tất cả',
   categoryNewGames: 'Mới',
   categoryLogic: 'Logic',
@@ -128,6 +138,7 @@ export const vi: Messages = {
   learnMore: 'Tìm hiểu thêm',
 
   // About & open source
+  externalLinksNeedInternet: 'Cần Internet để mở liên kết',
   aboutTitle: 'Giới thiệu',
   viewSource: 'Xem mã nguồn',
   reportBug: 'Báo lỗi',

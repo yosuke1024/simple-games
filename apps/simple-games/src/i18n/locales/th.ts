@@ -70,6 +70,13 @@ export const th: Messages = {
   adPrivacyOptions: 'ตัวเลือกความเป็นส่วนตัวของโฆษณา',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'การตั้งค่าแต่ละเกม',
+  settingsSaveFailed: 'ยืนยันไม่ได้ว่าบันทึกการเปลี่ยนแปลงแล้ว',
+  settingsSectionLoadFailed: 'โหลดการตั้งค่านี้ไม่ได้',
+  operationPending: 'กำลังดำเนินการ…',
+  localDataResetDone: 'ลบข้อมูลในเครื่องแล้ว',
+  backupReadFailed: 'ตรวจสอบข้อมูลสำรองนี้ไม่ได้ โปรดลองอีกครั้ง',
+  backupRestoreUnverified: 'ตรวจสอบข้อมูลในอุปกรณ์นี้ไม่ได้ โปรดเก็บไฟล์สำรองไว้',
   backupTitle: 'สำรองและกู้คืนข้อมูล',
   backupBody: 'ย้ายความคืบหน้าไปยังเครื่องอื่น หรือเก็บสำเนาไว้กับตัว',
   backupPrivacyNote:
@@ -108,8 +115,11 @@ export const th: Messages = {
   removeFromFavorites: 'นำออกจากรายการโปรด',
   addToHomeScreen: 'เพิ่มไปยังหน้าจอหลัก',
   searchGames: 'ค้นหาเกม',
+  clearSearch: 'ล้างคำค้นหา',
   searchNoResults: 'ไม่พบเกมที่ตรงกัน',
   expandAllCategories: 'ขยายทั้งหมด',
+  openCategory: 'เปิดหมวดหมู่',
+  backToTop: 'กลับไปด้านบน',
   collapseAllCategories: 'ยุบทั้งหมด',
   categoryNewGames: 'ใหม่',
   categoryLogic: 'ตรรกะ',
@@ -125,6 +135,7 @@ export const th: Messages = {
   learnMore: 'ดูเพิ่มเติม',
 
   // About & open source
+  externalLinksNeedInternet: 'ต้องใช้อินเทอร์เน็ตเพื่อเปิดลิงก์',
   aboutTitle: 'เกี่ยวกับแอป',
   viewSource: 'ดูซอร์สโค้ด',
   reportBug: 'รายงานปัญหา',

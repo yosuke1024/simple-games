@@ -22,14 +22,18 @@ vi.mock('../online/api', () => ({ onlineAvailable: () => mock.enabled }));
 vi.mock('../online/useOnline', () => ({ useOnline: () => ({}) }));
 vi.mock('../online/storage', () => ({
   onlineGeneration: () => mock.generation,
-  readOnlineIdentity: () => {
-    mock.read();
-    return Promise.resolve({ lastClubEndpoint: mock.last });
-  },
 }));
 vi.mock('../storage/connections', async (original) => ({
   ...(await original<typeof import('../storage/connections')>()),
-  loadClubConnections: async () => mock.connections,
+  readClubOverview: async (withLastClub: boolean) => {
+    if (withLastClub) mock.read();
+    return {
+      connections: mock.connections,
+      pending: [],
+      owner: null,
+      lastClub: withLastClub ? mock.last : undefined,
+    };
+  },
   loadPendingJoins: async () => [],
 }));
 vi.mock('./ClubScreen', () => ({

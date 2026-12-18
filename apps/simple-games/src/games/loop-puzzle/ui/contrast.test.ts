@@ -260,12 +260,11 @@ describe('the rules the board rests on (loop-puzzle.css)', () => {
     expect(area).toMatch(/--lp-floor:\s*calc\(\(var\(--lp-n\) \+ 1\) \* var\(--lp-dot\)/);
     const floor = (n: number, dot: number) => (n + 1) * dot + (10 * n + 6) * Number(tenth![1]);
     expect(floor(6, 10)).toBeGreaterThanOrEqual(280);
-    // The floor wins over the height (and only up to the width) in both lines.
-    for (const body of [area, block('@supports (height: 100svh)')]) {
-      expect(body.replace(/\s+/g, ' ')).toMatch(
-        /--lp-size: max\( min\(100vw - 8px, var\(--lp-floor\)\), min\(100vw - 8px, 100s?vh - var\(--lp-chrome\), 560px\) \);/,
-      );
-    }
+    // Use exactly the height left by insets and the reserved banner. The
+    // shell owns svh/vh fallback. Small windows must still keep the floor.
+    expect(area.replace(/\s+/g, ' ')).toContain(
+      '--lp-size: max( min(100vw - 8px, var(--lp-floor)), min(100vw - 8px, var(--sg-play-height) - var(--lp-chrome), 560px) );',
+    );
     // A screen too short for the floor scrolls the area instead of clipping it.
     expect(area).toMatch(/overflow-y:\s*auto/);
     expect(area).not.toMatch(/justify-content:\s*center/);

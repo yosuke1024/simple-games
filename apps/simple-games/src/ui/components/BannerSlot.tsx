@@ -2,10 +2,10 @@
  * Reserved banner area (docs/ADS_POLICY.md「バナー広告の仕様」): on native
  * platforms a 64px slot is reserved from mount, so an ad loading into it
  * never resizes the board and, while none arrives, nothing moves. The slot
- * only grows (never shrinks) if the actual ad is taller; what sits right
- * above it then rises by the growth (26px at most) and a centred board by
- * half of it, which the policy accepts — the board keeps its size. Offline
- * or on ad failure it stays as quiet empty space. On the web (dev) no space is reserved, and on a launch that will
+ * only grows (never shrinks) if the actual ad is taller. A play screen
+ * borrows this growth from the gap above the slot, keeping a button still
+ * under the player's finger. Offline or on ad failure the slot stays as
+ * quiet empty space. On the web (dev) no space is reserved, and on a launch that will
  * never initialize the ad SDK — the ad-removal purchase is active, or the
  * entitlement could not be read (issue #96) — the slot disappears entirely.
  * It is the same condition `app/boot.ts` uses before initializing the SDK, so
@@ -18,7 +18,7 @@
  * layout effect, so the first paint already has it, and counted, so two slots
  * overlapping during a screen change never drop it in between.
  */
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useState } from 'react';
 import { useAdRemovalActive } from '../../monetization/useAdRemoval';
 import { isNativeAdsPlatform, onBannerSize, setBannerVisible } from '../../services/ads/banner';
 
@@ -65,5 +65,6 @@ export function BannerSlot() {
   }, [reserved]);
 
   if (!reserved) return null;
-  return <div className="banner-slot" style={{ height }} aria-hidden="true" />;
+  const style = { height, '--sg-slot-height': `${height}px` } as CSSProperties;
+  return <div className="banner-slot" style={style} aria-hidden="true" />;
 }

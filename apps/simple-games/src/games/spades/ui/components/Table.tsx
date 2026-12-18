@@ -20,8 +20,8 @@ export function Table({
   const yours = canAct && !v.over && v.turn === v.you,
     trick = v.trick.length ? v.trick : v.lastTrick;
   return (
-    <div className="sa-table">
-      <section className="sa-felt" aria-label={t('spadesField')}>
+    <div className="sg-table sa-table">
+      <section className="sg-table-felt" aria-label={t('spadesField')}>
         <Seats
           {...v}
           names={names}
@@ -34,27 +34,24 @@ export function Table({
             </span>
           )}
         />
-        <p className="sa-note">
+        <p className="sg-table-note sa-pairs">
           {t('spadesTeams', { first: name(0), second: name(2), third: name(1), fourth: name(3) })}
         </p>
-        <div className={`sa-center ${trick.length ? '' : 'is-empty'}`}>
+        <div className={`sg-table-center ${trick.length || v.phase === 'play' ? '' : 'is-empty'}`}>
           {trick.map((p) => (
-            <div className="sa-pile" key={p.seat}>
+            <div className="sg-table-pile" key={p.seat}>
               <Face card={p.card} />
               <span>{name(p.seat)}</span>
             </div>
           ))}
         </div>
-        {v.lastTrick.length && !v.trick.length ? (
-          <p className="sa-note">{t('spadesLastTrick')}</p>
-        ) : null}
-        <Results view={v} names={names} />
+        <Results view={v} names={names} showLast={v.lastTrick.length > 0 && !v.trick.length} />
       </section>
-      <section className="sa-panel" aria-label={t('spadesHand')}>
+      <section className="sg-table-panel" aria-label={t('spadesHand')}>
         <Status {...v} names={names}>
           {v.phase === 'hand' ? t('spadesHandComplete') : undefined}
         </Status>
-        <h2 className="sa-heading">
+        <h2 className="sg-table-heading">
           {t('spadesHand')}
           <small>{t('spadesRound', { n: v.handNumber })}</small>
         </h2>
@@ -65,8 +62,10 @@ export function Table({
         />
         {v.phase === 'bid' ? (
           <div className="sa-bidding">
-            <label htmlFor="sa-bid">{t('spadesBid')}</label>
-            <div className="sa-actions">
+            <label className="visually-hidden" htmlFor="sa-bid">
+              {t('spadesBid')}
+            </label>
+            <div className="sg-table-actions">
               <select
                 id="sa-bid"
                 value={bid}
@@ -88,12 +87,12 @@ export function Table({
                 {t('spadesBid')}
               </button>
             </div>
-            <p className="sa-note">{t('spadesNilHint')}</p>
+            <p className="sg-table-note">{t('spadesNilHint')}</p>
           </div>
         ) : v.phase === 'hand' ? (
           <>
             {v.lastScore ? (
-              <dl className="sa-score">
+              <dl className="sg-table-score">
                 {v.lastScore.delta.map((n, team) => (
                   <div key={team}>
                     <dt>{t('spadesTeam', { n: team + 1 })}</dt>
@@ -113,23 +112,34 @@ export function Table({
               </button>
             ) : null}
             {!v.over && v.you !== 0 ? (
-              <p className="sa-note">{t('spadesContinueBy', { name: name(0) })}</p>
+              <p className="sg-table-note">{t('spadesContinueBy', { name: name(0) })}</p>
             ) : null}
           </>
         ) : (
-          <p className="sa-note">{t(v.broken ? 'spadesFollow' : 'spadesUnbroken')}</p>
+          <p className="sg-table-note">{t(v.broken ? 'spadesFollow' : 'spadesUnbroken')}</p>
         )}
       </section>
     </div>
   );
 }
-export function Results({ view: v, names }: { view: View; names?: readonly string[] }) {
+export function Results({
+  view: v,
+  names,
+  showLast,
+}: {
+  view: View;
+  names?: readonly string[];
+  showLast?: boolean;
+}) {
   const { t } = useSettings(),
     name = useTableNames(v.you, names);
   return (
     <div>
-      <p className="sa-note">{t('spadesTarget')}</p>
-      <dl className="sa-score">
+      <p className="sg-table-note sa-target">
+        {showLast && <span>{t('spadesLastTrick')}</span>}
+        <span>{t('spadesTarget')}</span>
+      </p>
+      <dl className="sg-table-score">
         {v.scores.map((n, team) => (
           <div key={team}>
             <dt>{t('spadesPartners', { first: name(team), second: name(team + 2) })}</dt>

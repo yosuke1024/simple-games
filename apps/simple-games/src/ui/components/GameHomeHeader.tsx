@@ -19,8 +19,12 @@
  * that gate now looks for this component, and still requires each game to
  * name itself.
  */
+import { useContext } from 'react';
+import { findAvailableGame } from '../../app/gameChannel';
 import type { GameId } from '../../app/registry';
 import { useSettings } from '../../state/SettingsContext';
+import { GameMenuPlaceContext } from '../gameMenuPlace';
+import { useMenuBack } from '../useMenuBack';
 import { GameHomeActions } from './GameHomeActions';
 import { IconBack } from './icons';
 import { WebChromeSlot } from './WebChromeSlot';
@@ -34,6 +38,8 @@ export interface GameHomeHeaderProps {
 
 export function GameHomeHeader({ gameId, onBack }: GameHomeHeaderProps) {
   const { t } = useSettings();
+  const origin = useContext(GameMenuPlaceContext);
+  const header = useMenuBack(onBack, origin);
   return (
     <>
       {/* Web build only — the shared PixApps header (docs/WEB_VERSION.md
@@ -41,7 +47,12 @@ export function GameHomeHeader({ gameId, onBack }: GameHomeHeaderProps) {
           board and result screens deliberately have none. */}
       <WebChromeSlot />
 
-      <header className="screen-header">
+      <header
+        className="screen-header"
+        ref={header}
+        tabIndex={-1}
+        aria-label={findAvailableGame(gameId)?.title}
+      >
         <button type="button" className="icon-btn" aria-label={t('backToGames')} onClick={onBack}>
           <IconBack />
         </button>

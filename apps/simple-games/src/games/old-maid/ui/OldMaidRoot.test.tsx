@@ -248,8 +248,8 @@ it('wraps keyboard navigation within the cards even with fewer than seven choice
   cards[0]!.focus();
   fireEvent.keyDown(cards[0]!, { key: 'ArrowLeft' });
   expect(document.activeElement).toBe(cards.at(-1));
-  fireEvent.keyDown(cards.at(-1)!, { key: 'ArrowUp' });
-  expect(document.activeElement).toBe(
-    cards[(((cards.length - 1 - 7) % cards.length) + cards.length) % cards.length],
-  );
+  fireEvent.keyDown(cards.at(-1)!, { key: 'Home' });
+  expect(document.activeElement).toBe(cards[0]);
+  fireEvent.keyDown(cards[0]!, { key: 'End' });
+  expect(document.activeElement).toBe(cards.at(-1));
 });

@@ -39,6 +39,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
+import { useCellKeys } from '@/ui/boards/useCellKeys';
 import { useSettings } from '@/state/SettingsContext';
 import {
   UNASSIGNED,
@@ -57,6 +58,8 @@ export const TINT_COUNT = 8;
 /** One press in progress. A ref, not state: only the preview it raises is drawn. */
 interface Stroke {
   readonly pointerId: number;
+  readonly x: number;
+  readonly y: number;
   /** The cell the press began on — one corner. */
   readonly origin: number;
   /** The grid's rectangle, measured once (the cells refuse to pan). */
@@ -141,6 +144,17 @@ export const BoxRegionsBoard = memo(function BoxRegionsBoard({
    */
   const handledRef = useRef<number | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const entry = clues[0]?.index ?? 0;
+  const keys = useCellKeys(width, {
+    move(from, to) {
+      setPreview({ from, to });
+      return false;
+    },
+    end(from, to, commit) {
+      setPreview(null);
+      if (commit) onDraw(from, to);
+    },
+  });
 
   /** The cell under a point, rounded onto the board when the finger is off it (§4). */
   const cellAt = useCallback(
@@ -153,6 +167,9 @@ export const BoxRegionsBoard = memo(function BoxRegionsBoard({
   );
 
   const onPointerDown = useCallback((event: PointerEvent<HTMLButtonElement>, index: number) => {
+    // A second touch must not take over the first stroke.
+    if (!event.isPrimary && strokeRef.current && strokeRef.current.pointerId !== event.pointerId)
+      return;
     handledRef.current = null;
     // The primary button only: nothing else means anything here (§4).
     if (event.button !== 0) return;
@@ -160,6 +177,8 @@ export const BoxRegionsBoard = memo(function BoxRegionsBoard({
     if (cells === null) return;
     strokeRef.current = {
       pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
       origin: index,
       rect: cells.getBoundingClientRect(),
       current: index,
@@ -204,11 +223,15 @@ export const BoxRegionsBoard = memo(function BoxRegionsBoard({
       if (stroke === null || stroke.pointerId !== event.pointerId) return;
       strokeRef.current = null;
       setPreview(null);
-      if (!stroke.started) return;
+      // A stationary tap near a boundary belongs to the button that received it.
+      if (!stroke.started && Math.hypot(stroke.x - event.clientX, stroke.y - event.clientY) < 4)
+        return;
       const to =
         stroke.rect.width === 0 || stroke.rect.height === 0
           ? stroke.current
           : cellAt(stroke.rect, event.clientX, event.clientY);
+      if (!stroke.started && to === stroke.origin) return;
+      handledRef.current = stroke.origin;
       onDraw(stroke.origin, to);
     },
     [cellAt, onDraw],
@@ -256,6 +279,7 @@ export const BoxRegionsBoard = memo(function BoxRegionsBoard({
     <div
       className={`br-board${solved ? ' br-board-solved' : ''}`}
       role="group"
+      {...keys}
       aria-label={t('boxRegionsBoardLabel', { width, height })}
       style={{ '--br-cols': width, '--br-rows': height } as CSSProperties}
     >
@@ -265,6 +289,7 @@ export const BoxRegionsBoard = memo(function BoxRegionsBoard({
         onPointerMove={onCellsPointerMove}
         onPointerUp={onCellsPointerUp}
         onPointerCancel={onCellsPointerCancel}
+        onLostPointerCapture={onCellsPointerCancel}
         onContextMenu={(event) => event.preventDefault()}
       >
         {assignment.map((region, index) => {
@@ -313,6 +338,7 @@ export const BoxRegionsBoard = memo(function BoxRegionsBoard({
           return (
             <button
               key={index}
+              tabIndex={index === entry ? 0 : -1}
               type="button"
               className={classes}
               aria-label={label}

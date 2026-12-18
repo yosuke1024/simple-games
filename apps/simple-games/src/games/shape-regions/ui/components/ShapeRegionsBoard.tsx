@@ -41,6 +41,8 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
+import { cellsBetween } from '@/ui/boards/cellsBetween';
+import { useCellKeys } from '@/ui/boards/useCellKeys';
 import { useSettings } from '@/state/SettingsContext';
 import {
   UNASSIGNED,
@@ -56,13 +58,6 @@ import { ShapeIcon } from './ShapeIcon';
 
 /** How many tints the palette in shape-regions.css holds (§5). */
 export const TINT_COUNT = 8;
-
-/**
- * How finely one pointer move is walked, in samples per cell. A flick sends a
- * single move across several cells, and offering only where the events landed
- * would leave holes in the run; two samples per cell cannot skip one.
- */
-const STROKE_SAMPLES_PER_CELL = 2;
 
 /** One drag in progress. A ref, not state: none of it is drawn. */
 interface Stroke {
@@ -173,40 +168,19 @@ export const ShapeRegionsBoard = memo(function ShapeRegionsBoard({
    * came (a cancel) cannot swallow the next one.
    */
   const handledRef = useRef<number | null>(null);
-
-  /**
-   * Every cell the straight line between two samples passes through, in
-   * order. Samples off the grid contribute nothing, so a finger that leaves
-   * the board and comes back offers only the part of its path that was on it.
-   */
-  const cellsBetween = useCallback(
-    (rect: DOMRect, fromX: number, fromY: number, toX: number, toY: number): number[] => {
-      const cellWidth = rect.width / width;
-      const cellHeight = rect.height / height;
-      const fromCol = (fromX - rect.left) / cellWidth;
-      const fromRow = (fromY - rect.top) / cellHeight;
-      const toCol = (toX - rect.left) / cellWidth;
-      const toRow = (toY - rect.top) / cellHeight;
-      const span = Math.max(Math.abs(toCol - fromCol), Math.abs(toRow - fromRow));
-      const steps = Math.max(1, Math.ceil(span * STROKE_SAMPLES_PER_CELL));
-      const out: number[] = [];
-      let previous = -1;
-      for (let step = 1; step <= steps; step++) {
-        const col = Math.floor(fromCol + ((toCol - fromCol) * step) / steps);
-        const row = Math.floor(fromRow + ((toRow - fromRow) * step) / steps);
-        if (col < 0 || col >= width || row < 0 || row >= height) continue;
-        const index = row * width + col;
-        if (index === previous) continue;
-        previous = index;
-        out.push(index);
-      }
-      return out;
+  const entry = clues[0]?.index ?? 0;
+  const keys = useCellKeys(width, {
+    move(from, to, extend) {
+      const region = assignment[from] ?? UNASSIGNED;
+      return region !== UNASSIGNED && onStroke(region, [to], extend);
     },
-    [height, width],
-  );
+  });
 
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLButtonElement>, index: number) => {
+      // A second touch must not take over the first stroke.
+      if (!event.isPrimary && strokeRef.current && strokeRef.current.pointerId !== event.pointerId)
+        return;
       handledRef.current = null;
       // The primary button only: nothing else means anything here.
       if (event.button !== 0) return;
@@ -251,7 +225,15 @@ export const ShapeRegionsBoard = memo(function ShapeRegionsBoard({
       // A grid with no layout yet can say nothing honest about where a cell is.
       if (stroke.rect.width === 0 || stroke.rect.height === 0) return;
 
-      const crossed = cellsBetween(stroke.rect, stroke.x, stroke.y, event.clientX, event.clientY);
+      const crossed = cellsBetween(
+        width,
+        height,
+        stroke.rect,
+        stroke.x,
+        stroke.y,
+        event.clientX,
+        event.clientY,
+      );
       stroke.x = event.clientX;
       stroke.y = event.clientY;
       const offered = crossed.filter((index) => index !== stroke.origin);
@@ -269,7 +251,7 @@ export const ShapeRegionsBoard = memo(function ShapeRegionsBoard({
       // joined, and the game skips what is already in.
       if (onStroke(stroke.region, offered, stroke.wrote)) stroke.wrote = true;
     },
-    [cellsBetween, onStroke],
+    [width, height, onStroke],
   );
 
   /**
@@ -277,11 +259,21 @@ export const ShapeRegionsBoard = memo(function ShapeRegionsBoard({
    * has already written stays; a cancel is the platform saying no release and
    * no click are coming, and it leaves nothing armed behind it.
    */
-  const onCellsPointerEnd = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const stroke = strokeRef.current;
-    if (stroke === null || stroke.pointerId !== event.pointerId) return;
-    strokeRef.current = null;
-  }, []);
+  const onCellsPointerEnd = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const stroke = strokeRef.current;
+      if (stroke === null || stroke.pointerId !== event.pointerId) return;
+      // Only an actual release carries one last sample. Never draw on cancel.
+      if (
+        event.type === 'pointerup' &&
+        (stroke.x !== event.clientX || stroke.y !== event.clientY)
+      ) {
+        onCellsPointerMove(event);
+      }
+      strokeRef.current = null;
+    },
+    [onCellsPointerMove],
+  );
 
   const onClick = useCallback(
     (event: MouseEvent<HTMLButtonElement>, index: number) => {
@@ -313,6 +305,7 @@ export const ShapeRegionsBoard = memo(function ShapeRegionsBoard({
     <div
       className={`sr-board${solved ? ' sr-board-solved' : ''}`}
       role="group"
+      {...keys}
       aria-label={t('shapeRegionsBoardLabel', { width, height })}
       style={{ '--sr-cols': width, '--sr-rows': height } as CSSProperties}
     >
@@ -322,6 +315,7 @@ export const ShapeRegionsBoard = memo(function ShapeRegionsBoard({
         onPointerMove={onCellsPointerMove}
         onPointerUp={onCellsPointerEnd}
         onPointerCancel={onCellsPointerEnd}
+        onLostPointerCapture={onCellsPointerEnd}
       >
         {assignment.map((region, index) => {
           const row = Math.floor(index / width);
@@ -378,6 +372,7 @@ export const ShapeRegionsBoard = memo(function ShapeRegionsBoard({
           return (
             <button
               key={index}
+              tabIndex={index === entry ? 0 : -1}
               type="button"
               className={classes}
               aria-label={label}

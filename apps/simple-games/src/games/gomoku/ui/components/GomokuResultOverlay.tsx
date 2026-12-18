@@ -8,6 +8,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { shareBoardOf } from '../shareBoard';
 import type { GomokuSession } from '../../game';
@@ -29,6 +30,7 @@ export function GomokuResultOverlay({
   const { t } = useSettings();
   // The final position gets its beat before the card covers it (§10).
   const revealed = useResultReveal(session.status !== 'playing');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   const title =
@@ -49,6 +51,7 @@ export function GomokuResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${session.status === 'won' ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -62,7 +65,7 @@ export function GomokuResultOverlay({
         </p>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRematch} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

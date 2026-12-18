@@ -24,7 +24,7 @@ export function TableSeats({
 }) {
   const { t } = useSettings();
   return (
-    <div className="sv-opponents" aria-label={t('sevensOpponents')}>
+    <div className="sg-four-opponents" aria-label={t('sevensOpponents')}>
       {[1, 2, 3]
         .map((offset) => (offset + perspective) % 4)
         .map((seat) => {
@@ -36,14 +36,14 @@ export function TableSeats({
           return (
             <div
               key={seat}
-              className={`sv-seat ${active ? 'sv-seat-active' : ''} ${place >= 0 || resting ? 'is-resting' : ''} ${source === seat ? 'is-source' : ''}`}
+              className={`sg-four-seat ${active ? 'sg-four-seat-active' : ''} ${place >= 0 || resting ? 'is-resting' : ''} ${source === seat ? 'is-source' : ''}`}
               aria-current={active ? 'true' : undefined}
             >
-              <div className="sv-seat-fan" aria-hidden="true">
+              <div className="sg-four-seat-fan" aria-hidden="true">
                 {Array.from({ length: backs }, (_, i) => (
                   <span
                     key={i}
-                    className="sv-seat-back"
+                    className="sg-four-seat-back"
                     style={
                       {
                         '--fan-x': `${(i - (backs - 1) / 2) * 10}px`,
@@ -54,10 +54,14 @@ export function TableSeats({
                     <CardBack />
                   </span>
                 ))}
-                {!count ? <span className="sv-seat-finished">{resting ? '×' : '✓'}</span> : null}
+                {!count ? (
+                  <span className="sg-four-seat-finished">{resting ? '×' : '✓'}</span>
+                ) : null}
               </div>
-              <span className="sv-seat-name">{names?.[seat] ?? t('sevensCpu', { n: seat })}</span>
-              <span className="sv-seat-cards">{t('sevensCards', { n: count })}</span>
+              <span className="sg-four-seat-name">
+                {names?.[seat] ?? t('sevensCpu', { n: seat })}
+              </span>
+              <span className="sg-four-seat-cards">{t('sevensCards', { n: count })}</span>
               {place >= 0 ? (
                 <span className="sv-seat-state">{t('sevensPlaceValue', { n: place + 1 })}</span>
               ) : resting ? (

@@ -37,7 +37,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import {
   canFlip,
@@ -358,7 +358,7 @@ export function TangramGameScreen() {
     spoken === null ? '' : spoken.turn % 2 === 1 ? `${spoken.text}\u00a0` : spoken.text;
 
   return (
-    <div className="screen game-screen tn-screen">
+    <div className="screen game-screen tn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -431,9 +431,8 @@ export function TangramGameScreen() {
         <p className="visually-hidden" aria-live="polite">
           {spokenText}
         </p>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <TangramResultOverlay
         session={session}

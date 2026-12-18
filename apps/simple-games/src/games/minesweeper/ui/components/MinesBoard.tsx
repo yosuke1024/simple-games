@@ -19,8 +19,11 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
+  useState,
   type CSSProperties,
+  type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
 } from 'react';
@@ -54,8 +57,60 @@ export const MinesBoard = memo(function MinesBoard({
 }: MinesBoardProps) {
   const { t } = useSettings();
   const reducedMotion = useReducedMotion();
-  const views = cellViews(board);
+  const views = useMemo(() => cellViews(board), [board]);
   const { width, height } = board.field;
+
+  // Hard has 252 squares. Keep one Tab stop, with the same tap/flag
+  // activation whether the square was reached by arrows or by touch.
+  const grid = useRef<HTMLDivElement>(null);
+  const [cursor, setCursor] = useState(0);
+  const active = cursor < views.length ? cursor : 0;
+  useEffect(() => {
+    if (hint && !grid.current?.contains(document.activeElement)) setCursor(hint.index);
+  }, [hint]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.currentTarget.closest('[inert]')
+    )
+      return;
+    const col = colOf(width, active);
+    let next = active;
+    switch (event.key) {
+      case 'ArrowRight':
+        if (col < width - 1) next++;
+        break;
+      case 'ArrowLeft':
+        if (col > 0) next--;
+        break;
+      case 'ArrowUp':
+        if (active >= width) next -= width;
+        break;
+      case 'ArrowDown':
+        if (active + width < views.length) next += width;
+        break;
+      case 'Home':
+        next -= col;
+        break;
+      case 'End':
+        next += width - col - 1;
+        break;
+      case 'Enter':
+      case ' ':
+        if (event.repeat) event.preventDefault();
+        return;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const square = event.currentTarget.children[next];
+    if (square instanceof HTMLButtonElement) square.focus();
+  };
 
   const timerRef = useRef<number | null>(null);
   /**
@@ -175,8 +230,10 @@ export const MinesBoard = memo(function MinesBoard({
     <div
       className={`mines-board ${reducedMotion ? 'mines-board-still' : ''}`}
       role="group"
+      ref={grid}
+      onKeyDown={onKeyDown}
       aria-label={t('minesBoardLabel', { width, height })}
-      style={{ '--mines-cols': width } as CSSProperties}
+      style={{ '--mines-cols': width, '--mines-rows': height } as CSSProperties}
       onContextMenu={onBoardContextMenu}
     >
       {views.map((view, index) => {
@@ -210,6 +267,8 @@ export const MinesBoard = memo(function MinesBoard({
             key={index}
             type="button"
             className={classes}
+            tabIndex={index === active ? 0 : -1}
+            onFocus={() => setCursor(index)}
             data-count={view.kind === 'number' && view.count > 0 ? view.count : undefined}
             aria-label={label}
             onPointerDown={(event) => onPointerDown(event, index)}

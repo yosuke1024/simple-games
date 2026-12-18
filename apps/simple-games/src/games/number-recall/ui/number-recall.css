@@ -28,11 +28,16 @@
    the board does not jump when the memorise phase ends. */
 .recall-prompt {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
   gap: 10px;
   margin: 0;
-  min-height: 42px;
+  min-height: 46px;
+  line-height: 1.35;
+}
+
+.recall-prompt[hidden] {
+  display: none;
 }
 
 .recall-prompt-memorise {
@@ -72,7 +77,6 @@
      box — a face-up number is taller than a face-down blank — and every cell
      on the board would change size at the moment a tile flips. */
   grid-auto-rows: 1fr;
-  width: min(100%, 420px, 52vh);
   aspect-ratio: 1;
   padding: 5px;
   background: var(--surface-recessed);
@@ -181,6 +185,36 @@
   margin-top: 4px;
 }
 
+.recall-screen [data-missed] .recall-board {
+  width: min(100%, var(--drill-cap, 420px), max(204px, var(--sg-play-height) - 282px));
+}
+@media (max-height: 700px) {
+  .recall-screen [data-missed] .recall-board {
+    width: min(100%, var(--drill-cap, 420px), max(204px, var(--sg-play-height) - 214px));
+  }
+  .recall-reveal {
+    padding: 0 10px 8px;
+    gap: 4px;
+  }
+  .recall-reveal-actions {
+    flex-direction: row;
+  }
+  .recall-reveal-actions .btn {
+    flex: 1 1 auto;
+    min-height: 48px;
+    padding: 4px 8px;
+    font-size: 15px;
+  }
+}
+@media (min-width: 480px) and (max-height: 600px) {
+  .recall-screen .game-content[data-missed] .recall-board {
+    width: min(100%, var(--drill-cap, 420px), max(196px, var(--sg-play-height) - 8px));
+  }
+  .recall-screen .recall-prompt {
+    min-height: 62px;
+  }
+}
+
 /* ---------- top bar ---------- */
 
 .recall-status {
@@ -263,25 +297,4 @@
 .recall-figure-tile-mark {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. The board is the
-   only thing that needs a new cap — cells are grid tracks sized from the
-   board's own box (grid-auto-rows: 1fr), so they grow with it automatically.
-   .recall-tile's numeral is a vw clamp that already reaches its 30px ceiling
-   below 600px, so it holds steady through both tiers rather than shrinking. */
-
-@media (min-width: 600px) {
-  .recall-board {
-    width: min(100%, 480px, 56vh);
-  }
-}
-
-@media (min-width: 900px) and (orientation: landscape) {
-  .recall-board {
-    width: min(100%, 520px, calc(100vh - 300px));
-    width: min(100%, 520px, calc(100svh - 300px));
-  }
 }

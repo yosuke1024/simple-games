@@ -289,6 +289,25 @@ describe('the table', () => {
 // ---------- the knock ----------
 
 describe('the Knock button', () => {
+  it('lets the keyboard move between legal cards without committing the lifted card', async () => {
+    const user = userEvent.setup();
+    renderGame(saved(sessionWith(craft(LIMIT_HAND, TIGHT_HAND, YOU))));
+    await resume(user);
+    const cards = within(hand())
+      .getAllByRole('button')
+      .filter((card) => !card.hasAttribute('disabled'));
+    const first = cards[0]!;
+    first.focus();
+    await user.keyboard('{Enter}{ArrowLeft}');
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+    expect(document.activeElement).toBe(cards.at(-1));
+    await user.keyboard('{Enter}');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(cards.at(-1)).toHaveAttribute('aria-pressed', 'true');
+    expect(within(hand()).getAllByRole('button')).toHaveLength(11);
+    expect(screen.getByRole('button', { name: 'Knock' })).toBeEnabled();
+  });
+
   it('appears only while a knock is actually available', async () => {
     const user = userEvent.setup();
     renderGame(saved(sessionWith(craft(NO_KNOCK_HAND, TIGHT_HAND, YOU))));

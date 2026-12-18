@@ -11,13 +11,11 @@
  * so the native bundle carries no ad-network code (CI-verified by
  * check-dist-ads-separation.sh).
  */
-import { Suspense, lazy, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { webAdsSlotEnabled } from '../../services/ads/web/config';
 import { recordResultView } from '../../services/ads/web/resultCadence';
 import { useAdRemovalActive } from '../../monetization/useAdRemoval';
-
-const AdUnit =
-  import.meta.env.MODE === 'web' ? lazy(() => import('../../services/ads/web/AdUnit')) : null;
+import { WebDisplayAd } from './WebAdSlot';
 
 /**
  * Below this the ad would be taking room the result itself needs: the overlay
@@ -35,7 +33,7 @@ export function ResultAdSlot() {
   // effects (the ref survives the invoke-cleanup-invoke cycle).
   const counted = useRef(false);
   const tallEnough = typeof window === 'undefined' || window.innerHeight >= MIN_VIEWPORT_HEIGHT;
-  const enabled = AdUnit !== null && !removed && tallEnough && webAdsSlotEnabled('result');
+  const enabled = WebDisplayAd !== null && !removed && tallEnough && webAdsSlotEnabled('result');
 
   // Layout effect so the reserved box is part of the overlay's first painted
   // frame — the dialog never grows after it becomes visible.
@@ -45,11 +43,11 @@ export function ResultAdSlot() {
     setShow(recordResultView());
   }, [enabled]);
 
-  if (!AdUnit || removed || !show) return null;
+  if (!WebDisplayAd || removed || !show) return null;
   return (
     <div className="web-ad-slot web-ad-slot-result">
       <Suspense fallback={null}>
-        <AdUnit placement="result" compact />
+        <WebDisplayAd placement="result" compact />
       </Suspense>
     </div>
   );

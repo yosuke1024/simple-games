@@ -58,7 +58,7 @@ vi.mock('../state/SettingsContext', async () => {
     }),
   };
 });
-vi.mock('./history', () => ({ loadHistory: fixtures.loadHistory }));
+vi.mock('./history', () => ({ readLocalHistory: fixtures.loadHistory }));
 vi.mock('./games', async (original) => ({
   ...(await original<typeof import('./games')>()),
   loadNearbyGame: fixtures.loadGame,
@@ -159,6 +159,146 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('collection-wide nearby browser', () => {
+  it('keeps the current search and Stop in the header while the list scrolls', async () => {
+    render(<Harness />);
+    await search();
+    const header = screen
+      .getByRole('heading', { name: 'Find nearby opponents' })
+      .closest('header')!;
+    const controls = within(header);
+    const status = controls.getByRole('status');
+    expect(status).toHaveFocus();
+    expect(status).toHaveTextContent(en.bluetooth);
+    expect(status).toHaveTextContent(en.searching);
+    expect(controls.getByRole('button', { name: en.stopSearch })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: en.stopSearch })).toHaveLength(1);
+    fillJoin();
+    expect(controls.queryByRole('button', { name: en.stopSearch })).toBeNull();
+    expect(controls.getByRole('heading', { name: en.join })).toHaveFocus();
+  });
+
+  it('keeps the name visible when a keyboard opens without resizing the page', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 700, offsetTop: 0, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    try {
+      const view = render(<Harness />);
+      await search();
+      fillJoin();
+      const name = screen.getByRole('textbox', { name: en.name });
+      const body = name.closest<HTMLElement>('.nearby-browser-body')!;
+      vi.spyOn(body, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, 48, 600, viewport.height - 48),
+      );
+      vi.spyOn(name, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, 180 - body.scrollTop, 520, 50),
+      );
+      name.focus();
+      act(() => {
+        viewport.height = 192;
+        viewport.dispatchEvent(new Event('resize'));
+      });
+      expect(name.getBoundingClientRect().bottom).toBeLessThanOrEqual(192);
+      expect(name).toHaveFocus();
+      const scroll = body.scrollTop;
+      act(() => {
+        viewport.scale = 1.5;
+        viewport.height = 120;
+        viewport.dispatchEvent(new Event('resize'));
+      });
+      expect(view.container.querySelector('.nearby-browser')).toHaveStyle({ height: '192px' });
+      expect(body.scrollTop).toBe(scroll);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('returns to the chosen gathering, preserves the typed name and asks again for a new selection', async () => {
+    render(<Harness />);
+    const controller = await search();
+    fillJoin();
+    fireEvent.keyDown(window, { key: 'Escape', isComposing: true });
+    expect(screen.getByRole('checkbox', { name: en.accept })).toBeChecked();
+    fireEvent.keyDown(window, { key: 'Escape', repeat: true });
+    expect(screen.getByRole('checkbox', { name: en.accept })).toBeChecked();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: /Friday games Chess/ })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: /Nim club Nim/ }));
+    expect(screen.getByRole('textbox', { name: en.name })).toHaveValue('Guest');
+    expect(screen.getByRole('checkbox', { name: en.accept })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: en.join })).toBeDisabled();
+    expect(controller.stop).not.toHaveBeenCalled();
+    expect(controller.connectToGame).not.toHaveBeenCalled();
+  });
+
+  it('puts focus on the next available gathering when the original has gone', async () => {
+    render(<Harness />);
+    const controller = await search();
+    fillJoin();
+    act(() => {
+      controller.peers.shift();
+      controller.changed();
+    });
+    fireEvent.click(screen.getByRole('button', { name: en.back }));
+    expect(screen.getByRole('button', { name: /Nim club Nim/ })).toHaveFocus();
+    expect(fixtures.controllers).toHaveLength(1);
+    expect(fixtures.loadGame).not.toHaveBeenCalled();
+  });
+
+  it('undoes a local hide in place without another search or touching player data', async () => {
+    render(<Harness />);
+    const controller = await search();
+    const listing = () => screen.getByRole('button', { name: /Friday games Chess/ });
+    fireEvent.click(
+      within(listing().closest('article')!).getByRole('button', { name: en.hideListing }),
+    );
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveFocus();
+    fireEvent.click(undo);
+    expect(listing()).toHaveFocus();
+    expect(screen.queryByText(en.hideListingHint)).toBeNull();
+    expect(fixtures.controllers).toHaveLength(1);
+    expect(controller.connectToGame).not.toHaveBeenCalled();
+    expect(fixtures.loadHistory).not.toHaveBeenCalled();
+  });
+
+  it('counts Unicode characters like the displayed-name validator and exposes invalid text', async () => {
+    render(<Harness />);
+    await search();
+    fillJoin();
+    const input = screen.getByRole('textbox', { name: en.name });
+    const button = screen.getByRole('button', { name: en.join });
+    fireEvent.change(input, { target: { value: '🌻'.repeat(24) } });
+    expect(screen.getByText('24 / 24')).toBeVisible();
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    expect(button).toBeEnabled();
+    fireEvent.change(input, { target: { value: '🍀' + 'a'.repeat(24) } });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('25 / 24')).toBeVisible();
+    expect(button).toBeDisabled();
+    fireEvent.change(input, { target: { value: '  Guest  ' } });
+    expect(screen.getByText('5 / 24')).toBeVisible();
+    expect(button).toBeEnabled();
+  });
+
+  it('keeps the submitted identity fixed while an explicit join is pending', async () => {
+    let finish!: () => void;
+    fixtures.loadGame.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<Harness />);
+    const controller = await search();
+    fillJoin();
+    fireEvent.click(screen.getByRole('button', { name: en.join }));
+    expect(screen.getByRole('textbox', { name: en.name })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: en.accept })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: en.back }));
+    await act(async () => finish());
+    expect(controller.connectToGame).not.toHaveBeenCalled();
+  });
+
   it('reports only a selected listing, and hiding it neither connects nor blocks a player', async () => {
     const view = render(<Harness />);
     const controller = await search();

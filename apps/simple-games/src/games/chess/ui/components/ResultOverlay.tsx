@@ -18,6 +18,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { WHITE, isOver, type ChessSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -37,6 +38,7 @@ export function ChessResultOverlay({
 }: ChessResultOverlayProps) {
   const { t } = useSettings();
   const revealed = useResultReveal(isOver(session) && lastResult !== null);
+  const resultCard = useResultFocus(revealed);
   if (!revealed || !lastResult) return null;
 
   const title =
@@ -60,6 +62,7 @@ export function ChessResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${lastResult.status === 'won' ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -77,7 +80,7 @@ export function ChessResultOverlay({
         </dl>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onNewGame} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onNewGame} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

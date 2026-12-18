@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryKV, type KVStore } from '../storage/kv';
 import { clearLocalData, loadRecord } from '../storage/repo';
 import { categoryDisclosureSchema, STORAGE_KEYS } from '../storage/schemas';
@@ -77,6 +77,65 @@ describe('category layout persistence', () => {
     expect(getCollapsedCategories().find((entry) => entry.id === 'logic')?.gameIds).toContain(
       'minesweeper',
     );
+  });
+
+  it('preserves earlier folds and their snapshots after a temporary read failure', async () => {
+    const original = { id: 'logic', gameIds: ['sudoku'] };
+    const kv = createMemoryKV({
+      [STORAGE_KEYS.categoryDisclosure]: JSON.stringify({
+        schemaVersion: 1,
+        collapsed: [original],
+      }),
+    });
+    vi.spyOn(kv, 'get').mockRejectedValueOnce(new Error('locked'));
+    await initCategoryDisclosure(kv);
+    toggleClubDisclosure();
+    toggleCategory('cards');
+    setAllCategoriesCollapsed(true, true);
+    const stored = await loadRecord(categoryDisclosureSchema, kv);
+    expect(stored.collapsed).toHaveLength(GAME_CATEGORIES.length + 1);
+    expect(stored.collapsed).toContainEqual(original);
+    expect(getCollapsedCategories()).toEqual(stored.collapsed);
+  });
+
+  it('honors an explicit reopen during recovery and never overwrites a layout it cannot read', async () => {
+    const kv = createMemoryKV({
+      [STORAGE_KEYS.categoryDisclosure]: JSON.stringify({
+        schemaVersion: 1,
+        collapsed: [
+          { id: CLUB_DISCLOSURE_ID, gameIds: [] },
+          { id: 'logic', gameIds: ['sudoku'] },
+          { id: 'cards', gameIds: ['hearts'] },
+        ],
+      }),
+    });
+    const read = vi.spyOn(kv, 'get').mockRejectedValue(new Error('locked'));
+    const write = vi.spyOn(kv, 'set');
+    await initCategoryDisclosure(kv);
+    toggleCategory('logic');
+    toggleCategory('logic');
+    await loadRecord(categoryDisclosureSchema, kv);
+    expect(write).not.toHaveBeenCalled();
+    read.mockRestore();
+    toggleCategory('puzzle');
+    const stored = await loadRecord(categoryDisclosureSchema, kv);
+    expect(stored.collapsed.map((row) => row.id)).toEqual([CLUB_DISCLOSURE_ID, 'cards', 'puzzle']);
+    expect(getCollapsedCategories()).toEqual(stored.collapsed);
+  });
+
+  it('can expand all while an earlier merge is queued', async () => {
+    const kv = createMemoryKV({
+      [STORAGE_KEYS.categoryDisclosure]: JSON.stringify({
+        schemaVersion: 1,
+        collapsed: [{ id: 'logic', gameIds: ['sudoku'] }],
+      }),
+    });
+    vi.spyOn(kv, 'get').mockRejectedValueOnce(new Error('locked'));
+    await initCategoryDisclosure(kv);
+    toggleClubDisclosure();
+    setAllCategoriesCollapsed(false, true);
+    expect((await loadRecord(categoryDisclosureSchema, kv)).collapsed).toEqual([]);
+    expect(getCollapsedCategories()).toEqual([]);
   });
 
   it('falls back to open for corrupt data and keeps working when storage rejects', async () => {

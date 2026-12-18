@@ -19,6 +19,7 @@
  */
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { colOf, rowOf, type Deck, type Layout } from '../../game';
 import { MemorySymbol } from './symbols';
@@ -51,6 +52,11 @@ export const MemoryBoard = memo(function MemoryBoard({
   const { t } = useSettings();
   const reducedMotion = useReducedMotion();
   const [pairing, setPairing] = useState<Pairing | null>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const [cursor, setCursor] = useState(0);
+  const keyboardFlip = useRef<number | null>(null);
+  const next = matched.findIndex((found, index) => !found && index >= cursor);
+  const entry = next >= 0 ? next : matched.indexOf(false);
   const previousRef = useRef<{ matched: readonly boolean[]; faceUp: readonly number[] } | null>(
     null,
   );
@@ -60,6 +66,8 @@ export const MemoryBoard = memo(function MemoryBoard({
   useLayoutEffect(() => {
     previousRef.current = null;
     setPairing(null);
+    setCursor(0);
+    keyboardFlip.current = null;
   }, [deck]);
 
   // Runs before paint, so the found pair is already carrying its classes on
@@ -67,6 +75,13 @@ export const MemoryBoard = memo(function MemoryBoard({
   useLayoutEffect(() => {
     const previous = previousRef.current;
     previousRef.current = { matched, faceUp };
+    // A matched button is replaced by an image. After keyboard activation
+    // keep playing from the next remaining card, without turning it over.
+    const flipped = keyboardFlip.current;
+    keyboardFlip.current = null;
+    if (flipped !== null && matched[flipped] && entry >= 0) {
+      board.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+    }
     if (!previous) return;
 
     const found: number[] = [];
@@ -79,13 +94,15 @@ export const MemoryBoard = memo(function MemoryBoard({
     // has to turn (§3 — a pair is only ever found by turning the second).
     const turn = found.find((index) => !previous.faceUp.includes(index));
     setPairing({ cards: found, turn: turn ?? null });
-  }, [matched, faceUp]);
+  }, [matched, faceUp, entry]);
 
   return (
     <div
+      ref={board}
       className={`mm-board ${reducedMotion ? 'mm-board-still' : ''}`}
       style={{ '--mm-cols': layout.cols, '--mm-rows': layout.rows } as CSSProperties}
       role="group"
+      onKeyDown={moveCardFocus}
       aria-label={t('memoryBoardLabel', { cols: layout.cols, rows: layout.rows })}
     >
       {deck.map((symbol, index) => {
@@ -126,7 +143,16 @@ export const MemoryBoard = memo(function MemoryBoard({
             aria-label={
               isUp ? t('memoryCardUp', { n: spoken, row, col }) : t('memoryCardDown', { row, col })
             }
-            onClick={() => onFlip(index)}
+            tabIndex={entry === index ? 0 : -1}
+            onFocus={() => setCursor(index)}
+            onKeyDown={(event) => {
+              if (event.repeat && (event.key === 'Enter' || event.key === ' '))
+                event.preventDefault();
+            }}
+            onClick={(event) => {
+              keyboardFlip.current = event.detail === 0 && !isUp ? index : null;
+              onFlip(index);
+            }}
           >
             <span className={`mm-card-inner ${isUp ? 'mm-card-inner-up' : ''}`}>
               <span className="mm-card-face mm-card-front">

@@ -54,6 +54,11 @@ One deal is one game. No stakes, drop penalties, betting or reaction timer.
   the pressed card's node would end its pointer capture; the places are read
   with every slide finished, and the card stays under the finger where it was
   taken.
+- The guidance follows the turn. Show how to draw, then how to choose the
+  discard, then whether the remaining thirteen satisfy the declaration rule.
+  Compute suggested groups only for an open list or a proposed discard.
+  Opening the list reveals the first group without moving focus or changing
+  the selection. Escape on its summary closes it.
 - Collection home/tutorial/resume/results contracts and [card art](CARD_DESIGN.md)
   apply. Landscape uses room for thirteen cards; portrait remains playable.
 

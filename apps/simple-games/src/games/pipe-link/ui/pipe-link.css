@@ -12,44 +12,20 @@
 
 /* ---------- board ---------- */
 
+/* Keep the explanation in view while a large board scrolls. */
 .pn-board-area {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 12px 4px;
+  --logic-extra: 38px;
 }
 
-/*
-  One tile is the smaller of two shares (§10): the width left once the area's
-  padding (24px) and the border (2px) are taken out, over the columns plus the
-  board's own padding (0.2 tile a side); and the height left once the game
-  chrome and the bottom safe area are taken out, over the rows plus the same
-  padding. The 320px of chrome is Bridges' figure, for the same frame: the top
-  bar, the action bar, the two reserved note lines, the area's padding and
-  the web build's anchor-ad reservation (116px). The measured tile sizes are
-  in the rules (§1).
-
-  The height is the small viewport (`svh`) where the browser has it, chosen by
-  `@supports` rather than a second declaration (a custom property takes any
-  value at parse time, so an `svh` line would win even where `svh` means
-  nothing — Bridges §13). The floor is 34px, the cell floor of Box Regions and
-  Shape Regions: a tile is the tap target and is never smaller; a landscape
-  phone, whose height share falls below it, scrolls the board area instead.
-  `min()` inside `clamp()` is Chromium 79+, `env()` 69+.
-*/
+/* Both axes reserve 0.2 tile of paper at each edge. The 34px minimum
+   is the tap target (§10). A taller board scrolls from its first row. */
 .pn-board {
-  --pn-cell: clamp(
-    34px,
-    min(
-      calc((100vw - 26px) / (var(--pn-cols) + 0.4)),
-      calc((100vh - 320px - env(safe-area-inset-bottom, 0px)) / (var(--pn-rows) + 0.4))
-    ),
-    76px
-  );
+  --logic-cols: calc(var(--pn-cols) + 0.4);
+  --logic-rows: calc(var(--pn-rows) + 0.4);
+  --logic-edge: 2px;
+  --logic-floor: 34px;
+  --logic-limit: 76px;
+  --pn-cell: var(--logic-cell);
   position: relative;
   display: grid;
   flex-shrink: 0;
@@ -79,40 +55,11 @@
     0 8px 18px var(--accent-ring-soft);
 }
 
-@supports (height: 100svh) {
+/* Whole CSS pixels avoid hairline seams between neighbouring SVG
+   pipes. Chromium 88 uses the unsnapped dimensions above. */
+@supports (width: round(down, 1px, 1px)) {
   .pn-board {
-    --pn-cell: clamp(
-      34px,
-      min(
-        calc((100vw - 26px) / (var(--pn-cols) + 0.4)),
-        calc((100svh - 320px - env(safe-area-inset-bottom, 0px)) / (var(--pn-rows) + 0.4))
-      ),
-      76px
-    );
-  }
-}
-
-/*
-  Whole-pixel cells (§10): at a fractional cell each tile's SVG is clipped at
-  a fractional pixel, and the anti-aliased edges of two neighbouring tiles
-  blend into a hairline across the pipe. Where the browser has `round()`, the
-  cell and the padding snap down to whole CSS pixels; elsewhere (Chromium 88)
-  the rule above stays. Every browser with `round()` also has `svh`.
-*/
-@supports (width: round(down, 1px, 1px)) and (height: 100svh) {
-  .pn-board {
-    --pn-cell: round(
-      down,
-      clamp(
-        34px,
-        min(
-          calc((100vw - 26px) / (var(--pn-cols) + 0.4)),
-          calc((100svh - 320px - env(safe-area-inset-bottom, 0px)) / (var(--pn-rows) + 0.4))
-        ),
-        76px
-      ),
-      1px
-    );
+    --pn-cell: round(down, var(--logic-cell), 1px);
     padding: round(down, calc(var(--pn-cell) * 0.2), 1px);
   }
 }
@@ -285,8 +232,8 @@
   box-sizing: content-box;
   min-height: 2.6em;
   max-width: 30em;
-  margin: 4px 0 0;
-  padding: 0 4px;
+  margin-block: 0 4px;
+  padding: 0 6px;
   color: var(--ink-soft);
   font-size: 13px;
   line-height: 1.3;

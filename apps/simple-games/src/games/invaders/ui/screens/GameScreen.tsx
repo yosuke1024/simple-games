@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useHeldDirection } from '@/ui/boards/useHeldDirection';
+import '@/ui/boards/arcade.css';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { finished, STAGE_COUNT } from '../../game';
 import { useInvaders } from '../../state/GameContext';
 import { Board } from '../components/Board';
@@ -11,19 +12,7 @@ export function GameScreen() {
   const { t } = useSettings();
   const { session, stats, aim, steer, togglePause, pauseRun, startNewRun, advanceStage, goHome } =
     useInvaders();
-  const active = !!session && !finished(session) && session.status !== 'between';
-  useEffect(() => {
-    if (!active) return;
-    const release = (event: KeyboardEvent) => {
-      if (['ArrowLeft', 'ArrowRight'].includes(event.key) || ['KeyA', 'KeyD'].includes(event.code))
-        steer(0);
-    };
-    window.addEventListener('keyup', release);
-    return () => {
-      window.removeEventListener('keyup', release);
-      steer(0);
-    };
-  }, [active, steer]);
+  const { hold, release } = useHeldDirection(session?.status === 'running', steer);
   useGameKeys(
     (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return false;
@@ -34,8 +23,9 @@ export function GameScreen() {
         event.code === 'KeyD'
       ) {
         const direction = event.key === 'ArrowLeft' || event.code === 'KeyA' ? -1 : 1;
-        if (session?.status === 'running') steer(direction);
-        else if (session) aim(session.playerX + direction * 12);
+        if (session?.status === 'running') {
+          if (!event.repeat) hold(event.code || event.key.toLowerCase(), direction);
+        } else if (session) aim(session.playerX + direction * 12);
         return true;
       }
       if (event.key === ' ' || event.code === 'Space') {
@@ -57,7 +47,11 @@ export function GameScreen() {
   const running = session.status === 'running';
   const stopped = over || session.status === 'between';
   return (
-    <div className="screen game-screen iv-screen" data-state={session.status}>
+    <div
+      className="screen game-screen sg-arcade sg-arcade-side iv-screen"
+      onKeyDownCapture={preventRepeatActivation}
+      data-state={session.status}
+    >
       <div className="game-content" inert={stopped}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -114,12 +108,12 @@ export function GameScreen() {
               onPointerDown={(event) => {
                 if (event.button !== 0) return;
                 event.currentTarget.setPointerCapture?.(event.pointerId);
-                steer(direction);
-                if (!running) aim(session.playerX + direction * 18);
+                if (running) hold(event.pointerId, direction);
+                else aim(session.playerX + direction * 18);
               }}
-              onPointerUp={() => steer(0)}
-              onPointerCancel={() => steer(0)}
-              onLostPointerCapture={() => steer(0)}
+              onPointerUp={(event) => release(event.pointerId)}
+              onPointerCancel={(event) => release(event.pointerId)}
+              onLostPointerCapture={(event) => release(event.pointerId)}
               onClick={(event) => {
                 if (event.detail === 0) aim(session.playerX + direction * 18);
               }}

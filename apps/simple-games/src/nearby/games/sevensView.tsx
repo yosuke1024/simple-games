@@ -1,3 +1,4 @@
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import { useState } from 'react';
 import '../../games/sevens/i18n';
 import '../../games/sevens/ui/sevens.css';
@@ -28,8 +29,8 @@ export default function SevensBoard({
     t('sevensCard', { rank: rankText(c), suit: SUITS[Math.floor(c / 13)]! });
   return (
     <>
-      <div className="sv-body" inert={confirm}>
-        <div className="sv-arena">
+      <div className="sg-four-body sv-body" inert={confirm}>
+        <div className="sg-four-arena">
           <TableSeats
             session={{
               ...s,
@@ -39,7 +40,7 @@ export default function SevensBoard({
             names={names}
             perspective={seat}
           />
-          <section className="sv-table sv-sevens-table" aria-label={t('sevensField')}>
+          <section className="sg-four-table sv-table sv-sevens-table" aria-label={t('sevensField')}>
             <SevensGrid
               hand={s.hand}
               table={s.table}
@@ -49,10 +50,10 @@ export default function SevensBoard({
             />
           </section>
         </div>
-        <p className="sv-status" role="status">
+        <p className="sg-four-status sv-status" role="status">
           {canAct ? t('sevensYourTurn') : t('sevensTurn', { name: names[s.turn]! })}
         </p>
-        <div className="sv-hand">
+        <div className="sg-four-hand sv-hand" onKeyDown={moveCardFocus}>
           {[...s.hand]
             .sort((a, b) => a - b)
             .map((c) => (
@@ -67,7 +68,7 @@ export default function SevensBoard({
               </button>
             ))}
         </div>
-        <div className="sv-controls">
+        <div className="sg-four-controls sv-controls">
           <span>{t('sevensPasses', { n: Math.max(0, 3 - s.passes[seat]!) })}</span>
           <button
             className="btn btn-secondary"

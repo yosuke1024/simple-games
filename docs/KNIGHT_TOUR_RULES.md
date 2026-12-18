@@ -33,6 +33,10 @@ legal cell, and Ctrl/Cmd+Z undoes. Dots and numbers supplement color. At 320 px 
 8×8 grid scales to available width. Results offer Undo, retry, new board, Home,
 optional ShareAction with the visible board size, and ResultAdSlot.
 
+On a short landscape display, the board sits beside the title, progress,
+instructions and Undo. Its 198px minimum includes a 2px inset and a 1px
+border on each side, leaving at least 24px per cell on the largest grid.
+
 ## Persistence and statistics
 
 `kt.saveGame`, `kt.stats`, `kt.flags`, `kt.prefs`, all schema version 1. Save stores

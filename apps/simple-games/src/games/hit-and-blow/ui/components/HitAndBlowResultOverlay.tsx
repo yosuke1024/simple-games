@@ -11,6 +11,7 @@ import { BestDelta } from '@/ui/components/BestDelta';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { guessCount, type HitAndBlowSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -31,6 +32,7 @@ export function HitAndBlowResultOverlay({
   const { t } = useSettings();
   // The solved row gets its beat before the card covers it (§10).
   const revealed = useResultReveal(session.status === 'won');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   // The run's facts, once: the share's strings and the Club's figures are
@@ -44,6 +46,7 @@ export function HitAndBlowResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('hitAndBlowWinTitle')}
@@ -72,7 +75,7 @@ export function HitAndBlowResultOverlay({
         ) : null}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onNewGame} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onNewGame} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

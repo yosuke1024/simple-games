@@ -498,6 +498,39 @@ describe('home', () => {
    checks board state the Undo button also produces, never a keyboard-only
    behaviour. */
 describe('keyboard (issue #93)', () => {
+  it('enters the board once and moves among empty points without confirming a held key', async () => {
+    vi.useFakeTimers();
+    try {
+      renderGame(savedGame);
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: /Easy/ }));
+      const points = document.querySelectorAll<HTMLButtonElement>('.gm-point');
+      const stops = () => document.querySelectorAll('.gm-point[tabindex="0"]:enabled');
+      expect(stops()).toHaveLength(1);
+      expect(stops()[0]).toBe(points[112]);
+      points[112]!.focus();
+      fireEvent.keyDown(points[112]!, { key: 'ArrowRight' });
+      expect(points[113]).toHaveFocus();
+      fireEvent.click(points[113]!);
+      expect(fireEvent.keyDown(points[113]!, { key: 'Enter', repeat: true })).toBe(false);
+      expect(stones()).toHaveLength(0);
+      fireEvent.keyDown(points[113]!, { key: 'ArrowLeft' });
+      expect(points[112]).toHaveFocus();
+      expect(document.querySelector('.gm-ghost')?.parentElement).toBe(points[113]);
+      fireEvent.keyDown(points[112]!, { key: 'ArrowRight' });
+      fireEvent.click(points[113]!);
+      expect(stones()).toHaveLength(1);
+      await advance(CPU_DELAY_MS);
+      expect(stones()).toHaveLength(2);
+      expect(stops()).toHaveLength(1);
+      expect(stops()[0]).toHaveFocus();
+      fireEvent.keyDown(stops()[0]!, { key: 'Home' });
+      expect(stops()[0]).toBe(document.querySelector('.gm-point:enabled'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('Ctrl+Z undoes the stone and the reply together, same as the button', async () => {
     vi.useFakeTimers();
     try {

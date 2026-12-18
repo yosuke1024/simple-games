@@ -34,6 +34,10 @@ number control, with native keyboard activation and Ctrl/Cmd+Z for Undo. Selecti
 alone never removes stones. Result offers Undo, new game, home, optional ShareAction,
 and the shared result ad placement. Reduced motion follows shared UI.
 
+In solo games, the heading includes difficulty and turn. On short wide screens
+the four heaps and the last move are beside the count and confirmation buttons.
+Heap, number and confirmation buttons each keep at least 44px of height.
+
 The `ni.` namespace has `saveGame`, `stats`, `flags`, `prefs` schema version 1.
 The saved move list replays from seed and difficulty; illegal moves, out-of-range
 values, oversized lists and finished saves are rejected. Undo history survives reload.
@@ -66,6 +70,10 @@ counts beyond the selected row are disabled. Take and Undo share one compact row
 The title, turn/difficulty strip, board and controls fit above the Web ad reserve on
 360×740, while short screens retain scrolling. This changes presentation, not rules,
 CPU choices or the persisted schema.
+
+On short phones the solo layout keeps each heap and count at least 44px tall.
+It tightens the gaps around them so the player can check the selection against
+the board while pressing Take. Longer text can still scroll.
 
 ## Club House
 

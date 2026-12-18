@@ -137,13 +137,15 @@
   cursor: pointer;
   display: block;
   font-family: var(--font-display);
-  box-shadow:
+  box-shadow: var(
+    --gr-card-shadow,
     0 1px 2px rgba(20, 24, 30, 0.24),
-    0 0 0 0.5px rgba(20, 24, 30, 0.08);
+    0 0 0 0.5px rgba(20, 24, 30, 0.08)
+  );
 }
 
 :root[data-theme='dark'] .gr-card {
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+  --gr-card-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
 }
 
 .gr-card-red {
@@ -172,46 +174,6 @@
   border: 1px dashed var(--gr-back-line);
   box-shadow: inset 0 1px 3px rgba(35, 42, 51, 0.1);
   cursor: default;
-}
-
-/* The index: rank over suit in the top-left, the way a real card is printed.
-   This is the only part an overlapped card shows, so it carries the identity
-   and the fan's overlap below is measured against it. */
-.gr-card-index {
-  position: absolute;
-  top: 3px;
-  left: 4px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  line-height: 1;
-}
-
-.gr-card-rank {
-  font-size: clamp(13px, 4vw, 17px);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.gr-card-index .gr-suit {
-  width: clamp(8px, 2.4vw, 11px);
-  height: clamp(8px, 2.4vw, 11px);
-}
-
-/* One large suit in the middle of the card, centred. */
-.gr-card-middle {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.gr-card-middle .gr-suit {
-  width: 42%;
-  height: 42%;
 }
 
 /* ---------- the hand fan ---------- */
@@ -283,16 +245,20 @@
   box-shadow:
     0 0 0 2px var(--accent),
     0 8px 12px rgba(20, 24, 30, 0.32);
-  z-index: 2;
+  /* Keep the next card’s exposed corner above the lifted edge. */
 }
 
 /* A card the rules will not take this turn: the one just picked off the pile,
    or — once the knock has been asked for — one that would not declare. Sunk
    rather than scolded; tapping it does nothing, quietly. */
-.gr-sunk {
+.gr-card.gr-sunk {
+  background: var(--gr-face-line);
+  border-color: var(--gr-back-line);
   filter: grayscale(0.5);
-  opacity: 0.55;
   cursor: default;
+}
+.gr-sunk .sg-playing-card-face {
+  opacity: 0.85;
 }
 
 /* ---------- top bar ---------- */
@@ -407,6 +373,30 @@
   color: var(--ink);
 }
 
+.gr-settlement-melds:empty {
+  display: none;
+}
+
+@media (max-height: 700px) {
+  .overlay-result .gr-settlement {
+    margin-block: 0 6px;
+    gap: 4px;
+  }
+  .overlay-result .gr-settlement-row {
+    padding-bottom: 4px;
+  }
+}
+
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 600px) {
+  .overlay-result .sg-fan-summary > .gr-settlement {
+    grid-area: 1 / 2 / 5 / 3;
+    margin-bottom: 0;
+  }
+  .overlay-result .sg-fan-summary .result-facts {
+    margin-block: 0;
+  }
+}
+
 .gr-settlement-deadwood {
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
@@ -476,7 +466,7 @@
 
    Tiers are defined in src/ui/styles.css「wide viewports」. Like Hearts, this
    is a seat-and-fan table, not a column tableau, so both tiers below stay
-   flat px caps with no vw and no height-derived calc: .gr-table's own
+   flat px caps. A short solo table can lower the cap with a 300px floor: .gr-table's own
    percentage children (.gr-seat-card, .gr-pile-card, .gr-hand-card, …) do
    the actual scaling once the table itself is wider. .gr-body's side padding
    is left alone for the same load-bearing reason its own comment gives: the
@@ -496,15 +486,6 @@
   .gr-card {
     border-radius: 7px;
   }
-
-  .gr-card-rank {
-    font-size: clamp(17px, 2.8vw, 19px);
-  }
-
-  .gr-card-index .gr-suit {
-    width: clamp(11px, 1.7vw, 13px);
-    height: clamp(11px, 1.7vw, 13px);
-  }
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
@@ -515,21 +496,6 @@
 
   .gr-card {
     border-radius: 8px;
-  }
-
-  .gr-card-index {
-    top: 4px;
-    left: 5px;
-    gap: 2px;
-  }
-
-  .gr-card-rank {
-    font-size: clamp(18px, 2.2vw, 21px);
-  }
-
-  .gr-card-index .gr-suit {
-    width: clamp(12px, 1.3vw, 14px);
-    height: clamp(12px, 1.3vw, 14px);
   }
 
   /* The chrome column follows the wide table (scoped: this stylesheet
@@ -553,7 +519,155 @@
   }
 }
 
-/* Shared original deck; geometry and touch targets remain game-owned. */
-.gr-figure-card {
-  position: relative;
+/* The first choice is Take or Pass: both the face-up card and the hand
+   need to be readable before either pile becomes an active control.
+   Only a card that the rules forbid at discard time actually sinks. */
+button.gr-card:disabled {
+  opacity: 1;
+}
+button.gr-pile-card:enabled {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.gr-screen .gr-status {
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 8px;
+  line-height: 1.25;
+  text-align: center;
+}
+.gr-screen .gr-score {
+  white-space: nowrap;
+}
+.gr-screen .gr-deadwood {
+  white-space: normal;
+}
+@media (max-width: 375px) {
+  .gr-screen .gr-score,
+  .gr-screen .gr-deadwood {
+    font-size: 13px;
+  }
+}
+
+/* At the 300px floor the first five strips of a six-card row each
+   expose 48px. The centre piles still offer at least 54px apiece. */
+@media (max-height: 920px) {
+  .gr-screen .gr-body {
+    padding-block: 5px;
+  }
+  .gr-screen .gr-table {
+    flex-shrink: 0;
+    max-width: clamp(300px, calc(var(--sg-play-height) - 178px), 520px);
+    gap: 6px;
+  }
+  .gr-screen .gr-seat-card {
+    width: 10%;
+  }
+  .gr-screen .gr-seat-card + .gr-seat-card {
+    margin-left: -5%;
+  }
+  .gr-screen .gr-hand {
+    gap: 8px;
+    padding-top: 6px;
+  }
+  .gr-screen .gr-selected {
+    transform: translateY(-6px);
+  }
+  .gr-screen .gr-line {
+    margin-top: 4px;
+    line-height: 1.3;
+    flex-shrink: 0;
+  }
+  .gr-screen .gr-actions {
+    padding-block: 4px;
+    min-height: calc(var(--tap-size) + 9px);
+  }
+  .gr-screen .gr-actions .action-btn {
+    min-height: var(--tap-size);
+  }
+}
+
+/* Browser landscape: keep the stock and the face-up pile together. */
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 600px) {
+  .gr-screen .sg-fan-play {
+    --sg-fan-width: clamp(300px, calc(var(--sg-play-height) + 30px), 420px);
+    background: var(--gr-felt);
+  }
+  .gr-screen .gr-body,
+  .gr-screen .gr-table {
+    display: contents;
+  }
+  .gr-screen .gr-seat {
+    grid-area: 2 / 1;
+    max-width: 300px;
+  }
+  .gr-screen .gr-centre {
+    grid-area: 3 / 1;
+    max-width: 320px;
+  }
+  .gr-screen .gr-pile-card {
+    min-width: 48px;
+  }
+  .gr-screen .gr-hand {
+    grid-area: 1 / 2 / 4;
+    align-self: start;
+  }
+  .gr-screen .gr-line {
+    grid-area: 4 / 2;
+    margin: 0;
+  }
+  .gr-screen .gr-actions {
+    padding: 0;
+    min-height: var(--tap-size);
+  }
+}
+
+@media (min-width: 560px) and (max-height: 380px) {
+  .gr-screen .sg-fan-play {
+    align-content: space-between;
+  }
+  .gr-screen .gr-seat {
+    max-width: 185px;
+  }
+  .gr-screen .gr-centre {
+    max-width: 268px;
+  }
+  .gr-screen .gr-hand {
+    grid-area: 1 / 2 / 5;
+    padding-top: 8px;
+    gap: 6px;
+  }
+  /* Slimmer faces with less overlap. Each first tap still has 16% of the
+     300px fan, with room below for a two-line play instruction. */
+  .gr-screen .gr-hand-card {
+    width: 18%;
+  }
+  .gr-screen .gr-hand-card + .gr-hand-card {
+    margin-left: -2%;
+  }
+  .gr-screen .gr-line {
+    align-self: end;
+    min-height: 16px;
+    line-height: 1.2;
+  }
+  .gr-screen .gr-score,
+  .gr-screen .gr-deadwood {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 559px) and (max-height: 670px) {
+  .gr-screen .gr-seat-card {
+    width: 8%;
+  }
+  .gr-screen .gr-seat-card + .gr-seat-card {
+    margin-left: -4%;
+  }
+  .gr-screen .gr-hand {
+    gap: 4px;
+  }
+  .gr-screen .gr-line {
+    margin-top: 2px;
+    line-height: 1.2;
+  }
 }

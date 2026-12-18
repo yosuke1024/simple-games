@@ -43,16 +43,15 @@
  *     card height 28%       86.2px            97.4px           114.2px
  *     fan height  64%      197.1px           222.7px           261.1px
  *
- * That card is the same size as the Gin Rummy hand card at every width, which
- * is not a coincidence worth breaking: the two games differ in how many cards
- * a hand holds, not in how big a card is.
+ * The table can lower the column cap on a short phone, to 300px minimum.
+ * That still gives a card 60px wide and exposes 54px of each row.
  *
  * RE-FLOWING AS THE HAND EMPTIES. The number of rows is `ceil(n / 5)`, so the
  * fan drops to two rows at ten cards and to one at five — the table gains the
  * height back exactly as the tricks pile up and the trick in the middle has
  * more to show. Rows are balanced with the earlier ones taking the extra, so
- * thirteen is 5 + 4 + 4. During the pass the fan is always two rows: three of
- * the thirteen are on the tray.
+ * thirteen is 5 + 4 + 4. During the pass the fan becomes two rows once
+ * three of the thirteen are on the tray.
  *
  * THE ORDER IS SUIT, THEN RANK. `hands[seat]` is already stored that way
  * (a card is `suit × 13 + rank − 1`), and it is the order a trick-taking game
@@ -62,6 +61,7 @@
  * sliver to its left, which separates the groups without moving anything.
  */
 import { memo } from 'react';
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import { useSettings } from '@/state/SettingsContext';
 import { suitOf, type Card, type PassDirection } from '../../game';
 import { CardFace, faceClass } from './CardFace';
@@ -127,7 +127,7 @@ export const HeartsHand = memo(function HeartsHand({
   const rows = splitRows(cards);
 
   return (
-    <div className="ht-fan">
+    <div className="ht-fan" onKeyDown={moveCardFocus}>
       {passing ? (
         <div className="ht-tray" role="group" aria-label={t('heartsTrayLabel')}>
           <span className="ht-tray-arrow" aria-hidden="true">

@@ -25,6 +25,11 @@ No reaction timer, betting currency, cash stakes, purchases or ad-gated refills.
 - Resolve each hand separately: win +stake, loss −stake, push 0. Show net
   points and each hand's outcome. Multiple players may win; do not fabricate
   a single table winner. Rematch starts an independent equal-stake round.
+  A single hand shows its net once beside the cards. Split hands retain
+  their separate payouts and the combined seat total.
+  During play, split hands appear side by side in hand order, each with its
+  own total and stake. Low windows show a column per hand. One set of actions
+  applies to the highlighted hand.
 - CPU basic decisions use only own cards and dealer upcard. Hidden dealer
   card, shoe and other private hands never enter its decision input.
 - CPU saves: `bj.*`. Nearby presents the same round with four people/

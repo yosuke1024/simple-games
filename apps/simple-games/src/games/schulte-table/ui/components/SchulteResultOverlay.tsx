@@ -16,6 +16,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, MAX_LEVEL, type SchulteSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -38,6 +39,7 @@ export function SchulteResultOverlay({
   const { t } = useSettings();
   // The fully-found grid gets its beat before the card covers it (§13).
   const revealed = useResultReveal(session.status === 'cleared');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   const hasNextLevel =
@@ -58,6 +60,7 @@ export function SchulteResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('schulteDoneTitle')}
@@ -98,7 +101,12 @@ export function SchulteResultOverlay({
 
         <div className="result-actions">
           {hasNextLevel ? (
-            <button type="button" className="btn btn-primary" onClick={onNextLevel} autoFocus>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onNextLevel}
+              data-result-focus
+            >
               {t('nextLevel')}
             </button>
           ) : null}
@@ -106,7 +114,7 @@ export function SchulteResultOverlay({
             type="button"
             className={`btn ${hasNextLevel ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={!hasNextLevel}
+            data-result-focus={!hasNextLevel}
           >
             {t('tryAgain')}
           </button>

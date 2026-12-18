@@ -113,9 +113,7 @@ export function Dice({ roll, remaining, canRoll, opening, rollKey, onRoll }: Dic
           <Face value={faces[0]!} spent={false} spin={false} />
           <Face value={faces[1]!} spent={false} spin={false} />
         </span>
-        <span className="bk-dice-caption">
-          {opening ? t('backgammonRollOpening') : t('backgammonRoll')}
-        </span>
+        <span className="bk-dice-caption">{t('backgammonRoll')}</span>
       </button>
     );
   }

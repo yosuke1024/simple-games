@@ -8,6 +8,18 @@ docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約�
 - `ui/styles.css` に置くのは共有シェルのみ: デザイントークン(下地・アクセント・
   `data-game` の上書き)、コレクションホーム、設定 / About、ダイアログ・トースト・
   チュートリアル・バナースロットなどの共通クロム。
+- Chess、Nested Tic-Tac-Toe、Reversi、Gomoku、Connect Four、Dots and Boxes、Mancala、Checkers は
+  CPU戦の手番・盤・Undo の配置だけを `ui/boards/turn-board.css` にまとめる。
+  各 GameScreen で読み、盤の寸法と比率は各ゲームから渡す。近接対戦の部屋は従来の配置を使う。
+- Block Puzzle と Unblock Puzzle は盤と操作列の配置を `ui/boards/tray.css` にまとめる。
+- Nim、Ludo、Chain Territory、Frost Route、Ridge Cannons の 1 人用は、
+  低い横画面の左右の列を `ui/boards/side-board.css` で決める。
+- ドリルの 4 本の配置は `ui/boards/drill.css` で決める。パッドや問題文、
+  失敗後の答えの見せ方は各ゲームの CSS で決める。
+- 数独 2 本の盤・パッド・操作バーの配置は `ui/boards/sudoku.css` を GameScreen で読む。
+- Number Path、Box Regions、Shape Regions、Binary Balance、Takuzu、Bridges、Crown Grid、
+  Nonogram は `ui/boards/logic-board.css` を GameScreen で読み、行列数、枠と隙間、
+  1 マスの寸法の上下限を各ゲームから渡す。Quick Rules の図は各ゲームの寸法を使う。
 - **全タイトルが規約に従っている**: `number-match.css` / `sudoku.css` / `minesweeper.css` / `nonogram.css` /
   `mahjong-solitaire.css` / `takuzu.css` / `futoshiki.css` / `kakuro.css` /
   `sliding-puzzle.css` / `memory-match.css` / `water-sort.css` / `solitaire.css` /
@@ -93,10 +105,25 @@ docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約�
 
 No. 71〜73: Chain Territory は人とCPUの駒を形でも分ける。Marble Weave の7色の玉は色と記号を併用する。River Cargo の動物・野菜・荷物はオリジナルSVGで、毛・葉・木材の色をゲーム固有CSS冒頭の `--rg-*` に置く。クロムは共有アクセントのまま。
 
-No. 74–76: `daifugo/ui/daifugo.css`, `sevens/ui/sevens.css`, `old-maid/ui/old-maid.css` は各Rootだけが読む。
+No. 74–76 では `daifugo/ui/daifugo.css`、`sevens/ui/sevens.css`、`old-maid/ui/old-maid.css` を
+各RootまたはNearbyの該当ゲームから読む。対面の3席・手札・操作の共通部分は
+`ui/cards/four-seats.css` に置き、各ゲームの `CardFace.tsx` から読む。
+配色と場の固有の表示は各ゲームに残す。
 
-2026-11-05: 16本のトランプの装飾SVGだけは`ui/cards/PlayingCardFace.tsx`と
-`playing-cards.css`を共有する。規則・保存・画面レイアウトは共有しない。
+2026-11-05: 16本のトランプの装飾SVGは`ui/cards/PlayingCardFace.tsx`と
+`playing-cards.css`を共有する。規則・保存は各ゲームが持つ。
 オーナーの比較後の選択により人物画と細かい模様は使わず、数字・スートを主役にする
 ([CARD_DESIGN](../CARD_DESIGN.md))。面の紙・赤/黒のインクは既存のゲームごとのトークン、
 共通の裏面の紙・緑・枠の3顔料は`playing-cards.css`冒頭に置く。
+
+2026-12-18: 横画面対応の 6 本の卓は、接頭辞を揃えると一致した CSS を
+`ui/cards/card-table.css` に集約した(`scripts/codemods/2026-12-18-card-table.mjs`)。
+`TableParts.tsx` が読み込むので、コレクションの初期表示には載らない。共通の卓のクラスと
+カスタムプロパティは `sg-table` に揃え、色は各ゲームの `data-game` で指定する。
+固有の配置は各ゲームのクラスの内側に限り、以前開いた別の卓の CSS に依存しない。
+Hearts と Gin Rummy はCPU戦の低い横画面でだけ `ui/cards/fan-layout.css` の
+2列配置を使う。各ゲームの `GameScreen.tsx` から読み、広告の枠はその外に置く。
+
+4人卓の `ui/cards/four-seats.css` と、盤の種類に応じて使う
+`ui/boards/{turn-board,logic-board,sudoku,arcade,tray,side-board,drill}.css` も対象ゲームからだけ読み込む。
+初期表示の共通 CSS には入れない。個々の盤の最小幅や入力の当たり判定はゲーム側が持つ。

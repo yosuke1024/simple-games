@@ -677,6 +677,22 @@ describe("the review question's doorway (docs/REVIEW_PROMPT_POLICY.md, issue #12
   const reviewDialog = () => screen.queryByRole('dialog', { name: 'Enjoying Simple Games?' });
   const dismissReviewDialog = () => screen.getByRole('button', { name: 'Not now' });
 
+  it('keeps the review question separate from the list and takes Escape as Not now', async () => {
+    const user = userEvent.setup();
+    reviewMock.shouldPromptReview.mockReturnValue(true);
+    await launchFrom(shortcutUrlFor('sudoku'));
+    await user.click(leaveGame());
+    expect(reviewDialog()).toBeInTheDocument();
+    expect(document.querySelector('.collection-screen')).toHaveAttribute('inert');
+    expect(dismissReviewDialog()).toHaveFocus();
+    await user.tab();
+    expect(reviewDialog()).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard('{Escape}');
+    expect(reviewDialog()).toBeNull();
+    expect(document.querySelector('.collection-screen')).not.toHaveAttribute('inert');
+    expect(reviewMock.resolveReviewPrompt).not.toHaveBeenCalled();
+  });
+
   it('is never at launch', async () => {
     reviewMock.shouldPromptReview.mockReturnValue(true);
     await launchFrom(undefined);
