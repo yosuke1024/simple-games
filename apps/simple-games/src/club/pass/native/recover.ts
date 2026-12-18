@@ -64,7 +64,7 @@ const MAX_PROOFS = 3;
  * Where a press stopped, so its Try again does not send again the proofs that
  * were already answered: set by a temporary answer, by a 200 whose key the
  * device did not keep, and by a restore after a stale answer that did not
- * finish (rejected or past its limit).
+ * finish (rejected or past its limit). Kept in memory only.
  */
 type ResumePoint = {
   origin: string;
@@ -77,6 +77,13 @@ type ResumePoint = {
   index: number;
   revokedSeen: boolean;
   restored: boolean;
+  /**
+   * The proof at index was answered stale and the restore after it did not
+   * finish: Try again restores first instead of sending that proof again,
+   * which would only be answered stale again and use up one of the few
+   * requests the contract allows a day.
+   */
+  restoreOwed: boolean;
 };
 
 /** The only thing remembered from one press to the next, in this launch only. */
@@ -171,7 +178,7 @@ async function readAndroid(press: Press): Promise<{ stop: RecoverStop } | { walk
   return { stop: { kind: kept.some((p) => p.state === 'pending') ? 'pendingStore' : 'notFound' } };
 }
 
-function remember(press: Press, walk: Walk, index: number): void {
+function remember(press: Press, walk: Walk, index: number, restoreOwed = false): void {
   resumePoint = {
     origin: press.input.origin,
     owner: ownerPrint(press.snapshot.owner),
@@ -180,7 +187,36 @@ function remember(press: Press, walk: Walk, index: number): void {
     index,
     revokedSeen: walk.revokedSeen,
     restored: walk.restored,
+    restoreOwed,
   };
+}
+
+/**
+ * iOS: the press's one restore after a stale answer at walk.candidates[index],
+ * then a fresh read sent from its start (at most 3 more). A restore that does
+ * not finish (rejected or past its limit) is remembered as owed, so Try again
+ * restores before it sends anything.
+ */
+async function restoreAndStartOver(press: Press, walk: Walk, index: number): Promise<RecoverStop> {
+  if ((await restoreStore()).kind !== 'ok') {
+    remember(press, walk, index, true);
+    return failure();
+  }
+  const read = await readIos(press, true);
+  // Nothing left to send after the restore ends the walk as running out of
+  // proofs does: a revoked answer before it still counts. A read that failed
+  // stays a failure, and is not remembered: a fresh read then picks up the
+  // restored list.
+  if ('stop' in read) {
+    if (read.stop.kind === 'notFound' && walk.revokedSeen) return { kind: 'revoked' };
+    return read.stop;
+  }
+  return sendFrom(press, {
+    candidates: read.walk.candidates,
+    index: 0,
+    revokedSeen: walk.revokedSeen,
+    restored: true,
+  });
 }
 
 /** After a 200: the new key is saved at once, over nothing the owner chose since the press. */
@@ -241,29 +277,13 @@ async function sendFrom(press: Press, start: Walk): Promise<RecoverStop> {
       case 'temporary':
         remember(press, walk, i);
         return failure(outcome.code);
-      case 'stale': {
+      case 'stale':
         // iOS: the store's copy of the purchase is older than the server's;
-        // the press's one restore brings a fresh one, sent from the start.
+        // the press's one restore brings a fresh one, sent from the start. If
+        // the restore does not finish, Try again owes it and does not send
+        // this proof again.
         if (press.platform !== 'ios' || walk.restored) return { kind: 'proofStale' };
-        if ((await restoreStore()).kind !== 'ok') {
-          // Try again starts from this proof and still has its one restore.
-          remember(press, walk, i);
-          return failure();
-        }
-        const read = await readIos(press, true);
-        // Nothing left to send after the restore ends the walk as running out
-        // of proofs does: a revoked answer before it still counts. A read that
-        // failed stays a failure, and is not remembered: a fresh read then
-        // picks up the restored list.
-        if ('stop' in read) {
-          if (read.stop.kind === 'notFound' && walk.revokedSeen) return { kind: 'revoked' };
-          return read.stop;
-        }
-        walk.candidates = read.walk.candidates;
-        walk.restored = true;
-        i = 0;
-        continue;
-      }
+        return restoreAndStartOver(press, walk, i);
     }
     i += 1;
   }
@@ -293,6 +313,9 @@ async function run(
     previous.owner === ownerPrint(snapshot.owner) &&
     previous.platform === platform
   ) {
+    // A restore owed after a stale answer goes first; this is still the
+    // press's one restore.
+    if (previous.restoreOwed) return restoreAndStartOver(press, previous, previous.index);
     return sendFrom(press, previous);
   }
   const read = platform === 'ios' ? await readIos(press, false) : await readAndroid(press);

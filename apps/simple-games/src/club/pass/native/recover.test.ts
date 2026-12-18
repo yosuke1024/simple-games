@@ -547,37 +547,108 @@ describe('iOS restore', () => {
     });
   });
 
-  it('a restore after a stale answer that does not finish: Try again sends the stale proof first, without reading the list', async () => {
-    list = newestFirst('a', 'b', 'c');
-    let restores = 0;
-    plugin.restorePurchases.mockImplementation(() => {
-      restores += 1;
-      if (restores === 1) return Promise.reject(new Error('cancelled'));
-      // The same transactions, signed again by the store.
-      list = newestFirst('a', 'b', 'c').map((t) => ({
+  describe('a restore after a stale answer that does not finish', () => {
+    /** The same transactions, signed again by the store. */
+    const signedAgain = () =>
+      newestFirst('a', 'b', 'c').map((t) => ({
         ...t,
         jwsRepresentation: jws(`${t.transactionId}2`),
       }));
-      return Promise.resolve();
-    });
-    const replies = inOrder(NOT_FOUND, STALE, STALE, NOT_FOUND, NOT_FOUND, NOT_FOUND);
-    /** How many list reads had happened when each request was sent. */
-    const readsAtSend: number[] = [];
-    answer = (req) => {
-      readsAtSend.push(plugin.getPurchases.mock.calls.length);
-      return replies(req);
+    /** Per restore call: how many recover requests and list reads came before it. */
+    let restoreAt: Array<{ sent: number; reads: number }> = [];
+    /** Restores that fail for the first `failing` calls, then bring the list `after`. */
+    const restores = (failing: number, after: () => unknown[]) => {
+      restoreAt = [];
+      plugin.restorePurchases.mockImplementation(() => {
+        restoreAt.push({
+          sent: recoverSent().length,
+          reads: plugin.getPurchases.mock.calls.length,
+        });
+        if (restoreAt.length <= failing) return Promise.reject(new Error('cancelled'));
+        list = after();
+        return Promise.resolve();
+      });
     };
-    expect(await press()).toEqual(temporary());
-    expect(recoverSent()).toEqual(['a', 'b']);
-    expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
 
-    expect(await press({ resume: true })).toEqual({ kind: 'notFound' });
-    // The proof answered stale goes first, with no list read before it; its
-    // second stale answer runs this press's one restore and a fresh read.
-    expect(recoverSent()).toEqual(['a', 'b', 'b', 'a2', 'b2', 'c2']);
-    expect(readsAtSend).toEqual([1, 1, 1, 2, 2, 2]);
-    expect(plugin.restorePurchases).toHaveBeenCalledTimes(2);
-    expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    it('Try again restores first, reads the list, and sends from its start; the stale proof is not sent again', async () => {
+      list = newestFirst('a', 'b', 'c');
+      restores(1, signedAgain);
+      const replies = inOrder(NOT_FOUND, STALE, NOT_FOUND, NOT_FOUND, NOT_FOUND);
+      /** How many list reads had happened when each request was sent. */
+      const readsAtSend: number[] = [];
+      answer = (req) => {
+        readsAtSend.push(plugin.getPurchases.mock.calls.length);
+        return replies(req);
+      };
+      expect(await press()).toEqual(temporary());
+      expect(recoverSent()).toEqual(['a', 'b']);
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
+
+      expect(await press({ resume: true })).toEqual({ kind: 'notFound' });
+      // The proof answered stale would be answered stale again: the press owes
+      // the restore, so the restore goes before any request, then a fresh read.
+      expect(recoverSent()).toEqual(['a', 'b', 'a2', 'b2', 'c2']);
+      expect(restoreAt).toEqual([
+        { sent: 2, reads: 1 },
+        { sent: 2, reads: 1 },
+      ]);
+      expect(readsAtSend).toEqual([1, 1, 2, 2, 2]);
+      expect(plugin.restorePurchases).toHaveBeenCalledTimes(2);
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    });
+
+    it('the restore fails again on Try again: temporary, nothing sent, and the next Try again restores again', async () => {
+      list = newestFirst('a', 'b', 'c');
+      restores(2, signedAgain);
+      answer = inOrder(NOT_FOUND, STALE, R.recovered);
+      expect(await press()).toEqual(temporary());
+      expect(await press({ resume: true })).toEqual(temporary());
+      expect(recoverSent()).toEqual(['a', 'b']);
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
+      expect(plugin.restorePurchases).toHaveBeenCalledTimes(2);
+
+      expect(await press({ resume: true })).toEqual(RECOVERED);
+      expect(recoverSent()).toEqual(['a', 'b', 'a2']);
+      expect(restoreAt.map((r) => r.sent)).toEqual([2, 2, 2]);
+      expect(plugin.restorePurchases).toHaveBeenCalledTimes(3);
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    });
+
+    it('a revoked answer before the stale one still counts on Try again when the restored list is empty', async () => {
+      list = newestFirst('a', 'b', 'c');
+      restores(1, () => []);
+      answer = inOrder(R.pass('pass_revoked'), STALE);
+      expect(await press()).toEqual(temporary());
+      expect(await press({ resume: true })).toEqual({ kind: 'revoked' });
+      expect(recoverSent()).toEqual(['a', 'b']);
+      expect(plugin.restorePurchases).toHaveBeenCalledTimes(2);
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    });
+
+    it('a Try again after the stored key changed does not restore first: the list is read again', async () => {
+      list = newestFirst('a', 'b', 'c');
+      restores(1, signedAgain);
+      answer = inOrder(NOT_FOUND, STALE, NOT_FOUND, NOT_FOUND, NOT_FOUND);
+      expect(await press()).toEqual(temporary());
+      await saveManagedOwner(X);
+      expect(await press({ resume: true, replaceConfirmed: true })).toEqual({ kind: 'notFound' });
+      expect(recoverSent()).toEqual(['a', 'b', 'a', 'b', 'c']);
+      expect(plugin.restorePurchases).toHaveBeenCalledTimes(1);
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    });
+
+    it('a Try again on another store does not restore: Android reads its own list', async () => {
+      list = newestFirst('a', 'b', 'c');
+      restores(1, signedAgain);
+      answer = inOrder(NOT_FOUND, STALE, NOT_FOUND, NOT_FOUND);
+      expect(await press()).toEqual(temporary());
+      device.platform = 'android';
+      list = [android('t1'), android('t2')];
+      expect(await press({ resume: true })).toEqual({ kind: 'notFound' });
+      expect(recoverSent()).toEqual(['a', 'b', 't1', 't2']);
+      expect(plugin.restorePurchases).toHaveBeenCalledTimes(1);
+      expect(plugin.getPurchases).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('a restore that finished before a list read that failed: Try again reads the list again', async () => {

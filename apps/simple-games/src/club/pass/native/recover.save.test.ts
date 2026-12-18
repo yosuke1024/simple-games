@@ -24,6 +24,8 @@ const { plugin, device, disk } = vi.hoisted(() => ({
     log: [] as Array<[op: 'get' | 'set' | 'remove', key: string, value?: string]>,
     /** A store that accepts a write and keeps nothing. */
     dropWrites: false,
+    /** The next write of this key is accepted and not kept; later ones land. */
+    dropNextWriteOf: null as string | null,
   },
 }));
 vi.mock('@capgo/native-purchases', () => ({
@@ -56,7 +58,8 @@ vi.mock('@/storage/kv', async (original) => {
     },
     set(key, value) {
       disk.log.push(['set', key, value]);
-      if (!disk.dropWrites) disk.map.set(key, value);
+      if (disk.dropNextWriteOf === key) disk.dropNextWriteOf = null;
+      else if (!disk.dropWrites) disk.map.set(key, value);
       return Promise.resolve();
     },
     remove(key) {
@@ -234,6 +237,7 @@ beforeEach(() => {
   disk.map.clear();
   disk.log = [];
   disk.dropWrites = false;
+  disk.dropNextWriteOf = null;
   list = [tx(ANDROID_TOKEN)];
   sent = [];
   answer = () => R.recovered;
@@ -447,6 +451,28 @@ describe('the save after a 200', () => {
       expect(await loadManagedOwner(), label).toEqual(inBackup);
       for (const payload of clubWrites()) expect(payload, label).not.toContain(RECOVERED_TOKEN);
     }
+  });
+
+  it('a backup holding Club data that fails to restore during the request and is rolled back: not written, the stored owner stays', async () => {
+    const file = await backupText({ [CLUB]: clubRecord(Y) });
+    seed(X);
+    const before = disk.map.get(CLUB);
+    const { held, done } = await heldPress();
+    const read = await readBackup(file);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    // The restore's write of the club record does not land, so the restore
+    // puts every key back as it was: the same text as before the press, but
+    // written again, which the save must still see as a change.
+    disk.dropNextWriteOf = CLUB;
+    expect(await applyBackup(read.prepared)).toBe('failed');
+    expect(clubWrites()).toEqual([clubRecord(Y), before]);
+    expect(disk.map.get(CLUB)).toBe(before);
+    held.resolve(R.recovered);
+    expect(await done).toEqual({ kind: 'notSaved', reason: 'changed' });
+    expect(await loadManagedOwner()).toEqual(X);
+    for (const payload of clubWrites()) expect(payload).not.toContain(RECOVERED_TOKEN);
+    expect(lastRecoverOutcome()?.stop).toEqual({ kind: 'notSaved', reason: 'changed' });
   });
 
   it('a backup without Club data restored during the request does not stop the save', async () => {
