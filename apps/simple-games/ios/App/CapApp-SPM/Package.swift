@@ -21,7 +21,7 @@ let package = Package(
         .package(name: "CapacitorPreferences", path: "../../../../../node_modules/.pnpm/@capacitor+preferences@8.0.1_@capacitor+core@8.4.2/node_modules/@capacitor/preferences"),
         .package(name: "CapacitorShare", path: "../../../../../node_modules/.pnpm/@capacitor+share@8.0.1_@capacitor+core@8.4.2/node_modules/@capacitor/share"),
         .package(name: "CapacitorSplashScreen", path: "../../../../../node_modules/.pnpm/@capacitor+splash-screen@8.0.2_@capacitor+core@8.4.2/node_modules/@capacitor/splash-screen"),
-        .package(name: "CapgoNativePurchases", path: "../../../../../node_modules/.pnpm/@capgo+native-purchases@8.6.4_patch_hash=12a51d28011bbdbab8856c47edb4b32c643b8614a4bacf_f6e52502a3af662303968e6d8a652def/node_modules/@capgo/native-purchases")
+        .package(name: "CapgoNativePurchases", path: "../../../../../node_modules/.pnpm/@capgo+native-purchases@8.6.4_patch_hash=02efbcf412808ee9a54d0d887de236822ba3a163798832_bda52a9860a448e0932158bc943dd953/node_modules/@capgo/native-purchases")
     ],
     targets: [
         .target(
