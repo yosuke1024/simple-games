@@ -13,6 +13,13 @@
 #       EXPECT_WEB_ANALYTICS=1 のとき統合と測定 ID が存在し、それ以外では
 #       測定 ID が成果物に存在しないことを確認する。
 #
+# パスの購入コード(club/pass/native)は native の成果物にだけ入る
+# (docs/ARCHITECTURE.md「広告と課金」)。Web ビルドではビルド時の MODE で
+# src/club/pass/loadNative.ts の import() ごと畳まれる。その印が web dist に
+# **不在**であることは web の検査で見る(公開する Web ビルドは web-build.yml が
+# `web` で検査するので、そこで効くように)。native dist に**存在**する
+# (印の語が空振りしていない)ことは native の検査で見る。
+#
 # check-principles.sh は grep だけで動く(ビルド不要)という分担なので、
 # ビルドを前提とするこの検査は別スクリプトになっている。ci.yml が
 # `pnpm build` と `pnpm --filter simple-games build:web` の後に呼ぶ。
@@ -34,6 +41,10 @@ ads_pattern='adsbygoogle|googlesyndication|ca-pub-|admax|shinobi'
 analytics_pattern='googletagmanager|simple_games_play|game_open|game_close'
 measurement_id_pattern='G-[A-Z0-9]{6,}'
 chrome_pattern='global-header|data-global-header|sg-web-chrome'
+
+# パスのコードの印: 商品 ID・API の経路 2 つ(反映と鍵の再発行)・Android の preconsume。
+# どれも native 専用の club/pass/native にだけある語。
+pass_markers=(club_pass_12m passes/activate passes/recover preconsume)
 
 fail=0
 
@@ -69,6 +80,20 @@ check_native() {
     fail=1
   else
     printf '\033[32mok\033[0m   native dist にサイトクロームなし\n'
+  fi
+
+  # web の検査が印の不在を見るので、印の語が実際の成果物に出ることをここで確かめる
+  # (語が変わったり購入コードが外れたりすると、web の検査は何も見ずに緑になる)。
+  local m missing=""
+  for m in "${pass_markers[@]}"; do
+    grep -rqF "$m" "$native_dist" || missing="${missing} $m"
+  done
+  if [ -n "$missing" ]; then
+    printf '\n\033[31mFAIL\033[0m native dist にパスの購入コードの印が見つかりません:%s\n' "$missing"
+    printf 'パスの購入コードが native の成果物に入っていないか、印の語が変わりました(web の検査が空振りします)。\n'
+    fail=1
+  else
+    printf '\033[32mok\033[0m   native dist にパスの購入コードの印あり(%s)\n' "${pass_markers[*]}"
   fi
 }
 
@@ -137,6 +162,21 @@ check_web() {
     fail=1
   else
     printf '\033[32mok\033[0m   web dist に GA4 測定 ID なし(既定 OFF)\n'
+  fi
+
+  local m hits pass_fail=0
+  for m in "${pass_markers[@]}"; do
+    hits="$(grep -rlF "$m" "$web_dist" || true)"
+    if [ -n "$hits" ]; then
+      printf '\n\033[31mFAIL\033[0m web ビルドにパスの購入コード(%s)が混入しています:\n%s\n' "$m" "$hits"
+      printf 'Web 版にパスの購入はありません。src/club/pass/loadNative.ts の MODE の畳み込みが切れています。\n'
+      pass_fail=1
+    fi
+  done
+  if [ "$pass_fail" -ne 0 ]; then
+    fail=1
+  else
+    printf '\033[32mok\033[0m   web dist にパスの購入コードなし(%s)\n' "${pass_markers[*]}"
   fi
 }
 

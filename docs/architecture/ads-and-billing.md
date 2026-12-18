@@ -27,15 +27,19 @@ docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約�
   既定実装は「ストア未接続」(購入 UI は非表示、購入済みキャッシュだけ尊重)。
   ストア接続は Play Console での商品作成など人間作業を要する(計画書 §5)。
 - **課金の商品は 2 つまで**([../PRODUCT_PRINCIPLES.md](../PRODUCT_PRINCIPLES.md)「広告と課金」)。
-  2 つ目は Club House のオーナー向け 12 か月パス(2026-12-03 承認・未実装・未販売。規則は
-  [managed-clubs.md](managed-clubs.md) §9)で、以下は実装前の置き場所の決まりである。パスの購入コードは
-  Club House の層(`src/club/`)に置き、Core から静的 import しない。課金プラグイン
+  2 つ目は Club House のオーナー向け 12 か月パス(2026-12-03 承認。規則は
+  [managed-clubs.md](managed-clubs.md) §9)で、以下はその置き場所の決まりである。パスの購入コードは
+  Club House の層(`src/club/pass/`。ネイティブ専用の部分は `src/club/pass/native/` で、入口は
+  `src/club/pass/loadNative.ts` だけ)に置き、Core から静的 import しない。課金プラグイン
   (`@capgo/native-purchases`)は Android で呼び出しのたびに課金クライアントを作り直すので、広告削除と
   パスのプラグイン呼び出し(購入・復元・一覧・商品情報・承認・消費)は、すべて 1 本の直列キューを通す
   (キューは `monetization/` に置ける — `club/` から `monetization/` への import は既にあり、
   `src/test/importBoundaries.test.ts` の規則 5 が禁じるのは `club/` の外から `club/` への import で、
   逆向きは禁じない)。
-  パスは `sg.iap` と `isAdRemovalPurchased()` に書かない。Web の成果物にパスの購入コードを入れない。
+  パスは `sg.iap` と `isAdRemovalPurchased()` に書かない。Web の成果物にパスのストアの呼び出しと、反映・鍵の再発行の送信を入れない
+  (成果物の検査は、`src/club/pass/native/` だけが含む 4 つの語が Web の成果物に無いことで、そのコードが
+  入っていないことを確かめる。Web のパスの欄が出すのは案内か販売終了の 1 行だけで、購入の行と「以前の購入を確認」の行は描画されない。
+  どちらも [../ARCHITECTURE.md](../ARCHITECTURE.md)「広告と課金」)。
 - Managed オーナー特典は `sg.club.managedOwner` に保存した資格をローカルで判定する。
   `sg.iap` や購入済み表示へ混ぜず、設定したサービスの origin・現在の契約キー・期限を検査する。
   起動時の契約照会や Core から Club コードへの静的 import は加えない。Web の広告も同じ

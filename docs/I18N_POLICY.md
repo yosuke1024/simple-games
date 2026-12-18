@@ -228,7 +228,7 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
    **バックアップに入っていないもの**を言う 1 文である。誤訳で「購入も一緒に移る」と
    読めれば、機種変更のあとに広告が戻ってきた理由が分からなくなる。正しい導線は
    ストアからの復元であり、`restorePurchase` と矛盾しないことまで含めて見る。
-   **12 か月パス**(2026-12-03 承認・未実装・未販売)の購入・復元・期限・期限後の扱いに
+   **12 か月パス**(2026-12-03 承認)の購入・復元・期限・期限後の扱いに
    触れる文言も、すべて高リスクキーにする(`highRiskKeys.ts`):
    `clubOwnerExpires` / `clubOwnerLimit` / `clubSubscriptionExpired` / `clubPassTitle` /
    `clubPassAdds` / `clubPassBuy` / `clubPassWhat` / `clubPassOnce` /

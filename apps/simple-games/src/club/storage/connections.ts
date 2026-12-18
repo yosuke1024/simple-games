@@ -1,5 +1,10 @@
 /** Club credentials through `sg.club`: never exported, and wiped by Reset Local Data. */
-import { loadRecord, recordRemovalVersion, updateRecord } from '@/storage/repo';
+import {
+  loadRecord,
+  loadRecordWithStatus,
+  recordRemovalVersion,
+  updateRecord,
+} from '@/storage/repo';
 import { noteManagedOwnerAdRemoval, revokeManagedOwnerAdRemoval } from '@/monetization/adRemoval';
 import {
   asManagedAdRemovalBenefit,
@@ -234,6 +239,38 @@ export async function saveManagedOwner(
   if (!saved) throw new Error('owner_key_not_saved');
 }
 
+const ownerListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` each time a write of the owner part of the Club record has
+ * been read back: a key saved or cleared, a Trial's pending key, the verified
+ * save with its ad-removal copy, that copy cleared, and a key replaced. A
+ * screen that shows something dated by the stored owner reads it again, also
+ * when the write was started by a screen that has since gone. Reading the
+ * owner never calls it. Returns the function that stops the calls.
+ */
+export function subscribeManagedOwner(listener: () => void): () => void {
+  // A wrapper per call, so the same function subscribed twice is removed once each.
+  const entry = () => listener();
+  ownerListeners.add(entry);
+  return () => {
+    ownerListeners.delete(entry);
+  };
+}
+
+function tellOwnerListeners(): void {
+  // A copy: a listener that unsubscribes while being told does not skip the next one.
+  Array.from(ownerListeners).forEach((listener) => {
+    // The write is already kept; a listener that fails must not undo its answer
+    // or keep the others from hearing of it.
+    try {
+      listener();
+    } catch {
+      // ignored
+    }
+  });
+}
+
 /**
  * Read-back and publication stay INSIDE the repo operation: Reset cannot
  * remove the record between the write and a stale entitlement notification.
@@ -272,6 +309,7 @@ async function changeManagedOwner(
       const next = clubConnectionsSchema.validate(JSON.parse(payload));
       saved = true;
       noteManagedOwnerAdRemoval(next?.managedOwner ?? null);
+      tellOwnerListeners();
     },
   };
   await change((record) => {
@@ -337,6 +375,102 @@ export async function clearManagedOwnerAdRemoval(
     credential,
   );
   return matched && saved;
+}
+
+export type ManagedOwnerSnapshot = {
+  /** The stored owner (any origin), or null when none is stored. */
+  owner: ManagedClubOwner | null;
+  /** The Reset generation of the record, taken synchronously at the call. */
+  removalVersion: number;
+};
+
+/**
+ * The stored owner and the Reset generation, read before a request that may
+ * replace the owner key. The generation is taken before the read joins the
+ * queue; null when the record cannot be read (an unreadable record is never
+ * taken for "no key").
+ */
+export async function snapshotManagedOwner(
+  kv: KVStore = preferencesKVWithReadStatus,
+): Promise<ManagedOwnerSnapshot | null> {
+  // Both happen before the first await: a Reset requested after this call
+  // moves the generation, and the read is queued behind every earlier write.
+  const removalVersion = recordRemovalVersion(clubConnectionsSchema.key);
+  const loaded = await loadRecordWithStatus(clubConnectionsSchema, kv);
+  if (!loaded.readable) return null;
+  return { owner: loaded.value.managedOwner ?? null, removalVersion };
+}
+
+/** The stored owner is not the one the request was sent for: nothing is written. */
+class OwnerNotReplaced extends Error {}
+
+/** The stored shape would not keep the new key: nothing is written. */
+class OwnerNotKept extends Error {}
+
+/** null and undefined are the same; adRemoval is not compared. */
+function sameStoredOwner(
+  a: ManagedClubOwner | null | undefined,
+  b: ManagedClubOwner | null,
+): boolean {
+  if (!a || !b) return !a && !b;
+  return (
+    a.origin === b.origin &&
+    a.ownerToken === b.ownerToken &&
+    (a.pendingTrial === true) === (b.pendingTrial === true)
+  );
+}
+
+/**
+ * Writes `next` as the owner key only when the stored owner is still
+ * `expected` (origin, ownerToken and pendingTrial; adRemoval is not compared)
+ * and the Reset generation is still `removalVersion`; the old key's
+ * ad-removal copy is not carried over. Reads the write back.
+ *
+ * A key saved, a Trial started or a Reset asked for while the request was in
+ * the air is the owner's later choice, and wins over the answer: writing over
+ * it would silently replace a key the owner chose, or bring back data they
+ * deleted. The same key's ad-removal copy may be refreshed meanwhile without
+ * stopping the write, since it names the same key.
+ *
+ * 'failed' with the generation unchanged means the device does not hold the
+ * new key: the record could not be read, the write did not read back, or the
+ * new key is one the stored shape would not keep (an origin that is not a
+ * Club origin, or a token outside 16..128 characters), in which case nothing
+ * is written and the old key stays.
+ */
+export async function replaceManagedOwnerIfUnchanged(
+  expected: ManagedClubOwner | null,
+  removalVersion: number,
+  next: { origin: string; ownerToken: string },
+  kv: KVStore = preferencesKVWithReadStatus,
+): Promise<'written' | 'changed' | 'failed'> {
+  const current = () => removalVersion === recordRemovalVersion(clubConnectionsSchema.key);
+  // A Reset since the snapshot: do not even queue, there is nothing to write into.
+  if (!current()) return 'changed';
+  try {
+    // Called before any await, so the change takes this same generation and
+    // a Reset asked for from here on is caught inside the queue.
+    const saved = await changeManagedOwner((record) => {
+      if (!sameStoredOwner(record.managedOwner, expected)) throw new OwnerNotReplaced();
+      // A fresh owner: no pendingTrial, and no benefit until the new key is verified.
+      const replaced = {
+        ...record,
+        managedOwner: { origin: next.origin, ownerToken: next.ownerToken },
+      };
+      // The stored shape drops an owner it would not keep, which would erase
+      // the old key and still read back as saved: write nothing instead.
+      const kept = clubConnectionsSchema.validate(replaced)?.managedOwner;
+      if (kept?.origin !== next.origin || kept.ownerToken !== next.ownerToken)
+        throw new OwnerNotKept();
+      return replaced;
+    }, kv);
+    if (saved) return 'written';
+  } catch (error) {
+    if (error instanceof OwnerNotReplaced) return 'changed';
+  }
+  // Unreadable, unwritten or not read back: a Reset in between explains it,
+  // otherwise the device failed to keep the key.
+  return current() ? 'failed' : 'changed';
 }
 
 export function summarize(connection: ClubConnection): ClubConnectionSummary {

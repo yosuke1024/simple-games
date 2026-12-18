@@ -37,7 +37,7 @@ A Simple Game by PixApps
 
 **短い表現の扱い**(2026-12-03 判断)。正とする短句は「自動更新なし / No automatic renewals」で、
 旧表現「サブスクなし / No subscriptions」を置き換える。Club House のオーナー向け 12 か月パス
-(自動更新なし。承認済み・未実装・未販売。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「広告と課金」)は
+(自動更新なし。承認済み。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「広告と課金」)は
 iOS の商品種別が「非更新サブスクリプション」で、「サブスクなし」を単独では言えなくなるためである。
 公開中の面(ストア掲載文・LP・スクリーンショットの短句・GitHub リポジトリの説明)は、パスの販売開始
 (次の版 1.10.0 の予定)と**同時に**置き換える。それまで旧表現は事実で、公開中の面に残っていてよい。

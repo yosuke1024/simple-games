@@ -3,6 +3,8 @@
  * (docs/GAME_LIFECYCLE.md). src/test/lifecycle.test.tsx mounts the games only, so
  * this is the Club's check: the owner screen with its end-date timer pending, and
  * ClubRoot showing the owner's expiry notice (managed-clubs.md chapter 9 「期限のお知らせ」).
+ * ClubRoot also follows the stored owner through a subscription in storage, which
+ * the tracker cannot see: it is counted here through the storage module.
  *
  * Every stubbed request answers before the unmount. A Club request arms a deadline
  * timer that it clears only when the request settles (`createApiRequest` in
@@ -19,6 +21,26 @@ import { saveManagedOwner, saveVerifiedManagedOwner } from '../storage/connectio
 import { formatEndDate } from '../pass/notice';
 import { ClubRoot } from './ClubRoot';
 import { ManagedScreen } from './ManagedScreen';
+
+// The stored-owner subscriptions open right now: added on subscribe, removed by the
+// function it returns.
+const ownerSubscriptions = vi.hoisted(() => ({ open: 0 }));
+vi.mock('../storage/connections', async (original) => {
+  const actual = await original<typeof import('../storage/connections')>();
+  return {
+    ...actual,
+    subscribeManagedOwner: (listener: () => void) => {
+      const stop = actual.subscribeManagedOwner(listener);
+      ownerSubscriptions.open += 1;
+      let stopped = false;
+      return () => {
+        if (!stopped) ownerSubscriptions.open -= 1;
+        stopped = true;
+        stop();
+      };
+    },
+  };
+});
 
 vi.mock('@/ui/clubFeatures', () => ({
   PRIVATE_CLUBS_ENABLED: false,
@@ -154,9 +176,12 @@ describe('the Club House screens release every timer and listener on unmount', (
       // release below is of something that was there, and a new registration by the
       // notice would show up as a leak.
       expect(() => tracker.assertReleased()).toThrow(/document "visibilitychange"/);
+      // The warm-up released its own; this one follows the stored owner while it is up.
+      expect(ownerSubscriptions.open).toBe(1);
       view.unmount();
       await settle();
       tracker.assertReleased();
+      expect(ownerSubscriptions.open).toBe(0);
     } finally {
       tracker.restore();
     }

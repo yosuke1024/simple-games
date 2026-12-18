@@ -1,13 +1,18 @@
 /**
  * What our patch of the purchase plugin changes, and that the apps build it.
  *
- * `patches/@capgo__native-purchases@8.6.4.patch` does two things to the
+ * `patches/@capgo__native-purchases@8.6.4.patch` does three things to the
  * vendor plugin: it rewrites log lines so no purchase token, order id or
- * transaction reaches the device log, and on Android it stops the plugin
- * from acknowledging (or consuming) a purchase of the Club House pass on its
- * own. The pass is acknowledged only when the app calls acknowledgePurchase()
- * after its server has applied the purchase; an automatic acknowledge would
- * keep the money even when the server never saw the purchase.
+ * transaction reaches the device log; on Android it stops the plugin from
+ * acknowledging (or consuming) a purchase of the Club House pass on its own;
+ * and on Android getPurchases() says so (`queryFailed: true`) when Play
+ * answered one of its queries with a failure or the answer could not be
+ * read, instead of resolving as if the list were empty. The pass is
+ * acknowledged only when the app calls acknowledgePurchase() after its
+ * server has applied the purchase; an automatic acknowledge would keep the
+ * money even when the server never saw the purchase. A failed query taken
+ * for an empty list would let the app offer a purchase the owner may
+ * already have made.
  *
  * No test runs that Java code: the plugin has no unit tests of its own and
  * the web build never loads it. This gate pins the text of the files that
@@ -23,11 +28,15 @@
  *    so a stale native project cannot build the old plugin;
  * C. the patch changes code only in the lines listed here, so a reviewer
  *    reads every behavioural change in this file, and the product id in it
- *    is the pass the canon sells, not the ad removal;
+ *    is the pass the canon sells and the app buys (the constant in
+ *    src/club/pass/native/storeCalls.ts, read with fs), not the ad removal;
  * D. the installed Java has those lines as unbroken blocks, from the
  *    decision through every branch that acts on it, and the names that
  *    acknowledge or consume occur a known number of times, in the plugin
- *    file only.
+ *    file only;
+ * E. getPurchases() sets its failed-query flag in the failure branch and
+ *    the catch of both of its queries, the result carries `queryFailed` only
+ *    under that flag, and no other file of the plugin names it.
  *
  * Files are read with node:fs only, and patterns are fixed: nothing read
  * from a file is turned into a pattern. The helpers are unit-tested at the
@@ -50,12 +59,12 @@ const CANON = join(REPO, 'docs', 'architecture', 'managed-clubs.md');
 const AD_REMOVAL = join(SRC, 'monetization', 'adRemoval.ts');
 
 const PACKAGE = '@capgo/native-purchases@8.6.4';
-// The pass's product id. The app-side constant does not exist yet; when it
-// does (src/club/pass/native/storeCalls.ts), this gate reads it from that
-// file with fs and compares, instead of repeating the literal. Until then the
-// literal is held to the canon's sentence that names the product, and kept
-// apart from the one product the app already sells (section C).
-const CLUB_PASS_PRODUCT_ID = 'club_pass_12m';
+// The app's constant for the pass's product id. The gate reads it from that
+// file with fs (see CLUB_PASS_PRODUCT_ID below) rather than repeating the
+// literal or importing the module, and holds it to the canon's sentence that
+// names the product, apart from the one product the app already sells
+// (section C).
+const STORE_CALLS = join(SRC, 'club', 'pass', 'native', 'storeCalls.ts');
 
 const SEGMENT_PREFIX = '@capgo+native-purchases@8.6.4_patch_hash=';
 // The plugin's Android sources, relative to its android/ directory.
@@ -276,6 +285,103 @@ function read(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
+// ---- getPurchases() and its failed-query flag --------------------------------
+
+// The field the app reads to tell a list that could not be read from an empty
+// one. The variable that holds the flag in Java has the same name, so every
+// mention of the word is one of the patch's own lines.
+const QUERY_FAILED = 'queryFailed';
+const GET_PURCHASES = 'public void getPurchases(PluginCall call) {';
+const AFTER_GET_PURCHASES = 'public void manageSubscriptions(PluginCall call) {';
+
+// The flag, and the one place the result is built: the field is added only
+// when the flag is set, right after the purchases and before the call resolves.
+const QUERY_FAILED_RESULT = [
+  'AtomicBoolean queryFailed = new AtomicBoolean(false);',
+  'Runnable maybeFinish = () -> {',
+  'int remaining = pendingQueries.decrementAndGet();',
+  'Log.d(TAG, "Pending purchase queries remaining: " + remaining);',
+  'if (remaining <= 0 && finished.compareAndSet(false, true)) {',
+  'JSObject result = new JSObject();',
+  'result.put("purchases", allPurchases);',
+  'if (queryFailed.get()) {',
+  'result.put("queryFailed", true);',
+  '}',
+  'Log.d(TAG, "Returning " + allPurchases.length() + " purchases");',
+  'closeBillingClient();',
+  'call.resolve(result);',
+  '}',
+  '};',
+];
+
+/**
+ * The end of one query's callback, from the last purchase it gathers: the
+ * branch for an answer that is not OK (or has no list) and the catch both set
+ * the flag, and the finally still finishes the call.
+ */
+function queryFailedBranches(kind: 'In-app' | 'Subscription'): string[] {
+  const label = kind === 'In-app' ? 'in-app' : 'subscription';
+  return [
+    'synchronized (allPurchases) {',
+    'allPurchases.put(purchaseData);',
+    '}',
+    '}',
+    '} else {',
+    `Log.d(TAG, "${kind} purchase query failed: " + billingResult.getDebugMessage());`,
+    'queryFailed.set(true);',
+    '}',
+    '} catch (Exception ex) {',
+    `Log.d(TAG, "Error processing ${label} purchase query: " + ex.getMessage());`,
+    'queryFailed.set(true);',
+    '} finally {',
+    'maybeFinish.run();',
+    '}',
+  ];
+}
+
+/**
+ * What is wrong with getPurchases()'s failed-query flag in the plugin's Java
+ * text; empty when it is as the patch writes it. Seven mentions: the
+ * declaration, the read, the field, and the four places that set it.
+ */
+function queryFailedProblems(java: string): string[] {
+  const a = java.indexOf(GET_PURCHASES);
+  const b = java.indexOf(AFTER_GET_PURCHASES);
+  if (countOf(java, GET_PURCHASES) !== 1 || countOf(java, AFTER_GET_PURCHASES) !== 1 || b < a) {
+    return ["the plugin's structure changed: getPurchases() is not where this gate looks"];
+  }
+  const body = java.slice(a, b);
+  const problems: string[] = [];
+  if (!hasRun(body, QUERY_FAILED_RESULT)) {
+    problems.push('the result does not carry queryFailed exactly when the flag is set');
+  }
+  for (const kind of ['In-app', 'Subscription'] as const) {
+    if (!hasRun(body, queryFailedBranches(kind))) {
+      problems.push(`the ${kind} query does not set the flag in its failure branch and its catch`);
+    }
+  }
+  if (countOf(body, 'queryFailed.set(') !== 4) problems.push('the flag is set somewhere else');
+  if (countOf(body, `"${QUERY_FAILED}"`) !== 1) problems.push('the field is written elsewhere');
+  if (countOf(java, QUERY_FAILED) !== 7 || countOf(body, QUERY_FAILED) !== 7) {
+    problems.push('queryFailed is named outside these lines');
+  }
+  if (countOf(java.toLowerCase(), QUERY_FAILED.toLowerCase()) !== countOf(java, QUERY_FAILED)) {
+    problems.push('queryFailed is spelled in another letter case');
+  }
+  return problems;
+}
+
+/** The files among `files` (path to text) that name `word` in any letter case. */
+function filesNaming(files: Record<string, string>, word: string): string[] {
+  return Object.keys(files)
+    .filter((path) => linesMentioning(files[path] ?? '', word).length > 0)
+    .sort();
+}
+
+// The pass's product id as the app declares it. The patch must name this
+// same id, so the id the app buys is the one the plugin leaves unacknowledged.
+const CLUB_PASS_PRODUCT_ID = clubPassIdOf(read(STORE_CALLS));
+
 function patchHash(): string {
   return createHash('sha256').update(readFileSync(PATCH)).digest('hex');
 }
@@ -358,14 +464,18 @@ interface Entry {
   isSymbolicLink(): boolean;
 }
 
+type Lister = (path: string) => Entry[];
+
+const listDir: Lister = (path) => readdirSync(path, { withFileTypes: true });
+
 /**
- * Every Java or Kotlin source under `dir`, as sorted paths relative to it.
- * Other files (a .DS_Store left by a file browser) are not sources. A
- * symbolic link is refused: what it points at would go unread.
+ * Every file under `dir` that `keep` accepts, as sorted paths relative to it.
+ * A symbolic link is refused: what it points at would go unread.
  */
-function sourceFiles(
+function filesUnder(
   dir: string,
-  list: (path: string) => Entry[] = (path) => readdirSync(path, { withFileTypes: true }),
+  keep: (path: string) => boolean,
+  list: Lister = listDir,
   prefix = '',
 ): string[] {
   const found: string[] = [];
@@ -373,10 +483,23 @@ function sourceFiles(
     const path = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
     if (entry.isSymbolicLink())
       throw new Error(`a symbolic link among the plugin sources: ${path}`);
-    if (entry.isDirectory()) found.push(...sourceFiles(dir, list, path));
-    else if (path.endsWith('.java') || path.endsWith('.kt')) found.push(path);
+    if (entry.isDirectory()) found.push(...filesUnder(dir, keep, list, path));
+    else if (keep(path)) found.push(path);
   }
   return found.sort();
+}
+
+/**
+ * Every Java or Kotlin source under `dir`, as sorted paths relative to it.
+ * Other files (a .DS_Store left by a file browser) are not sources.
+ */
+function sourceFiles(dir: string, list: Lister = listDir): string[] {
+  return filesUnder(dir, (path) => path.endsWith('.java') || path.endsWith('.kt'), list);
+}
+
+/** The root of the installed plugin package (android/, ios/, dist/ and the rest). */
+function installedPackageRoot(): string {
+  return resolve(dirname(SWIFT), nativePaths().swift);
 }
 
 /** The product id that `text` (adRemoval.ts) declares as a plain literal, once. */
@@ -389,6 +512,22 @@ function adRemovalIdOf(text: string): string {
         'update adRemovalIdOf in this gate',
     );
   const lines = linesMentioning(text, 'AD_REMOVAL_PRODUCT_ID =');
+  if (lines.length !== 1) throw wrong('is not declared exactly once');
+  const id = between(lines[0] ?? '', `${declaration}'`, "';");
+  if (id === null || id === '') throw wrong('is not a plain literal');
+  return id;
+}
+
+/** The product id that `text` (storeCalls.ts) declares as a plain literal, once. */
+function clubPassIdOf(text: string): string {
+  const declaration = 'export const CLUB_PASS_PRODUCT_ID = ';
+  const wrong = (what: string) =>
+    new Error(
+      `src/club/pass/native/storeCalls.ts: CLUB_PASS_PRODUCT_ID ${what}. This gate expects ` +
+        `one line "${declaration}'<id>';" — if the declaration was only reformatted, ` +
+        'update clubPassIdOf in this gate',
+    );
+  const lines = linesMentioning(text, 'CLUB_PASS_PRODUCT_ID =');
   if (lines.length !== 1) throw wrong('is not declared exactly once');
   const id = between(lines[0] ?? '', `${declaration}'`, "';");
   if (id === null || id === '') throw wrong('is not a plain literal');
@@ -484,12 +623,13 @@ describe('C. the patch changes purchase behaviour only for the Club House pass',
   // These lines are the whole of what the patch changes besides log text and
   // comments. Any other code line added to or removed from the patch fails
   // here and has to be written into this list, where a reviewer reads it.
-  it('in Java, the only code it changes is the explicit-acknowledge rule for the pass', () => {
+  it('in Java, the only code it changes is the explicit-acknowledge rule for the pass and the failed-query flag', () => {
     const java = section(JAVA_FILE);
     expect(codeLines(java.removed, 'removed')).toEqual([
       'if (action == PurchaseAction.ACKNOWLEDGE) {',
     ]);
     expect(codeLines(java.added, 'added')).toEqual([
+      // The pass waits for the app's explicit acknowledge (section D).
       `private static final String EXPLICIT_ACK_PRODUCT_ID = "${CLUB_PASS_PRODUCT_ID}";`,
       'private static boolean requiresExplicitAck(Purchase purchase) {',
       'return purchase.getProducts().contains(EXPLICIT_ACK_PRODUCT_ID);',
@@ -499,6 +639,15 @@ describe('C. the patch changes purchase behaviour only for the Club House pass',
       '}',
       'if (requiresExplicitAck(purchase)) {',
       '} else if (action == PurchaseAction.ACKNOWLEDGE) {',
+      // getPurchases() reports a failed query (section E).
+      'AtomicBoolean queryFailed = new AtomicBoolean(false);',
+      'if (queryFailed.get()) {',
+      `result.put("${QUERY_FAILED}", true);`,
+      '}',
+      'queryFailed.set(true);',
+      'queryFailed.set(true);',
+      'queryFailed.set(true);',
+      'queryFailed.set(true);',
     ]);
   });
 
@@ -655,7 +804,109 @@ describe('D. the installed plugin has the rule where it decides and acts', () =>
   });
 });
 
-// ---- E. the helpers can fail ----------------------------------------------
+describe('E. getPurchases() says when a query failed', () => {
+  // Unpatched, a query Play answers with a failure (or whose answer throws
+  // while it is read) only logs, and the call resolves as if the list were
+  // empty. The patch adds the flag; the call still resolves with what was
+  // gathered, and callers that do not read the field see no change.
+  it('sets the flag in both failure branches and both catches, and adds the field only under it', () => {
+    expect(queryFailedProblems(installedJava())).toEqual([]);
+  });
+
+  // Every file of the installed package, Java, Swift, the web build and the
+  // type definitions alike: only the Android plugin file names the field, so
+  // iOS and the web never answer it and the app cannot be reading a field
+  // some other code writes.
+  // android/build is left out: Gradle writes the compiled plugin there, from
+  // the sources read here, and only once the app has been built.
+  it('no other file of the plugin names the field', () => {
+    const root = installedPackageRoot();
+    const gradleOutput = join(root, 'android');
+    const list: Lister = (path) =>
+      listDir(path).filter((entry) => !(path === gradleOutput && entry.name === 'build'));
+    const files: Record<string, string> = {};
+    for (const path of filesUnder(root, () => true, list)) files[path] = read(join(root, path));
+    expect(filesNaming(files, QUERY_FAILED)).toEqual([JAVA_FILE]);
+  });
+});
+
+// ---- F. the helpers can fail ----------------------------------------------
+
+describe('queryFailedProblems', () => {
+  // Each change below is one way the installed text could drift; each must
+  // be reported. The installed text itself is the starting point, so the
+  // samples are what the gate really reads.
+  const java = installedJava();
+  const once = (text: string, from: string, to: string) => {
+    expect(countOf(text, from), from).toBe(1);
+    return text.replace(from, to);
+  };
+  const IN_APP_FAILED = '"In-app purchase query failed: " + billingResult.getDebugMessage());';
+  const SUBS_CATCH = '"Error processing subscription purchase query: " + ex.getMessage());';
+  const FLAG_SET = '\n                            queryFailed.set(true);';
+  const CATCH_SET = '\n                        queryFailed.set(true);';
+
+  it('accepts the installed text', () => {
+    expect(queryFailedProblems(java)).toEqual([]);
+  });
+
+  it('reports a failure branch or a catch that does not set the flag', () => {
+    expect(queryFailedProblems(once(java, `${IN_APP_FAILED}${FLAG_SET}`, IN_APP_FAILED))).toContain(
+      'the In-app query does not set the flag in its failure branch and its catch',
+    );
+    expect(queryFailedProblems(once(java, `${SUBS_CATCH}${CATCH_SET}`, SUBS_CATCH))).toContain(
+      'the Subscription query does not set the flag in its failure branch and its catch',
+    );
+  });
+
+  it('reports a field added whatever the flag says, or one never added', () => {
+    const always = once(
+      java,
+      'if (queryFailed.get()) {\n                        result.put("queryFailed", true);\n                    }',
+      'result.put("queryFailed", queryFailed.get());',
+    );
+    expect(queryFailedProblems(always)).toContain(
+      'the result does not carry queryFailed exactly when the flag is set',
+    );
+    const never = once(java, 'result.put("queryFailed", true);', '');
+    expect(queryFailedProblems(never)).toContain(
+      'the result does not carry queryFailed exactly when the flag is set',
+    );
+  });
+
+  it('reports the flag cleared, or the name used outside getPurchases()', () => {
+    const cleared = once(
+      java,
+      'maybeFinish.run();\n                    }\n                });\n            }\n\n            if (querySubs) {',
+      'maybeFinish.run();\n                    }\n                });\n            }\n            queryFailed.set(false);\n\n            if (querySubs) {',
+    );
+    expect(queryFailedProblems(cleared)).toContain('the flag is set somewhere else');
+    const outside = once(
+      java,
+      AFTER_GET_PURCHASES,
+      `${AFTER_GET_PURCHASES}\n        Log.d(TAG, "queryFailed");`,
+    );
+    expect(queryFailedProblems(outside)).toContain('queryFailed is named outside these lines');
+    expect(queryFailedProblems(`${java}\n// QUERYFAILED`)).toContain(
+      'queryFailed is spelled in another letter case',
+    );
+    expect(queryFailedProblems(once(java, GET_PURCHASES, 'void getPurchases() {'))).toEqual([
+      "the plugin's structure changed: getPurchases() is not where this gate looks",
+    ]);
+  });
+});
+
+describe('filesNaming', () => {
+  it('finds every file that names a word, in any letter case', () => {
+    const files = {
+      'android/A.java': 'result.put("queryFailed", true);',
+      'dist/plugin.js': 'const x = r.QUERYFAILED;',
+      'ios/B.swift': 'print("nothing")',
+    };
+    expect(filesNaming(files, 'queryFailed')).toEqual(['android/A.java', 'dist/plugin.js']);
+    expect(filesNaming({ 'ios/B.swift': 'print("x")' }, 'queryFailed')).toEqual([]);
+  });
+});
 
 describe('parsePatch', () => {
   const sample = [
@@ -949,6 +1200,19 @@ describe('sourceFiles', () => {
   it('refuses a symbolic link', () => {
     const linked = (path: string) => (path === '/src/debug' ? [entry('L', 'link')] : list(path));
     expect(() => sourceFiles('/src', linked)).toThrow();
+    expect(() => filesUnder('/src', () => true, linked)).toThrow();
+  });
+
+  it('lists every file when asked for all of them', () => {
+    expect(filesUnder('/src', () => true, list)).toEqual([
+      '.DS_Store',
+      'debug/D.java',
+      'main/AndroidManifest.xml',
+      'main/java/A.java',
+      'main/java/B.java',
+      'main/java/notes.txt',
+      'main/kotlin/K.kt',
+    ]);
   });
 });
 
@@ -979,6 +1243,21 @@ describe('adRemovalIdOf', () => {
     expect(() => adRemovalIdOf('export const AD_REMOVAL_PRODUCT_ID = OTHER_ID;')).toThrow();
     expect(() => adRemovalIdOf("export const AD_REMOVAL_PRODUCT_ID = '';")).toThrow();
     expect(() => adRemovalIdOf('const nothing = 1;')).toThrow();
+  });
+});
+
+describe('clubPassIdOf', () => {
+  it('reads the id declared as a plain literal', () => {
+    expect(clubPassIdOf("// x\nexport const CLUB_PASS_PRODUCT_ID = 'pass_x';\n")).toBe('pass_x');
+  });
+
+  it('refuses a second declaration, a computed value and an empty id', () => {
+    const line = "export const CLUB_PASS_PRODUCT_ID = 'pass_x';";
+    expect(() => clubPassIdOf(`${line}\n${line}`)).toThrow();
+    expect(() => clubPassIdOf(`${line}\nCLUB_PASS_PRODUCT_ID = 'other';`)).toThrow();
+    expect(() => clubPassIdOf('export const CLUB_PASS_PRODUCT_ID = OTHER_ID;')).toThrow();
+    expect(() => clubPassIdOf("export const CLUB_PASS_PRODUCT_ID = '';")).toThrow();
+    expect(() => clubPassIdOf("export const AD_REMOVAL_PRODUCT_ID = 'pass_x';")).toThrow();
   });
 });
 
