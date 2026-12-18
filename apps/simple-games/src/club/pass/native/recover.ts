@@ -149,6 +149,9 @@ async function readIos(
   if (list.kind !== 'ok') return { stop: failure() };
   if (list.value.length === 0) {
     if (restored) return { stop: { kind: 'notFound' } };
+    // An origin refused while the list was read gets nothing more: the restore
+    // would only lead to a send that must not happen.
+    if (versionRefused(press.input.origin)) return { stop: { kind: 'unsupported' } };
     if ((await restoreStore()).kind !== 'ok') return { stop: failure() };
     return readIos(press, true);
   }
@@ -198,6 +201,9 @@ function remember(press: Press, walk: Walk, index: number, restoreOwed = false):
  * restores before it sends anything.
  */
 async function restoreAndStartOver(press: Press, walk: Walk, index: number): Promise<RecoverStop> {
+  // An origin refused since the press started gets nothing more: the restore
+  // would only lead to a send that must not happen.
+  if (versionRefused(press.input.origin)) return { kind: 'unsupported' };
   if ((await restoreStore()).kind !== 'ok') {
     remember(press, walk, index, true);
     return failure();
@@ -256,7 +262,16 @@ async function sendFrom(press: Press, start: Walk): Promise<RecoverStop> {
     }
     let outcome: RecoverOutcome;
     try {
-      outcome = await sendRecoverExclusively(item.id, () => recover(origin, proof));
+      outcome = await sendRecoverExclusively(item.id, async (): Promise<RecoverOutcome> => {
+        // Checked again after every wait, the one for an activate of this
+        // proof included: an origin refused meanwhile is sent nothing.
+        if (versionRefused(origin)) return { kind: 'unsupported' };
+        const answer = await recover(origin, proof);
+        // Noted before the proof is released, so an activate waiting for it
+        // finds the origin refused and sends nothing.
+        if (answer.kind === 'unsupported') noteVersionRefused(origin);
+        return answer;
+      });
     } catch {
       outcome = { kind: 'temporary', code: 'internal_error' };
     }

@@ -295,8 +295,8 @@ function activateOf(id: string): Promise<void> | undefined {
  * Sends one purchase. The same credential and request kind share one request
  * in progress; anything else with the same id, a recover of it included,
  * waits for it first, so one proof is never in two requests at once
- * (managed-clubs.md §9). `own` is false for a shared answer: its sender
- * acknowledges and remembers.
+ * (managed-clubs.md §9). `own` is false for a shared answer (its sender
+ * acknowledges and remembers) and for no request at all.
  */
 async function send(
   c: PassCredential,
@@ -315,6 +315,9 @@ async function send(
     if (!wait) break;
     await wait;
   }
+  // An origin refused while this waited (or before) is sent nothing more in
+  // this launch (club.md §10). No request was made: nothing to acknowledge.
+  if (refusedVersion.has(c.origin)) return { outcome: { kind: 'unsupported' }, own: false };
   const promise = (async (): Promise<ActivateOutcome> => {
     try {
       return await activate(c.origin, c.ownerToken, requestOf(proof, preconsume));

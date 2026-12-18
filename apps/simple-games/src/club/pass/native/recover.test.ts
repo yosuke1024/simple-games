@@ -68,6 +68,7 @@ import {
   currentFlight,
   lastFlightOutcome,
   lastRecoverOutcome,
+  noteVersionRefused,
   prepareAndBuy,
   resetPassFlowForTesting,
   sendRecoverExclusively,
@@ -139,6 +140,8 @@ const R = {
   error: (code: string, status: number): Reply => ({ status, body: errorBody(code) }),
 };
 const NOT_FOUND = R.pass('pass_not_found');
+/** An answer in a Club API version this app does not know. */
+const UNSUPPORTED: Reply = { status: 200, body: {}, api: '2' };
 const STALE = R.pass('pass_proof_stale');
 
 let list: unknown[] = [];
@@ -1271,6 +1274,48 @@ describe('one request per proof', () => {
     expect(sent[1]!.auth).toBe(`Bearer ${OWNER_TOKEN}`);
   });
 
+  it('a recover waiting for an activate of the same proof sends nothing once that activate is answered in an unknown API version', async () => {
+    const activateReply = deferred<Reply>();
+    answer = (req) => (req.path === ACTIVATE ? activateReply.promise : R.recovered);
+    const opened = open();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const p = press();
+    await vi.waitFor(() => expect(plugin.getPurchases).toHaveBeenCalledTimes(2));
+    await tick();
+    await tick();
+    expect(sent.map((s) => s.path)).toEqual([ACTIVATE]);
+    activateReply.resolve(UNSUPPORTED);
+    expect(await p).toEqual({ kind: 'unsupported' });
+    expect((await opened).result.kind).toBe('unsupported');
+    expect(recoverSent()).toEqual([]);
+    expect(sent.map((s) => s.path)).toEqual([ACTIVATE]);
+    expect(await loadManagedOwner()).toBeNull();
+  });
+
+  it('an activate (syncOnOpen) waiting for a recover of the same proof sends nothing once that recover is answered in an unknown API version', async () => {
+    const recoverReply = deferred<Reply>();
+    answer = (req) => (req.path === RECOVER ? recoverReply.promise : R.applied);
+    const p = press();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const opened = open();
+    await vi.waitFor(() => expect(plugin.getPurchases).toHaveBeenCalledTimes(2));
+    await tick();
+    await tick();
+    expect(sent.map((s) => s.path)).toEqual([RECOVER]);
+    recoverReply.resolve(UNSUPPORTED);
+    expect(await p).toEqual({ kind: 'unsupported' });
+    // The same stop as an activate answered in that version itself.
+    expect((await opened).result).toEqual({
+      kind: 'unsupported',
+      saved: false,
+      refresh: false,
+      space: null,
+    });
+    expect(sent.map((s) => s.path)).toEqual([RECOVER]);
+    expect(plugin.acknowledgePurchase).not.toHaveBeenCalled();
+    expect(plugin.consumePurchase).not.toHaveBeenCalled();
+  });
+
   it('a recover whose request throws synchronously leaves nothing for the next activate to wait for', async () => {
     await expect(
       sendRecoverExclusively(ANDROID_TOKEN, (): Promise<string> => {
@@ -1299,6 +1344,50 @@ describe('one request per proof', () => {
     await expect(newerSend).resolves.toBe('newer');
     await expect(thirdSend).resolves.toBe('third');
     expect(third).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---- an origin refused while a press waits ----------------------------------
+
+describe('an origin refused while a press waits', () => {
+  it('refused while the store read is pending: nothing sent, unsupported', async () => {
+    list = newestFirst('a');
+    answer = () => R.recovered;
+    const read = deferred<{ purchases: unknown[] }>();
+    plugin.getPurchases.mockImplementationOnce(() => read.promise);
+    const p = press();
+    await vi.waitFor(() => expect(plugin.getPurchases).toHaveBeenCalledTimes(1));
+    noteVersionRefused(ORIGIN);
+    read.resolve({ purchases: list });
+    expect(await p).toEqual({ kind: 'unsupported' });
+    expect(sent).toEqual([]);
+    expect(await loadManagedOwner()).toBeNull();
+  });
+
+  it('iOS: refused while a stale answer was on its way: no restore, nothing more sent, unsupported', async () => {
+    list = newestFirst('a', 'b');
+    const stale = deferred<Reply>();
+    answer = inOrder(stale.promise, R.recovered);
+    const p = press();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    noteVersionRefused(ORIGIN);
+    stale.resolve(STALE);
+    expect(await p).toEqual({ kind: 'unsupported' });
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+    expect(recoverSent()).toEqual(['a']);
+  });
+
+  it('iOS: refused while an empty list was being read: no restore, nothing sent, unsupported', async () => {
+    list = [];
+    const read = deferred<{ purchases: unknown[] }>();
+    plugin.getPurchases.mockImplementationOnce(() => read.promise);
+    const p = press();
+    await vi.waitFor(() => expect(plugin.getPurchases).toHaveBeenCalledTimes(1));
+    noteVersionRefused(ORIGIN);
+    read.resolve({ purchases: [] });
+    expect(await p).toEqual({ kind: 'unsupported' });
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
   });
 });
 

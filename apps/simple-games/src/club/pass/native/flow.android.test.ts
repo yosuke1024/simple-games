@@ -912,6 +912,30 @@ describe('one proof in one request at a time', () => {
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
   });
 
+  it('a preconsume waiting for an open send sends nothing once that send is answered in an unknown API version', async () => {
+    list = [tx(T1, { isAcknowledged: true })];
+    const held = deferred<Reply>();
+    answer = () => held.promise;
+    const a = open(X, true);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const b = buy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sent).toHaveLength(1);
+    held.resolve(R.unsupported);
+    expect((await a).result.kind).toBe('unsupported');
+    // The same stop as a preconsume answered in that version itself.
+    expect((await b).result).toEqual({
+      kind: 'unsupported',
+      saved: false,
+      refresh: false,
+      space: null,
+    });
+    expect(sent).toHaveLength(1);
+    expect(plugin.acknowledgePurchase).not.toHaveBeenCalled();
+    expect(plugin.consumePurchase).not.toHaveBeenCalled();
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  });
+
   it('the same credential and kind share one request', async () => {
     list = [tx(T1, { isAcknowledged: true })];
     const held = deferred<Reply>();
