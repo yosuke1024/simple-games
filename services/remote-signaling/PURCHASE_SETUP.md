@@ -195,5 +195,6 @@ and order) with the dedicated Google account; Google's HTTP status for an unknow
 states other than processed and refunded; Apple's real error bodies for an unknown transaction;
 an Apple refund of a pass, which has not been observed on a device; a genuine production and a
 Sandbox pass proof under the 500ms CPU limit; a deployment through `npm run deploy:beta` (its
-comparison of variables has run against fixtures only, not yet against the running Worker); and
-the club's call over a service binding.
+comparison of variables ran against the running Worker with `npm run deploy:check` on
+2026-12-18 and found no difference; the deployment step and the `/health` comparison after it
+have run against fixtures only); and the club's call over a service binding.
