@@ -299,21 +299,29 @@ export function ManagedScreen({
       }
     }
   };
+  /**
+   * True while no recovered key has replaced the screen's since `gen` was taken. The
+   * server hands a recovered key out only once, so a run of the older key checks this
+   * before each save and each change of the screen's key: past a switch it writes nothing.
+   */
+  const notReplaced = (gen: number) => alive.current && gen === ownerGen.current;
   const connectOwner = () =>
     run(async () => {
+      const gen = ownerGen.current;
       setPassSaved(false);
       const value = key.trim();
       dropPasses();
       const data = await createManagedClient(origin, value).owner();
-      if (!alive.current) return;
+      if (!notReplaced(gen)) return;
       await saveManagedOwner({ origin, ownerToken: value });
       ownerSaved();
-      if (!alive.current) return;
+      if (!notReplaced(gen)) return;
       setToken(value);
       if (await acceptOwner(value, data)) setKey('');
     });
   const startTrial = () =>
     run(async () => {
+      const gen = ownerGen.current;
       const value = pendingTrial && token ? token : newOwnerKey();
       if (!alive.current) return;
       // A safeguard only: the Trial card shows only before any pass read has started on
@@ -322,18 +330,20 @@ export function ManagedScreen({
       if (!pendingTrial) {
         await saveManagedOwner({ origin, ownerToken: value, pendingTrial: true });
         ownerSaved();
-        if (!alive.current) return;
+        if (!notReplaced(gen)) return;
         setToken(value);
         setPendingTrial(true);
       }
       await ownerRequest(value, async () => {
         const data = await createManagedClient(origin, value).startTrial();
+        if (!notReplaced(gen)) return;
         await acceptOwner(value, data);
       });
     });
   const create = () =>
     run(async () => {
       if (!token) return;
+      const gen = ownerGen.current;
       createId.current ??= operationId();
       const api = createManagedClient(origin, token);
       const clientId = createId.current;
@@ -342,6 +352,9 @@ export function ManagedScreen({
       );
       if (!alive.current) return;
       createId.current = null;
+      // The re-read below would read the older key: past a switch the screen is the
+      // recovered key's, and its own read is already running.
+      if (gen !== ownerGen.current) return;
       if (alive.current) {
         setName('');
         setNickname('');
@@ -413,8 +426,15 @@ export function ManagedScreen({
     setError(null);
     setKey('');
     setToken(value);
-    // A run still in flight belongs to the older key and no longer owns the screen (it
-    // checks the generation): the new key's read starts now rather than being dropped.
+    // A run still in flight belongs to the older key and no longer owns the screen, so the
+    // new key's read starts now rather than being dropped. The older run's request still
+    // gets its answer, but past this point it shows no error, leaves the busy flag alone,
+    // starts no save of the owner and changes neither the screen's key nor its space: an
+    // owner read drops its answer and a refusal clears nothing, Connect and Start Trial
+    // stop before their next save or key change, and Create neither reads the older key
+    // again nor opens the new Club. A save already started before the switch still
+    // finishes. Opening a Club already being joined still opens it: that writes the
+    // membership, not the owner.
     running.current = false;
     void run(async () => {
       await readOwner(value);

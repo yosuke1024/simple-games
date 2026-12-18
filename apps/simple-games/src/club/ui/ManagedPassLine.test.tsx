@@ -2173,4 +2173,155 @@ describe('the earlier purchase check on the owner screen', () => {
       expect(ownerAuths).toEqual([`Bearer ${KEY}`, `Bearer ${KEY}`, `Bearer ${NEW_KEY}`]);
     },
   );
+
+  /** The owner reads sent so far, by the key each one carried. */
+  const ownerAuths = (fetcher: ReturnType<typeof vi.fn>) =>
+    fetcher.mock.calls
+      .filter(([url]) => String(url).endsWith('/managed/owner'))
+      .map(([, init]) => auth(init as RequestInit));
+  /** Another screen's recover saves its new key and ends while this screen's run is in flight. */
+  async function switchLands(mark: ReturnType<typeof recovers>) {
+    mark.raise();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
+  }
+
+  it('Connect with a typed key in flight when the switch lands, its owner read then answering 200: the recovered key stays stored and shown, no alert', async () => {
+    const mark = recovers();
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const typedOwner = held();
+    const fetcher = stubFetch({
+      owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? reply(newSpace) : typedOwner.route()),
+      passes: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}`
+          ? reply(passesBody(newSpace))
+          : Promise.reject(new Error('the typed key’s pass state is never read')),
+    });
+    const view = renderOwner();
+    await waitFor(() => expect(screen.getByRole('button', TRIAL_START)).not.toBeDisabled());
+    await settle();
+    fireEvent.change(screen.getByLabelText('Owner key'), { target: { value: KEY } });
+    await userEvent.setup().click(screen.getByRole('button', SAVE));
+    await waitFor(() => expect(typedOwner.count).toBe(1));
+    await switchLands(mark);
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await settle();
+    const saved = await loadManagedOwner();
+    expect(saved?.ownerToken).toBe(NEW_KEY);
+    const told = view.onOwnerSaved.mock.calls.length;
+    // The typed key's read answers now: it belongs to the key the screen no longer holds.
+    typedOwner.answer(reply(TRIAL));
+    await settle();
+    await settle();
+    expect(screen.getByText('1 of 3 Clubs · 50 members per Club')).toBeInTheDocument();
+    expect(screen.queryByText('No time limit')).toBeNull();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Nothing of the typed key is saved: the recovered key, which the server hands out
+    // only once, is still the stored one, and ClubRoot is told nothing.
+    expect(await loadManagedOwner()).toEqual(saved);
+    expect(view.onOwnerSaved).toHaveBeenCalledTimes(told);
+    expect(ownerAuths(fetcher)).toEqual([`Bearer ${KEY}`, `Bearer ${NEW_KEY}`]);
+    expect(passesCalls(fetcher)).toHaveLength(1);
+  });
+
+  it('Start free Trial in flight when the switch lands, its signup then answering: the recovered key stays stored and shown, no alert', async () => {
+    const mark = recovers();
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const trial = held();
+    const fetcher = stubFetch({
+      owner: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}`
+          ? reply(newSpace)
+          : Promise.reject(new Error('the Trial key’s owner is never read')),
+      trial: trial.route,
+      passes: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}`
+          ? reply(passesBody(newSpace))
+          : Promise.reject(new Error('the Trial key’s pass state is never read')),
+    });
+    const view = renderOwner();
+    const start = await screen.findByRole('button', TRIAL_START);
+    await waitFor(() => expect(start).not.toBeDisabled());
+    await settle();
+    await userEvent.setup().click(start);
+    await waitFor(() => expect(trial.count).toBe(1));
+    await switchLands(mark);
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await settle();
+    const saved = await loadManagedOwner();
+    expect(saved).toEqual({ origin: ORIGIN, ownerToken: NEW_KEY, adRemoval: expect.anything() });
+    const told = view.onOwnerSaved.mock.calls.length;
+    trial.answer(reply(TRIAL, 201));
+    await settle();
+    await settle();
+    expect(screen.getByText('1 of 3 Clubs · 50 members per Club')).toBeInTheDocument();
+    expect(screen.queryByText('No time limit')).toBeNull();
+    expect(screen.queryByRole('button', TRIAL_START)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await loadManagedOwner()).toEqual(saved);
+    expect(view.onOwnerSaved).toHaveBeenCalledTimes(told);
+    expect(ownerAuths(fetcher)).toEqual([`Bearer ${NEW_KEY}`]);
+    expect(passesCalls(fetcher)).toHaveLength(1);
+  });
+
+  it('Create a Club in flight when the switch lands, its answer then arriving: the old key is not read again and the recovered key’s space stays', async () => {
+    const mark = recovers();
+    await saveCopy(TRIAL);
+    const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
+    const created = held();
+    const fetcher = stubFetch({
+      owner: (init) => reply(auth(init) === `Bearer ${NEW_KEY}` ? newSpace : TRIAL),
+      passes: (init) => reply(passesBody(auth(init) === `Bearer ${NEW_KEY}` ? newSpace : TRIAL)),
+      clubs: created.route,
+    });
+    const view = renderOwner();
+    await card();
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
+    await settle();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
+      target: { value: 'Family' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), {
+      target: { value: 'Ken' },
+    });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Create a Club' }));
+    await waitFor(() => expect(created.count).toBe(1));
+    await switchLands(mark);
+    await screen.findByText('1 of 3 Clubs · 50 members per Club');
+    await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
+    await settle();
+    const saved = await loadManagedOwner();
+    expect(saved?.ownerToken).toBe(NEW_KEY);
+    const told = view.onOwnerSaved.mock.calls.length;
+    created.answer(
+      reply(
+        {
+          endpoint: `${ORIGIN}/clubs/c_0`,
+          club: { id: 'c_0', name: 'Family', createdAt: '2026-10-23T00:00:00.000Z' },
+          member: {
+            id: 'm_one',
+            nickname: 'Ken',
+            role: 'owner',
+            joinedAt: '2026-10-23T00:00:00.000Z',
+          },
+          memberToken: 'member-secret',
+        },
+        201,
+      ),
+    );
+    await settle();
+    await settle();
+    expect(screen.getByText('1 of 3 Clubs · 50 members per Club')).toBeInTheDocument();
+    expect(screen.queryByText('No time limit')).toBeNull();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await loadManagedOwner()).toEqual(saved);
+    expect(view.onOwnerSaved).toHaveBeenCalledTimes(told);
+    // The re-read that follows a create is the old key's: it is not sent after the switch.
+    expect(ownerAuths(fetcher)).toEqual([`Bearer ${KEY}`, `Bearer ${NEW_KEY}`]);
+    expect(view.onOpen).not.toHaveBeenCalled();
+  });
 });
