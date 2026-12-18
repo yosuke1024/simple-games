@@ -342,7 +342,7 @@ function renderRoot(props: Partial<React.ComponentProps<typeof ClubRoot>> = {}) 
   };
   render(
     <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
-      <ClubRoot entry="settings" {...handlers} {...props} />
+      <ClubRoot entry="home" {...handlers} {...props} />
     </SettingsProvider>,
   );
   return handlers;
@@ -378,6 +378,64 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe('Advanced settings → Club House', () => {
+  it('opens the name field directly and returns to app settings without reading rankings', async () => {
+    const requests = stubServer();
+    await joinedConnection({ endpoint: PUBLIC_CLUB_ENDPOINT, clubName: 'PixApps Club' });
+    const handlers = renderRoot({ entry: 'settings' });
+    const input = await screen.findByLabelText('Change your name');
+    expect(input).toHaveValue('Ken');
+    expect(requests).not.toHaveBeenCalled();
+    expect(screen.queryByRole('heading', { name: 'Rankings' })).toBeNull();
+    fireEvent.change(input, { target: { value: 'Kenji' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Name saved');
+    expect(requests).toHaveBeenCalledTimes(1);
+    expect(callsTo(requests, 'PATCH', '/me')).toHaveLength(1);
+    expect((await loadClubConnections())[0]?.nickname).toBe('Kenji');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(handlers.onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the player choose the right membership and returns to the chosen row', async () => {
+    const requests = stubServer();
+    await joinedConnection();
+    await joinedConnection({
+      endpoint: 'https://friends.example.com',
+      clubName: 'Friends',
+      nickname: 'Sam',
+    });
+    const handlers = renderRoot({ entry: 'settings' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Friends' }));
+    expect(screen.getByLabelText('Change your name')).toHaveValue('Sam');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Suzuki Family' }));
+    expect(screen.getByLabelText('Change your name')).toHaveValue('Ken');
+    expect(requests).not.toHaveBeenCalled();
+    expect(handlers.onBack).not.toHaveBeenCalled();
+  });
+
+  it('keeps the last-owner warning without fetching game data', async () => {
+    const requests = stubServer();
+    clubMe = { ...KEN, role: 'owner' };
+    clubMembers = [clubMe, MIKA];
+    await joinedConnection({ role: 'owner' });
+    renderRoot({ entry: 'settings' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect this device' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alertdialog')).toHaveTextContent('This is the only Owner device.'),
+    );
+    expect(requests).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the join screen available before joining any club', async () => {
+    stubServer();
+    renderRoot({ entry: 'settings' });
+    expect(await screen.findByRole('button', { name: 'Join the Public Club House' })).toBeVisible();
+  });
 });
 
 describe('ClubRoot', () => {

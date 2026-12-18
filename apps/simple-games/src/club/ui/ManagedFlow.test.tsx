@@ -80,7 +80,7 @@ const owner = {
     },
   },
 };
-function renderRoot(entry: 'settings' | 'managed' = 'settings') {
+function renderRoot(entry: 'home' | 'managed' = 'home') {
   const handlers = { onBack: vi.fn(), onPlayChallenge: vi.fn(), onConnectionsChanged: vi.fn() };
   render(
     <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>

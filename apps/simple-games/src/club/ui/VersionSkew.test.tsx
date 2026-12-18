@@ -240,7 +240,7 @@ function renderRoot(props: Partial<React.ComponentProps<typeof ClubRoot>> = {}) 
   const handlers = { onBack: vi.fn(), onPlayChallenge: vi.fn(), onConnectionsChanged: vi.fn() };
   render(
     <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
-      <ClubRoot entry="settings" {...handlers} {...props} />
+      <ClubRoot entry="home" {...handlers} {...props} />
     </SettingsProvider>,
   );
   return handlers;

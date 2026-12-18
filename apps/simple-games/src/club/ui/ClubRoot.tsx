@@ -70,7 +70,7 @@ import { PUBLIC_CLUB_ENDPOINT } from '../public';
 import { dropOutboxFor } from '../storage/outbox';
 import { ChallengeScreen, type ChallengeRead } from './ChallengeScreen';
 import type { Member, MembersPage, RankingSummary } from '../api/types';
-import { ClubScreen, type ClubData, type ClubPanel } from './ClubScreen';
+import { ClubScreen, MemberSettings, type ClubData, type ClubPanel } from './ClubScreen';
 import { ClubLink, ScreenFrame } from './common';
 import { JoinScreen } from './JoinScreen';
 import { MemberScreen } from './MemberScreen';
@@ -125,7 +125,8 @@ interface ClubStep {
 
 type Screen =
   | { kind: 'discover' }
-  | { kind: 'all' }
+  | { kind: 'all'; forSettings?: boolean }
+  | { kind: 'member-settings'; endpoint: string }
   | {
       kind: 'join';
       invite: ClubInvite | null;
@@ -264,7 +265,12 @@ function ClubPages({
   const { t, locale } = useSettings();
   const onlineEnabled = onlineAvailable() && onPlayOnline !== undefined;
   const [connections, setConnections] = useState<ClubConnection[] | null>(null);
-  const online = useOnline(onlineEnabled && connections !== null, onlineSessionActive);
+  const top = stack[stack.length - 1];
+  const choosingSettings = top?.kind === 'all' && top.forSettings;
+  const online = useOnline(
+    onlineEnabled && connections !== null && !choosingSettings && top?.kind !== 'member-settings',
+    onlineSessionActive,
+  );
   const [pending, setPending] = useState<PendingClubJoin[]>([]);
   const [readError, setReadError] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
@@ -283,6 +289,12 @@ function ClubPages({
     requests: PendingClubJoin[],
     lastClubEndpoint?: string,
   ): Screen[] => {
+    // The settings row edits a membership. Never mount records underneath it.
+    if (entry === 'settings' && loaded.length > 0) {
+      return loaded.length === 1
+        ? [{ kind: 'member-settings', endpoint: loaded[0]!.endpoint }]
+        : [{ kind: 'all', forSettings: true }];
+    }
     const root = rootFor(loaded, onlineEnabled);
     if (clubEndpoint && loaded.some((c) => c.endpoint === clubEndpoint)) {
       return [
@@ -400,10 +412,14 @@ function ClubPages({
         if (ownerRead === ownerReads.current) setOwnerCopy(owner);
         const first = firstScreens(loaded, requests, lastClub);
         setStack(first);
+        // Editing a membership should not check pending joins or navigate away
+        // from the editor if a different Club admits the player.
         // Opening the Club House is the person's own action, so it is also when a
         // request they sent is asked about (once — never on a timer): an approved one
         // becomes the membership without a second press of Check request.
-        if (requests.length > 0) void settlePending(requests, first);
+        if (requests.length > 0 && !(entry === 'settings' && loaded.length > 0)) {
+          void settlePending(requests, first);
+        }
       },
       () => {
         if (!closed) setReadError(true);
@@ -416,8 +432,6 @@ function ClubPages({
     // The door that opened the Club decides the first screen, once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readAttempt]);
-
-  const top = stack[stack.length - 1];
 
   /** The stack with its top step changed in place (a panel, a chip, the lists read): never a new step. */
   const replaceTop = useCallback(
@@ -661,7 +675,17 @@ function ClubPages({
     // Nothing could send them any more (club.md §4-2).
     await dropOutboxFor(endpoint);
     apply(next);
-    setStack(rootFor(next, onlineEnabled));
+    if (top?.kind === 'member-settings') {
+      if (stack.length === 1 || next.length === 0) onBack();
+      else stepBack();
+    } else {
+      setStack(rootFor(next, onlineEnabled));
+    }
+  };
+
+  const saveNickname = async (endpoint: string, nickname: string) => {
+    const next = await updateNickname(endpoint, nickname);
+    if (alive.current) apply(next);
   };
 
   const connectionOf = (endpoint: string) => connections?.find((c) => c.endpoint === endpoint);
@@ -771,15 +795,30 @@ function ClubPages({
         </ScreenFrame>
       );
 
+    case 'member-settings': {
+      const connection = connectionOf(top.endpoint);
+      if (!connection) return null;
+      return (
+        <MemberSettings
+          key={connection.endpoint}
+          connection={connection}
+          expiryNotice={atRoot || ownedManaged(connection) ? noticeLine : null}
+          onBack={stepBack}
+          onDisconnect={() => disconnect(connection.endpoint)}
+          onRenamedMe={(nickname) => saveNickname(connection.endpoint, nickname)}
+        />
+      );
+    }
+
     case 'all':
       return (
         <ScreenFrame
-          title={t(onlineEnabled ? 'clubOnlineTitle' : 'clubAllClubs')}
+          title={t(onlineEnabled && !choosingSettings ? 'clubOnlineTitle' : 'clubAllClubs')}
           onBack={stepBack}
           t={t}
         >
           {atRoot ? noticeLine : null}
-          {onlineEnabled ? (
+          {onlineEnabled && !choosingSettings ? (
             <>
               <p className="club-quiet">{t('clubOnlineLead')}</p>
               <OnlineBalance model={online} />
@@ -791,12 +830,16 @@ function ClubPages({
                 type="button"
                 className="settings-row club-line"
                 onClick={() =>
-                  push({
-                    kind: 'club',
-                    endpoint: c.endpoint,
-                    panel: 'none',
-                    ...(onlineGame ? { tab: 'play' } : {}),
-                  })
+                  push(
+                    choosingSettings
+                      ? { kind: 'member-settings', endpoint: c.endpoint }
+                      : {
+                          kind: 'club',
+                          endpoint: c.endpoint,
+                          panel: 'none',
+                          ...(onlineGame ? { tab: 'play' } : {}),
+                        },
+                  )
                 }
               >
                 <span className="settings-row-label">{c.clubName}</span>
@@ -804,7 +847,7 @@ function ClubPages({
                   <IconChevronRight />
                 </span>
               </button>
-              {onlineEnabled && !onlineGame ? (
+              {onlineEnabled && !choosingSettings && !onlineGame ? (
                 <button
                   type="button"
                   className="club-text-btn club-entry-play"
@@ -996,10 +1039,7 @@ function ClubPages({
           onAlbums={() => push({ kind: 'albums', connection })}
           onAllClubs={() => push({ kind: 'all' })}
           onDisconnect={() => disconnect(connection.endpoint)}
-          onRenamedMe={async (nickname) => {
-            const next = await updateNickname(connection.endpoint, nickname);
-            if (alive.current) apply(next);
-          }}
+          onRenamedMe={(nickname) => saveNickname(connection.endpoint, nickname)}
           onAcceptAutoSend={async () => {
             const next = await acceptAutoSend(connection.endpoint);
             if (alive.current) apply(next);

@@ -172,7 +172,7 @@ function renderRoot(props: Partial<ClubRootProps> = {}, language: LanguageSettin
   return render(
     <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language }}>
       <ClubRoot
-        entry="settings"
+        entry="home"
         onBack={vi.fn()}
         onPlayChallenge={vi.fn()}
         onConnectionsChanged={vi.fn()}
