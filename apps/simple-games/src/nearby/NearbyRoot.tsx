@@ -893,7 +893,11 @@ function NearbyGameRoot({
         {screen === 'active' && controller && (
           <main className={`nearby-stack ${showingBoard ? 'nearby-playing' : ''}`}>
             {onlineLaunch && <p className="nearby-note">{n('onlineRated')}</p>}
-            {controller.onlineRound?.error && <p role="alert">{n('onlineStartError')}</p>}
+            {controller.onlineRound?.error && (
+              <p role="alert">
+                {controller.onlineRound.refusalText(locale) ?? n('onlineStartError')}
+              </p>
+            )}
             {controller.onlineRound?.resultError && (
               <div role="alert">
                 <p>{n('onlineResultError')}</p>

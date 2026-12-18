@@ -54,6 +54,7 @@ async function recruitment(group: boolean) {
       clubName: 'Club',
       displayName: id,
       gameId: group ? 'ludo' : 'yacht',
+      clubStoppedText: () => 'stopped',
       api: {
         propose: unexpectedLedgerCall,
         ready: unexpectedLedgerCall,

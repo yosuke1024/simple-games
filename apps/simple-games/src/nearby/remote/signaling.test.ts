@@ -6,6 +6,7 @@ import {
   createOnlineSignaling,
   searchOnlineListings,
   PublicRequestError,
+  ClubStoppedError,
 } from './signaling';
 import { INVITATION_MS, RESUME_MS } from './invitation';
 class Socket {
@@ -524,5 +525,104 @@ describe('public directory boundary', () => {
     await expect(signaling.public!.close('ludo', lobby, ['c'.repeat(32)])).rejects.toThrow(
       'public-close-failed',
     );
+  });
+});
+describe('club-stopped lobby refusal', () => {
+  const key = 'BA' + 'A'.repeat(85);
+  const online = () =>
+    createOnlineSignaling({
+      clubId: 'club',
+      memberId: 'member',
+      accessToken: 'member-access',
+      expires: Date.now() + 300000,
+    }).public!;
+  const answer = (body: string, status = 403) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status })),
+    );
+  const stoppedBody = JSON.stringify({ error: 'club-stopped' });
+  const create = (api: ReturnType<typeof online>) =>
+    api.create(
+      'ludo',
+      { capacity: 4, seats: [1], humans: 1, chat: false, hostKey: key },
+      new AbortController().signal,
+    );
+  const expectPlain = async (request: Promise<unknown>) => {
+    const error = await request.then(
+      () => null,
+      (value: unknown) => value,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe('public-unavailable');
+    expect(error).not.toBeInstanceOf(ClubStoppedError);
+    expect(error).not.toBeInstanceOf(PublicRequestError);
+  };
+  it('a credentialed lobby create refused with 403 club-stopped throws ClubStoppedError', async () => {
+    answer(stoppedBody);
+    const request = create(online());
+    await expect(request).rejects.toBeInstanceOf(ClubStoppedError);
+    await expect(request).rejects.toThrow('public-unavailable');
+    await expect(request).rejects.toMatchObject({ code: 'club-stopped' });
+    await expect(request).rejects.not.toBeInstanceOf(PublicRequestError);
+  });
+  it('a credentialed reserve refused with 403 club-stopped throws ClubStoppedError', async () => {
+    answer(stoppedBody);
+    const request = online().reserve('ludo', id, key, key, new AbortController().signal);
+    await expect(request).rejects.toBeInstanceOf(ClubStoppedError);
+    await expect(request).rejects.toThrow('public-unavailable');
+    await expect(request).rejects.toMatchObject({ code: 'club-stopped' });
+    await expect(request).rejects.not.toBeInstanceOf(PublicRequestError);
+  });
+  it.each([
+    JSON.stringify({ error: 'membership' }),
+    JSON.stringify({ error: 'game' }),
+    '',
+    'not json',
+    JSON.stringify({ error: 'club-stopped', pad: 'x'.repeat(600) }),
+    '[1]',
+    JSON.stringify({ error: 'membership', detail: 'club-stopped' }),
+    JSON.stringify('club-stopped'),
+    JSON.stringify({ message: 'club-stopped' }),
+    '{"error":"club-stopped"',
+    JSON.stringify({ inner: { error: 'club-stopped' } }),
+  ])('other 403 bodies stay plain public-unavailable: %s', async (body) => {
+    answer(body);
+    await expectPlain(create(online()));
+  });
+  it('club-stopped with another status, or on the anonymous path, is not a refusal', async () => {
+    answer(stoppedBody, 409);
+    await expectPlain(create(online()));
+    answer(stoppedBody);
+    await expectPlain(create(signaling.public!));
+    expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(SIGNAL_ORIGIN + '/v1/lobbies');
+  });
+  it('a timer firing during the 403 body read does not make it retryable', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async (_url: RequestInfo | URL, init?: RequestInit) =>
+          ({
+            ok: false,
+            status: 403,
+            headers: new Headers(),
+            text: () =>
+              new Promise<string>((_, reject) =>
+                init!.signal!.addEventListener('abort', () =>
+                  reject(new DOMException('Aborted', 'AbortError')),
+                ),
+              ),
+          }) as unknown as Response,
+      ),
+    );
+    const request = create(online()).then(
+      () => null,
+      (value: unknown) => value,
+    );
+    await vi.advanceTimersByTimeAsync(10000);
+    const error = await request;
+    expect((error as Error).message).toBe('public-unavailable');
+    expect(error).not.toBeInstanceOf(PublicRequestError);
+    expect(error).not.toBeInstanceOf(ClubStoppedError);
   });
 });

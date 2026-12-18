@@ -104,6 +104,7 @@ function model(): OnlineModel {
         gameId,
         initialListing,
         api: {},
+        clubStoppedText: () => 'stopped',
       })),
     } as unknown as OnlineClient,
     account: {
