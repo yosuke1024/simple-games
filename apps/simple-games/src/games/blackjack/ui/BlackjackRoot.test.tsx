@@ -15,6 +15,61 @@ import {
 import { saveGame, loadSavedGame } from '../storage/gamePersistence';
 import { flagsSchema, statsSchema } from '../storage/schemas';
 import { BlackjackRoot } from './BlackjackRoot';
+import { project } from '../game/view';
+import { Results, Table } from './components/Table';
+
+it('keeps split hands in order beside each other, including the maximum four', () => {
+  let session = createSession(228);
+  const table = () => (
+    <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
+      <Table view={project(session, 0)} canAct act={vi.fn()} />
+    </SettingsProvider>
+  );
+  const { container, rerender } = render(table());
+  expect(container.querySelector('[data-split]')).toBeNull();
+  for (let n = 2; n <= 4; n++) {
+    session = move(session, { kind: 'split' })!;
+    rerender(table());
+    const hands = container.querySelectorAll('[data-split] .bj-player-hand');
+    expect(hands).toHaveLength(n);
+    hands.forEach((hand, i) => {
+      expect(hand.querySelector('h2')).toHaveTextContent(`Hand ${i + 1}`);
+      expect(hand.querySelectorAll('.sg-table-card')).toHaveLength(2);
+      expect(hand.classList.contains('is-active')).toBe(i === session.handIndex);
+    });
+    expect(screen.getAllByRole('button', { name: 'Stand' })).toHaveLength(1);
+  }
+});
+
+it('shows the net once per seat and the individual payouts of split hands', () => {
+  const session = createSession(1);
+  const example = session.hands[0]![0]!;
+  const seat = (cards: number[], payout: number) => ({ ...example, cards, payout });
+  const view = project(
+    {
+      ...session,
+      status: 'draw',
+      scores: [0, 10, -10, 0],
+      dealer: [6, 9],
+      hands: [
+        [seat([7, 12], 10), seat([20, 3], -10)],
+        [seat([8, 10], 10)],
+        [seat([4, 11], -10)],
+        [seat([5, 0], 0)],
+      ],
+    },
+    0,
+  );
+  render(
+    <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
+      <Results view={view} />
+    </SettingsProvider>,
+  );
+  expect(screen.getAllByText('Net points: 0')).toHaveLength(2);
+  expect(screen.getAllByText('Net points: 10')).toHaveLength(2);
+  expect(screen.getAllByText('Net points: -10')).toHaveLength(2);
+  expect(screen.getAllByRole('img')).toHaveLength(10);
+});
 const settle = () =>
   act(async () => {
     for (let i = 0; i < 30; i++) await Promise.resolve();

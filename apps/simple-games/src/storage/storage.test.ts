@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { KVStore } from './kv';
 import { createMemoryKV } from './kv';
-import { clearLocalData, loadRecord, loadRecordWithStatus, saveRecord, updateRecord } from './repo';
+import {
+  clearLocalData,
+  loadRecord,
+  loadRecordWithStatus,
+  saveRecord,
+  savePreference,
+  updateRecord,
+} from './repo';
 import {
   CLUB_CONNECTIONS_MAX,
   CLUB_DEPARTED_MAX,
@@ -121,6 +128,50 @@ describe('loadRecordWithStatus (issue #96)', () => {
 });
 
 describe('clearLocalData', () => {
+  it('checks a settings write before the next change or deletion in the same queue', async () => {
+    const kv = createMemoryKV();
+    const initial = settingsSchema.defaultValue();
+    const changed = { ...initial, sound: false };
+    const save = savePreference(settingsSchema, initial, undefined, kv);
+    const change = savePreference(settingsSchema, changed, undefined, kv);
+    const wipe = clearLocalData([STORAGE_KEYS.settings], kv);
+    await expect(Promise.all([save, change])).resolves.toEqual([initial, changed]);
+    await wipe;
+    expect(await kv.get(STORAGE_KEYS.settings)).toBeNull();
+  });
+
+  it('rejects a silent failure only after every other removal has finished', async () => {
+    const store = createMemoryKV({ pinned: 'stale', slow: 'before' });
+    let finish!: () => void;
+    const paused = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const wipe = clearLocalData(['pinned', 'slow'], {
+      ...store,
+      remove: async (key) => {
+        if (key === 'pinned') return;
+        await paused;
+        await store.remove(key);
+      },
+    });
+    const error = wipe.catch(async () => store.get('slow'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finish();
+    expect(await error).toBeNull();
+    await expect(wipe).rejects.toThrow();
+  });
+
+  it('does not claim to have cleared a store that cannot verify the removal', async () => {
+    await expect(
+      clearLocalData(['key'], {
+        ...createMemoryKV(),
+        get: async () => {
+          throw new Error('device offline');
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
   it('removes exactly the given keys', async () => {
     const kv = createMemoryKV({
       [STORAGE_KEYS.settings]: '{}',
@@ -493,6 +544,45 @@ describe('Club connections record (docs/architecture/club.md §4-1)', () => {
       expect(loaded.connections).toEqual([connection()]);
     });
   });
+
+  it.each([1, 2] as const)(
+    'preserves online consent version %s and a valid last club',
+    async (consentVersion) => {
+      const online = {
+        installationKey: 'ab'.repeat(32),
+        consentVersion,
+        lastClubEndpoint: 'https://club.pixapps.ai/clubs/weekend',
+      };
+      const kv = createMemoryKV({
+        [STORAGE_KEYS.club]: JSON.stringify({
+          schemaVersion: 1,
+          connections: [connection()],
+          online,
+        }),
+      });
+      expect((await loadRecord(clubConnectionsSchema, kv)).online).toEqual(online);
+    },
+  );
+
+  it.each([
+    'https://club.pixapps.ai?token=secret',
+    'https://user:secret@club.pixapps.ai',
+    'http://192.168.1.2',
+    'https://club.pixapps.ai/other',
+  ])(
+    'drops an unsafe navigation preference without losing the online identity: %s',
+    async (lastClubEndpoint) => {
+      const installationKey = 'ab'.repeat(32);
+      const kv = createMemoryKV({
+        [STORAGE_KEYS.club]: JSON.stringify({
+          schemaVersion: 1,
+          connections: [connection()],
+          online: { installationKey, consentVersion: 99, lastClubEndpoint },
+        }),
+      });
+      expect((await loadRecord(clubConnectionsSchema, kv)).online).toEqual({ installationKey });
+    },
+  );
 
   it('caps the connections per device', async () => {
     const many = Array.from({ length: CLUB_CONNECTIONS_MAX + 3 }, (_, i) =>

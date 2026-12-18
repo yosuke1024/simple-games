@@ -142,14 +142,12 @@
   font-size: 12px;
   opacity: 0.65;
 }
-.nearby-messages {
-  max-height: 42vh;
-  min-height: 80px;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 4px;
+.nearby-rating-notice {
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+.nearby-rating-notice p {
+  margin: 0.25rem 0;
 }
 .nearby-message {
   padding: 12px 14px;
@@ -173,12 +171,6 @@
   font-size: 16px;
   line-height: 1.6;
   white-space: pre-wrap;
-}
-.nearby-compose {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: end;
 }
 .nearby-warning {
   border: 1px solid currentColor;
@@ -265,16 +257,720 @@
 }
 .nearby-chat-panel {
   display: grid;
-  gap: 16px;
+}
+.nearby-chat-panel,
+.group-chat {
+  min-width: 0;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.nearby-chat-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.nearby-chat-heading h2 {
+  font-size: 18px;
+}
+.nearby-chat-heading .btn,
+.group-chat > .btn-ghost,
+.nearby-messages .btn {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px;
+}
+.nearby-chat-heading .btn,
+.group-chat > .btn-ghost,
+.nearby-messages .btn,
+.nearby-latest {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.nearby-chat-panel > .btn,
+.nearby-latest {
+  min-height: 44px;
+  padding: 8px;
+  font-size: 15px;
+}
+.nearby-messages {
+  min-height: 3rem;
+  min-width: 0;
+  max-height: clamp(8rem, 38dvh, 24rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+  scroll-padding: 6px;
+  border-radius: 10px;
+}
+.nearby-messages > * {
+  flex: none;
+}
+.nearby-messages:focus-visible,
+.nearby-compose input:focus-visible,
+.group-chat :is(button, summary):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.nearby-messages .nearby-message {
+  align-self: flex-start;
+  padding: 10px 12px;
+}
+.nearby-messages .nearby-message-self {
+  align-self: flex-end;
+  background: var(--surface);
+}
+.nearby-messages .nearby-message strong,
+.nearby-messages .nearby-message small {
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  opacity: 1;
+}
+.nearby-message-byline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+}
+.nearby-messages .nearby-message-report {
+  margin: -9px 0 -3px;
+  padding-inline: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.nearby-messages .nearby-message p {
+  margin: 3px 0 1px;
+}
+.group-chat .nearby-messages {
+  height: clamp(6rem, 33dvh, 21rem);
+}
+.nearby-compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(36%);
+  gap: 6px 8px;
+  align-items: end;
   min-width: 0;
 }
+.nearby-compose .nearby-field {
+  gap: 5px;
+  min-width: 0;
+}
+.nearby-compose .nearby-field > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 6px;
+}
+.nearby-compose input {
+  padding: 9px 10px;
+  min-height: 46px;
+  scroll-margin-block: 12px;
+  border-color: var(--ink-soft);
+  background: var(--surface);
+}
+.nearby-compose input[aria-invalid='true'] {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn);
+}
+.nearby-compose .btn {
+  min-height: 46px;
+  padding: 8px 14px;
+  min-width: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.nearby-compose > p {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  opacity: 1;
+  font-size: 13px;
+}
+.nearby-compose > .nearby-warning {
+  color: var(--ink);
+  background: var(--warn-soft);
+}
+@media (max-height: 420px) {
+  .nearby-chat-panel {
+    gap: 6px;
+  }
+  .nearby-messages {
+    max-height: max(5rem, 32dvh);
+  }
+}
+
 .nearby-join-form {
   display: grid;
   gap: 16px;
   min-width: 0;
 }
-.nearby-listings {
+/* The 60-second scan changes in place. Keep Back and Stop reachable while
+   scrolling results, even if a long supported-games list follows them. */
+.nearby-screen.nearby-browser {
+  --nearby-gutter: clamp(12px, 4.5vw, 20px);
+  padding-bottom: 0;
+  overflow: hidden;
+}
+.nearby-browser > .screen-header {
+  flex: none;
+  padding: 6px var(--nearby-gutter);
+}
+.nearby-browser .nearby-title {
+  line-height: 1.35;
+  font-size: clamp(17px, 5vw, 20px);
+}
+.nearby-browser > .screen-header .icon-btn-placeholder {
+  flex: 0 100 var(--tap-size);
+  min-width: 0;
+}
+.nearby-title:focus,
+.nearby-discovery p:focus {
+  outline: none;
+}
+.nearby-browser-body {
+  flex: 1 1 0;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px calc(12px + env(safe-area-inset-bottom));
+  padding: 8px var(--nearby-gutter) calc(16px + env(safe-area-inset-bottom));
+  gap: 14px;
+}
+.nearby-browser-body > * {
+  flex: none;
+}
+.nearby-browser .nearby-note,
+.nearby-name-field .nearby-note,
+.nearby-agreement .nearby-note {
+  color: var(--ink-soft);
+  opacity: 1;
+  line-height: 1.55;
+}
+.nearby-discovery,
+.nearby-hidden-listing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.nearby-discovery {
+  flex: none;
+  margin: 0 var(--nearby-gutter) 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.nearby-discovery p {
+  margin: 0;
+  line-height: 1.4;
+  font-size: 14px;
+}
+.nearby-discovery p span {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.nearby-discovery .btn,
+.nearby-hidden-listing .btn {
+  min-width: 0;
+  min-height: 44px;
+  color: var(--ink);
+  padding: 7px 12px;
+  font-size: 14px;
+  border: 1px solid var(--line);
+}
+/* During a collection search the live method and Stop share the header
+   with Back. Wrap before enlarged text crowds the list off screen. */
+.nearby-browser .nearby-discovery {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding-bottom: 0;
+  margin: 0;
+  gap: 6px;
+  border: 0;
+}
+.nearby-browser .nearby-discovery p {
+  flex: 2 1 8em;
+  min-width: 0;
+}
+.nearby-browser .nearby-discovery .btn {
+  flex: 1 1 7em;
+  max-width: 100%;
+}
+.nearby-hidden-listing {
+  padding: 8px 12px;
+  background: var(--surface-recessed);
+  border-radius: 12px;
+}
+.nearby-join-form {
+  gap: 14px;
+}
+.nearby-selection {
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface);
+}
+.nearby-selection h2 {
+  font-size: 18px;
+}
+.nearby-selection p {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.nearby-name-field,
+.nearby-agreement {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.nearby-name-field .nearby-field {
+  gap: 5px;
+}
+.nearby-name-field .nearby-field > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nearby-count {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.nearby-count[data-invalid='true'] {
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--warn-soft);
+  padding-inline: 5px;
+  border-radius: 4px;
+}
+.nearby-name-field input {
+  border-color: var(--ink-soft);
+  background: var(--surface);
+  min-height: 46px;
+}
+.nearby-name-field input[aria-invalid='true'] {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn);
+}
+.nearby-method {
+  margin: 0;
+  border: 0;
+  min-width: 0;
   padding: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.nearby-method legend {
+  font-size: 14px;
+  padding: 0 0 6px;
+}
+.nearby-method label,
+.nearby-agreement .nearby-check,
+.nearby-report .nearby-check {
+  min-height: 44px;
+  min-width: 0;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.nearby-method label {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.nearby-method label[data-selected='true'] {
+  border-color: var(--ink-soft);
+  background: var(--accent-soft);
+}
+.nearby-method input,
+.nearby-agreement input,
+.nearby-report input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.nearby-browser :is(a, .nearby-peer):focus-visible,
+.nearby-name-field input:focus-visible,
+.nearby-method label:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.nearby-browser .btn {
+  overflow-wrap: anywhere;
+}
+@media (max-height: 420px) {
+  .nearby-browser > .screen-header {
+    padding-block: 0;
+  }
+  .nearby-browser .nearby-title {
+    font-size: 17px;
+  }
+  .nearby-discovery {
+    padding-bottom: 4px;
+  }
+}
+
+/* Keep navigation and local history out of the form's scroll region.
+   These classes are removed before a board is shown. */
+.nearby-screen.nearby-local {
+  --nearby-gutter: clamp(12px, 4.5vw, 20px);
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.nearby-pair > .nearby-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.nearby-local .screen-header {
+  flex: none;
+  padding: 6px var(--nearby-gutter);
+}
+.nearby-local .nearby-title {
+  font-size: clamp(17px, 5vw, 20px);
+  line-height: 1.35;
+}
+.nearby-history-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 40%;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+  padding: 4px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.nearby-history-button svg {
+  flex: none;
+  font-size: 18px;
+}
+.nearby-history-button:focus-visible,
+.nearby-history .nearby-peer:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.nearby-local .nearby-scroll {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px var(--nearby-gutter) calc(16px + env(safe-area-inset-bottom));
+  scroll-padding-block: 8px calc(12px + env(safe-area-inset-bottom));
+}
+.nearby-local .nearby-scroll > * {
+  flex: none;
+}
+.nearby-lobby {
+  gap: 12px;
+}
+.nearby-lobby .nearby-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+}
+.nearby-lobby .nearby-note,
+.nearby-lobby .nearby-room-heading span {
+  color: var(--ink-soft);
+  opacity: 1;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.nearby-lobby .btn {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.nearby-lobby summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.nearby-lobby .group-seats {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.nearby-lobby .group-seats .nearby-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 8px 12px;
+}
+.nearby-participant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  flex: 1 1 96px;
+  font-size: 16px;
+  line-height: 1.4;
+  min-width: 0;
+}
+.nearby-participant :is(strong, small) {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.nearby-participant span {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+.nearby-lobby .group-seats .nearby-field {
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 54%;
+}
+.nearby-lobby .group-seats select {
+  min-height: 44px;
+  padding: 8px;
+  border-color: var(--ink-soft);
+  text-overflow: ellipsis;
+}
+.nearby-lobby .group-seats .nearby-actions .btn {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 6px 10px;
+}
+.nearby-lobby > .nearby-actions > .btn:only-child {
+  width: 100%;
+}
+.nearby-lobby :is(button, summary, select):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.nearby-group .nearby-setup {
+  padding: 0;
+}
+.nearby-setup {
+  gap: 14px;
+}
+.nearby-setup .nearby-check {
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.nearby-setup .nearby-check input {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.nearby-setup .nearby-note,
+.nearby-group-note,
+.nearby-history .nearby-note {
+  color: var(--ink-soft);
+  opacity: 1;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.nearby-group-note {
+  display: grid;
+  gap: 4px;
+}
+.nearby-setup .nearby-agreement {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.nearby-setup .nearby-option {
+  margin-top: -4px;
+}
+.nearby-option .nearby-note {
+  margin-inline-start: 28px;
+}
+.nearby-history {
+  gap: 12px;
+}
+.nearby-write-error {
+  color: var(--ink);
+  background: var(--surface-recessed);
+  border-inline-start: 3px solid var(--warn);
+  padding: 10px 12px;
+  scroll-margin-block: 12px 64px;
+}
+.nearby-history .nearby-peer {
+  gap: 4px;
+  line-height: 1.45;
+  padding: 12px 14px;
+  background: var(--surface);
+}
+.nearby-history .nearby-peer span {
+  opacity: 1;
+  color: var(--ink-soft);
+}
+.nearby-history .nearby-peer:active {
+  background: var(--surface-recessed);
+}
+.nearby-history .nearby-peer > *,
+.nearby-history .nearby-card,
+.nearby-history .btn,
+.nearby-setup .btn {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 420px) {
+  .nearby-local .screen-header {
+    padding-block: 0;
+  }
+  .nearby-local .nearby-title {
+    font-size: 17px;
+  }
+}
+
+.nearby-history-list,
+.nearby-history-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.nearby-history-list > *,
+.nearby-history-rows > * {
+  flex: none;
+  min-width: 0;
+}
+.nearby-history .nearby-group-history {
+  background: var(--surface);
+  padding: 10px 14px;
+}
+.nearby-group-history .nearby-entry-heading {
+  font-size: 16px;
+  min-width: 0;
+}
+.nearby-group-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  width: 100%;
+  text-align: start;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.nearby-entry-name {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 650;
+}
+.nearby-group-entry:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 5px;
+  border-radius: 8px;
+}
+.nearby-history .nearby-older {
+  min-height: 46px;
+  flex-flow: row wrap;
+  gap: 4px 12px;
+  font-size: 15px;
+}
+.nearby-history .nearby-older span {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.nearby-screen .dialog .btn-danger {
+  background: #a34628;
+}
+.nearby-group-entry svg {
+  flex: none;
+  font-size: 18px;
+}
+.nearby-group-entry[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.nearby-history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  font-weight: 400;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.nearby-history-meta > :first-child:not(:last-child) {
+  color: var(--ink);
+  font-weight: 550;
+}
+.nearby-group-history .nearby-history-rows > div {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.nearby-group-history .group-chat {
+  padding: 0 8px;
+  gap: 6px;
+}
+.nearby-group-history .group-chat summary {
+  min-height: 44px;
+  padding-block: 10px;
+}
+.nearby-group-history .group-chat-messages {
+  padding: 4px;
+  margin-bottom: 10px;
+  overscroll-behavior: contain;
+}
+.nearby-history .nearby-history-rows > .nearby-card {
+  padding: 12px;
+  gap: 6px;
+}
+.nearby-history .nearby-earlier {
+  flex-direction: row;
+  min-height: 44px;
+  gap: 8px;
+  padding: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.nearby-earlier span {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.nearby-target {
+  display: block;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+.nearby-target + .nearby-target {
+  color: var(--ink-soft);
+  margin-bottom: 12px;
+  font-size: 14px;
 }
 .nearby-supported-games {
   border-top: 1px solid var(--line);
@@ -310,15 +1006,49 @@
   cursor: default;
 }
 
+.nearby-listings {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+}
 .nearby-listing {
+  border: 1px solid var(--line);
+  border-radius: 14px;
   min-width: 0;
+  background: var(--surface);
 }
 .nearby-listing .nearby-peer {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
   width: 100%;
+  border: none;
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+.nearby-listing .nearby-peer strong {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.nearby-listing .nearby-peer span {
+  color: var(--ink-soft);
+  opacity: 1;
+  font-size: 14px;
+}
+.nearby-listing .nearby-peer:active {
+  background: var(--surface-recessed);
 }
 .nearby-listing-actions {
+  border-top: 1px solid var(--line);
   justify-content: flex-end;
-  gap: 0.25rem;
+  gap: 0 8px;
+  margin-inline: 10px;
+}
+.nearby-listing-actions .btn {
+  padding: 6px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 .nearby-listing-actions .btn,
 .nearby-message-report {
@@ -331,13 +1061,46 @@
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
 }
+.nearby-evidence {
+  display: grid;
+  gap: 8px;
+  scroll-margin-block: 6px;
+}
 .nearby-report textarea {
+  scroll-margin-block: 6px;
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   resize: vertical;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 16px;
+  line-height: 1.4;
+  user-select: text;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  border-radius: 10px;
 }
+.nearby-report > *,
+.nearby-report .nearby-actions > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nearby-report .nearby-actions .btn {
+  flex: 1 0 min(100%, 180px);
+  text-align: center;
+  min-height: 44px;
+  font-size: 15px;
+}
+.nearby-report .nearby-note {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+.nearby-report .nearby-field select {
+  background: var(--surface);
+}
+
 .nearby-report p {
   margin: 0;
 }
@@ -346,4 +1109,73 @@
 }
 .nearby-report a[aria-disabled='true'] {
   opacity: 0.5;
+}
+.group-chat-messages {
+  max-height: min(20rem, 40dvh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.group-chat summary {
+  position: relative;
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 10px 22px 10px 0;
+}
+.group-chat summary .nearby-unread {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.remote-public {
+  padding: 0;
+  gap: 12px;
+}
+.remote-public h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.remote-candidate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.remote-candidate-summary {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.remote-candidate .btn {
+  min-height: 44px;
+  max-width: 140px;
+  overflow-wrap: anywhere;
+}
+
+/* The native banner stays outside the room's scroll area. Keyboard/short landscape
+   windows shrink only the content viewport; every control remains scroll-reachable. */
+.nearby-screen.nearby-ad-waiting {
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.nearby-ad-waiting > .screen-header {
+  flex-shrink: 0;
+}
+.nearby-ad-waiting > .nearby-content {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+:root[data-sg-app-banner] .nearby-ad-waiting > .nearby-content {
+  /* BannerSlot itself owns the safe-area margin when present. */
+  padding-bottom: 16px;
 }

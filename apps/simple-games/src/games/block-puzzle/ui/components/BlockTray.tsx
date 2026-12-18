@@ -40,7 +40,7 @@ export interface BlockTrayProps {
   dragging: number | null;
   /** Starts a drag. Everything after the press is handled by the screen. */
   onSlotPointerDown: (event: PointerEvent<HTMLButtonElement>, slot: number) => void;
-  onSlotActivate: (slot: number) => void;
+  onSlotActivate: (slot: number, keyboardFrom: HTMLButtonElement | null) => void;
 }
 
 export const BlockTray = memo(function BlockTray({
@@ -88,7 +88,9 @@ export const BlockTray = memo(function BlockTray({
                 : t('blockPieceLabel', { n, cells: piece.cells.length })
             }
             onPointerDown={(event) => onSlotPointerDown(event, slot)}
-            onClick={() => onSlotActivate(slot)}
+            onClick={(event) =>
+              onSlotActivate(slot, event.detail === 0 ? event.currentTarget : null)
+            }
           >
             <span
               key={batchIndex}

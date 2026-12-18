@@ -1,10 +1,6 @@
 /**
- * The play area's arithmetic (docs/TANGRAM_RULES.md §10, §13). jsdom lays
- * nothing out, so what a real 360×640 screen gives the play area is worked
- * out here from the shell's measured parts rather than measured in a browser
- * (that is still to do — §13): the top bar (8 + 48 + 8 px), the action bar
- * (10 + 48 + 10 px and its 1 px rule), and in the web build the 116 px ad
- * reserve under every screen (`:root[data-sg-web-ads] .screen`).
+ * Board geometry at the original 360×391 reference size, still used when
+ * the play area cannot be measured, and at short and wide sizes (§10, §13).
  */
 import { describe, expect, it } from 'vitest';
 import { FIGURES, KEYBOARD_TOLERANCE, orientedShape, PIECE_IDS, ptToFloat, TURNS } from '../game';
@@ -22,7 +18,7 @@ import {
 const TOP_BAR = 64;
 const ACTION_BAR = 69;
 const WEB_AD_RESERVE = 116;
-/** The play area on a 360×640 phone in the web build with ads — the tightest case named in §10. */
+/** Original 360×640 web dimensions, before compacting the top and action bars. */
 const WEB_PHONE = { width: 360, height: 640 - WEB_AD_RESERVE - TOP_BAR - ACTION_BAR };
 
 describe('the play area on a 360×640 phone (§10)', () => {
@@ -116,35 +112,39 @@ describe('the play area on a 360×640 phone (§10)', () => {
 });
 
 describe('a short play area — a phone held sideways (§13「横持ちと低い画面」)', () => {
-  // A 640×360 phone in landscape — the web build only: the native apps are
-  // locked to portrait. The play area is 640 wide and what the bars (and the
-  // ad reserve, where there is one) leave of the 360.
-  const NO_ADS_SIDEWAYS = 360 - TOP_BAR - ACTION_BAR;
-  const WEB_SIDEWAYS = NO_ADS_SIDEWAYS - WEB_AD_RESERVE;
-  const bottom = (height: number) => {
-    const layout = playLayout(640, height, FIGURES[0]!.outline);
-    return {
-      trayTop: layout.tray.y,
-      trayBottom: layout.tray.y + layout.tray.h,
-      board: layout.board.w,
-    };
-  };
-
-  // 246 / 245 / 172 since 2026-10-29 (240 / 239 / 168 before): BOARD_TOP_PX
-  // puts the floor-sized board 4 px lower, and the tray with it (§13).
-  it('keeps the whole tray in view down to 246 px, and clips it below (a known limit)', () => {
-    expect(bottom(246).trayBottom).toBeLessThanOrEqual(246 + 1e-9);
-    expect(bottom(245).trayBottom).toBeGreaterThan(245);
-    // The board stops at its floor rather than shrinking further.
-    expect(bottom(245).board).toBe(160);
-    // Sideways without ads: part of the tray is cut off.
-    expect(NO_ADS_SIDEWAYS).toBe(227);
-    expect(bottom(NO_ADS_SIDEWAYS).trayBottom).toBeGreaterThan(NO_ADS_SIDEWAYS);
-    expect(bottom(NO_ADS_SIDEWAYS).trayTop).toBeLessThan(NO_ADS_SIDEWAYS);
-    // Web sideways with ads: the tray starts below the play area — not playable.
-    expect(WEB_SIDEWAYS).toBe(111);
-    expect(bottom(WEB_SIDEWAYS).trayTop).toBeGreaterThan(WEB_SIDEWAYS);
-    expect(bottom(172).trayTop).toBeGreaterThanOrEqual(172);
+  it.each([
+    [461, 244], // 640×360 web with the ad reserve, controls on the right
+    [412, 168], // shortest play area with the 160px board floor
+    [600, 253],
+    [360, 222],
+    [320, 245],
+    [1080, 540],
+  ])('keeps the board and all seven pieces inside %i×%i', (width, height) => {
+    const layout = playLayout(width, height, FIGURES[0]!.outline);
+    const { board, tray } = layout;
+    expect(board.w).toBeGreaterThanOrEqual(160);
+    expect(board.w).toBeLessThanOrEqual(560);
+    expect(board.h).toBe(board.w);
+    expect(board.x).toBeGreaterThanOrEqual(BOARD_TOP_PX);
+    expect(board.y).toBeGreaterThanOrEqual(BOARD_TOP_PX);
+    expect(board.y + board.h).toBeLessThanOrEqual(height - BOARD_TOP_PX);
+    expect(board.x + board.w + BOARD_TOP_PX).toBeLessThan(tray.x);
+    expect(tray.x + tray.w).toBeLessThanOrEqual(width);
+    expect(tray.y).toBeGreaterThanOrEqual(0);
+    expect(tray.y + tray.h).toBeLessThanOrEqual(height);
+    expect(layout.trayPpu).toBeGreaterThan(0);
+    for (const id of PIECE_IDS) {
+      for (let r = 0; r < TURNS; r++) {
+        for (const f of id === 'P' ? ([0, 1] as const) : ([0] as const)) {
+          for (const [x, y] of trayPixels(layout, id, { r, f })) {
+            expect(x).toBeGreaterThan(tray.x);
+            expect(x).toBeLessThan(tray.x + tray.w);
+            expect(y).toBeGreaterThan(tray.y);
+            expect(y).toBeLessThan(tray.y + tray.h);
+          }
+        }
+      }
+    }
   });
 });
 

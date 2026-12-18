@@ -17,19 +17,12 @@
  * document flow and scrolls away with the page, so when it is missing
  * (offline, or a failed load) there is nothing left behind to explain.
  */
-import { Suspense, lazy } from 'react';
-
-// `import.meta.env.MODE` is replaced at build time, so in the default
-// (native-mode) build this whole expression folds to `null` and the dynamic
-// import — and with it the header integration — is dropped from the bundle.
-const WebChrome =
-  import.meta.env.MODE === 'web' ? lazy(() => import('../../services/chrome/web/WebChrome')) : null;
+import WebChrome from '../../services/chrome/web/WebChrome';
 
 export function WebChromeSlot() {
-  if (!WebChrome) return null;
-  return (
-    <Suspense fallback={null}>
-      <WebChrome />
-    </Suspense>
-  );
+  // Mount the empty host synchronously. A missing chunk used to take down
+  // the game list, and a late mount could undo scroll restoration. The site
+  // assets are still optional and fetched after paint by main.tsx. The host
+  // has no side effects and drops out of the native build.
+  return import.meta.env.MODE === 'web' ? <WebChrome /> : null;
 }

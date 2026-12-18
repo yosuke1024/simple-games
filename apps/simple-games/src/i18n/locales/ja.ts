@@ -4,7 +4,14 @@ export const ja: Messages = {
   findNearbyOpponents: '近くの対戦相手を探す',
   findNearbyOpponentsNote: 'Bluetooth・同じWi-Fiで対戦',
 
-  playTogether: '誰かと遊ぶ',
+  clubPlayShortcut: '対戦',
+  clubOverview: 'Club Houseトップ',
+
+  onlinePlayEntry: 'クラブでネット対戦',
+  onlinePlayNote: 'Club House のメンバーと対戦します。',
+  onlineWaitingReturn: '対戦ルームに戻る',
+  onlineArrivalReturn: '参加者が来ました。準備ができたら戻ってください。',
+  playTogether: '近くの人と対戦',
   returnToTogether: '対戦に戻る',
   playTogetherNote: '近くの人と接続して対戦',
   playTogetherAppOnlyNote: 'アプリ専用の機能です',
@@ -63,6 +70,14 @@ export const ja: Messages = {
   adPrivacyOptions: '広告のプライバシー設定',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'ゲームごとの設定',
+  settingsSaveFailed: '変更を保存できたか確認できませんでした。',
+  settingsSectionLoadFailed: '設定を読み込めませんでした。',
+  operationPending: '処理中…',
+  localDataResetDone: 'この端末のデータを削除しました。',
+  backupReadFailed: 'バックアップを確認できませんでした。もう一度お試しください。',
+  backupRestoreUnverified:
+    'この端末のデータを確認できませんでした。バックアップは保管しておいてください。',
   backupTitle: 'バックアップと復元',
   backupBody: '進行データを別の端末へ移したり、手元に控えを残したりできます。',
   backupPrivacyNote:
@@ -101,8 +116,11 @@ export const ja: Messages = {
   removeFromFavorites: 'お気に入りから外す',
   addToHomeScreen: 'ホーム画面に追加',
   searchGames: 'ゲームを検索',
+  clearSearch: '検索欄をクリア',
   searchNoResults: '一致するゲームはありません。',
   expandAllCategories: 'すべて開く',
+  openCategory: 'カテゴリを開く',
+  backToTop: '先頭へ戻る',
   collapseAllCategories: 'すべて閉じる',
   categoryNewGames: '新着',
   categoryLogic: 'ロジック',
@@ -118,6 +136,7 @@ export const ja: Messages = {
   learnMore: '詳しく見る',
 
   // About & open source
+  externalLinksNeedInternet: 'リンクは接続時のみ',
   aboutTitle: 'このアプリについて',
   viewSource: 'ソースコードを見る',
   reportBug: '不具合を報告',
@@ -125,10 +144,11 @@ export const ja: Messages = {
   viewLicenses: 'ライセンスを見る',
 
   // Ads & support
-  removeAdsTitle: '広告を削除して Simple Games を支援',
-  adSupportBody:
-    'Simple Games では、アプリの維持と改善のため、オンライン時のみ小さなバナー広告を表示しています。広告を表示したくない場合は、一度だけの購入で永久に削除できます。',
-  removeAdsAction: '広告を削除',
+  removeAdsTitle: '購入特典',
+  adSupportBody: 'バナー広告を永久に非表示にします。',
+  removeAdsAction: 'SimpleGamesを応援',
+  adRemovalClubBenefit: 'Club Houseで日次対戦可能数が3回から5回になります。',
+  adRemovalRewardedExclusion: '回数追加のリワード広告は非表示の対象外です。',
   restorePurchase: '購入を復元',
   purchaseThanks: 'バナー広告は削除されています。Simple Games を支援いただきありがとうございます。',
 

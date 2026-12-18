@@ -437,6 +437,7 @@ describe('taking pairs (§2, §3)', () => {
     await startLevelOne(user);
 
     const blocked = within(board()).getAllByRole('button', { name: /blocked/ })[0]!;
+    expect(blocked).toBeDisabled();
     await user.click(blocked);
     expect(blocked).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('24 tiles left')).toBeInTheDocument();
@@ -464,7 +465,18 @@ describe('undo and hint (§8) — free, unlimited, never behind anything', () =>
     await startLevelOne(user);
 
     await user.click(screen.getByRole('button', { name: 'Hint' }));
-    expect(document.querySelectorAll('.mj-hint')).toHaveLength(2);
+    const pair = document.querySelectorAll('.mj-hint');
+    expect(pair).toHaveLength(2);
+    const hint = within(board()).getByRole('status');
+    expect(hint).toHaveTextContent('Hint');
+    for (const tile of pair) {
+      expect(tile).toBeEnabled();
+      expect(tile).toHaveAccessibleDescription(hint.textContent!);
+      expect(hint).toHaveTextContent(tile.getAttribute('aria-label')!.split(',')[0]!);
+    }
+    await user.click(pair[0]!);
+    expect(hint).toHaveTextContent(/^$/);
+    expect(pair[0]).not.toHaveAttribute('aria-describedby');
   });
 });
 

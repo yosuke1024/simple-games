@@ -33,20 +33,14 @@
  * (src/test/modalIsolationWiring.test.ts); the ↻ offers what the result card
  * offers (src/test/restartDialogWiring.test.ts).
  */
-import {
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   canReveal,
   canUndo,
@@ -76,15 +70,6 @@ const OPERATOR_KEYS: Readonly<Record<string, Operator>> = {
 };
 
 const NAV_KEYS = new Set(['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Home', 'End']);
-
-/**
- * A held Enter or Space presses a button once, not once per repeat (§3): the
- * tiles, the operators, Undo and the panel's buttons are buttons, whose own
- * click a held Enter would otherwise fire again on every repeat.
- */
-function swallowRepeatedPress(event: ReactKeyboardEvent<HTMLDivElement>) {
-  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-}
 
 export function MakeTheTargetGameScreen() {
   const {
@@ -261,7 +246,7 @@ export function MakeTheTargetGameScreen() {
     spoken === null ? '' : spoken.turn % 2 === 1 ? `${spoken.text}\u00a0` : spoken.text;
 
   return (
-    <div className="screen game-screen tg-screen">
+    <div className="screen game-screen tg-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart || confirmReveal}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -282,74 +267,76 @@ export function MakeTheTargetGameScreen() {
           </button>
         </header>
 
-        <div className="tg-play" onKeyDownCapture={swallowRepeatedPress}>
-          <div className={`tg-target${session.status === 'solved' ? ' tg-target-made' : ''}`}>
-            <TargetMark />
-            <span className="tg-target-value" aria-hidden="true">
-              {session.problem.target}
-            </span>
-            <span className="visually-hidden">
-              {t('makeTheTargetTargetSpoken', { target: session.problem.target })}
-            </span>
-          </div>
+        <div className="tg-play">
+          <div className="tg-stage">
+            <div className={`tg-target${session.status === 'solved' ? ' tg-target-made' : ''}`}>
+              <TargetMark />
+              <span className="tg-target-value" aria-hidden="true">
+                {session.problem.target}
+              </span>
+              <span className="visually-hidden">
+                {t('makeTheTargetTargetSpoken', { target: session.problem.target })}
+              </span>
+            </div>
 
-          <MakeTheTargetBoard
-            slots={session.slots}
-            selectedTile={playing ? session.selectedTile : null}
-            locked={!playing}
-            arrival={arrival}
-            label={t('makeTheTargetNumbersLabel')}
-            onTile={onTile}
-            boardRef={setBoardElement}
-          />
+            <MakeTheTargetBoard
+              slots={session.slots}
+              selectedTile={playing ? session.selectedTile : null}
+              locked={!playing}
+              arrival={arrival}
+              label={t('makeTheTargetNumbersLabel')}
+              onTile={onTile}
+              boardRef={setBoardElement}
+            />
 
-          {/* One fixed-height place: the operators, or the `missed` panel (§4). */}
-          <div className="tg-ops-slot">
-            {missed ? (
-              <div className="tg-missed">
-                <p className="tg-missed-text">
-                  {t('makeTheTargetMissed', {
-                    value: lastNumber(session.slots) ?? 0,
-                    target: session.problem.target,
-                  })}
-                </p>
-                <div className="tg-missed-actions">
-                  <button
-                    ref={missedUndo}
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={onUndo}
-                  >
-                    {t('undo')}
-                  </button>
-                  {canReveal(session) ? (
+            {/* One fixed-height place: the operators, or the `missed` panel (§4). */}
+            <div className="tg-ops-slot">
+              {missed ? (
+                <div className="tg-missed">
+                  <p className="tg-missed-text">
+                    {t('makeTheTargetMissed', {
+                      value: lastNumber(session.slots) ?? 0,
+                      target: session.problem.target,
+                    })}
+                  </p>
+                  <div className="tg-missed-actions">
                     <button
+                      ref={missedUndo}
                       type="button"
-                      className="btn btn-secondary"
-                      onClick={() => setConfirmReveal(true)}
+                      className="btn btn-primary"
+                      onClick={onUndo}
                     >
-                      {t('makeTheTargetShowSolution')}
+                      {t('undo')}
                     </button>
-                  ) : null}
+                    {canReveal(session) ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => setConfirmReveal(true)}
+                      >
+                        {t('makeTheTargetShowSolution')}
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="tg-ops" role="group" aria-label={t('makeTheTargetOperatorsLabel')}>
-                {OPERATORS.map((op) => (
-                  <button
-                    key={op}
-                    type="button"
-                    className={`tg-op${session.selectedOperator === op ? ' tg-op-selected' : ''}`}
-                    aria-label={operatorLabel(t, op)}
-                    aria-pressed={playing && session.selectedOperator === op}
-                    disabled={!playing || session.selectedTile === null}
-                    onClick={() => onOperator(op)}
-                  >
-                    <span aria-hidden="true">{OPERATOR_SYMBOLS[op]}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+              ) : (
+                <div className="tg-ops" role="group" aria-label={t('makeTheTargetOperatorsLabel')}>
+                  {OPERATORS.map((op) => (
+                    <button
+                      key={op}
+                      type="button"
+                      className={`tg-op${session.selectedOperator === op ? ' tg-op-selected' : ''}`}
+                      aria-label={operatorLabel(t, op)}
+                      aria-pressed={playing && session.selectedOperator === op}
+                      disabled={!playing || session.selectedTile === null}
+                      onClick={() => onOperator(op)}
+                    >
+                      <span aria-hidden="true">{OPERATOR_SYMBOLS[op]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <ExpressionList
@@ -363,7 +350,7 @@ export function MakeTheTargetGameScreen() {
             `hidden` alone would lose to the shared `.action-btn { display: flex }`,
             so make-the-target.css turns it into `visibility: hidden` here — the bar
             keeps its place and the button leaves the tab order and the a11y tree. */}
-        <div className="action-bar tg-actions" onKeyDownCapture={swallowRepeatedPress}>
+        <div className="action-bar tg-actions">
           <button
             type="button"
             className="action-btn"
@@ -377,9 +364,8 @@ export function MakeTheTargetGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       {/* Outside `.game-content`: the move that solves the problem makes that
           container `inert` in the same commit that writes its line, and inert

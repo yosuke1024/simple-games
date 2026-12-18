@@ -17,7 +17,8 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/turn-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, CPU, PITS_PER_SIDE, PLAYER } from '../../game';
 import { useMancala } from '../../state/GameContext';
 import { MancalaBoard } from '../components/MancalaBoard';
@@ -111,7 +112,7 @@ export function MancalaGameScreen() {
     : '';
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-turn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -137,14 +138,16 @@ export function MancalaGameScreen() {
           </button>
         </header>
 
-        <div className="mc-body">
-          <MancalaBoard
-            pits={session.pits}
-            playable={playersTurn}
-            lastMove={session.lastMove}
-            onPlay={onPlay}
-          />
-          {/* One line, always present, so the board never jumps (§10). A
+        <div className="mc-body sg-turn-body">
+          <div className="sg-turn-stage">
+            <MancalaBoard
+              pits={session.pits}
+              playable={playersTurn}
+              lastMove={session.lastMove}
+              onPlay={onPlay}
+            />
+          </div>
+          {/* Reserved space for a turn, so the board never jumps (§10). A
               capture is named at its head, then whose move it is now. */}
           <p className="mc-turn-line" role="status">
             {captureText && turnText ? `${captureText} · ${turnText}` : captureText || turnText}
@@ -164,9 +167,8 @@ export function MancalaGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <MancalaResultOverlay
         session={session}

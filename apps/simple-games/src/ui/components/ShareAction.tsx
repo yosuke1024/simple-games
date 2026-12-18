@@ -31,7 +31,6 @@ import {
   type ShareOutcome,
 } from '../../services/share/message';
 import { renderShareCard } from '../../services/share/card';
-import { prepareGameArtwork } from '../../services/gameArtworkImage';
 import { isShareBoardPreview, type ShareBoardPreview } from '../../services/share/board';
 import { useSettings } from '../../state/SettingsContext';
 import { useTransientTimeout } from '../useTransientTimeout';
@@ -73,9 +72,16 @@ export function ShareAction({ gameId, outcome, details, board }: ShareActionProp
     const controller = new AbortController();
     artwork.current = null;
     if (!hasBoard) {
-      void prepareGameArtwork(gameId, controller.signal, 'share').then((image) => {
-        if (!controller.signal.aborted) artwork.current = { gameId, image };
-      });
+      // The renderer and its share-specific illustrations are bundled
+      // locally. A visible board needs neither one. If this optional chunk
+      // is missing, the synchronous record card still works.
+      void import('../../services/gameArtworkImage')
+        .then(async ({ prepareGameArtwork }) => {
+          if (controller.signal.aborted) return;
+          const image = await prepareGameArtwork(gameId, controller.signal, 'share');
+          if (!controller.signal.aborted) artwork.current = { gameId, image };
+        })
+        .catch(() => undefined);
     }
     return () => {
       controller.abort();

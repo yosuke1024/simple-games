@@ -36,6 +36,8 @@
   --me-tray-alpha: 0.18;
   --me-gloss: var(--surface);
   --me-gloss-alpha: 0.6;
+  --me-fog: #bcb8b0;
+  --me-fog-cloud: #c9c5bd;
 }
 
 :root[data-theme='dark'] {
@@ -53,6 +55,8 @@
   --me-tray-alpha: 0.35;
   --me-gloss: var(--ink);
   --me-gloss-alpha: 0.6;
+  --me-fog: #454640;
+  --me-fog-cloud: #4b4d46;
 }
 
 .me-screen .game-content {
@@ -81,9 +85,11 @@
 }
 .me-body {
   width: 100%;
-  max-width: 390px;
+  /* Leave room for the header, position including its hint line,
+     direction pad and Undo/Hint, with a 192px minimum board. */
+  max-width: clamp(220px, var(--sg-play-height) - 286px, 390px);
   margin: auto;
-  padding: 8px 14px 0;
+  padding: 0 14px;
   box-sizing: border-box;
 }
 .me-metrics {
@@ -94,7 +100,7 @@
   gap: 8px;
   font-size: 0.8rem;
   color: var(--ink-soft);
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 .me-move-count {
   display: flex;
@@ -112,22 +118,9 @@
   font-variant-numeric: tabular-nums;
 }
 .me-goal-label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
   color: var(--accent);
   font-size: 0.74rem;
   font-weight: 600;
-}
-.me-goal-label svg {
-  flex: 0 0 15px;
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .me-board {
   position: relative;
@@ -169,6 +162,27 @@
 }
 .me-floor {
   fill: var(--me-floor);
+}
+.me-fog {
+  pointer-events: none;
+  transition: opacity 260ms ease-out;
+}
+.me-fog rect {
+  fill: var(--me-fog);
+}
+.me-fog-cloud-center {
+  stop-color: var(--me-fog-cloud);
+}
+.me-fog-cloud-edge {
+  stop-color: var(--me-fog);
+}
+@media (prefers-reduced-motion: reduce) {
+  .me-fog {
+    transition: none;
+  }
+}
+:root[data-reduced-motion='true'] .me-fog {
+  transition: none;
 }
 /* A wall is three strokes of the same path: the shadow it casts on the floor,
    its darker side face (offset down and right, so the lit top face looks
@@ -246,7 +260,7 @@
   opacity: var(--me-gloss-alpha);
 }
 .me-position {
-  min-height: 46px;
+  min-height: 40px;
   margin: 7px 0 2px;
   color: var(--ink-soft);
   font-size: 0.78rem;
@@ -333,18 +347,8 @@
   border-radius: 5px;
 }
 @media (max-height: 800px) {
-  .me-body {
-    max-width: 320px;
-    padding-top: 0;
-  }
-  .me-metrics {
-    margin-bottom: 6px;
-  }
   .me-metrics strong {
     font-size: 1.3rem;
-  }
-  .me-position {
-    min-height: 42px;
   }
 }
 @media (max-width: 340px) {
@@ -353,13 +357,10 @@
   }
 }
 
-@media (max-height: 650px) {
+@media (max-height: 700px) {
   .me-body {
-    max-width: 220px;
+    max-width: clamp(220px, var(--sg-play-height) - 230px, 390px);
   }
-}
-
-@media (max-height: 650px) {
   .me-directions {
     grid-template-columns: repeat(4, 44px);
     grid-template-rows: 44px;
@@ -380,7 +381,171 @@
     grid-column: 4;
     grid-row: 1;
   }
+}
+
+/* A short phone can have only 452px between the system bars and anchor.
+   Use the full width for the goal and hint even when the board is small. */
+@media (max-height: 700px) and (max-width: 559px) {
+  .me-body {
+    max-width: 390px;
+  }
+  .me-board {
+    max-width: clamp(192px, var(--sg-play-height) - 258px, 362px);
+    margin-inline: auto;
+  }
+  .me-metrics {
+    row-gap: 2px;
+  }
   .me-position {
-    min-height: 40px;
+    min-height: 34px;
+    line-height: 1.35;
+    margin: 5px 0 1px;
+  }
+  .me-screen .me-actions {
+    padding-bottom: 6px;
+    gap: 10px;
+  }
+  .me-actions .action-btn {
+    min-height: 48px;
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+
+/* In landscape the board sits beside the controls. The shared height
+   already subtracts both safe areas, including the strip's bottom margin. */
+@media (min-width: 560px) and (orientation: landscape) {
+  .me-screen {
+    --me-landscape-board: clamp(192px, var(--sg-play-height) - 146px, 390px);
+  }
+  .me-screen .game-topbar {
+    padding-block: 4px;
+  }
+  .me-body {
+    display: grid;
+    grid-template-columns: minmax(192px, min(54%, var(--me-landscape-board))) minmax(188px, 230px);
+    grid-template-rows: auto auto 1fr;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 24px;
+    max-width: 760px;
+    padding: 4px 14px;
+  }
+  .me-board {
+    grid-column: 1;
+    grid-row: 1 / 4;
+  }
+  .me-metrics {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .me-position {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    min-height: 0;
+  }
+  .me-directions {
+    grid-column: 2;
+    grid-row: 3;
+    grid-template-columns: repeat(3, 48px);
+    grid-template-rows: repeat(2, 44px);
+    margin: 0 auto;
+  }
+  .me-up {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .me-left {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .me-down {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .me-right {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
+/* On a phone, give the board the full left side. Both action rows stay on
+   the right within thumb reach. No duplicate controls or change in tab order. */
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 520px) {
+  .me-screen .game-content {
+    --me-landscape-board: clamp(192px, var(--sg-play-height) - 18px, 390px);
+    display: grid;
+    width: 100%;
+    max-width: 800px;
+    margin-inline: auto;
+    grid-template-columns: minmax(192px, min(48%, var(--me-landscape-board))) minmax(200px, 330px);
+    grid-template-rows: max-content max-content auto auto max-content;
+    gap: 2px 16px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px 6px;
+  }
+  .me-screen .game-topbar {
+    grid-area: 1 / 2;
+    padding: 0;
+  }
+  .me-body {
+    display: contents;
+  }
+  .me-board {
+    grid-area: 1 / 1 / 6 / 2;
+  }
+  .me-metrics {
+    grid-area: 2 / 2;
+  }
+  .me-position {
+    grid-area: 3 / 2;
+    min-height: 36px;
+    line-height: 1.35;
+  }
+  .me-directions {
+    grid-area: 4 / 2;
+  }
+  .me-screen .me-actions {
+    grid-area: 5 / 2;
+    gap: 8px;
+    padding: 6px 0 0;
+    border: 0;
+  }
+  .me-actions .action-btn {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 405px) {
+  .me-screen .game-content {
+    row-gap: 1px;
+    padding-bottom: 3px;
+  }
+  .me-position {
+    min-height: 34px;
+  }
+  .me-screen .me-actions {
+    padding-top: 3px;
+  }
+  .me-directions {
+    grid-template-columns: repeat(4, 44px);
+    grid-template-rows: 44px;
+  }
+  .me-left {
+    grid-area: 1 / 1;
+  }
+  .me-up {
+    grid-area: 1 / 2;
+  }
+  .me-down {
+    grid-area: 1 / 3;
+  }
+  .me-right {
+    grid-area: 1 / 4;
   }
 }

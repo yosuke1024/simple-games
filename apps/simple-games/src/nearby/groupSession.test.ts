@@ -53,6 +53,18 @@ function room(dice: number[] = [1, 6]) {
 }
 
 describe('four-seat host session with the real Ludo rules', () => {
+  it('reopens CPU vacancies only between rounds, including after a finished match', () => {
+    const { session, game } = room();
+    session.ready();
+    expect(session.start()).toBe(true);
+    expect(session.control(1, 'open')).toBe(false);
+    game.finished = () => true;
+    expect(session.control(1, 'open')).toBe(true);
+    expect(session.canStart).toBe(false);
+    expect(session.request('Next', 'Next')).toBe(true);
+    expect(session.approve('Next', 1)).toBe(true);
+  });
+
   it('requires approval and every human ready, then publishes separate seat assignments and waits for all ACKs', () => {
     const { session, add, acknowledge, game } = room();
     add('Alice', 1);
@@ -213,6 +225,32 @@ describe('four-seat host session with the real Ludo rules', () => {
     expect(session.seats[1]).toMatchObject({ control: 'cpu', name: '' });
     expect(session.isHeld(1)).toBe(false);
     expect(session.request('Alice', 'Alice')).toBe(true); // They can simply apply again.
+  });
+
+  it('retains an unconfirmed online seat only when its controller explicitly owns the retry', () => {
+    const { session } = room();
+    expect(session.request('Alice', 'Alice')).toBe(true);
+    expect(session.approve('Alice', 1)).toBe(true);
+    expect(session.disconnect('Alice', true)).toBe(false);
+    expect(session.isHeld(1)).toBe(true);
+    expect(session.seats[1]).toMatchObject({
+      control: 'human',
+      name: 'Alice',
+      connected: false,
+      ready: false,
+    });
+    expect(session.resume('Alice', 1)).toBe(true);
+    expect(session.seats[1]).toMatchObject({
+      control: 'human',
+      name: 'Alice',
+      connected: true,
+      ready: false,
+    });
+    expect(session.round).toBe(0);
+    // Cancellation/expiry remains final; retaining a transport does not make a seat permanent.
+    expect(session.release(1)).toBe(true);
+    expect(session.isHeld(1)).toBe(false);
+    expect(session.resume('Alice', 1)).toBe(false);
   });
 
   it('gives a deliberately left seat to a CPU at once and stops holding it', () => {

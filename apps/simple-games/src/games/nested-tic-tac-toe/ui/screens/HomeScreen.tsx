@@ -21,6 +21,7 @@ import { PlayTogetherButton, type PlayTogetherProps } from '@/ui/components/Play
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -69,7 +70,7 @@ export function NestedTicTacToeHomeScreen(together: PlayTogetherProps = {}) {
         <WebBetaNotice gameId="nested-tic-tac-toe" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <p className="nt-choose-label">{t('nestedTicTacToeChooseOpponent')}</p>
 
         {DIFFICULTIES.map((difficulty) => {
@@ -137,7 +138,7 @@ export function NestedTicTacToeHomeScreen(together: PlayTogetherProps = {}) {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

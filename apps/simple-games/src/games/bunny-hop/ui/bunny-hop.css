@@ -23,9 +23,13 @@
   cursor: pointer;
 }
 
+.bh-track {
+  position: relative;
+  width: min(100%, max(160px, (var(--sg-play-height) - var(--arcade-header) - 116px) * 4));
+  max-width: 560px;
+}
 .bh-canvas {
   width: 100%;
-  max-width: 560px;
   height: auto;
   display: block;
   border-radius: var(--radius);
@@ -73,7 +77,7 @@
 /* "Tap to start" — over the track, gone the moment the run begins. */
 .bh-hint {
   position: absolute;
-  top: 24%;
+  bottom: calc(100% + 12px);
   left: 0;
   right: 0;
   margin: 0;
@@ -90,23 +94,56 @@
   display: block;
 }
 
-/* Wide viewports (issue #93; tiers in ui/styles.css「wide viewports」).
-   Unlike the other arcade boards this track is a wide letterbox (600x150),
-   so height is never the binding constraint the way it is for a portrait
-   board — only the cap on the track's own width needs to grow. The canvas
-   backing store follows the displayed size (BunnyBoard.tsx), so growing
-   here stays sharp. */
-
+/* The logical meadow stays 4:1. At phone height the binding constraint
+   can be the space between the top bar and the jump button. */
 @media (min-width: 600px) {
-  .bh-canvas,
+  .bh-track,
   .bh-jump {
     max-width: 680px;
   }
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
-  .bh-canvas,
+  .bh-track,
   .bh-jump {
     max-width: 760px;
+  }
+}
+
+@media (min-width: 480px) and (max-height: 540px) {
+  /* Use the two gutters for Back and Retry. The stage around the canvas
+     and the full-width jump control remain the same two input targets. */
+  .bh-screen .game-topbar {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    max-width: none;
+    width: 100%;
+    pointer-events: none;
+  }
+  .bh-screen .game-topbar button {
+    pointer-events: auto;
+  }
+  .bh-screen .bh-body {
+    --bh-jump-height: clamp(56px, var(--sg-play-height) * 0.3, 84px);
+    gap: 8px;
+  }
+  .bh-screen .bh-track {
+    width: min(100% - 112px, (var(--sg-play-height) - var(--bh-jump-height) - 24px) * 4);
+  }
+  .bh-screen .bh-jump {
+    min-height: var(--bh-jump-height);
+  }
+}
+
+@media (max-height: 540px), (min-width: 480px) and (max-height: 640px) {
+  .bh-hint {
+    bottom: 50%;
+    transform: translateY(50%);
+    background: var(--surface);
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    padding-inline: 4px;
   }
 }

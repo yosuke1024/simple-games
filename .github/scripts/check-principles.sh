@@ -38,53 +38,21 @@ for f in apps/*/android/app/build.gradle \
   [ -f "$f" ] && native_ad_ids+=("$f")
 done
 
-# 1. 通信しないこと ------------------------------------------------------------
-# Core(apps/simple-games/src/club/ を除く全ソース)は fetch 系の API(fetch( /
-# XMLHttpRequest / WebSocket / sendBeacon / EventSource)で通信しない。ネットワークの
-# 用途はオンライン判定と広告 SDK / 課金 SDK / レビュー SDK だけで、Core 自身の
-# コードが fetch 系で通信することはない。遠隔対戦の WebRTC / STUN(方針は採用済み・
-# 未実装、issue #280)は fetch 系の語彙に入らず、§1c が見る(下の段落)。
-#
-# fetch 系の例外は 1 つだけ、パスで宣言する。2026-09-09、issue #176 で「Club House」
-# (2026-09-09 時点の名は Shared / Private Game Club)という任意加入のレイヤーを
-# 認めた: 利用者が明示的に
-# 接続した端末だけが、利用者または友人が自前で立てたサーバーへ挑戦の結果
-# (結果画面が表示した事実)だけを送る。PixApps 自身はサーバーを一切運用しない(詳細は
-# docs/PRODUCT_PRINCIPLES.md「Club House」)。2026-09-30 に PixApps が運用する
-# Public デプロイを 1 つ認めたが、**この例外は 1 ディレクトリのまま**である —
-# fetch 系で通信するのは端末側の `club/` だけで、相手が誰のサーバかは関係しない
-# (issue simple-games-club#1)。実装は issue #161 で apps/simple-games/src/club/
-# に着地した(ゲートは先に宣言してあり、docs/architecture/club.md §12 が機械で
-# 示す項目の一覧)。club/ の中で許すのは `fetch(` / XMLHttpRequest だけで、
-# WebSocket / EventSource / sendBeacon と `setInterval(` は club/ でも禁止する
-# (下の §1b)。
-#
-# 「有効化しない限り送信しない」は grep では示せない性質なので、reachability で
-# 示す: src/test/importBoundaries.test.ts のルール 5 が、club/ の外から届くのは
-# src/app/ からの動的 import() だけであることを強制し(静的 import・
-# import type・`import('x').T` 型・import.meta.glob はすべて拒否)、サイズゲートが
-# club/ をエントリの静的グラフから締め出す。サーバー実装自体は
-# apps/*/src / packages/*/src の下に置かれない(別リポジトリ)ので、§1 のパスの例外は
-# これ 1 つで尽きる。
-#
-# WebRTC は fetch 系の語彙に入らないので、§1 は見ない。別の語彙として §1c が見て、
-# その例外は apps/simple-games/src/nearby/remote/ の 1 ディレクトリだけである(遠隔対戦、
-# issue #280。未実装で、club/ のときと同じくゲートを先に宣言してある)。club/ の例外は
-# WebRTC に及ばず、remote/ は §1 の例外ではない(remote/ にも fetch( / WebSocket は書けない)。
-#
-# 成果物(ビルド後のファイル)に対する fetch( の grep はわざと採用していない:
-# ネイティブビルドには Vite の modulepreload polyfill、@capacitor/core
-# (CapacitorHttp)、@capacitor/filesystem がそれぞれ fetch( を含むことを
-# 2026-09-09 に確認済みで、成果物からは Core 由来か SDK 由来かを区別できない。
-# ここで証明しているのは「トークンが無いこと」ではなく「到達できる経路が無い
-# こと」である。
+# 1. 通信 API の境界 ------------------------------------------------------------
+# 通常の Core は通信 API を持たない。例外は本人が利用した Club の HTTP と、
+# 遠隔対戦の接続開始・復旧だけを担当する remote/signaling.ts の HTTP/WSS。
+# シグナリングは接続情報だけを交換し、対戦/会話を運ばず、成立後は閉じる。
+# ソース上の許可をこのファイルと専用テストだけへ限定し、通常起動/近隣/Webへ
+# 到達しないことは importBoundaries と nearby:isolation、寿命は接続テストで見る。
+# TURN と通信SDKの禁止は §1c で維持する。Clubへ常時接続の例外は広げない。
 net_api='\bfetch\(|XMLHttpRequest|\bWebSocket\b|sendBeacon|EventSource'
-net_allowed='^apps/simple-games/src/club/'
+signal_allowed='^apps/simple-games/src/nearby/remote/signaling(\.test)?\.ts:'
+net_allowed="^apps/simple-games/src/club/|$signal_allowed"
 hits="$(grep -rnE "$net_api" "${src_dirs[@]}" | grep -vE "$net_allowed" || true)"
 if [ -n "$hits" ]; then
-  report "Core のソースにネットワーク API があります(fetch 系の通信 API を書けるのは apps/simple-games/src/club/ だけです — docs/PRODUCT_PRINCIPLES.md「Club House」)" "$hits"
+  report "許可した Club / remote/signaling.ts 以外に通信 API があります" "$hits"
 else
-  ok "fetch 系の通信 API なし(Core。例外は apps/simple-games/src/club/ のみ。WebRTC は §1c)"
+  ok "通信 API は Club / remote/signaling.ts に限定(WebRTC は §1c)"
 fi
 
 # 位置情報は Club House でも使わない。除外なしの独立した検査にする。
@@ -142,18 +110,21 @@ fi
 # §1 の例外は「club/ は `fetch(` で、人が押したときに 1 回だけ訊く」ためのものであって、
 # 常時接続や裏での送信を認めるものではない(docs/architecture/club.md §12、
 # docs/PRODUCT_PRINCIPLES.md「機械で示すこと」)。
-#   - WebSocket / EventSource / sendBeacon: club/ を含む**全ソース**で禁止。
-#     push・常時接続・ページを閉じる瞬間の送信は、この製品が約束していない通信である。
+#   - WebSocket: remote/signaling.ts だけ。EventSource / sendBeacon は全ソースで禁止。
+#     常時接続・ページを閉じる瞬間の送信は許容しない。任意の参加希望Pushは
+#     native APNs/FCMの専用経路だけで、WebSocket等の例外をClubへ広げない。
 #   - setInterval(: club/ の中で禁止。順位表の更新は画面を開いたとき・押したときだけで、
 #     時計で回さない(ポーリングは「接続していない端末は 0 件」の次に破れやすい約束)。
+#     2026-12-02承認の対戦候補だけは、前景30秒・最大10分のsetTimeoutによる有限更新を許可。
+#     停止・backoff・世代破棄はOnlineScreens.test.tsxで検証する。
 persistent_net='\bWebSocket\b|EventSource|sendBeacon'
 club_dir='apps/simple-games/src/club/'
 club_timer='\bsetInterval\('
-hits="$(grep -rnE "$persistent_net" "${src_dirs[@]}" || true)"
+hits="$(grep -rnE "$persistent_net" "${src_dirs[@]}" | grep -vE "$signal_allowed" || true)"
 if [ -n "$hits" ]; then
-  report "WebSocket / EventSource / sendBeacon があります(club/ を含め、いかなる経路でも使いません — docs/architecture/club.md §12)" "$hits"
+  report "接続補助の専用ファイル以外に WebSocket / EventSource / sendBeacon があります" "$hits"
 else
-  ok "WebSocket / EventSource / sendBeacon なし(club/ にも例外なし)"
+  ok "常時通信 API なし(接続開始・復旧の専用ファイルだけ WebSocket を許可)"
 fi
 if [ -d "$club_dir" ]; then
   hits="$(grep -rnE "$club_timer" "$club_dir" || true)"
@@ -188,12 +159,44 @@ else
   ok "§1b の自己検査(通信トークン ${#probe_persistent_lines[@]} 本 + setInterval( 1 本 + setTimeout( を拾わないこと)"
 fi
 
+# 接続補助の例外でも、背景送信/購読/周期タイマーは許可しない。
+signal_files=(apps/simple-games/src/nearby/remote/signaling.ts apps/simple-games/src/nearby/remote/signaling.test.ts)
+signal_forbidden='XMLHttpRequest|EventSource|sendBeacon|\bsetInterval\('
+hits="$(grep -nE "$signal_forbidden" "${signal_files[@]}" /dev/null 2>/dev/null || true)"
+if [ -n "$hits" ]; then
+  report "接続補助に許可されていない通信 API / 周期タイマーがあります" "$hits"
+else
+  ok "接続補助の例外は HTTP/WSS の有限試行だけ"
+fi
+# パス先頭・拡張子・隣接名を確かめ、remote全体を通信可にしない。
+dead=""
+for probe in \
+  'apps/simple-games/src/nearby/remote/signaling.ts:1: new WebSocket(url)' \
+  'apps/simple-games/src/nearby/remote/signaling.test.ts:1: fetch(url)'; do
+  printf '%s' "$probe" | grep -qE "$signal_allowed" || dead="${dead}接続補助ファイルが許可されません: $probe"$'\n'
+done
+for probe in \
+  'apps/simple-games/src/nearby/remote/plugin.ts:1: new WebSocket(url)' \
+  'apps/simple-games/src/nearby/remote/signalingExtra.ts:1: fetch(url)' \
+  'apps/simple-games/src/nearby/remote/signaling.tsx:1: fetch(url)' \
+  'apps/simple-games/src/club/live.ts:1: new WebSocket(url)' \
+  'apps/simple-games/src/ui/x.ts:1: // apps/simple-games/src/nearby/remote/signaling.ts: fetch(url)'; do
+  if printf '%s' "$probe" | grep -qE "$signal_allowed"; then
+    dead="${dead}接続補助の例外が広がっています: $probe"$'\n'
+  fi
+done
+if [ -n "$dead" ]; then
+  report "接続補助の許可境界が壊れています" "$dead"
+else
+  ok "接続補助の許可境界の自己検査(許可2本・拒否5本)"
+fi
+
 # 1c. WebRTC は nearby/remote/ だけ、STUN は Cloudflare の 1 つだけ、TURN は置かない ------
 # 2026-11-14 のオーナー判断(issue #280)で、Nearby Play の対象ゲームを招待リンクで
 # インターネット越しに遊ぶ遠隔対戦を、Core の任意モードとして採った。方針の採用であって、
 # 実装も出荷もしていない。経路は WebView 標準の RTCPeerConnection の DataChannel だけで、
-# 招待のリンクは本人が自分のメッセンジャーで渡し、相手が返事のリンクを返す(シグナリング
-# サーバーは持たない)。STUN は Cloudflare の 1 社だけを使い、TURN(中継)は使わない。
+# 招待のリンクは本人が共有し、接続準備だけを専用サーバーで自動化する。
+# STUN は Cloudflare の 1 社だけを使い、TURN(中継)は使わない。
 # WebRTC の SDK・第三者の通信 SDK・native の実装は足さない
 # (docs/PRODUCT_PRINCIPLES.md「遠隔対戦」7・8、docs/architecture/nearby-multiplayer.md)。
 #
@@ -479,13 +482,39 @@ else
 fi
 
 # 2. 広告フォーマット ----------------------------------------------------------
-# Anchored Adaptive Banner 以外は「未使用」ではなく「不在」であることが約束(ADS_POLICY)。
+# バナーと本人が選ぶ Club House リワード以外は不在(ADS_POLICY)。
 # 散文の "no interstitial" を拾わないよう、識別子の形だけを見る。
-hits="$(grep -rnE '\bInterstitial|\bRewarded[A-Z]|RewardVideo|RewardAd|\bAppOpen|\bNativeAd\b' "${src_dirs[@]}" || true)"
+other_ad_format='\bInterstitial|\bRewardedInterstitial|\bAppOpen|\bNativeAd\b'
+reward_format='\bRewarded[A-Z]|RewardVideo|RewardAd'
+reward_allowed='^apps/simple-games/src/services/ads/rewarded(\.test)?\.ts:'
+hits="$(grep -rnE "$other_ad_format" "${src_dirs[@]}" || true)"
+reward_hits="$(grep -rnE "$reward_format" "${src_dirs[@]}" | grep -vE "$reward_allowed" || true)"
+hits="${hits}${reward_hits:+$'\n'$reward_hits}"
 if [ -n "$hits" ]; then
-  report "バナー以外の広告フォーマットが参照されています(docs/ADS_POLICY.md)" "$hits"
+  report "未許可の広告フォーマット、または専用サービス外のリワード操作があります(docs/ADS_POLICY.md)" "$hits"
 else
-  ok "広告はバナーのみ"
+  ok "広告はバナーと専用サービス内の任意リワードのみ"
+fi
+dead=""
+for probe in \
+  'apps/simple-games/src/services/ads/rewarded.ts:1: AdMob.prepareRewardVideoAd()' \
+  'apps/simple-games/src/services/ads/rewarded.test.ts:1: RewardAdPluginEvents'; do
+  printf '%s' "$probe" | grep -qE "$reward_format" || dead="${dead}リワードを検出できません: $probe"$'\n'
+  printf '%s' "$probe" | grep -qE "$reward_allowed" || dead="${dead}専用ファイルを許可できません: $probe"$'\n'
+done
+for probe in \
+  'apps/simple-games/src/app/App.tsx:1: RewardAdPluginEvents' \
+  'apps/simple-games/src/services/ads/rewardedExtra.ts:1: RewardAdPluginEvents' \
+  'apps/simple-games/src/ui/x.ts:1: // apps/simple-games/src/services/ads/rewarded.ts: RewardAdPluginEvents'; do
+  printf '%s' "$probe" | grep -qE "$reward_allowed" && dead="${dead}例外が広がっています: $probe"$'\n'
+done
+for token in InterstitialAd RewardedInterstitialAd AppOpenAd NativeAd; do
+  printf '%s' "$token" | grep -qE "$other_ad_format" || dead="${dead}禁止形式を見逃します: $token"$'\n'
+done
+if [ -n "$dead" ]; then
+  report "§2 広告フォーマットの検査境界が壊れています" "$dead"
+else
+  ok "§2 広告形式の自己検査(リワード許可2本・拒否3本・禁止形式4本)"
 fi
 
 # 3. トラッキング系の依存 ------------------------------------------------------
@@ -501,7 +530,7 @@ fi
 # package.json だけを見ていると、Gradle / Swift Package Manager に足した SDK は
 # 素通りする(issue #204 が名指しした穴)。ネイティブの依存宣言も同じ語彙で見る。
 #
-# 例外は 1 つだけ、場所と形まで固定して宣言する(2026-09-27、issue #204):
+# 例外は場所と形まで固定して宣言する(2026-09-27、issue #204):
 # Android の Meta インストール計測 —— `apps/simple-games/android/app/build.gradle`
 # の `if (sgMetaEnabled) {` の直後の行に置いた
 #   releaseImplementation "com.facebook.android:facebook-core:$sgMetaSdkVersion"
@@ -511,9 +540,12 @@ fi
 # 他の analytics・MMP・クラッシュレポートはどこにも書けない。
 # 方針: docs/PRODUCT_PRINCIPLES.md「Android の獲得計測」、手順と送信内容:
 # docs/META_ANDROID_ACQUISITION.md。
+# 2026-12-02: 任意の参加希望通知用firebase-messagingの固定依存1行だけを追加。
+# auto-init=false / Analyticsなし / native通知ディレクトリの外での利用禁止は§3cで検査。
 native_tracking='facebook|fbsdk|audience-?network|firebase|crashlytics|appsflyer|adjust\.sdk|com\.adjust|branch\.io|io\.branch|kochava|singular\.net|tenjin|amplitude|mixpanel|segment\.(io|analytics)|posthog|sentry|bugsnag|datadog|newrelic|flurry|onesignal'
 meta_gradle='apps/simple-games/android/app/build.gradle'
 meta_dep_line='^[[:space:]]*releaseImplementation "com\.facebook\.android:facebook-core:\$sgMetaSdkVersion"[[:space:]]*$'
+match_push_dep_line="^[[:space:]]*implementation 'com\\.google\\.firebase:firebase-messaging:26\\.0\\.2'[[:space:]]*$"
 native_dep_files=()
 while IFS= read -r f; do native_dep_files+=("$f"); done < <(
   git ls-files 'apps/*/android/*.gradle' 'apps/*/android/**/*.gradle' \
@@ -527,6 +559,9 @@ for f in "${native_dep_files[@]}"; do
     [ -n "$line" ] || continue
     n="${line%%:*}"
     text="${line#*:}"
+    if [ "$f" = "$meta_gradle" ] && printf '%s' "$text" | grep -qE "$match_push_dep_line"; then
+      continue
+    fi
     if [ "$f" = "$meta_gradle" ] && printf '%s' "$text" | grep -qE "$meta_dep_line"; then
       prev="$(sed -n "$((n - 1))p" "$f")"
       if printf '%s' "$prev" | grep -qE '^[[:space:]]*if \(sgMetaEnabled\) \{[[:space:]]*$'; then
@@ -546,9 +581,9 @@ if grep -qE 'facebook-core' "$meta_gradle" && [ "$meta_version_lines" != "1" ]; 
   hits="${hits}${meta_gradle}: sgMetaSdkVersion が固定の X.Y.Z で 1 回だけ定義されていません"$'\n'
 fi
 if [ -n "$hits" ]; then
-  report "ネイティブにトラッキング系の依存があります(許されるのは release 限定・フラグ付きの facebook-core だけです — docs/META_ANDROID_ACQUISITION.md)" "$hits"
+  report "ネイティブに未許可の依存があります(例外は限定facebook-coreと固定firebase-messagingのみ)" "$hits"
 else
-  ok "ネイティブのトラッキング系依存なし(例外は Android release の facebook-core 1 行のみ)"
+  ok "ネイティブの未許可依存なし(限定facebook-coreと任意通知のfirebase-messagingのみ)"
 fi
 
 # 自己検査: 例外の形が崩れた行と、他の SDK の行を、どちらも拾えること。
@@ -558,6 +593,8 @@ probe_native_bad=(
   'releaseImplementation "com.facebook.android:facebook-login:$sgMetaSdkVersion"'
   'implementation "com.facebook.android:audience-network-sdk:6.+"'
   "implementation 'com.google.firebase:firebase-analytics:22.0.0'"
+  "implementation 'com.google.firebase:firebase-messaging:+'"
+  "implementation 'com.google.firebase:firebase-messaging:26.0.2'; implementation 'com.google.firebase:firebase-analytics:22.0.0'"
   'implementation "com.appsflyer:af-android-sdk:6.14.0"'
   '.package(url: "https://github.com/facebook/facebook-ios-sdk", from: "18.0.0")'
 )
@@ -565,17 +602,64 @@ dead=""
 for probe in "${probe_native_bad[@]}"; do
   if ! printf '%s' "$probe" | grep -qiE "$native_tracking"; then
     dead="${dead}検出できません: ${probe}"$'\n'
-  elif printf '%s' "$probe" | grep -qE "$meta_dep_line"; then
+  elif printf '%s' "$probe" | grep -qE "$meta_dep_line|$match_push_dep_line"; then
     dead="${dead}例外の形に誤って一致しています: ${probe}"$'\n'
   fi
 done
 if ! printf '%s' '        releaseImplementation "com.facebook.android:facebook-core:$sgMetaSdkVersion"' | grep -qE "$meta_dep_line"; then
   dead="${dead}例外の正しい形に一致しません"$'\n'
 fi
+if ! printf '%s' "    implementation 'com.google.firebase:firebase-messaging:26.0.2'" | grep -qE "$match_push_dep_line"; then
+  dead="${dead}参加希望通知の固定依存が例外の形に一致しません"$'\n'
+fi
 if [ -n "$dead" ]; then
   report "§3b の検査パターンが壊れています(ガードが no-op です)" "$dead"
 else
   ok "ネイティブ依存パターンの自己検査(${#probe_native_bad[@]} 本の違反形を検出し、例外の形だけを通す)"
+fi
+
+# 3c. FCMの例外は任意の参加希望通知だけ。Analytics、自動登録、他機能への流用を許さない。
+if hits="$(python3 - <<'PY'
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+
+app = Path('apps/simple-games')
+source = app / 'android/app/src/main'
+allowed = source / 'java/com/pixapps/simplegames/notifications'
+errors = []
+imports = re.compile(r'^\s*import\s+com\.google\.firebase\.(?:FirebaseApp|messaging\.(?:FirebaseMessaging|FirebaseMessagingService|RemoteMessage));\s*$')
+for file in [*source.rglob('*.java'), *source.rglob('*.kt'), *(app / 'ios').rglob('*.swift')]:
+    text = file.read_text()
+    if re.search(r'(?:setAutoInitEnabled|setAnalyticsCollectionEnabled|setDataCollectionDefaultEnabled)\s*\(|FirebaseAnalytics|com\.google\.firebase\.analytics', text):
+        errors.append(f'{file}: Firebase自動登録またはAnalyticsは禁止')
+    for line in text.splitlines():
+        if not re.search(r'\b(?:com\.google\.firebase|Firebase[A-Za-z]*)\b', line):
+            continue
+        if allowed not in file.parents:
+            errors.append(f'{file}: FirebaseはAndroid通知ディレクトリだけ')
+        elif re.match(r'\s*import\s', line) and not imports.fullmatch(line):
+            errors.append(f'{file}: Messaging以外のFirebase importは禁止')
+        elif any(name not in ('FirebaseApp', 'FirebaseMessaging', 'FirebaseMessagingService') for name in re.findall(r'\bFirebase[A-Za-z]*\b', line)):
+            errors.append(f'{file}: Messaging以外のFirebase APIは禁止')
+manifest = ET.parse(source / 'AndroidManifest.xml').getroot()
+android = '{http://schemas.android.com/apk/res/android}'
+application = manifest.find('application')
+for key in ('firebase_messaging_auto_init_enabled', 'firebase_analytics_collection_enabled'):
+    rows = [x for x in application.findall('meta-data') if x.get(android + 'name') == key]
+    if len(rows) != 1 or rows[0].get(android + 'value') != 'false':
+        errors.append(f'{key}: falseのmetadataが1件必要')
+for service in application.findall('service'):
+    if any(x.get(android + 'name') == 'com.google.firebase.MESSAGING_EVENT' for x in service.findall('intent-filter/action')):
+        if service.get(android + 'name') != '.notifications.MatchMessagingService' or service.get(android + 'exported') != 'false':
+            errors.append('FCMは非公開のMatchMessagingServiceだけ')
+print('\n'.join(errors))
+raise SystemExit(bool(errors))
+PY
+)"; then
+  ok "FCMはAndroid参加通知だけ、自動登録・Analyticsなし"
+else
+  report "参加通知のFirebase境界に違反しています" "$hits"
 fi
 
 # 4. Android の権限 ------------------------------------------------------------
@@ -992,6 +1076,136 @@ printf '%s\n' '        // capTextZoom(getResources().getConfiguration());' | gre
 [ -n "$dead" ] && report "§9 の検査パターンが壊れています(ガードが no-op です)" "$dead"
 [ -z "$missing" ] && [ -z "$hits" ] && [ -z "$dead" ] \
   && ok "Android の文字の倍率の上限(MainActivity の形・上限 100%・ほかに倍率を決める経路なし、自己検査 $(( ${#probe_zoom_bad[@]} + ${#probe_plugin_bad[@]} + 2 )) 本)"
+
+# 10. 課金の商品 ID・ストア呼び出しの置き場所・自動更新の語 ----------------------------
+# 約束(docs/PRODUCT_PRINCIPLES.md、docs/architecture/managed-clubs.md §9: 売る物は広告削除と
+# Club House の 12 か月パスの 2 つ、どちらも 1 回きりの購入)のうち、grep で見える次の 3 つを見る。
+# どれもテストと __fixtures__/ は対象外(テストは ID や呼び出しを直接書いて確かめる)。
+# a. 商品 ID の文字列リテラル('remove_ads' / 'club_pass_12m' を引用符で囲んだ形)は、それぞれ
+#    1 ファイル 1 行(adRemoval.ts と club/pass/native/storeCalls.ts の定数)にだけある。
+#    散文やコメントの裸の ID は拾わない。
+# b. ストアの商品を名指す呼び出しと項目は、広告削除の購入(monetization/nativeStore.ts)と
+#    パスの購入(club/pass/native/storeCalls.ts)の 2 ファイルにだけある。拾う書き方は、名前の
+#    すぐ後に丸括弧が続く呼び出し(purchaseProduct( / getProducts( / getProduct()と、
+#    productIdentifier を含む書き方だけ。p.purchaseProduct?.( や p['purchaseProduct']( のような書き方と、
+#    承認・消費・購入一覧の呼び出しは拾わない。2 ファイルの中でどの ID を渡すかは見ない。
+# c. 自動更新(サブスクリプション)の購入形の語がない: 単語の SUBS、引用符で囲んだ subs、
+#    billingPlanType。これ以外の書き方の自動更新は見えない。
+id_literal="['\"\`](remove_ads|club_pass_12m)['\"\`]"
+ads_allowed="^apps/simple-games/src/monetization/adRemoval\\.ts:[0-9]+:.*['\"\`]remove_ads['\"\`]"
+pass_allowed="^apps/simple-games/src/club/pass/native/storeCalls\\.ts:[0-9]+:.*['\"\`]club_pass_12m['\"\`]"
+store_call_pattern='purchaseProduct\(|getProducts\(|getProduct\(|productIdentifier'
+store_ads_file='^apps/simple-games/src/monetization/nativeStore\.ts:[0-9]+:'
+store_pass_file='^apps/simple-games/src/club/pass/native/storeCalls\.ts:[0-9]+:'
+subs_pattern="(^|[^A-Za-z0-9_])SUBS([^A-Za-z0-9_]|\$)|['\"\`]subs['\"\`]|billingPlanType"
+billing_excluded='\.test\.tsx?:|/__fixtures__/'
+# 標準入力の grep -rn 形式の行から、テストと __fixtures__/ を落とす。
+billing_filter() { grep -vE "$billing_excluded" || true; }
+# 標準入力の行のうち、許された 2 行(それぞれもう一方の ID を含まない)を除いた ID リテラル。
+billing_id_offenders() {
+  local lines allowed
+  lines="$(grep -E "$id_literal" || true)"
+  allowed="$(printf '%s\n' "$lines" | grep -E "$ads_allowed" | grep -vF club_pass_12m || true)"
+  allowed="${allowed}${allowed:+$'\n'}$(printf '%s\n' "$lines" | grep -E "$pass_allowed" | grep -vF remove_ads || true)"
+  printf '%s\n' "$lines" | grep -vxF "$allowed" | grep -v '^$' || true
+}
+# 標準入力の行のうち、許された 2 ファイルの外にあるストア呼び出し。
+store_call_offenders() {
+  grep -E "$store_call_pattern" | grep -vE "$store_ads_file" | grep -vE "$store_pass_file" || true
+}
+billing_lines="$(grep -rnE --include='*.ts' --include='*.tsx' "${id_literal}|${store_call_pattern}|${subs_pattern}" "${src_dirs[@]}" 2>/dev/null | billing_filter)"
+id_hits="$(printf '%s\n' "$billing_lines" | billing_id_offenders)"
+# 許された 2 ファイルにそれぞれちょうど 1 行。0 行なら探す場所が外れている(空振りにしない)。
+ads_count="$(printf '%s\n' "$billing_lines" | grep -E "$ads_allowed" | grep -cvF club_pass_12m || true)"
+pass_count="$(printf '%s\n' "$billing_lines" | grep -E "$pass_allowed" | grep -cvF remove_ads || true)"
+[ "$ads_count" = 1 ] || id_hits="${id_hits}${id_hits:+$'\n'}adRemoval.ts の 'remove_ads' が ${ads_count} 行です(1 行のはず)"
+[ "$pass_count" = 1 ] || id_hits="${id_hits}${id_hits:+$'\n'}club/pass/native/storeCalls.ts の 'club_pass_12m' が ${pass_count} 行です(1 行のはず)"
+[ -n "$id_hits" ] && report "商品 ID の文字列が定められた 2 行の外にあります(§10 a)" "$id_hits"
+store_hits="$(printf '%s\n' "$billing_lines" | store_call_offenders)"
+# 許された 2 ファイルにはそれぞれ呼び出しがある。0 行なら探す場所が外れている(空振りにしない)。
+store_lines="$(printf '%s\n' "$billing_lines" | grep -E "$store_call_pattern" || true)"
+printf '%s\n' "$store_lines" | grep -qE "$store_ads_file" \
+  || store_hits="${store_hits}${store_hits:+$'\n'}monetization/nativeStore.ts にストア呼び出しが見つかりません(探す場所が外れています)"
+printf '%s\n' "$store_lines" | grep -qE "$store_pass_file" \
+  || store_hits="${store_hits}${store_hits:+$'\n'}club/pass/native/storeCalls.ts にストア呼び出しが見つかりません(探す場所が外れています)"
+[ -n "$store_hits" ] && report "ストアの商品を名指す呼び出しが定められた 2 ファイルの外にあります(§10 b)" "$store_hits"
+subs_hits="$(printf '%s\n' "$billing_lines" | grep -E "$subs_pattern" || true)"
+[ -n "$subs_hits" ] && report "自動更新(サブスクリプション)の購入形があります(§10 c)" "$subs_hits"
+
+# 自己検査(§1・§8 と同じ理由): 既知の違反行を拾い、例外が広がらず、落とすべき行だけを落とす。
+probe_id_bad=(
+  "apps/simple-games/src/monetization/x.ts:1:const id = 'club_pass_12m';"
+  'apps/simple-games/src/ui/y.ts:1:"remove_ads"'
+  'apps/simple-games/src/club/pass/native/storeCallsExtra.ts:1:'"'club_pass_12m'"
+  "apps/simple-games/src/club/ui/a.tsx:1:// see club/pass/native/storeCalls.ts 'club_pass_12m'"
+  'apps/simple-games/src/monetization/adRemoval.ts:40:const other = `club_pass_12m`;'
+  "apps/simple-games/src/club/pass/native/storeCalls.ts:30:const id = 'remove_ads';"
+)
+probe_store_bad=(
+  'apps/simple-games/src/club/ui/a.tsx:1:      p.purchaseProduct({'
+  'apps/simple-games/src/club/pass/native/flow.ts:1:  const all = await plugin.getProducts({'
+  'apps/simple-games/src/monetization/adRemoval.ts:1:  plugin.getProduct({'
+  'apps/simple-games/src/ui/x.ts:1:  if (item.productIdentifier === id) return;'
+  'apps/simple-games/src/monetization/nativeStore2.ts:1:  plugin.purchaseProduct({'
+  'apps/simple-games/src/club/pass/native/storeCalls.tsx:1:  plugin.purchaseProduct({'
+  'apps/simple-games/src/x/monetization/nativeStore.ts:1:  plugin.getProduct({'
+)
+probe_subs_bad=(
+  "apps/simple-games/src/club/x.ts:1:productType: 'subs'"
+  'apps/simple-games/src/club/x.ts:1:productType : "subs"'
+  'apps/simple-games/src/club/x.ts:1:const t = `subs`;'
+  'apps/simple-games/src/club/x.ts:1:PURCHASE_TYPE.SUBS'
+  "apps/simple-games/src/club/x.ts:1:PURCHASE_TYPE['SUBS']"
+  'apps/simple-games/src/club/x.ts:1:SUBS'
+  'apps/simple-games/src/club/x.ts:1:billingPlanType: 1'
+)
+probe_subs_clean=(
+  "apps/simple-games/src/club/x.ts:1:const SUBSCRIBERS = 1;"
+  "apps/simple-games/src/club/x.ts:1:const label = 'subscription';"
+  'apps/simple-games/src/club/x.ts:1:const subs = list.length;'
+)
+probe_dropped=(
+  "apps/simple-games/src/a.test.ts:1:'club_pass_12m'"
+  "apps/simple-games/src/club/pass/native/__fixtures__/wire.ts:12:'club_pass_12m'"
+)
+dead=""
+for probe in "${probe_id_bad[@]}"; do
+  [ -n "$(printf '%s\n' "$probe" | billing_filter | billing_id_offenders)" ] \
+    || dead="${dead}検出できません: ${probe}"$'\n'
+done
+for probe in "${probe_store_bad[@]}"; do
+  [ -n "$(printf '%s\n' "$probe" | billing_filter | store_call_offenders)" ] \
+    || dead="${dead}検出できません: ${probe}"$'\n'
+done
+for probe in "${probe_subs_bad[@]}"; do
+  printf '%s\n' "$probe" | billing_filter | grep -qE "$subs_pattern" \
+    || dead="${dead}検出できません: ${probe}"$'\n'
+done
+for probe in "${probe_subs_clean[@]}"; do
+  printf '%s\n' "$probe" | grep -qE "$subs_pattern" \
+    && dead="${dead}自動更新でない行を拾っています: ${probe}"$'\n'
+done
+for probe in "${probe_dropped[@]}"; do
+  [ -z "$(printf '%s\n' "$probe" | billing_filter)" ] \
+    || dead="${dead}テストを落とせていません: ${probe}"$'\n'
+done
+for probe in \
+  "apps/simple-games/src/monetization/adRemoval.ts:33:export const AD_REMOVAL_PRODUCT_ID = 'remove_ads';" \
+  "apps/simple-games/src/club/pass/native/storeCalls.ts:21:export const CLUB_PASS_PRODUCT_ID = 'club_pass_12m';"; do
+  [ -z "$(printf '%s\n' "$probe" | billing_filter | billing_id_offenders)" ] \
+    || dead="${dead}許された行を拾っています: ${probe}"$'\n'
+done
+for probe in \
+  'apps/simple-games/src/monetization/nativeStore.ts:217:        plugin.purchaseProduct({' \
+  'apps/simple-games/src/club/pass/native/storeCalls.ts:110:  if (item.productIdentifier !== CLUB_PASS_PRODUCT_ID) return null;'; do
+  [ -z "$(printf '%s\n' "$probe" | billing_filter | store_call_offenders)" ] \
+    || dead="${dead}許された行を拾っています: ${probe}"$'\n'
+done
+printf '%s\n' 'apps/simple-games/src/monetization/nativeStore.ts:225:  // the remove_ads purchase' \
+  | grep -qE "$id_literal" && dead="${dead}コメントの裸の ID を拾っています"$'\n'
+[ -n "$dead" ] && report "§10 の検査パターンが壊れています(ガードが no-op です)" "$dead"
+[ -z "$id_hits" ] && [ -z "$store_hits" ] && [ -z "$subs_hits" ] && [ -z "$dead" ] \
+  && ok "課金の商品 ID の行・ストア呼び出しの置き場所・自動更新の語(自己検査 $(( ${#probe_id_bad[@]} + ${#probe_store_bad[@]} + ${#probe_subs_bad[@]} + ${#probe_subs_clean[@]} + ${#probe_dropped[@]} + 5 )) 本)"
 
 if [ "$fail" -ne 0 ]; then
   printf '\n原則ガードが失敗しました。実装を直すか、約束そのものを変えるなら docs/ の該当\n'

@@ -1,7 +1,7 @@
 /**
- * UMP (User Messaging Platform) consent, kept apart from the banner itself
+ * UMP (User Messaging Platform) consent, shared by banner and explicit reward ads
  * because the two answer different questions: this module decides whether the
- * SDK is ALLOWED to request an ad, banner.ts decides whether we WANT one.
+ * SDK is ALLOWED to request an ad; each surface decides whether we WANT one.
  *
  * Hard rules implemented here (docs/ADS_POLICY.md「同意(UMP)」):
  * - No ad is requested before UMP reports `canRequestAds`. Failing to obtain
@@ -28,8 +28,8 @@ import { AdMob, AdmobConsentStatus, type AdmobConsentInfo } from '@capacitor-com
 import { isOnline } from '../network';
 
 /**
- * At most one attempt at boot and one more the first time a banner is wanted
- * (typically the first game screen). Two is what covers "launched offline,
+ * At most one attempt at boot and one more when an ad is wanted (a banner or
+ * an explicit Club House reward action). Two covers "launched offline,
  * played once online" without ever becoming a poll.
  */
 const MAX_ATTEMPTS = 2;

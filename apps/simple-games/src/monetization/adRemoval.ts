@@ -70,6 +70,7 @@ let managedRemovalVersion = recordRemovalVersion(clubConnectionsSchema.key);
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 
 const listeners = new Set<() => void>();
+const purchaseListeners = new Set<() => void>();
 
 function notify(): void {
   for (const listener of listeners) listener();
@@ -246,6 +247,7 @@ function markPurchased(): void {
   entitlementKnown = true;
   void saveRecord(iapSchema, state, kvStore);
   notify();
+  for (const listener of purchaseListeners) listener();
 }
 
 /** Runs the store purchase flow. Returns true when the entitlement is active. */
@@ -283,6 +285,14 @@ export function subscribeAdRemoval(listener: () => void): () => void {
   };
 }
 
+/** Store-confirmed purchase/restore only; banner owner benefits never emit this. */
+export function subscribeAdRemovalPurchase(listener: () => void): () => void {
+  purchaseListeners.add(listener);
+  return () => {
+    purchaseListeners.delete(listener);
+  };
+}
+
 /** Test hook. */
 export function resetAdRemovalForTesting(): void {
   store = unavailableStore;
@@ -296,4 +306,5 @@ export function resetAdRemovalForTesting(): void {
   if (expiryTimer !== null) clearTimeout(expiryTimer);
   expiryTimer = null;
   listeners.clear();
+  purchaseListeners.clear();
 }

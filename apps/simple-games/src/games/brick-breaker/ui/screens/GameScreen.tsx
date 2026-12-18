@@ -6,6 +6,8 @@
  * an attempt is seconds long, so there is nothing worth a confirmation
  * dialog.
  */
+import '@/ui/boards/arcade.css';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
@@ -25,7 +27,10 @@ export function BrickGameScreen() {
   const settled = lastResult !== null;
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-arcade sg-arcade-side bb-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={settled}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -57,6 +62,7 @@ export function BrickGameScreen() {
 
         <div className="game-board-body">
           <BrickBoard
+            enabled={!settled}
             key={`${attempt.level}:${attempt.nonce}`}
             level={attempt.level}
             onRunEnd={reportRunEnd}
@@ -65,9 +71,8 @@ export function BrickGameScreen() {
             ariaLabel={t('bbBoardLabel')}
           />
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <BrickResultOverlay
         result={lastResult}

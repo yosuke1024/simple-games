@@ -37,7 +37,7 @@ import type { MessageKey } from '../../i18n';
 import { isOnline } from '../../services/network';
 import { pixAppsAppUrl } from '../../services/pixAppsLinks';
 import { useSettings } from '../../state/SettingsContext';
-import { openExternal } from '../openExternal';
+import { ExternalButton } from './ExternalButton';
 import { IconExternal } from './icons';
 
 const APPS: readonly { readonly app: PixAppsApp; readonly taglineKey: MessageKey }[] = [
@@ -61,20 +61,15 @@ export function MoreFromPixApps() {
         {APPS.map(({ app, taglineKey }) => {
           const nameId = `more-from-pixapps-${app.name}`;
           return (
-            <button
+            <ExternalButton
               key={app.name}
-              type="button"
+              destination={() => pixAppsAppUrl(app)}
               className="more-from-pixapps-app"
               // Named by the app alone, described by its line: a screen reader
               // hears "PixMeal, button", then what it is, rather than one
               // run-on sentence.
               aria-labelledby={nameId}
               aria-describedby={`${nameId}-tagline`}
-              onClick={() => {
-                // Fails quietly, like every other external link
-                // (ui/openExternal.ts, docs/OFFLINE_POLICY.md).
-                openExternal(pixAppsAppUrl(app));
-              }}
             >
               <span className="more-from-pixapps-text">
                 <span className="more-from-pixapps-name" id={nameId}>
@@ -87,7 +82,7 @@ export function MoreFromPixApps() {
               <span className="more-from-pixapps-mark" aria-hidden="true">
                 <IconExternal />
               </span>
-            </button>
+            </ExternalButton>
           );
         })}
       </div>

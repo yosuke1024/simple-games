@@ -24,6 +24,7 @@ import type { ShareDetail } from '@/services/share/message';
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { longestReturned, nextLevelInTier, type EchoSession, type Pace } from '../../game';
 import { paceName, padName, runDetail, runName, type Translate } from '../labels';
@@ -101,6 +102,7 @@ export function EchoPadsResultOverlay({
 }: EchoPadsResultOverlayProps) {
   const { t } = useSettings();
   const revealed = useResultReveal(session.status === 'cleared');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   const title = t('echoPadsResultTitle', { n: session.target });
@@ -111,6 +113,7 @@ export function EchoPadsResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear ep-result"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -123,7 +126,12 @@ export function EchoPadsResultOverlay({
         <Facts t={t} session={session} />
         <div className="result-actions">
           {hasNext ? (
-            <button type="button" className="btn btn-primary" onClick={onNextLevel} autoFocus>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onNextLevel}
+              data-result-focus
+            >
               {t('nextLevel')}
             </button>
           ) : null}
@@ -131,7 +139,7 @@ export function EchoPadsResultOverlay({
             type="button"
             className={`btn ${hasNext ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={!hasNext}
+            data-result-focus={!hasNext}
           >
             {t('echoPadsNewSequence')}
           </button>

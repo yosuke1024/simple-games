@@ -17,6 +17,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -64,7 +65,7 @@ export function PegSolitaireHomeScreen() {
         <WebBetaNotice gameId="peg-solitaire" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <p className="pg-choose-label">{t('pegSolitaireChooseBoard')}</p>
 
         {BOARD_KINDS.map((kind) => {
@@ -105,7 +106,7 @@ export function PegSolitaireHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

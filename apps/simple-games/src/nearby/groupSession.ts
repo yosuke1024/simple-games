@@ -32,6 +32,8 @@ export interface GroupSnapshot {
   you: number;
   seats: GroupSeat[];
   state: unknown | null;
+  /** Missing in older hosts means chat is disabled. Fixed for the gathering. */
+  chatEnabled?: boolean;
   /** The seats as this round finished; absent until it does (and from hosts before 1.6.2). */
   final?: GroupSeat[];
 }
@@ -40,6 +42,7 @@ interface Options {
   title: string;
   room: string;
   game: GroupGame;
+  chatEnabled?: boolean;
   send(peer: string, message: unknown): void;
   changed(): void;
 }
@@ -123,6 +126,7 @@ export class GroupSession {
       round: this.round,
       you: peer === 'host' ? 0 : (this.members.get(peer) ?? -1),
       seats: this.seats.map((s) => ({ ...s })),
+      chatEnabled: this.options.chatEnabled === true,
       state: JSON.parse(
         JSON.stringify(
           this.state === null
@@ -186,12 +190,13 @@ export class GroupSession {
   /**
    * The link is gone, not the person: the seat stays held and waits for their return. A person
    * who never acknowledged a state never saw their seat (nor what a return needs), so that seat
-   * is released instead. Returns whether it was.
+   * is released instead. An authenticated online reservation may explicitly retain
+   * that unconfirmed seat during its bounded initial retry. Returns whether released.
    */
-  disconnect(peer: string): boolean {
+  disconnect(peer: string, preserveUnconfirmed = false): boolean {
     this.pending.delete(peer);
     const seat = this.members.get(peer);
-    if (seat !== undefined && !this.seated[seat]) return this.release(seat);
+    if (seat !== undefined && !this.seated[seat] && !preserveUnconfirmed) return this.release(seat);
     if (seat !== undefined) {
       this.seats[seat]!.connected = false;
       this.acknowledgements.delete(peer);
@@ -255,7 +260,7 @@ export class GroupSession {
       this.closed ||
       !target ||
       (seat === 0 && control !== 'human') ||
-      (this.state !== null && control === 'open') ||
+      (!this.joinOpen && control === 'open') ||
       (control === 'human' && (!target.connected || !this.owners[seat]))
     )
       return false;
@@ -266,6 +271,18 @@ export class GroupSession {
       (this.state !== null && !this.options.game.finished(this.state) && control === 'human');
     this.publish();
     return true;
+  }
+  unready(peer = 'host') {
+    const seat = peer === 'host' ? 0 : this.members.get(peer);
+    if (
+      !this.joinOpen ||
+      seat === undefined ||
+      !this.seats[seat]?.ready ||
+      this.seats[seat]?.control !== 'human'
+    )
+      return;
+    this.seats[seat]!.ready = false;
+    this.publish();
   }
   ready(peer = 'host') {
     const seat = peer === 'host' ? 0 : this.members.get(peer);
@@ -363,6 +380,7 @@ export class GroupSession {
             });
       this.options.changed();
     } else if (value.type === 'ready') this.ready(peer);
+    else if (value.type === 'unready') this.unready(peer);
     else if (
       value.type === 'action' &&
       integer(value.revision, 0, this.revision) &&
@@ -390,6 +408,7 @@ export function validGroupSnapshot(value: unknown, game: GroupGame): value is Gr
     !integer(value.revision, 0, 1000000) ||
     !integer(value.round, 0, 10000) ||
     !integer(value.you, 0, game.capacity - 1) ||
+    (value.chatEnabled !== undefined && typeof value.chatEnabled !== 'boolean') ||
     !Array.isArray(value.seats) ||
     value.seats.length !== game.capacity ||
     (value.state !== null && !game.valid(value.state, value.you as number)) ||

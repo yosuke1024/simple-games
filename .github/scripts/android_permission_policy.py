@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared source/merged-manifest bounds for the product's Nearby permissions."""
+"""Shared source/merged-manifest bounds for Nearby and opt-in match notifications."""
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -14,6 +14,7 @@ NEARBY = LEGACY + tuple("android.permission." + name for name in (
 CONTINUITY = tuple("android.permission." + name for name in (
     "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "CHANGE_NETWORK_STATE",
 ))
+NOTIFICATIONS = ("android.permission.POST_NOTIFICATIONS", "com.google.android.c2dm.permission.RECEIVE")
 CORE_SOURCE = {
     "android.permission.INTERNET",
     "com.android.vending.BILLING",
@@ -63,11 +64,34 @@ def nearby_errors(root):
     return errors
 
 
+def notification_errors(root, *, merged=False):
+    errors = []
+    for name in NOTIFICATIONS if merged else NOTIFICATIONS[:1]:
+        declarations = [el for el in permissions(root) if el.get(A + "name") == name]
+        if len(declarations) != 1 or declarations[0].get(A + "maxSdkVersion") is not None:
+            errors.append(f"通知権限は上限なしで一度だけ宣言してください: {name}")
+    app = root.find("application")
+    if app is None:
+        return errors + ["通知 application 設定がありません"]
+    for key in ("firebase_messaging_auto_init_enabled", "firebase_analytics_collection_enabled"):
+        declarations = [el for el in app.findall("meta-data") if el.get(A + "name") == key]
+        if len(declarations) != 1 or declarations[0].get(A + "value") != "false":
+            errors.append(f"{key} は false で一度だけ宣言してください")
+    services = [el for el in app.findall("service") if el.get(A + "name") in (
+        ".notifications.MatchMessagingService", "com.pixapps.simplegames.notifications.MatchMessagingService")]
+    if len(services) != 1 or services[0].get(A + "exported") != "false":
+        errors.append("MatchMessagingService は exported=false の一件だけにしてください")
+    elif [el.get(A + "name") for el in services[0].findall("intent-filter/action")] != ["com.google.firebase.MESSAGING_EVENT"]:
+        errors.append("MatchMessagingService の受信 action が不正です")
+    return errors
+
+
 def source_errors(root, *, is_product):
-    allowed = CORE_SOURCE | (set(NEARBY + CONTINUITY) | {"android.permission.ACCESS_NETWORK_STATE"} if is_product else set())
+    allowed = CORE_SOURCE | (set(NEARBY + CONTINUITY + NOTIFICATIONS) | {"android.permission.ACCESS_NETWORK_STATE"} if is_product else set())
     errors = [f"許可リスト外の権限: {el.get(A + 'name')}" for el in permissions(root) if el.get(A + "name") not in allowed]
     if is_product:
         errors.extend(nearby_errors(root))
+        errors.extend(notification_errors(root))
     return errors
 
 

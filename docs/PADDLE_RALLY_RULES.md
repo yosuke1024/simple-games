@@ -11,7 +11,10 @@ Three difficulties change the CPU movement speed, not the rules. The ball's exit
 angle depends on where it hits the paddle. Each point waits for an explicit serve.
 
 Drag horizontally, hold the left/right buttons, or use arrow/A-D keys. Serve and
-pause have visible buttons and Space/P keyboard equivalents. Controls are ordered
+pause have visible buttons and Space/P keyboard equivalents. P resumes a paused
+game. Releasing one input leaves the last direction still held in control.
+Canceling a restart preserves a previous pause. A late native banner leaves
+the court and buttons in place, including during a rally. Controls are ordered
 left / serve (or pause/resume) / right, with the primary action in the center.
 A double click on the ready court also serves. Two touch taps within 350ms and
 24 CSS pixels serve; each tap must end within 300ms without moving more than
@@ -20,6 +23,10 @@ not serve. This gesture does not pause or resume a match. All help takes the
 form of free immediate replay. No hint or undo replaces a real-time rally.
 
 ## Visual presentation
+
+At widths of at least 480px and heights up to 600px, the score and
+controls sit to the right of the court. Dragging follows the last position
+on release, even when the browser combines the last movement with that event.
 
 The board uses simple original SVG shapes and the game's shared accent.
 The paper-toned court has a fine inner boundary, quiet service lines and subtle

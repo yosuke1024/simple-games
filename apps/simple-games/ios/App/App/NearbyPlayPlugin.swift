@@ -440,6 +440,9 @@ public final class NearbyPlayPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func event(_ value: [String: Any]) {
+        if !eventBuffer.active, role == "advertise", value["type"] as? String == "connected" {
+            MatchNotificationCenter.shared.nearbyRequest(peer: value["peerId"] as? String ?? "single")
+        }
         if eventBuffer.active {
             notifyListeners("nearbyEvent", data: value)
         } else if !eventBuffer.append(value) {

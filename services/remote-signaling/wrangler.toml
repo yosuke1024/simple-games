@@ -1,0 +1,76 @@
+# Dedicated beta service. No routes, bindings or migrations from Club/site. The only keys
+# shared with Club are CLUB_VERIFICATION_SECRET and PASS_VERIFICATION_SECRET (see README.md).
+name = "simple-games-remote-beta"
+account_id = "e0446b9f4490352a4cd19d371f291301"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+# These [vars] are what production runs with. A deployment replaces the running plain
+# variables with this table and deletes every one that is not in it (secrets are kept), so
+# each plain variable production needs is here, with production's value. Deploy with
+# `npm run deploy:beta`: it compares this table with the running version first and stops on
+# any difference (README.md, "Deployment and isolation"). test/deployConfig.test.ts pins the
+# table. For local development, override a value in .dev.vars, not here.
+# PASS_VERIFICATION_ENABLED is deliberately not a var: it is provisioned with
+# PASS_VERIFICATION_SECRET by `wrangler secret put`, so deploys keep it.
+[vars]
+SERVICE_ENABLED = "1"
+ONLINE_ENABLED = "1"
+PUSH_ENABLED = "1"
+ONLINE_ENVIRONMENT = "production"
+ONLINE_CLUB_ORIGINS = "https://club.pixapps.ai"
+ALLOW_TEST_PURCHASES = "0"
+APPLE_IAP_APP_ID = "6802321137"
+
+[observability]
+enabled = false
+
+[limits]
+# Bounded headroom for official Apple certificate verification on cold requests.
+# Remove Ads purchase I/O remains capped at 6/account/hour and 3,000/service/day.
+# Club pass lookups have a per-kind store-read budget per UTC day (src/passBudget.ts).
+cpu_ms = 500
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "SignalingRoom"
+
+[[durable_objects.bindings]]
+name = "ADMISSION"
+class_name = "Admission"
+
+[[migrations]]
+tag = "remote-beta-v1"
+new_sqlite_classes = ["SignalingRoom", "Admission"]
+
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "PublicDirectory"
+
+[[migrations]]
+tag = "remote-public-v1"
+new_sqlite_classes = ["PublicDirectory"]
+
+[[durable_objects.bindings]]
+name = "ONLINE"
+class_name = "OnlineLedger"
+
+[[migrations]]
+tag = "clubhouse-online-v1"
+new_sqlite_classes = ["OnlineLedger"]
+
+[[durable_objects.bindings]]
+name = "PUSH"
+class_name = "PushRegistry"
+
+[[migrations]]
+tag = "clubhouse-push-v1"
+new_sqlite_classes = ["PushRegistry"]
+
+# Unique namespace: do not reuse another product's namespace/counters.
+[[ratelimits]]
+name = "EDGE_RATE"
+namespace_id = "2026120186"
+simple = { limit = 120, period = 60 }

@@ -4,7 +4,14 @@ export const es: Messages = {
   findNearbyOpponents: 'Buscar rivales cercanos',
   findNearbyOpponentsNote: 'Bluetooth o la misma Wi-Fi · entre juegos',
 
-  playTogether: 'Jugar con alguien',
+  clubPlayShortcut: 'Jugar',
+  clubOverview: 'Inicio de Club House',
+
+  onlinePlayEntry: 'Jugar en línea en el club',
+  onlinePlayNote: 'Juega con miembros de tu Club House.',
+  onlineWaitingReturn: 'Volver a la sala de juego',
+  onlineArrivalReturn: 'Se unió un jugador. Vuelve cuando estés listo.',
+  playTogether: 'Jugar con personas cercanas',
   returnToTogether: 'Volver al multijugador',
   playTogetherNote: 'Conecta con alguien cercano para jugar una partida.',
   playTogetherAppOnlyNote: 'Solo disponible en la app.',
@@ -63,6 +70,14 @@ export const es: Messages = {
   adPrivacyOptions: 'Opciones de privacidad de anuncios',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Ajustes por juego',
+  settingsSaveFailed: 'No se pudo confirmar si se guardó el cambio.',
+  settingsSectionLoadFailed: 'No se pudieron cargar estos ajustes.',
+  operationPending: 'Procesando…',
+  localDataResetDone: 'Se han eliminado los datos locales.',
+  backupReadFailed: 'No se pudo comprobar esta copia de seguridad. Vuelve a intentarlo.',
+  backupRestoreUnverified:
+    'No se pudieron verificar los datos de este dispositivo. Conserva tu copia de seguridad.',
   backupTitle: 'Copia de seguridad y restauración',
   backupBody: 'Lleva tu progreso a otro dispositivo o guarda una copia.',
   backupPrivacyNote:
@@ -104,8 +119,11 @@ export const es: Messages = {
   removeFromFavorites: 'Quitar de favoritos',
   addToHomeScreen: 'Agregar a la pantalla de inicio',
   searchGames: 'Buscar juegos',
+  clearSearch: 'Borrar búsqueda',
   searchNoResults: 'Ningún juego coincide.',
   expandAllCategories: 'Expandir todo',
+  openCategory: 'Abrir una categoría',
+  backToTop: 'Volver arriba',
   collapseAllCategories: 'Contraer todo',
   categoryNewGames: 'Nuevo',
   categoryLogic: 'Lógica',
@@ -121,6 +139,7 @@ export const es: Messages = {
   learnMore: 'Más información',
 
   // About & open source
+  externalLinksNeedInternet: 'Los enlaces requieren internet',
   aboutTitle: 'Acerca de',
   viewSource: 'Ver código fuente',
   reportBug: 'Reportar un error',
@@ -128,10 +147,12 @@ export const es: Messages = {
   viewLicenses: 'Ver licencias',
 
   // Ads & support
-  removeAdsTitle: 'Quitar anuncios y apoyar Simple Games',
-  adSupportBody:
-    'Simple Games se mantiene con un pequeño anuncio de banner mientras tienes conexión. Me ayuda a mantener y mejorar la aplicación. ¿Prefieres no ver anuncios? Una única compra los quita de forma permanente.',
-  removeAdsAction: 'Quitar anuncios',
+  removeAdsTitle: 'Ventajas de la compra',
+  adSupportBody: 'Elimina los anuncios de banner de forma permanente.',
+  removeAdsAction: 'Apoyar a SimpleGames',
+  adRemovalClubBenefit: 'Las partidas diarias en Club House aumentan de 3 a 5.',
+  adRemovalRewardedExclusion:
+    'No se eliminan los anuncios con recompensa para obtener partidas adicionales.',
   restorePurchase: 'Restaurar compra',
   purchaseThanks: 'Los anuncios de banner están quitados. Gracias por apoyar Simple Games.',
 

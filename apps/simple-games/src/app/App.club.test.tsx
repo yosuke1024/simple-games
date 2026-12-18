@@ -105,6 +105,8 @@ import { settingsSchema } from '../storage/schemas';
 import { markManagedOwnerReturn, consumeManagedOwnerReturn } from '../ui/managedOwnerReturn';
 import { initClubGate, setClubLoaderForTesting } from './clubGate';
 import { resetRecentGamesForTesting } from './recentGames';
+import { resetCategoryDisclosureForTesting } from './categoryDisclosure';
+import { en } from '../i18n/locales/en';
 import { App } from './App';
 
 const ENDPOINT = 'https://club.example';
@@ -114,10 +116,20 @@ const PLAY: ClubPlayRequest = {
   focus: { endpoint: ENDPOINT, challengeId: 'ch-1' },
 };
 
-function FakeClubRoot({ entry, invite, focus, onBack, onPlayChallenge }: ClubRootProps) {
+function FakeClubRoot({
+  entry,
+  invite,
+  focus,
+  clubEndpoint,
+  clubTab,
+  onBack,
+  onPlayChallenge,
+}: ClubRootProps) {
   return (
     <div>
       <p data-testid="club-entry">{entry}</p>
+      <p data-testid="selected-club">{clubEndpoint ?? 'all'}</p>
+      <p data-testid="selected-club-tab">{clubTab ?? 'default'}</p>
       <p data-testid="club-invite">{invite ? invite.token : 'none'}</p>
       <p data-testid="club-focus">{focus ? `${focus.endpoint} ${focus.challengeId}` : 'none'}</p>
       <button type="button" onClick={() => onPlayChallenge(PLAY)}>
@@ -177,6 +189,7 @@ beforeEach(() => {
   reviewMock.shouldPromptReview.mockReset().mockReturnValue(true);
   reviewMock.markReviewPromptShown.mockReset();
   resetRecentGamesForTesting();
+  resetCategoryDisclosureForTesting();
 });
 
 afterEach(() => {
@@ -208,6 +221,7 @@ describe('a device that has not joined', () => {
     // Back to the collection, and in again: the layer is not loaded twice.
     fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
     expect(screen.getByRole('heading', { name: 'Simple Games' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Club House/ })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: /^Club House/ }));
     await settle();
     expect(loader).toHaveBeenCalledTimes(1);
@@ -224,7 +238,75 @@ describe('a device that has not joined', () => {
 
     expect(loader).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('club-entry')).toHaveTextContent('settings');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
+    expect(screen.getByRole('button', { name: 'Club House' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
+    await settle();
   });
+
+  it('does not let a late Club entrance displace a subsequent confirmation in Settings', async () => {
+    let complete!: (module: ClubModule) => void;
+    loader.mockReturnValueOnce(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Club House' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Local Data' }));
+    await act(async () => complete(fakeModule));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('club-entry')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Club House' }));
+    await settle();
+    expect(screen.getByTestId('club-entry')).toHaveTextContent('settings');
+    expect(loader).toHaveBeenCalledOnce();
+  });
+
+  it('respects a search started on the collection while the Club is loading', async () => {
+    let complete!: (module: ClubModule) => void;
+    loader.mockReturnValueOnce(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: /^Club House/ }));
+    fireEvent.click(screen.getByRole('button', { name: en.searchGames }));
+    const query = screen.getByRole('searchbox');
+    fireEvent.change(query, { target: { value: 'Sudoku' } });
+    await act(async () => complete(fakeModule));
+    expect(screen.getByRole('searchbox')).toHaveValue('Sudoku');
+    expect(screen.queryByTestId('club-entry')).toBeNull();
+  });
+
+  it.each(['pagehide', 'visibilitychange', 'wheel', 'pointerdown'])(
+    'ignores a late Club entrance after %s outside the collection, but permits a new press',
+    async (type) => {
+      let finish!: (module: ClubModule) => void;
+      loader.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      renderShell();
+      const entry = screen.getByRole('button', { name: /^Club House/ });
+      fireEvent.click(entry);
+      // The site menu and the page lifecycle are outside React's root.
+      const parent =
+        type === 'pagehide' ? window : type === 'visibilitychange' ? document : document.body;
+      fireEvent(parent, new Event(type, { bubbles: type !== 'visibilitychange' }));
+      await act(async () => finish(fakeModule));
+      expect(screen.queryByTestId('club-entry')).toBeNull();
+      fireEvent.click(entry);
+      await settle();
+      expect(screen.getByTestId('club-entry')).toHaveTextContent('discover');
+      expect(loader).toHaveBeenCalledOnce();
+    },
+  );
 
   it('reads the Clubs again on the way back from Settings, and loads the layer for them', async () => {
     renderShell();
@@ -235,7 +317,7 @@ describe('a device that has not joined', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await settle();
     await settle();
-    expect(await screen.findByRole('button', { name: /Suzuki Family/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Suzuki Family' })).toBeInTheDocument();
     expect(loader).toHaveBeenCalledTimes(1);
     await saveRaw('sg.club', null);
   });
@@ -268,14 +350,74 @@ describe('a device that has joined', () => {
     await settle();
 
     expect(screen.getByRole('heading', { name: 'Club House' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Suzuki Family/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Club House/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Suzuki Family' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Club House' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(loader).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: /Suzuki Family/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Suzuki Family' }));
     await settle();
     expect(screen.getByTestId('club-entry')).toHaveTextContent('home');
+    expect(screen.getByTestId('selected-club')).toHaveTextContent(ENDPOINT);
+    expect(screen.getByTestId('selected-club-tab')).toHaveTextContent('records');
     expect(loader).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the selected club and tab directly even when several clubs are joined', async () => {
+    const other = {
+      ...connection,
+      endpoint: 'https://other.example',
+      clubId: 'club-2',
+      clubName: 'Friends',
+    };
+    await initClubGate(
+      createMemoryKV({
+        'sg.club': JSON.stringify({ schemaVersion: 1, connections: [connection, other] }),
+      }),
+    );
+    renderShell();
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: other.clubName }));
+    await settle();
+    expect(screen.getByTestId('selected-club')).toHaveTextContent(other.endpoint);
+    expect(screen.getByTestId('selected-club-tab')).toHaveTextContent('records');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
+    expect(screen.getByRole('button', { name: other.clubName })).toHaveFocus();
+    fireEvent.click(
+      screen.getByRole('button', { name: `${en.clubPlayShortcut} BETA · ${connection.clubName}` }),
+    );
+    await settle();
+    expect(screen.getByTestId('selected-club')).toHaveTextContent(connection.endpoint);
+    expect(screen.getByTestId('selected-club-tab')).toHaveTextContent('play');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
+    expect(
+      screen.getByRole('button', { name: `${en.clubPlayShortcut} BETA · ${connection.clubName}` }),
+    ).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: en.clubOverview }));
+    await settle();
+    expect(screen.getByTestId('selected-club')).toHaveTextContent('all');
+    expect(loader).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
+    expect(screen.getByRole('button', { name: en.clubOverview })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: en.clubJoinNew }));
+    await settle();
+    expect(screen.getByTestId('club-entry')).toHaveTextContent('join');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
+    expect(screen.getByRole('button', { name: en.clubJoinNew })).toHaveFocus();
+  });
+
+  it('does not expose online shortcuts in the browser', async () => {
+    capacitorMock.platform = 'web';
+    renderShell();
+    await settle();
+    expect(screen.getByRole('button', { name: connection.clubName })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {
+        name: `${en.clubPlayShortcut} BETA · ${connection.clubName}`,
+      }),
+    ).toBeNull();
   });
 
   it('hands the result screens a bridge with the connection boot read', async () => {
@@ -293,7 +435,7 @@ describe('a device that has joined', () => {
   it('plays a challenge and returns to it in the Club, with no review question', async () => {
     renderShell();
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: /Suzuki Family/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Suzuki Family' }));
     await settle();
 
     fireEvent.click(screen.getByRole('button', { name: 'Play challenge' }));
@@ -327,7 +469,7 @@ describe('the way back to a challenge', () => {
   it('is only for the game that was opened from the Club: the next game from the collection leaves to the collection', async () => {
     renderShell();
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: /Suzuki Family/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Suzuki Family' }));
     await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Play challenge' }));
     await settle();

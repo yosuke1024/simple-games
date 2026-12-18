@@ -4,7 +4,7 @@ import { sounds } from '@/services/sound';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { reachable } from '../../game';
 import { useMarbleWeave } from '../../state/GameContext';
 import { Marble } from '../components/Marble';
@@ -73,7 +73,7 @@ export function GameScreen() {
     } else setBlocked(true);
   };
   return (
-    <div className="screen game-screen mw-screen">
+    <div className="screen game-screen mw-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>

@@ -12,6 +12,10 @@
  * (ui/styles.css), read from computed style and re-read when the theme
  * changes — the canvas follows dark mode exactly like the DOM around it.
  */
+import { useBoardDrag } from '@/ui/boards/useBoardDrag';
+import { useSteeringKeys } from '@/ui/boards/useSteeringKeys';
+import { useRunRef } from '@/ui/boards/useRunRef';
+import { createBoardFrames } from '@/ui/boards/createBoardFrames';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
@@ -412,6 +416,7 @@ export function initialHud(level: number): BoardHud {
 }
 
 export interface SkyBoardProps {
+  enabled: boolean;
   level: number;
   /** Varies per attempt: what makes this run's drops its own (§5). */
   runSeed: string;
@@ -427,6 +432,7 @@ export interface SkyBoardProps {
 }
 
 export function SkyBoard({
+  enabled,
   level,
   runSeed,
   onRunEnd,
@@ -436,16 +442,16 @@ export function SkyBoard({
   ariaLabel,
 }: SkyBoardProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef<GameState>(createInitialState(BOARD_SEED, level, runSeed));
+  const stateRef = useRunRef<GameState>(() => createInitialState(BOARD_SEED, level, runSeed));
   const draggingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
-  const keysRef = useRef({ left: false, right: false, up: false, down: false });
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   reducedRef.current = reduced;
 
   /** The boss offer on screen, if any. Set by the loop, cleared by a choice. */
   const [rewardOptions, setRewardOptions] = useState<RewardKind[] | null>(null);
+  const keysRef = useSteeringKeys(canvasRef, true, enabled && rewardOptions === null);
   const resumeRef = useRef<(() => void) | null>(null);
 
   const onRunEndRef = useRef(onRunEnd);
@@ -488,29 +494,27 @@ export function SkyBoard({
   // can rest beside the craft instead of covering it.
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLCanvasElement>) => {
+      if (stateRef.current.status !== 'playing') return false;
       draggingRef.current = true;
       lastPointRef.current = toLogical(event.clientX, event.clientY);
-      // Capture is an improvement (a finger sliding off the canvas keeps
-      // steering), never a precondition — it throws if the pointer is already
-      // gone, and losing the ship to that would be absurd.
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        // Steering still works from the events we do get.
-      }
     },
-    [toLogical],
+    [stateRef, toLogical],
   );
 
   const onPointerMove = useCallback(
     (event: PointerEvent<HTMLCanvasElement>) => {
-      if (!draggingRef.current || lastPointRef.current === null) return;
+      if (
+        !draggingRef.current ||
+        lastPointRef.current === null ||
+        stateRef.current.status !== 'playing'
+      )
+        return;
       const point = toLogical(event.clientX, event.clientY);
       const last = lastPointRef.current;
       stateRef.current = moveShipBy(stateRef.current, point.x - last.x, point.y - last.y);
       lastPointRef.current = point;
     },
-    [toLogical],
+    [stateRef, toLogical],
   );
 
   const onPointerUp = useCallback(() => {
@@ -518,25 +522,7 @@ export function SkyBoard({
     lastPointRef.current = null;
   }, []);
 
-  // Keyboard play for the web build: arrows or WASD steer in both axes
-  // (aliased the way Brick Breaker's A/D alias its own arrows); firing is
-  // automatic (§3). Left/right behave exactly as they always have.
-  useEffect(() => {
-    const setKey = (event: KeyboardEvent, down: boolean) => {
-      if (event.key === 'ArrowLeft' || event.code === 'KeyA') keysRef.current.left = down;
-      if (event.key === 'ArrowRight' || event.code === 'KeyD') keysRef.current.right = down;
-      if (event.key === 'ArrowUp' || event.code === 'KeyW') keysRef.current.up = down;
-      if (event.key === 'ArrowDown' || event.code === 'KeyS') keysRef.current.down = down;
-    };
-    const onKeyDown = (event: KeyboardEvent) => setKey(event, true);
-    const onKeyUp = (event: KeyboardEvent) => setKey(event, false);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, []);
+  const drag = useBoardDrag(onPointerDown, onPointerMove, onPointerUp, onPointerUp);
 
   useEffect(() => {
     // The status row is real even where canvas is not (jsdom): publish the
@@ -645,8 +631,6 @@ export function SkyBoard({
       onHudChangeRef.current(hud);
     };
 
-    let rafId: number | null = null;
-    let lastTime: number | null = null;
     let accumulator = 0;
 
     const settle = (state: GameState) => {
@@ -670,16 +654,15 @@ export function SkyBoard({
       }
     };
 
-    const frame = (now: number) => {
-      rafId = requestAnimationFrame(frame);
-      if (lastTime === null) lastTime = now;
-      const dt = Math.min(now - lastTime, MAX_FRAME_DT_MS);
-      lastTime = now;
-
+    const { start, stop, frame } = createBoardFrames(MAX_FRAME_DT_MS, (dt) => {
       const keys = keysRef.current;
       const dirX = (keys.left ? -1 : 0) + (keys.right ? 1 : 0);
       const dirY = (keys.up ? -1 : 0) + (keys.down ? 1 : 0);
-      if ((dirX !== 0 || dirY !== 0) && !draggingRef.current) {
+      if (
+        (dirX !== 0 || dirY !== 0) &&
+        !draggingRef.current &&
+        stateRef.current.status === 'playing'
+      ) {
         const speed = SHIP_SPEED * (dt / 1000) * (dirX !== 0 && dirY !== 0 ? Math.SQRT1_2 : 1);
         stateRef.current = moveShipBy(stateRef.current, dirX * speed, dirY * speed);
       }
@@ -758,6 +741,8 @@ export function SkyBoard({
         if (falling.some((wreck) => wreck.age >= wreck.life)) {
           falling = falling.filter((wreck) => wreck.age < wreck.life);
         }
+      } else {
+        falling.length = 0;
       }
       prevEnemies = new Map(current.enemies.map((enemy) => [enemy.id, enemy]));
       prevBoss = current.boss;
@@ -775,27 +760,16 @@ export function SkyBoard({
           flushSeconds();
           setRewardOptions(current.rewardOptions);
         }
-        stop();
-        return;
+        return false;
       }
 
       // A settled run stops the loop after its final frame (battery, §12).
       if (current.status !== 'playing' && current.status !== 'reward' && falling.length === 0) {
         settle(current);
-        stop();
+        return false;
       }
-    };
-
-    const start = () => {
-      if (rafId !== null || endedRef.current) return;
-      lastTime = null;
-      rafId = requestAnimationFrame(frame);
-    };
-    const stop = () => {
-      if (rafId === null) return;
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    };
+      return true;
+    });
 
     // The reward choice restarts the loop from here (the state has already
     // moved on to the next stage's quiet break by then).
@@ -811,7 +785,9 @@ export function SkyBoard({
       if (document.hidden) {
         stop();
         flushSeconds();
-      } else if (stateRef.current.status !== 'reward') {
+      } else if (!endedRef.current && !rewardShown) {
+        // A boss may still be falling when the app goes to the background.
+        // Finish that frame sequence before parking at the actual offer.
         start();
       }
     };
@@ -847,26 +823,28 @@ export function SkyBoard({
     };
     // A new run or retry remounts this component (key includes the nonce),
     // so the loop's lifetime is exactly one attempt.
-  }, [flushSeconds]);
+  }, [flushSeconds, keysRef, stateRef]);
 
-  const onChooseReward = useCallback((index: number) => {
-    stateRef.current = chooseReward(stateRef.current, index);
-    setRewardOptions(null);
-    resumeRef.current?.();
-  }, []);
+  const onChooseReward = useCallback(
+    (index: number) => {
+      stateRef.current = chooseReward(stateRef.current, index);
+      setRewardOptions(null);
+      resumeRef.current?.();
+    },
+    [stateRef],
+  );
 
   return (
     <div className="sf-board-wrap">
       <canvas
         ref={canvasRef}
+        tabIndex={0}
+        aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
         className="sf-canvas"
         style={{ aspectRatio: `${BOARD_WIDTH} / ${BOARD_HEIGHT}` }}
         role="img"
         aria-label={ariaLabel}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        {...drag}
       />
       {rewardOptions !== null ? (
         <SkyRewardOverlay options={rewardOptions} onChoose={onChooseReward} />

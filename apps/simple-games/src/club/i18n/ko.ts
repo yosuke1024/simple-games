@@ -22,6 +22,9 @@ export const ko: ClubMessages = {
   clubOwnerUsage: '클럽 {max}개 중 {used}개 · 클럽당 {members}명',
   clubCreate: '클럽 만들기',
   clubName: '클럽 이름',
+  clubFilterClubs: '클럽 이름으로 필터',
+  clubNoClubMatch: '불러온 클럽 중에 일치하는 이름이 없습니다.',
+  clubMoreClubs: '클럽 더 보기',
   clubFindClubs: '클럽 찾기',
   clubVisibilityPublic: '공개',
   clubVisibilityPrivate: '비공개',
@@ -33,6 +36,9 @@ export const ko: ClubMessages = {
   clubJoinRequestsWaiting: '대기 중인 참여 요청: {n}건',
   clubGames: '클럽의 게임',
   clubGamesAll: '지원되는 모든 게임',
+  clubSelectMatches: '일치하는 게임 모두 선택',
+  clubLeaveDraft: '변경 사항을 저장하지 않고 돌아갈까요?',
+  clubLeaveWithoutSaving: '저장하지 않고 돌아가기',
   clubGamesSelected: '게임 선택',
   clubSettingsSaved: '설정을 저장했습니다',
   clubJoinRequests: '가입 요청',
@@ -42,6 +48,8 @@ export const ko: ClubMessages = {
   clubPendingTitle: '승인 대기 중',
   clubPendingHelp:
     '대기 중에는 결과를 보내지 않습니다. 오너의 결정을 확인하고 싶을 때 이 화면에서 확인하세요.',
+  clubRequestCancelled: '요청을 취소했어요',
+  clubRequestUntil: '{date} 만료',
   clubCheckRequest: '요청 확인',
   clubCancelRequest: '요청 취소',
   clubRequestRejected: '오너가 이 요청을 거절했습니다.',
@@ -53,6 +61,12 @@ export const ko: ClubMessages = {
   clubRecordMedian: '개인 최고 기록의 중앙값: {value}',
   clubRecordOwnRank: '멤버 중 내 순위: {rank}위',
   clubAlbums: '기록 앨범',
+  clubFilterRecords: '게임 또는 모드 검색',
+  clubNoRecordMatch: '불러온 기록 중 일치하는 항목이 없어요.',
+  clubCreateAlbum: '앨범 만들기',
+  clubAlbumSelected: '{max}개 중 {n}개 선택',
+  clubAlbumsFull: '앨범 한도 {max}개에 도달했어요.',
+  clubSelectedOnly: '선택한 기록만',
   clubAlbumTitle: '앨범 제목',
   clubPublishAlbum: '앨범 공개',
   clubAlbumDisclosure:
@@ -67,7 +81,52 @@ export const ko: ClubMessages = {
     '호스팅 이용 기간이 만료되었습니다. 기존 기록은 계속 보거나 삭제할 수 있습니다.',
   clubOwnerLimit: '플랜의 클럽 수 한도에 도달했습니다.',
   clubOwnerKeyInvalid: '유효하지 않은 오너 키입니다.',
-  clubOwnerExpires: '이용 기간: {date}까지',
+  clubOwnerExpires: '종료일: {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: '{months}개월 패스',
+  clubPassAdds: '{months}개월은 현재 종료일 이후에 더해집니다.',
+  clubPassBuy: '{price}에 구매',
+  clubPassWhat:
+    '본인을 포함해 최대 {members}명이 참여하는 클럽을 최대 {clubs}개까지 가질 수 있습니다.',
+  clubPassOnce:
+    '한 번의 구매로 {months}개월 동안 이용할 수 있습니다. 자동 갱신이나 자동 결제는 없습니다.',
+  clubPassMembers:
+    '멤버에게는 패스가 필요 없습니다. 멤버의 하루 대전 횟수와 광고는 패스와 관계없습니다.',
+  clubPassAfter:
+    '종료일이 지나도 클럽과 기록은 남습니다. 가장 오래된 클럽은 멤버가 {members}명 이하인 동안 무료 체험과 같은 조건으로 계속 이용할 수 있습니다. 다른 클럽에서는 새로 아무것도 시작할 수 없습니다.',
+  clubPassTermsNote: '구매 취소와 환불에 관한 내용은 이용약관에 나와 있습니다.',
+  clubPassEndsSoon: '플랜 기간은 {date}에 끝납니다.',
+  clubPassEnded: '플랜 기간은 {date}에 끝났습니다.',
+  clubPassRestoreNote:
+    '패스를 구매했다면 같은 스토어 계정에서 “이전 구매 확인”을 누르면 오너 공간을 되찾을 수 있는 경우가 있습니다.',
+  clubPassRestoreConfirm:
+    '새 오너 키가 발급됩니다. 다른 기기와 이전 백업 파일에 있는 키는 더 이상 사용할 수 없습니다. 같은 스토어 계정을 사용할 수 있는 사람도 이 방법으로 오너 공간을 가져갈 수 있습니다.',
+  clubPassRestoreReplace: '지금 이 기기에 있는 오너 키는 교체됩니다.',
+  clubPassNotFound: '여기서는 이전 구매로 오너 공간을 되찾지 못했습니다.',
+  clubPassRevoked: '환불되었거나 무효 처리된 구매로는 오너 공간을 되찾을 수 없습니다.',
+  clubPassRecoverLimited:
+    '새 키를 발급할 수 있는 하루 한도에 도달했습니다. 24시간 후에 다시 시도해 주세요.',
+  clubPassProofStale: '스토어에서 구매 증명을 새로 받지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  clubPassRecoverUnavailable: '이 서버에서는 이전 구매로 오너 공간을 되찾을 수 없습니다.',
+  clubPassElsewhere: '이전 패스 구매가 이미 다른 오너 공간에 적용되어 있습니다.',
+  clubPassElsewhereCheckNote:
+    '“이전 구매 확인”을 누르면 그 오너 공간으로 돌아갈 수 있는 경우가 있습니다.',
+  clubPassElsewhereBuyNote:
+    '이 공간용으로 패스를 구매할 수도 있습니다. 그러면 이전 구매로는 원래 공간을 되찾을 수 없게 됩니다.',
+  clubPassPendingStore: '스토어에서 결제 또는 승인이 완료되기를 기다리고 있습니다.',
+  clubPassSaved: '패스 구매는 스토어에서 완료되었습니다. 적용되었는지는 아직 확인되지 않았습니다.',
+  clubPassNotApplied:
+    '이 구매는 이 오너 공간에 적용되지 못했습니다. 구매는 현재로서는 스토어에 남아 있습니다.',
+  clubPassStoreUnavailable: '지금은 스토어를 이용할 수 없어 여기서 패스를 구매할 수 없습니다.',
+  clubPassSalesEnded:
+    '패스 판매가 종료되었습니다. 이미 구매한 패스는 종료일까지 이용할 수 있습니다.',
+  clubPassWebNote:
+    '패스는 iOS 또는 Android용 최신 버전 앱에서 이 오너 공간을 연 상태로 구매할 수 있습니다.',
+  clubPassCheck: '이전 구매 확인',
+  clubPassRestoreAction: '새 키 발급',
+  clubPassBuyHere: '이 공간용으로 구매',
+  clubPassRetry: '다시 시도',
   clubNoGames: '선택된 게임이 없습니다.',
   clubMoreRecords: '기록 더 보기',
 
@@ -91,6 +150,13 @@ export const ko: ClubMessages = {
   clubDaily: '데일리',
   clubJoinAnother: '다른 Club 참여',
   clubAllClubs: '모든 Club',
+  clubCopyLink: '링크 복사',
+  clubCopyCodeManually: '코드를 선택해 직접 복사해 주세요.',
+  clubManualCopy: '링크를 선택해 직접 복사하세요.',
+  clubLinkUpdated: '새 링크를 만들었어요',
+  clubDeviceReadError: '이 기기에 저장된 클럽 정보를 읽을 수 없어요.',
+  clubRetrySave: '다시 저장',
+  clubKeepForRetry: '이 화면을 나가기 전에 다시 저장해 주세요.',
   clubInviteLink: '초대 링크',
   clubInvitePaste: '여기에 초대 링크를 붙여넣으세요',
   clubNickname: '닉네임',
@@ -111,6 +177,7 @@ export const ko: ClubMessages = {
   clubNewLink: '새 링크',
   clubNewLinkTitle: '새 링크를 만들까요?',
   clubNewLinkBody: '현재 링크는 더 이상 사용할 수 없습니다. 이미 참여한 사람은 Club에 남습니다.',
+  clubManageClub: '클럽 설정',
   clubSettings: '설정',
   clubDisconnect: '이 기기 연결 해제',
   clubDisconnectBody:

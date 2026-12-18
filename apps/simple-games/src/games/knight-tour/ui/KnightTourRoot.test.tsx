@@ -69,6 +69,8 @@ describe('Knight’s Tour UI', () => {
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
     await settle();
     expect((await loadSavedGame(view.kv))!.path).toEqual(initialPath);
+    expect(cell(first)).toHaveFocus();
+    expect(cell(first)).toHaveAttribute('tabindex', '0');
   });
   it('mounts the knight afresh on each move, so its one-shot landing plays once per move', async () => {
     // The landing is a CSS animation on `.kt-cell > .kt-piece` and the contact
@@ -140,6 +142,14 @@ describe('Knight’s Tour UI', () => {
     fireEvent.click(cell(route[1]!));
     await settle();
     expect((await loadSavedGame(view.kv))?.path).toHaveLength(2);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    fireEvent(document, new Event('visibilitychange'));
+    Reflect.deleteProperty(document, 'visibilityState');
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent.click(document.querySelectorAll('.game-topbar button')[1]!);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   });
   it('books elapsed time whenever a new path is saved', async () => {
     vi.useFakeTimers();

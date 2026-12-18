@@ -24,6 +24,7 @@
  * paused run's clock therefore costs nothing at all, and nothing re-renders
  * because time passes.
  */
+import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -522,22 +523,16 @@ export function SnakeProvider({
   // Android hardware back: leave sub-screens; from the game's home, hand
   // control back to the collection. Registered once, on native only, and the
   // handle goes with the effect (docs/ARCHITECTURE.md「ハードウェア戻るボタン」).
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const backHandle = CapacitorApp.addListener('backButton', () => {
-      if (screen === 'home') {
-        exitToCollection();
-      } else {
-        // Leaving Quick Rules by Back counts as having seen them (issue #142):
-        // otherwise this game opens on the tutorial on every launch.
-        if (screen === 'tutorial') completeTutorial();
-        goHome();
-      }
-    });
-    return () => {
-      void backHandle.then((handle) => handle.remove()).catch(() => undefined);
-    };
-  }, [screen, exitToCollection, goHome, completeTutorial]);
+  useHardwareBackExit(() => {
+    if (screen === 'home') {
+      exitToCollection();
+    } else {
+      // Leaving Quick Rules by Back counts as having seen them (issue #142):
+      // otherwise this game opens on the tutorial on every launch.
+      if (screen === 'tutorial') completeTutorial();
+      goHome();
+    }
+  });
 
   const value = useMemo<SnakeContextValue>(
     () => ({

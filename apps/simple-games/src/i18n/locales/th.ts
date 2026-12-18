@@ -4,7 +4,14 @@ export const th: Messages = {
   findNearbyOpponents: 'ค้นหาคู่แข่งใกล้ตัว',
   findNearbyOpponentsNote: 'Bluetooth หรือ Wi-Fi เดียวกัน · ค้นหาข้ามเกม',
 
-  playTogether: 'เล่นกับคนอื่น',
+  clubPlayShortcut: 'แข่งขัน',
+  clubOverview: 'หน้าแรก Club House',
+
+  onlinePlayEntry: 'เล่นออนไลน์ในคลับ',
+  onlinePlayNote: 'เล่นกับสมาชิก Club House ของคุณ',
+  onlineWaitingReturn: 'กลับไปยังห้องเกม',
+  onlineArrivalReturn: 'มีผู้เล่นเข้าร่วมแล้ว กลับมาเมื่อพร้อม',
+  playTogether: 'เล่นกับคนใกล้ๆ',
   returnToTogether: 'กลับไปเล่นด้วยกัน',
   playTogetherNote: 'เชื่อมต่อกับคนที่อยู่ใกล้เพื่อแข่งขัน',
   playTogetherAppOnlyNote: 'ใช้งานได้ในแอปเท่านั้น',
@@ -63,6 +70,13 @@ export const th: Messages = {
   adPrivacyOptions: 'ตัวเลือกความเป็นส่วนตัวของโฆษณา',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'การตั้งค่าแต่ละเกม',
+  settingsSaveFailed: 'ยืนยันไม่ได้ว่าบันทึกการเปลี่ยนแปลงแล้ว',
+  settingsSectionLoadFailed: 'โหลดการตั้งค่านี้ไม่ได้',
+  operationPending: 'กำลังดำเนินการ…',
+  localDataResetDone: 'ลบข้อมูลในเครื่องแล้ว',
+  backupReadFailed: 'ตรวจสอบข้อมูลสำรองนี้ไม่ได้ โปรดลองอีกครั้ง',
+  backupRestoreUnverified: 'ตรวจสอบข้อมูลในอุปกรณ์นี้ไม่ได้ โปรดเก็บไฟล์สำรองไว้',
   backupTitle: 'สำรองและกู้คืนข้อมูล',
   backupBody: 'ย้ายความคืบหน้าไปยังเครื่องอื่น หรือเก็บสำเนาไว้กับตัว',
   backupPrivacyNote:
@@ -101,8 +115,11 @@ export const th: Messages = {
   removeFromFavorites: 'นำออกจากรายการโปรด',
   addToHomeScreen: 'เพิ่มไปยังหน้าจอหลัก',
   searchGames: 'ค้นหาเกม',
+  clearSearch: 'ล้างคำค้นหา',
   searchNoResults: 'ไม่พบเกมที่ตรงกัน',
   expandAllCategories: 'ขยายทั้งหมด',
+  openCategory: 'เปิดหมวดหมู่',
+  backToTop: 'กลับไปด้านบน',
   collapseAllCategories: 'ยุบทั้งหมด',
   categoryNewGames: 'ใหม่',
   categoryLogic: 'ตรรกะ',
@@ -118,6 +135,7 @@ export const th: Messages = {
   learnMore: 'ดูเพิ่มเติม',
 
   // About & open source
+  externalLinksNeedInternet: 'ต้องใช้อินเทอร์เน็ตเพื่อเปิดลิงก์',
   aboutTitle: 'เกี่ยวกับแอป',
   viewSource: 'ดูซอร์สโค้ด',
   reportBug: 'รายงานปัญหา',
@@ -125,10 +143,11 @@ export const th: Messages = {
   viewLicenses: 'ดูสัญญาอนุญาต',
 
   // Ads & support
-  removeAdsTitle: 'ลบโฆษณาและสนับสนุน Simple Games',
-  adSupportBody:
-    'Simple Games แสดงแบนเนอร์โฆษณาขนาดเล็กหนึ่งอันเฉพาะเมื่อออนไลน์ เพื่อช่วยให้ผมดูแลและพัฒนาแอป หากไม่ต้องการโฆษณา ซื้อเพียงครั้งเดียวก็ลบได้ถาวร',
-  removeAdsAction: 'ลบโฆษณา',
+  removeAdsTitle: 'สิทธิประโยชน์จากการซื้อ',
+  adSupportBody: 'ลบโฆษณาแบนเนอร์อย่างถาวร',
+  removeAdsAction: 'สนับสนุน SimpleGames',
+  adRemovalClubBenefit: 'จำนวนแมตช์ที่เล่นได้ต่อวันใน Club House เพิ่มจาก 3 เป็น 5 แมตช์',
+  adRemovalRewardedExclusion: 'โฆษณาแบบให้รางวัลเพื่อเพิ่มจำนวนแมตช์จะไม่ถูกลบ',
   restorePurchase: 'กู้คืนการซื้อ',
   purchaseThanks: 'ลบแบนเนอร์โฆษณาแล้ว ขอบคุณที่สนับสนุน Simple Games',
 

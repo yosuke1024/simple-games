@@ -110,6 +110,27 @@ describe('FleetSearch UI', () => {
     }
   });
 });
+it('rotates from the actual heading of the initial ship and cancels without placing', async () => {
+  const kv = createMemoryKV();
+  await taught(kv);
+  const session = createSession('normal', 1);
+  expect(session.fleets[0][0]).toEqual([9, 17, 25, 33]);
+  await saveGame(session, kv);
+  launch(kv, 'shortcut');
+  await settle();
+  const rotate = screen.getByRole('button', { name: /Rotate/ });
+  const preview = () =>
+    [...document.querySelectorAll('.fs-cell')].flatMap((cell, i) =>
+      cell.classList.contains('fs-preview') ? [i] : [],
+    );
+  fireEvent.click(rotate);
+  expect(preview()).toEqual([9, 10, 11, 12]);
+  fireEvent.keyDown(rotate, { key: 'Escape' });
+  expect(preview()).toEqual([]);
+  fireEvent.click(rotate);
+  expect(preview()).toEqual([9, 10, 11, 12]);
+  expect((await loadSavedGame(kv))?.actions).toEqual([]);
+});
 it('keeps enemy ships hidden, requires a selected target and supports arrow navigation', async () => {
   const kv = createMemoryKV();
   await taught(kv);
@@ -122,6 +143,13 @@ it('keeps enemy ships hidden, requires a selected target and supports arrow navi
   first.focus();
   fireEvent.keyDown(first, { key: 'ArrowRight' });
   expect(within(sea).getByRole('button', { name: 'B1 · Unexplored' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'End' });
+  expect(within(sea).getByRole('button', { name: 'H1 · Unexplored' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'Home' });
+  expect(first).toHaveFocus();
+  fireEvent.click(first);
+  fireEvent.keyDown(first, { key: 'Escape' });
+  expect(first).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(first);
   expect((await loadSavedGame(kv))?.shots[0]).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Fire at A1' }));

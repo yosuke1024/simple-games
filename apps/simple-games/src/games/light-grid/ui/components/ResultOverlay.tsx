@@ -11,6 +11,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { Session } from '../../game';
 export function ResultOverlay({
@@ -33,6 +34,7 @@ export function ResultOverlay({
 }) {
   const { t } = useSettings();
   const revealed = useResultReveal(session.status === 'over');
+  const resultCard = useResultFocus(revealed);
   // The clear's facts, once: the share's strings and the Club's figures are
   // read from the same value (docs/architecture/club.md §6-1).
   const moves = session.history.length;
@@ -46,6 +48,7 @@ export function ResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('lightGridClear')}
@@ -70,7 +73,7 @@ export function ResultOverlay({
           ) : null}
         </dl>
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onNewBoard} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onNewBoard} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-secondary" onClick={onRetry}>

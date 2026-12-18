@@ -299,28 +299,31 @@ describe('tap and drag (§4)', () => {
     expect(peg).not.toHaveClass('pg-hole-lifted');
   });
 
-  it('treats pointercancel as a cancel: no drop, the peg back, the trailing click spent', () => {
-    const { props } = renderBoard({ session: OPENING, landings: [D4] });
-    giveBoardALayout(7, 7);
-    const peg = hole(D2);
-    fireEvent.pointerDown(peg, { pointerId: 1, ...crossPoint(1, 3) });
-    fireEvent.pointerMove(peg, { pointerId: 1, ...crossPoint(3, 3) });
-    expect(hole(D4)).toHaveClass('pg-hole-hover');
+  it.each(['pointerCancel', 'lostPointerCapture'] as const)(
+    'treats %s as a cancel: no drop, the peg back, the trailing click spent',
+    (cancel) => {
+      const { props } = renderBoard({ session: OPENING, landings: [D4] });
+      giveBoardALayout(7, 7);
+      const peg = hole(D2);
+      fireEvent.pointerDown(peg, { pointerId: 1, ...crossPoint(1, 3) });
+      fireEvent.pointerMove(peg, { pointerId: 1, ...crossPoint(3, 3) });
+      expect(hole(D4)).toHaveClass('pg-hole-hover');
 
-    // The notification shade comes down over the finger.
-    fireEvent.pointerCancel(peg, { pointerId: 1, ...crossPoint(3, 3) });
-    expect(props.onDrop).not.toHaveBeenCalled();
-    expect(board().querySelector('.pg-float')).toBeNull();
-    expect(hole(D4)).not.toHaveClass('pg-hole-hover');
+      // The notification shade comes down over the finger.
+      fireEvent[cancel](peg, { pointerId: 1, ...crossPoint(3, 3) });
+      expect(props.onDrop).not.toHaveBeenCalled();
+      expect(board().querySelector('.pg-float')).toBeNull();
+      expect(hole(D4)).not.toHaveClass('pg-hole-hover');
 
-    fireEvent.click(peg, { detail: 1 });
-    expect(props.onHoleTap).not.toHaveBeenCalled();
-    // And the tap path is alive afterwards.
-    fireEvent.pointerDown(peg, { pointerId: 2, ...crossPoint(1, 3) });
-    fireEvent.pointerUp(peg, { pointerId: 2, ...crossPoint(1, 3) });
-    fireEvent.click(peg, { detail: 1 });
-    expect(props.onHoleTap).toHaveBeenCalledWith(D2);
-  });
+      fireEvent.click(peg, { detail: 1 });
+      expect(props.onHoleTap).not.toHaveBeenCalled();
+      // And the tap path is alive afterwards.
+      fireEvent.pointerDown(peg, { pointerId: 2, ...crossPoint(1, 3) });
+      fireEvent.pointerUp(peg, { pointerId: 2, ...crossPoint(1, 3) });
+      fireEvent.click(peg, { detail: 1 });
+      expect(props.onHoleTap).toHaveBeenCalledWith(D2);
+    },
+  );
 
   it('belongs to one finger: another pointer’s release drops nothing', () => {
     const { props } = renderBoard({ session: OPENING });

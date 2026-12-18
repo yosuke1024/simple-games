@@ -4,7 +4,14 @@ export const vi: Messages = {
   findNearbyOpponents: 'Tìm đối thủ ở gần',
   findNearbyOpponentsNote: 'Bluetooth hoặc cùng Wi-Fi · tìm qua các trò chơi',
 
-  playTogether: 'Chơi cùng người khác',
+  clubPlayShortcut: 'Thi đấu',
+  clubOverview: 'Trang chủ Club House',
+
+  onlinePlayEntry: 'Chơi trực tuyến trong câu lạc bộ',
+  onlinePlayNote: 'Chơi với thành viên Club House của bạn.',
+  onlineWaitingReturn: 'Trở lại phòng chơi',
+  onlineArrivalReturn: 'Một người chơi đã tham gia. Hãy trở lại khi sẵn sàng.',
+  playTogether: 'Chơi với người ở gần',
   returnToTogether: 'Trở lại chơi cùng nhau',
   playTogetherNote: 'Kết nối với người ở gần để thi đấu.',
   playTogetherAppOnlyNote: 'Chỉ có trong ứng dụng.',
@@ -63,6 +70,13 @@ export const vi: Messages = {
   adPrivacyOptions: 'Tùy chọn quyền riêng tư quảng cáo',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Cài đặt từng trò chơi',
+  settingsSaveFailed: 'Không thể xác nhận thay đổi đã được lưu.',
+  settingsSectionLoadFailed: 'Không tải được các cài đặt này.',
+  operationPending: 'Đang xử lý…',
+  localDataResetDone: 'Đã xóa dữ liệu trên thiết bị.',
+  backupReadFailed: 'Không thể kiểm tra bản sao lưu này. Vui lòng thử lại.',
+  backupRestoreUnverified: 'Không thể xác minh dữ liệu trên thiết bị này. Hãy giữ lại bản sao lưu.',
   backupTitle: 'Sao lưu & Khôi phục',
   backupBody: 'Chuyển tiến trình của bạn sang máy khác, hoặc giữ một bản sao.',
   backupPrivacyNote:
@@ -104,8 +118,11 @@ export const vi: Messages = {
   removeFromFavorites: 'Bỏ khỏi yêu thích',
   addToHomeScreen: 'Thêm vào màn hình chính',
   searchGames: 'Tìm trò chơi',
+  clearSearch: 'Xóa nội dung tìm kiếm',
   searchNoResults: 'Không có trò chơi nào khớp.',
   expandAllCategories: 'Mở rộng tất cả',
+  openCategory: 'Mở danh mục',
+  backToTop: 'Về đầu trang',
   collapseAllCategories: 'Thu gọn tất cả',
   categoryNewGames: 'Mới',
   categoryLogic: 'Logic',
@@ -121,6 +138,7 @@ export const vi: Messages = {
   learnMore: 'Tìm hiểu thêm',
 
   // About & open source
+  externalLinksNeedInternet: 'Cần Internet để mở liên kết',
   aboutTitle: 'Giới thiệu',
   viewSource: 'Xem mã nguồn',
   reportBug: 'Báo lỗi',
@@ -128,10 +146,11 @@ export const vi: Messages = {
   viewLicenses: 'Xem giấy phép',
 
   // Ads & support
-  removeAdsTitle: 'Gỡ quảng cáo và ủng hộ Simple Games',
-  adSupportBody:
-    'Simple Games được hỗ trợ bằng một banner quảng cáo nhỏ khi bạn trực tuyến. Nó giúp tôi duy trì và cải thiện ứng dụng. Bạn không muốn quảng cáo? Một giao dịch mua duy nhất, trả một lần, sẽ gỡ bỏ chúng vĩnh viễn.',
-  removeAdsAction: 'Gỡ quảng cáo',
+  removeAdsTitle: 'Quyền lợi khi mua',
+  adSupportBody: 'Xóa vĩnh viễn quảng cáo banner.',
+  removeAdsAction: 'Ủng hộ SimpleGames',
+  adRemovalClubBenefit: 'Số trận có thể chơi mỗi ngày trong Club House tăng từ 3 lên 5.',
+  adRemovalRewardedExclusion: 'Quảng cáo có thưởng để thêm lượt đấu không được xóa.',
   restorePurchase: 'Khôi phục giao dịch',
   purchaseThanks: 'Banner quảng cáo đã được gỡ. Cảm ơn bạn đã ủng hộ Simple Games.',
 

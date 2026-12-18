@@ -14,6 +14,7 @@ import { useCallback, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
@@ -55,13 +56,13 @@ export function MemoryGameScreen() {
   const found = session.matched.filter(Boolean).length / 2;
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen mm-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={solved || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
-          <div className="mm-status">
+          <div className="mm-status" role="status">
             <span className="mm-mode">
               {session.mode === 'daily'
                 ? t('modeDaily')
@@ -93,9 +94,8 @@ export function MemoryGameScreen() {
             onFlip={onFlip}
           />
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <MemoryResultOverlay
         session={session}

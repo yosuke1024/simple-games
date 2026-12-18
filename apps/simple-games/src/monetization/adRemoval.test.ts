@@ -12,6 +12,8 @@ import {
   restoreAdRemoval,
   setAdRemovalStore,
   subscribeAdRemoval,
+  subscribeAdRemovalPurchase,
+  noteManagedOwnerAdRemoval,
   type AdRemovalStore,
 } from './adRemoval';
 
@@ -28,6 +30,21 @@ const fakeStore = (overrides: Partial<AdRemovalStore> = {}): AdRemovalStore => (
 });
 
 describe('ad removal entitlement', () => {
+  it('signals only successful store purchase or restore, not cached or owner banner benefits', async () => {
+    const listener = vi.fn();
+    const stop = subscribeAdRemovalPurchase(listener);
+    await initAdRemoval(createMemoryKV());
+    setAdRemovalStore(fakeStore({ purchase: async () => false, restore: async () => true }));
+    noteManagedOwnerAdRemoval(null);
+    expect(listener).not.toHaveBeenCalled();
+    expect(await purchaseAdRemoval()).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+    expect(await restoreAdRemoval()).toBe(true);
+    expect(listener).toHaveBeenCalledOnce();
+    stop();
+    await restoreAdRemoval();
+    expect(listener).toHaveBeenCalledOnce();
+  });
   it('is inactive by default, with no store connected', async () => {
     await initAdRemoval(createMemoryKV());
     expect(isAdRemovalPurchased()).toBe(false);

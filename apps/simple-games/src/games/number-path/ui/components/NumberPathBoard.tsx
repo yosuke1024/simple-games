@@ -39,15 +39,10 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
+import { cellsBetween } from '@/ui/boards/cellsBetween';
 import { useSettings } from '@/state/SettingsContext';
 import { colOf, rowOf, type Hint, type NumberPathSession, type Path } from '../../game';
 import { cellClasses, cellView, pathPositions } from './cellView';
-
-/**
- * How finely one pointer move is walked, in samples per cell. Two samples
- * per cell cannot skip one, whatever the speed of the flick.
- */
-const STROKE_SAMPLES_PER_CELL = 2;
 
 /**
  * One drag in progress. A ref, not state: none of it is drawn, and it does
@@ -121,38 +116,10 @@ export const NumberPathBoard = memo(function NumberPathBoard({
    */
   const handledRef = useRef<number | null>(null);
 
-  /**
-   * Every cell the straight line between two samples passes through, in
-   * order. Samples off the grid contribute nothing, so a finger that leaves
-   * the board and comes back traces only the part of its path that was on it.
-   */
-  const cellsBetween = useCallback(
-    (rect: DOMRect, fromX: number, fromY: number, toX: number, toY: number): number[] => {
-      const cellWidth = rect.width / width;
-      const cellHeight = rect.height / height;
-      const fromCol = (fromX - rect.left) / cellWidth;
-      const fromRow = (fromY - rect.top) / cellHeight;
-      const toCol = (toX - rect.left) / cellWidth;
-      const toRow = (toY - rect.top) / cellHeight;
-      const span = Math.max(Math.abs(toCol - fromCol), Math.abs(toRow - fromRow));
-      const steps = Math.max(1, Math.ceil(span * STROKE_SAMPLES_PER_CELL));
-      const out: number[] = [];
-      let previous = -1;
-      for (let step = 1; step <= steps; step++) {
-        const col = Math.floor(fromCol + ((toCol - fromCol) * step) / steps);
-        const row = Math.floor(fromRow + ((toRow - fromRow) * step) / steps);
-        if (col < 0 || col >= width || row < 0 || row >= height) continue;
-        const index = row * width + col;
-        if (index === previous) continue;
-        previous = index;
-        out.push(index);
-      }
-      return out;
-    },
-    [height, width],
-  );
-
   const onPointerDown = useCallback((event: PointerEvent<HTMLButtonElement>, index: number) => {
+    // A second touch must not take over the first stroke.
+    if (!event.isPrimary && strokeRef.current && strokeRef.current.pointerId !== event.pointerId)
+      return;
     // The primary button, or a finger or a pen tip. Nothing else draws.
     if (event.button !== 0) return;
     handledRef.current = null;
@@ -192,7 +159,15 @@ export const NumberPathBoard = memo(function NumberPathBoard({
       // A grid with no layout yet can say nothing honest about where a cell is.
       if (stroke.rect.width === 0 || stroke.rect.height === 0) return;
 
-      const crossed = cellsBetween(stroke.rect, stroke.x, stroke.y, event.clientX, event.clientY);
+      const crossed = cellsBetween(
+        width,
+        height,
+        stroke.rect,
+        stroke.x,
+        stroke.y,
+        event.clientX,
+        event.clientY,
+      );
       stroke.x = event.clientX;
       stroke.y = event.clientY;
 
@@ -214,7 +189,7 @@ export const NumberPathBoard = memo(function NumberPathBoard({
       }
       if (onTrace(fresh, !stroke.committed)) stroke.committed = true;
     },
-    [cellsBetween, onTrace],
+    [width, height, onTrace],
   );
 
   /**
@@ -222,11 +197,21 @@ export const NumberPathBoard = memo(function NumberPathBoard({
    * has already drawn stays: the player watched every cell of it go down, and
    * taking it back is Undo's job, not the platform's (§4).
    */
-  const onCellsPointerEnd = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const stroke = strokeRef.current;
-    if (stroke === null || stroke.pointerId !== event.pointerId) return;
-    strokeRef.current = null;
-  }, []);
+  const onCellsPointerEnd = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const stroke = strokeRef.current;
+      if (stroke === null || stroke.pointerId !== event.pointerId) return;
+      // Only an actual release carries one last sample. Never draw on cancel.
+      if (
+        event.type === 'pointerup' &&
+        (stroke.x !== event.clientX || stroke.y !== event.clientY)
+      ) {
+        onCellsPointerMove(event);
+      }
+      strokeRef.current = null;
+    },
+    [onCellsPointerMove],
+  );
 
   const onClick = useCallback(
     (event: MouseEvent<HTMLButtonElement>, index: number) => {
@@ -265,6 +250,7 @@ export const NumberPathBoard = memo(function NumberPathBoard({
         onPointerMove={onCellsPointerMove}
         onPointerUp={onCellsPointerEnd}
         onPointerCancel={onCellsPointerEnd}
+        onLostPointerCapture={onCellsPointerEnd}
       >
         {board.numbers.map((_, index) => {
           const view = cellView(board, path, positions, index);

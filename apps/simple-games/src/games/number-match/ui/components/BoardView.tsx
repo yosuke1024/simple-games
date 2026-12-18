@@ -1,7 +1,9 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { COLS, isLive, type Board, type BoardCell, type BlockedPath } from '../../game';
 import { useSettings } from '@/state/SettingsContext';
 import { useReducedMotion } from '@/ui/useReducedMotion';
+import { useCellKeys } from '@/ui/boards/useCellKeys';
+import { revealWithin } from '@/ui/useBoardReveal';
 
 /**
  * The last successful match, captured before the model board moved on. This is
@@ -62,6 +64,9 @@ export const BoardView = memo(function BoardView({
   const { t } = useSettings();
   const reducedMotion = useReducedMotion();
   const [anim, setAnim] = useState<AnimState | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const keyboardMatch = useRef<number | null>(null);
+  const keys = useCellKeys(COLS);
 
   useEffect(() => {
     if (!lastMatch || reducedMotion) {
@@ -118,6 +123,50 @@ export const BoardView = memo(function BoardView({
   const collapsingRows: ReadonlySet<number> =
     anim !== null && anim.phase === 'collapse' ? anim.deadRows : NO_ROWS;
 
+  // Cells disappear when a match is made. Give the next live digit the
+  // single Tab stop, but never pull a tap or the action bar onto the grid.
+  useLayoutEffect(() => {
+    const root = grid.current;
+    if (!root || holding) return;
+    const index = keyboardMatch.current;
+    keyboardMatch.current = null;
+    const match = index !== null && index === lastMatch?.pair[1];
+    let entry = root.querySelector<HTMLButtonElement>('button[tabindex="0"]');
+    if (!entry) {
+      const buttons = root.querySelectorAll('button');
+      if (!buttons.length) return;
+      entry = match
+        ? (Array.from(buttons).find((button) => Number(button.dataset.index) >= index) ??
+          buttons[buttons.length - 1]!)
+        : buttons[0]!;
+      entry.tabIndex = 0;
+    }
+    if (match && document.activeElement === document.body && !root.closest('[inert]'))
+      entry.focus();
+  }, [displayBoard, holding, lastMatch]);
+
+  // A hint can span the end of one row and the beginning of another.
+  // Once the first end is selected, favour the other if they are far apart.
+  useLayoutEffect(() => {
+    const root = grid.current;
+    const port = root?.parentElement;
+    if (!hintPair || holding || !root || !port || port.scrollHeight <= port.clientHeight) return;
+    const [a, b] = root.querySelectorAll('.cell-hint');
+    if (!(a instanceof HTMLButtonElement) || !(b instanceof HTMLButtonElement)) return;
+    if (selected === Number(a.dataset.index)) revealWithin(port, b, a);
+    else revealWithin(port, a, b);
+  }, [hintPair, selected, holding]);
+
+  const label = (index: number) => {
+    const cell = displayBoard[index];
+    const row = Math.floor(index / COLS) + 1;
+    const col = (index % COLS) + 1;
+    if (!isLive(cell)) return '';
+    return cell.kind === 'wild'
+      ? t('cellLabelWild', { row, col })
+      : t('cellLabel', { value: cell.value, row, col });
+  };
+
   // The corridor can span most of the board, so membership is a lookup rather
   // than a scan per cell.
   const pathCells = useMemo(() => new Set(blocked?.path ?? []), [blocked]);
@@ -140,6 +189,7 @@ export const BoardView = memo(function BoardView({
         <div
           key={index}
           className={`cell cell-live cell-clearing${isWild ? ' cell-wild' : ''}`}
+          data-cell-gap=""
           aria-hidden="true"
         >
           {isWild ? WILD_GLYPH : cell.value}
@@ -155,7 +205,7 @@ export const BoardView = memo(function BoardView({
     // A hole in the board's shape: empty space, not a playable slot.
     if (cell === null) {
       return (
-        <div key={index} className={`cell cell-hole${onPath}`} aria-hidden="true">
+        <div key={index} className={`cell cell-hole${onPath}`} data-cell-gap="" aria-hidden="true">
           {isOnPath ? <span className="cell-dot" /> : null}
         </div>
       );
@@ -175,13 +225,19 @@ export const BoardView = memo(function BoardView({
           key={index}
           className={className}
           role="img"
+          data-cell-gap=""
           aria-label={t('cellLabelStone', { row, col })}
         />
       );
     }
     if (cell.cleared) {
       return (
-        <div key={index} className={`cell cell-cleared${onPath}`} aria-hidden="true">
+        <div
+          key={index}
+          className={`cell cell-cleared${onPath}`}
+          data-cell-gap=""
+          aria-hidden="true"
+        >
           <span className="cell-dot" />
         </div>
       );
@@ -207,14 +263,15 @@ export const BoardView = memo(function BoardView({
         key={index}
         type="button"
         className={className}
-        aria-label={
-          isWild
-            ? t('cellLabelWild', { row, col })
-            : t('cellLabel', { value: cell.value, row, col })
-        }
+        data-index={index}
+        tabIndex={-1}
+        aria-label={label(index)}
         aria-pressed={isSelected}
-        onClick={() => {
-          if (!holding) onCellTap(index);
+        onClick={(event) => {
+          if (holding) return;
+          keyboardMatch.current =
+            event.detail === 0 && event.currentTarget === document.activeElement ? index : null;
+          onCellTap(index);
         }}
       >
         {isWild ? WILD_GLYPH : cell.value}
@@ -223,7 +280,10 @@ export const BoardView = memo(function BoardView({
   };
 
   return (
-    <div className="board" role="group" aria-label={t('boardLabel')}>
+    <div className="board" role="group" aria-label={t('boardLabel')} ref={grid} {...keys}>
+      <span className="visually-hidden" aria-live="polite">
+        {hintPair && !holding ? [t('hint'), ...hintPair.map(label)].join('. ') : ''}
+      </span>
       {rows.map(({ start, cells }) => (
         <div
           key={start}

@@ -19,7 +19,9 @@ import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/logic-board.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, DOWN, LEFT, RIGHT, UP, type Direction, type Hint } from '../../game';
 import { useNumberPath } from '../../state/GameContext';
 import { NumberPathBoard } from '../components/NumberPathBoard';
@@ -55,6 +57,7 @@ export function NumberPathGameScreen() {
   const { t } = useSettings();
 
   const [hint, setHint] = useState<Hint | null>(null);
+  const area = useBoardReveal(hint, '.np-cell-hint');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const toastTimeout = useTransientTimeout();
@@ -91,6 +94,7 @@ export function NumberPathGameScreen() {
       const change = trace(cells, newStroke);
       if (change === null) return false;
       setHint(null);
+      setToast(null);
       // The path grew: `select`. It shrank — however it was drawn (§4, §11).
       if (change === 'shrank') sounds.undo();
       else sounds.select();
@@ -104,6 +108,7 @@ export function NumberPathGameScreen() {
       const change = tapCell(index);
       if (change === null) return;
       setHint(null);
+      setToast(null);
       if (change === 'shrank') sounds.undo();
       else sounds.select();
       void haptics.tap();
@@ -116,6 +121,7 @@ export function NumberPathGameScreen() {
       const change = step(direction);
       if (change === null) return;
       setHint(null);
+      setToast(null);
       if (change === 'shrank') sounds.undo();
       else sounds.select();
     },
@@ -126,11 +132,13 @@ export function NumberPathGameScreen() {
   const onBacktrack = useCallback(() => {
     if (!backtrack()) return;
     setHint(null);
+    setToast(null);
     sounds.undo();
   }, [backtrack]);
 
   const onUndo = useCallback(() => {
     setHint(null);
+    setToast(null);
     if (applyUndo()) sounds.undo();
   }, [applyUndo]);
 
@@ -183,12 +191,17 @@ export function NumberPathGameScreen() {
   const finished = session.status !== 'playing';
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="game-status">
             <span className="game-mode">
               {session.mode === 'daily'
@@ -212,7 +225,7 @@ export function NumberPathGameScreen() {
           </button>
         </header>
 
-        <div className="np-board-scroll">
+        <div className="np-board-scroll sg-logic-area" ref={area}>
           <NumberPathBoard
             session={session}
             hint={hint}
@@ -221,12 +234,6 @@ export function NumberPathGameScreen() {
             solved={session.status === 'solved'}
           />
         </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
-          </div>
-        ) : null}
 
         <div className="action-bar">
           <button
@@ -247,9 +254,8 @@ export function NumberPathGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <NumberPathResultOverlay
         session={session}

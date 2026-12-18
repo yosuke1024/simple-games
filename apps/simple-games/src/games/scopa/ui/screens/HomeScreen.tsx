@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { PlayTogetherButton, type PlayTogetherProps } from '@/ui/components/PlayTogetherButton';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -43,7 +44,7 @@ export function ScopaHomeScreen(props: PlayTogetherProps) {
         <WebBetaNotice gameId="scopa" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         {canResume ? (
           <>
             <button type="button" className="btn btn-primary btn-big" onClick={resumeGame}>
@@ -79,7 +80,7 @@ export function ScopaHomeScreen(props: PlayTogetherProps) {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={confirmReplace}

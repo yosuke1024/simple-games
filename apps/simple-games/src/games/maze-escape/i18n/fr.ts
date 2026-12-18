@@ -7,7 +7,8 @@ export const fr: MazeEscapeMessages = {
   mazeEscapeBoard: 'Labyrinthe',
   mazeEscapeClear: 'Vous avez trouvé le chemin !',
   mazeEscapeClearBody: 'Vous avez atteint le drapeau.',
-  mazeEscapeRule1: 'Déplacez le point du coin supérieur gauche au drapeau en bas à droite.',
+  mazeEscapeRule1:
+    'Déplacez le point du coin supérieur gauche au drapeau en bas à droite. Le brouillard se dissipe autour des chemins que vous explorez.',
   mazeEscapeRule2: 'Touchez un passage voisin, balayez ou utilisez les flèches pour avancer.',
   mazeEscapeRule3:
     'Annulez un pas ou demandez le suivant avec Indice ; il n’y a pas de limite de temps.',

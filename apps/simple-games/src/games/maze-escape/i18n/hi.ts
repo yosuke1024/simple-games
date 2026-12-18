@@ -7,7 +7,8 @@ export const hi: MazeEscapeMessages = {
   mazeEscapeBoard: 'भूलभुलैया',
   mazeEscapeClear: 'रास्ता मिल गया!',
   mazeEscapeClearBody: 'आप झंडे तक पहुँच गए।',
-  mazeEscapeRule1: 'बिंदु को ऊपर बाएँ से नीचे दाएँ झंडे तक ले जाएँ।',
+  mazeEscapeRule1:
+    'बिंदु को ऊपर बाएँ से नीचे दाएँ झंडे तक ले जाएँ। आगे बढ़ने पर रास्ते के आसपास की धुंध हटती जाती है।',
   mazeEscapeRule2: 'चलने के लिए पास के रास्ते पर टैप करें, स्वाइप करें या तीरों का उपयोग करें।',
   mazeEscapeRule3: 'कोई भी कदम वापस लें या संकेत से अगला कदम देखें; समय सीमा नहीं है।',
   mazeEscapeGoal: 'झंडे तक पहुँचें ⚑',

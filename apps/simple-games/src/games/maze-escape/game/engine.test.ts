@@ -5,11 +5,26 @@ import {
   destinations,
   DIRECTIONS,
   move,
+  revealedCells,
   SIZES,
   solution,
   undo,
 } from './index';
 describe('perfect maze generation', () => {
+  it.each(SIZES)(
+    'reveals only the explored vicinity and retains it after Undo at size %i',
+    (size) => {
+      const opening = createSession(size, 42);
+      expect([...revealedCells(opening)].sort((a, b) => a - b)).toEqual([0, 1, size]);
+      const target = destinations(opening.board, size, 0)[0]!;
+      const stepped = move(opening, target)!;
+      const visible = revealedCells(stepped);
+      expect(visible.size).toBeGreaterThan(revealedCells(opening).size);
+      expect(visible.has(size * size - 1)).toBe(false);
+      expect(revealedCells(undo(stepped)!)).toEqual(visible);
+      expect(createSession(size, 42).explored).toEqual([0]);
+    },
+  );
   it.each(SIZES)(
     'generates connected trees with reciprocal passages for 150 seeds at size %i',
     (size) => {

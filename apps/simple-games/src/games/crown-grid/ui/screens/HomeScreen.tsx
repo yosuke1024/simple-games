@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart, IconCheck } from '@/ui/components/icons';
@@ -68,7 +69,7 @@ export function CrownGridHomeScreen() {
         <WebBetaNotice gameId="crown-grid" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <p className="cg-choose-label">{t('crownGridChooseBoard')}</p>
 
         {DIFFICULTIES.map((difficulty: Difficulty) => {
@@ -118,7 +119,7 @@ export function CrownGridHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

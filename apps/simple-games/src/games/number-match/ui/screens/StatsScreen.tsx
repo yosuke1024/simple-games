@@ -2,7 +2,8 @@ import { useApp } from '../../state/GameContext';
 import { totalBestScore } from '../../state/progressLogic';
 import { useSettings } from '@/state/SettingsContext';
 import type { ModeStats } from '../../storage/schemas';
-import { IconBack } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
+import { StatsBody } from '@/ui/components/StatsBody';
 import { formatDuration } from '@/ui/format';
 
 function StatsSection({ title, stats }: { title: string; stats: ModeStats }) {
@@ -82,19 +83,13 @@ export function StatsScreen() {
   const { t } = useSettings();
   return (
     <div className="screen stats-screen">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('statistics')}</h1>
-        <span className="icon-btn-placeholder" />
-      </header>
-      <div className="stats-body">
+      <GameSectionHeader onBack={goHome}>{t('statistics')}</GameSectionHeader>
+      <StatsBody>
         <BestScoresSection />
         <StatsSection title={t('levelsTitle')} stats={stats.level} />
         <StatsSection title={t('dailyChallenge')} stats={stats.daily} />
         <StatsSection title={t('freePlay')} stats={stats.free} />
-      </div>
+      </StatsBody>
     </div>
   );
 }

@@ -7,6 +7,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        MatchNotificationCenter.shared.install()
         // A cold start from a Home Screen quick action (issue #114): the item
         // the player tapped is in the launch options, before any JavaScript
         // runs. Handing it over here, rather than waiting for
@@ -21,6 +22,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             return false
         }
         return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        MatchNotificationCenter.shared.registered(deviceToken)
+    }
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        // Tokens/errors are not logged. The explicit caller receives granted without a token.
+        MatchNotificationCenter.shared.finishRegistration()
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

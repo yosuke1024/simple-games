@@ -15,6 +15,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -60,7 +61,7 @@ export function LudoHomeScreen(together: PlayTogetherProps = {}) {
         <p className="home-tagline">{t('tagline')}</p>
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <p className="ld-choose-label">{t('ludoChooseOpponent')}</p>
 
         {DIFFICULTIES.map((level) => {
@@ -103,7 +104,7 @@ export function LudoHomeScreen(together: PlayTogetherProps = {}) {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

@@ -18,15 +18,18 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry } from '@/ui/components/icons';
+import { useBoardReveal } from '@/ui/useBoardReveal';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { useGameKeys } from '@/ui/useGameKeys';
-import { hasStarted, remainingMines, type SafeCell } from '../../game';
+import '@/ui/boards/logic-board.css';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
+import { colOf, hasStarted, PRESETS, remainingMines, rowOf, type SafeCell } from '../../game';
 import { useMinesweeper } from '../../state/GameContext';
 import { MinesBoard } from '../components/MinesBoard';
 import { MinesResultOverlay } from '../components/MinesResultOverlay';
 
 /** Long enough to read a full sentence twice, in a second language. */
 const TOAST_MS = 5000;
+type Notice = 'minesFlagModeNote' | 'minesHintFound' | 'minesHintNone';
 
 export function MinesGameScreen() {
   const {
@@ -47,7 +50,8 @@ export function MinesGameScreen() {
   const { t } = useSettings();
 
   const [hint, setHint] = useState<SafeCell | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const minefield = useBoardReveal(hint, '.mines-cell-hint');
+  const [toast, setToast] = useState<Notice | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const toastTimeout = useTransientTimeout();
 
@@ -58,7 +62,7 @@ export function MinesGameScreen() {
   }, [sessionEpoch]);
 
   const showToast = useCallback(
-    (message: string) => {
+    (message: Notice) => {
       setToast(message);
       // Re-showing restarts the clock; unmount cancels it (useTransientTimeout).
       toastTimeout(() => setToast(null), TOAST_MS);
@@ -69,6 +73,7 @@ export function MinesGameScreen() {
   const onOpen = useCallback(
     (index: number) => {
       setHint(null);
+      setToast(null);
       if (!tap(index)) return;
       sounds.select();
       void haptics.tap();
@@ -79,6 +84,7 @@ export function MinesGameScreen() {
   const onFlag = useCallback(
     (index: number) => {
       setHint(null);
+      setToast(null);
       if (!flag(index)) return;
       sounds.select();
       void haptics.tap();
@@ -89,6 +95,7 @@ export function MinesGameScreen() {
   const onChord = useCallback(
     (index: number) => {
       setHint(null);
+      setToast(null);
       if (!chord(index)) return;
       sounds.match();
       void haptics.match();
@@ -100,20 +107,22 @@ export function MinesGameScreen() {
   const onToggleFlagMode = useCallback(() => {
     const next = !prefs.flagMode;
     setFlagMode(next);
-    if (next) showToast(t('minesFlagModeNote'));
+    if (next) showToast('minesFlagModeNote');
     else setToast(null);
-  }, [prefs.flagMode, setFlagMode, showToast, t]);
+  }, [prefs.flagMode, setFlagMode, showToast]);
 
   const onHint = useCallback(() => {
     const next = takeHint();
     if (next === null) {
-      showToast(t('minesHintNone'));
+      setHint(null);
+      setToast(null);
+      showToast('minesHintNone');
       return;
     }
     setHint(next);
     sounds.select();
-    showToast(t('minesHintFound'));
-  }, [showToast, t, takeHint]);
+    showToast('minesHintFound');
+  }, [showToast, takeHint]);
 
   /* Keyboard as an adapter over the tap handlers above (issue #93): H asks for
      the hint and F toggles flag mode (issue #115), the same one-shot actions
@@ -137,14 +146,32 @@ export function MinesGameScreen() {
   if (!session) return null;
 
   const finished = session.status !== 'playing';
+  const started = hasStarted(session);
+  // Mines are placed only after the opening tap. Until then the empty
+  // placeholder field cannot tell us the selected difficulty's count.
+  const minesLeft = started ? remainingMines(session.board) : PRESETS[session.difficulty].mines;
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-logic-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {t(toast)}
+              {hint && toast === 'minesHintFound' ? (
+                <span className="visually-hidden">
+                  {' '}
+                  {t(session.board.flagged[hint.index] ? 'minesCellFlagged' : 'minesCellHidden', {
+                    row: rowOf(session.board.field.width, hint.index) + 1,
+                    col: colOf(session.board.field.width, hint.index) + 1,
+                  })}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           <div className="game-status">
             <span className="game-mode">
               {session.mode === 'daily'
@@ -156,7 +183,7 @@ export function MinesGameScreen() {
                 ⚑
               </span>
               <span className="visually-hidden">{t('minesMinesLeft')}: </span>
-              {remainingMines(session.board)}
+              {minesLeft}
             </span>
           </div>
           <button
@@ -169,7 +196,7 @@ export function MinesGameScreen() {
           </button>
         </header>
 
-        <div className="mines-board-scroll">
+        <div className="mines-board-scroll sg-logic-port" ref={minefield}>
           <MinesBoard
             board={session.board}
             hint={hint}
@@ -178,14 +205,8 @@ export function MinesGameScreen() {
             onFlag={onFlag}
             onChord={onChord}
           />
-          {hasStarted(session) ? null : <p className="mines-start-hint">{t('minesTapToStart')}</p>}
         </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
-          </div>
-        ) : null}
+        {started ? null : <p className="mines-start-hint sg-logic-note">{t('minesTapToStart')}</p>}
 
         <div className="action-bar">
           <button
@@ -206,9 +227,8 @@ export function MinesGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <MinesResultOverlay
         session={session}

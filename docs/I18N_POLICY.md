@@ -220,7 +220,7 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
 報告が来たとき最優先で見る場所であり、新しい言語で最初に確認する場所でもある。
 
 1. **課金**: `removeAdsTitle` / `adSupportBody` / `removeAdsAction` /
-   `restorePurchase` / `purchaseThanks` / `backupPurchaseNote`。
+   `restorePurchase` / `purchaseThanks` / `backupPurchaseNote` / `adRemovalClubBenefit`。
    「一度だけの購入」「永久に」がぼやけていないか。サブスクと読めないか。
    `adSupportBody` は、ポリシー本文を外に出したあともアプリ内に残る
    「広告と課金がある」という事実の説明であり、オフラインでも読める(下記 3)。
@@ -228,6 +228,22 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
    **バックアップに入っていないもの**を言う 1 文である。誤訳で「購入も一緒に移る」と
    読めれば、機種変更のあとに広告が戻ってきた理由が分からなくなる。正しい導線は
    ストアからの復元であり、`restorePurchase` と矛盾しないことまで含めて見る。
+   **12 か月パス**(2026-12-03 承認)の購入・復元・期限・期限後の扱いに
+   触れる文言も、すべて高リスクキーにする(`highRiskKeys.ts`):
+   `clubOwnerExpires` / `clubOwnerLimit` / `clubSubscriptionExpired` / `clubPassTitle` /
+   `clubPassAdds` / `clubPassBuy` / `clubPassWhat` / `clubPassOnce` /
+   `clubPassMembers` / `clubPassAfter` / `clubPassTermsNote` / `clubPassEndsSoon` /
+   `clubPassEnded` / `clubPassRestoreNote` / `clubPassRestoreConfirm` / `clubPassRestoreReplace` /
+   `clubPassNotFound` / `clubPassRevoked` / `clubPassRecoverLimited` / `clubPassProofStale` /
+   `clubPassRecoverUnavailable` / `clubPassElsewhere` / `clubPassElsewhereCheckNote` / `clubPassElsewhereBuyNote` /
+   `clubPassPendingStore` / `clubPassSaved` / `clubPassNotApplied` / `clubPassStoreUnavailable` /
+   `clubPassSalesEnded` / `clubPassWebNote` / `clubMatchPaused` / `clubPassCheck` /
+   `clubPassRestoreAction` / `clubPassBuyHere`。
+   見る点: 自動更新と読めないか。「12 か月」「1 回の支払い」がぼやけていないか。期限後に止まるものと
+   残るものが逆になっていないか。復元すると他の端末の鍵が使えなくなることが落ちていないか。
+   文中に引用したボタン名がボタンの訳と同じか。
+   高リスクキーは機械翻訳のまま出さない(「リリース前の門 — 高リスクキーは逆翻訳を作者が読む」)規則が、
+   このキーにもそのまま適用される。
 2. **削除**: `resetData` / `resetConfirmTitle` / `resetConfirmBody` / `delete`。
    「元に戻せない」を弱めていないか。`resetConfirmBody` も同様にオフラインで
    読める側に残した文言である。
@@ -354,7 +370,8 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
 1. **独立逆翻訳** — 原文を見せていない実行者(別セッション / Codex)に、
    訳文だけを渡して ja または en へ戻させる
 2. **作者が逆翻訳を読む** — 約束が壊れていないかだけを見る。
-   「一度だけの購入」がサブスクに読めないか。「元に戻せない」が弱まっていないか。
+   「一度だけの購入」がサブスクに読めないか(12 か月パスが入る版では、パスが自動更新に読めないかも)。
+   「元に戻せない」が弱まっていないか。
    復元されるものが誤っていないか
 3. **機械チェック** — プレースホルダー整合(`i18n.test.ts`)、禁止表現・用語
    (`.github/scripts/check-principles.sh` §6)。**禁止表現を見られるのは英語と
@@ -530,6 +547,14 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
 
 ## 文言設計
 
+2026-12-02の購入表示改定では、`removeAdsTitle` / `adSupportBody` / `removeAdsAction`を
+バナー非表示に限定し、`adRemovalClubBenefit`にClub Houseの日次最低回数5回と
+回数追加用リワード広告の対象外を短く記載した。`clubOnlineDaily`の固定3を`{n}`へ変更し、
+サーバーが確認した3または5を表示する。全14言語の変更はAI作成で、日本語も作者未読。
+変更した購入キーの既存承認36件を削除し、新しい特典説明も高リスクキーに含めた。
+独立逆翻訳・作者レビュー・母語話者による自然さの確認は未実施。内部検証と一般公開前の
+strict gateを区別し、ユーザーの機能承認を翻訳の承認に読み替えない。
+
 2026-11-07 の結果共有の改定: `shareChallenge` と新しい `shareCardAction` は英語を
 `source` とし、日本語を含む他 13 言語は AI が執筆した `machine`。執筆者以外の AI が
 28 文を原文と直接比較し、韓国語の自然さの提案を反映した。独立逆翻訳・作者による
@@ -638,7 +663,10 @@ Play の正文から作る。アプリのカタログ(`src/i18n/` とゲーム�
 
 訴求文は短句に限る:
 
-> Many games. One app. / Fully offline. / No subscriptions. / Banner ads only. / Open source.
+> Many games. One app. / Fully offline. / No automatic renewals. / Banner ads only. / Open source.
+
+3 つ目の短句を旧短句 "No subscriptions." から置き換える時期は、12 か月パスの販売開始と同時
+([BRAND.md](BRAND.md)「短い表現の扱い」)。それまで公開中のスクリーンショットは旧短句のままでよい。
 
 不自然なキーワード詰め込みをしない。文字は素材に焼き込まず、言語別に重ねる。
 
@@ -784,6 +812,7 @@ Crazy Eights / Durak / Spades / Texas Hold’em / Blackjack / Indian Rummy の
 `groupNoChat` のゲーム名を `{game}` にした。全14言語で既存の訳をAIが調整した。
 2席のDurakと4席の他ゲームを同じ説明で正しく示すための変更で、価格・購入・削除・
 保存の約束は変えない。人間の確認・独立逆翻訳は未実施。キーとplaceholderは自動検査する。
+
 ## Spiderette の文言変更 (2026-11-07)
 
 7 列・52 枚化に伴い、Spider の全 14 ロケールでレイアウト説明・4 組の勝利文・最後の
@@ -804,3 +833,79 @@ Web 先行(registry の `channel: 'web-beta'`)のゲームはアプリに無い�
 ブラウザ案内を残す。シェルに `shareInviteBrowser` / `shareChallengeBrowser` を足し、14 言語とも 1.8.3 まで
 `shareInvite` / `shareChallenge` として出していた文をそのまま戻した(新しい訳は作っていない)。
 高リスクキーの変更はない。母語話者による確認は、もとの文と同じく未実施。
+
+## 2026-12-01: 次バージョンの追加文言
+
+遠隔接続の選択・IP開示・招待交換・再試行、およびMaze Escapeの霧の説明を14言語へ追加した。複数人チャットの設定説明は「2人」から「参加者全員」へ変更した。これらはAIによる翻訳で、各言語のネイティブによる自然さ・開示文のレビューは未実施。キーとプレースホルダーの機械検査を人によるレビューの代用としない。
+
+## 2026-12-01: 公開募集の内部テスト文言
+
+1.8.7(10809)向けに公開募集・最大3候補・更新待ち・参加失敗・CPU補充の案内を14言語へ追加し、
+通信の開示を「募集・参加・復旧」に合わせた。英語が原文、日本語を含む13言語はAIの翻訳である。
+キー・プレースホルダーの検査を行い、ja/en/de/th/hiの4状態を375pxで描画検証した。
+日英と独語・タイ語の代表画面は目視した。実機・OS文字サイズ拡大・母語話者の確認は未実施。
+IP開示と公開募集の開示について、独立逆翻訳と作者レビューを完了したとは扱わない。
+今回はオーナーが機能検証のためのTestFlight／内部テスト配布を指示した範囲であり、
+1.9.xの一般公開前の意味確認を済ませたことにはしない。
+
+## 2026-12-14: 12 か月パスの文言
+
+1.10.0 向けに 12 か月パスの購入・期限・期限後・復元・販売終了・Web の案内・止まったクラブの対戦の文言 33 キーを
+14 言語へ追加し、契約カードの期限の行 `clubOwnerExpires` の原文を「期限：{date}」/ "End date: {date}" に変えた
+(既存の 12 言語の訳も作り直した)。英語と日本語はオーナーが 2026-12-14 に決めた原文、ほかの 12 言語は AI の翻訳。
+高リスクキーは新規 31 と既存から上げた 3 の計 34(`clubOwnerExpires`・`clubOwnerLimit`・`clubSubscriptionExpired`)。
+キー・プレースホルダー・引用したボタン名の機械検査を行った。同じ日に、12 言語の高リスクキー 34 個について
+独立逆翻訳(原文を見せず、道具も持たせない実行者を 1 言語に 1 つ)を行った。意図と違って読める訳が見つかり、
+78 件の訳を直して、直した文をもう一度同じやり方で逆翻訳した(そこで 1 件(hi)残った違いは、直してもう一度
+逆翻訳した)。機械検査が通っていた訳に、約束や意味が変わって読めるものが、最初の逆翻訳で 60 件あった
+(「メンバーの」が広告にしかかからない、「最新版」が OS にかかる、1 回の結果が「できない」という決まりに
+読める、など)。直した 78 件のうち 5 件は、配布済みの訳を持つ既存のキー `clubSubscriptionExpired`
+(de・hi・vi・zh-hans・zh-hant)で、配布済みの版の利用者が見ている文が、次の版で変わる。このキーを高リスクに上げて逆翻訳に
+通し、違いが見つかったため直した。`clubOwnerLimit` の訳はどの言語も変えていない。既存の `clubTrialNoExpiry`
+(「利用期限なし」)と `clubOwnerUsage`(クラブ数と人数の枠)は、今回は文を変えていないので門の外の
+ままにした。`clubMatchPaused` の 3 言語(th・es・tr)には違いを残した
+(その言語の既存のタブ名を引いた文で、違いはタブ名の訳から来る)。承認の記録(34 キー × 12 言語の 408 件)と母語話者の確認は
+未実施で、門はオーナーの言語ごとの承認を受けて出荷前に通す。それまで strict の門は赤のまま。ユーザーの
+機能承認を翻訳の承認に読み替えない。
+
+## 2026-12-18 の検索欄
+
+入力中の検索語だけを空にするボタンの読み上げ名 `clearSearch` を 14 言語に追加。
+英語・日本語を含め AI 作成で、独立逆翻訳・母語話者による確認は未実施。
+ゲームや保存データを削除する操作ではなく、既存の高リスクキーに変更はない。
+
+## 2026-12-18 の共通設定
+
+個別設定への入口と読み込み失敗、保存の確認、処理中の表示、初期化の結果、
+バックアップの読み取り失敗と復元結果を確認できない場合の案内、外部リンクを開くための
+接続の案内を 14 言語に追加。
+`settingsByGame`、`settingsSectionLoadFailed`、`settingsSaveFailed`、`operationPending`、
+`localDataResetDone`、`backupReadFailed`、`backupRestoreUnverified`、`externalLinksNeedInternet` が対象。
+英語を原文とし、英語・日本語を含め AI 作成で、独立逆翻訳・母語話者による確認は未実施。
+復元・削除の同意文、購入、プライバシーの文言と承認記録は変更していない。
+
+## 2026-12-18 の一覧内の移動
+
+カテゴリを選ぶ操作 `openCategory` と一覧の先頭へ戻る操作 `backToTop` を 14 言語に追加。
+英語を原文とし、英語・日本語を含め AI 作成で、独立逆翻訳・母語話者による確認は未実施。
+高リスクキーに変更はない。
+
+## 2026-12-18 の Club House の一覧・編集・再試行
+
+以下の 22 キーを 14 言語に追加。英語を原文とし、英語・日本語を含め AI 作成。
+独立逆翻訳・母語話者による確認は未実施。参加同意、契約、購入の文言と承認記録は変更していない。
+
+- 公開クラブの一覧に `clubFilterClubs`、`clubNoClubMatch`、`clubMoreClubs`。
+- クラブ設定と編集中の確認に `clubManageClub`、`clubSelectMatches`、`clubLeaveDraft`、`clubLeaveWithoutSaving`。
+- 招待リンクと問い合わせコードに `clubCopyLink`、`clubManualCopy`、`clubLinkUpdated`、`clubCopyCodeManually`。
+- 端末での読み書きと参加申請に `clubDeviceReadError`、`clubRetrySave`、`clubKeepForRetry`、`clubRequestCancelled`、`clubRequestUntil`。
+- 記録帳とアルバムに `clubFilterRecords`、`clubNoRecordMatch`、`clubCreateAlbum`、`clubAlbumSelected`、`clubAlbumsFull`、`clubSelectedOnly`。
+
+## 2026-12-18 の Nearby の履歴、待合画面と任意チャット
+
+12 キーを `src/nearby/i18n/` の 14 言語に追加。英語を原文とし、英語・日本語を含め AI 作成。
+独立逆翻訳・母語話者による確認は未実施。参加同意、ブロック、通報、削除の文言や承認記録は変更していない。
+
+- 履歴の検索と追加表示に `historyFilter`、`historyNoMatch`、`historyOlder`、`historyEarlierRounds`、`historyEarlierMessages`。
+- 待合画面で自分の席、準備状況、空席を示す `groupYou`、`groupReady`、`groupPreparing`、`groupOpenSlot`。
+- 最新の発言への移動、件数上限、送信失敗に `chatLatest`、`chatFull`、`chatUnsent`。

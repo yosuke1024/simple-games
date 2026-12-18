@@ -47,6 +47,8 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
+import { cellsBetween } from '@/ui/boards/cellsBetween';
+import { useCellKeys } from '@/ui/boards/useCellKeys';
 import { useSettings } from '@/state/SettingsContext';
 import {
   colIndices,
@@ -63,13 +65,6 @@ import {
 
 /** Long enough not to fire while tapping, short enough not to feel stuck. */
 export const LONG_PRESS_MS = 450;
-
-/**
- * How finely one pointer move is walked, in samples per cell. A flick sends a
- * single move across several cells, and painting only where the events landed
- * would leave holes in the run; two samples per cell cannot skip one.
- */
-const STROKE_SAMPLES_PER_CELL = 2;
 
 /**
  * One drag in progress. A ref, not state: none of it is drawn, and it does not
@@ -127,6 +122,8 @@ export const NonoBoard = memo(function NonoBoard({
 }: NonoBoardProps) {
   const { t } = useSettings();
   const { size, marks, clues } = session;
+  const keys = useCellKeys(size);
+  const entry = 0;
 
   const timerRef = useRef<number | null>(null);
   /**
@@ -218,42 +215,11 @@ export const NonoBoard = memo(function NonoBoard({
    */
   const rightTarget = useCallback((index: number): Mark => crossTarget(marks, index), [marks]);
 
-  /**
-   * Every cell the straight line between two samples passes through, in order.
-   * Samples off the grid contribute nothing, so a finger that leaves the board
-   * and comes back paints only the part of its path that was on it.
-   *
-   * Cell pitch is taken as the grid's width over its size — the 2px gutters
-   * shift a boundary by less than one gutter, which is inside the gutter.
-   */
-  const cellsBetween = useCallback(
-    (rect: DOMRect, fromX: number, fromY: number, toX: number, toY: number): number[] => {
-      const width = rect.width / size;
-      const height = rect.height / size;
-      const fromCol = (fromX - rect.left) / width;
-      const fromRow = (fromY - rect.top) / height;
-      const toCol = (toX - rect.left) / width;
-      const toRow = (toY - rect.top) / height;
-      const span = Math.max(Math.abs(toCol - fromCol), Math.abs(toRow - fromRow));
-      const steps = Math.max(1, Math.ceil(span * STROKE_SAMPLES_PER_CELL));
-      const out: number[] = [];
-      let previous = -1;
-      for (let step = 1; step <= steps; step++) {
-        const col = Math.floor(fromCol + ((toCol - fromCol) * step) / steps);
-        const row = Math.floor(fromRow + ((toRow - fromRow) * step) / steps);
-        if (col < 0 || col >= size || row < 0 || row >= size) continue;
-        const index = row * size + col;
-        if (index === previous) continue;
-        previous = index;
-        out.push(index);
-      }
-      return out;
-    },
-    [size],
-  );
-
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLButtonElement>, index: number) => {
+      // A second touch must not take over the first stroke.
+      if (!event.isPrimary && strokeRef.current && strokeRef.current.pointerId !== event.pointerId)
+        return;
       pointerTypeRef.current = event.pointerType;
       // The button that changed is the right one when the hand pressed it, and
       // the contact when a pen's barrel was already held as the tip came down
@@ -330,7 +296,15 @@ export const NonoBoard = memo(function NonoBoard({
       // A grid with no layout yet can say nothing honest about where a cell is.
       if (stroke.rect.width === 0 || stroke.rect.height === 0) return;
 
-      const crossed = cellsBetween(stroke.rect, stroke.x, stroke.y, event.clientX, event.clientY);
+      const crossed = cellsBetween(
+        size,
+        size,
+        stroke.rect,
+        stroke.x,
+        stroke.y,
+        event.clientX,
+        event.clientY,
+      );
       stroke.x = event.clientX;
       stroke.y = event.clientY;
 
@@ -357,7 +331,7 @@ export const NonoBoard = memo(function NonoBoard({
       for (const index of fresh) stroke.visited.add(index);
       onStroke(fresh, stroke.mark);
     },
-    [cellsBetween, clearTimer, onStroke],
+    [size, clearTimer, onStroke],
   );
 
   /**
@@ -366,19 +340,32 @@ export const NonoBoard = memo(function NonoBoard({
    * The long press is stopped by the cell's own handlers, which a captured
    * pointer's release and cancellation both still reach.
    */
-  const onCellsPointerEnd = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const stroke = strokeRef.current;
-    if (stroke === null || stroke.pointerId !== event.pointerId) return;
-    strokeRef.current = null;
-    // A cancelled press is taken away rather than let go — a system gesture,
-    // a palm, a pen leaving range — and the menu the run was owed never comes.
-    // A release is the other way about: on Windows the menu is still ahead of
-    // it, so the answer has to outlive that one. Left standing after a cancel,
-    // it would be spent on the next menu to arrive without a press of ours
-    // behind it — the keyboard's menu key, or a right click off the board —
-    // which would then go silently missing (issue #174).
-    if (event.type === 'pointercancel') swallowMenuRef.current = false;
-  }, []);
+  const onCellsPointerEnd = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const stroke = strokeRef.current;
+      if (stroke === null || stroke.pointerId !== event.pointerId) return;
+      // Only an actual release carries one last sample. Never draw on cancel.
+      if (
+        event.type === 'pointerup' &&
+        (stroke.x !== event.clientX || stroke.y !== event.clientY)
+      ) {
+        onCellsPointerMove(event);
+      }
+      strokeRef.current = null;
+      // A cancelled press is taken away rather than let go — a system gesture,
+      // a palm, a pen leaving range — and the menu the run was owed never comes.
+      // A release is the other way about: on Windows the menu is still ahead of
+      // it, so the answer has to outlive that one. Left standing after a cancel,
+      // it would be spent on the next menu to arrive without a press of ours
+      // behind it — the keyboard's menu key, or a right click off the board —
+      // which would then go silently missing (issue #174).
+      if (event.type !== 'pointerup') {
+        clearTimer();
+        swallowMenuRef.current = false;
+      }
+    },
+    [clearTimer, onCellsPointerMove],
+  );
 
   /**
    * The right button (issues #112, #130): the cross, either way round,
@@ -483,6 +470,7 @@ export const NonoBoard = memo(function NonoBoard({
     <div
       className="nono-board"
       role="group"
+      {...keys}
       aria-label={t('nonoBoardLabel', { size })}
       data-size={size}
       style={{ '--nono-size': size } as CSSProperties}
@@ -526,6 +514,7 @@ export const NonoBoard = memo(function NonoBoard({
         onPointerMove={onCellsPointerMove}
         onPointerUp={onCellsPointerEnd}
         onPointerCancel={onCellsPointerEnd}
+        onLostPointerCapture={onCellsPointerEnd}
       >
         {marks.map((mark, index) => {
           const row = Math.floor(index / size);
@@ -552,6 +541,7 @@ export const NonoBoard = memo(function NonoBoard({
           return (
             <button
               key={index}
+              tabIndex={index === entry ? 0 : -1}
               type="button"
               className={classes}
               aria-label={label}

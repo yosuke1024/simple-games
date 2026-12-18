@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { useLevelList } from '@/ui/useLevelList';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
-import { IconBack } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
 import { formatDuration } from '@/ui/format';
 import { MAX_LEVEL } from '../../game';
 import { useMahjong } from '../../state/GameContext';
@@ -14,6 +15,7 @@ import { useMahjong } from '../../state/GameContext';
 export function MahjongLevelSelectScreen() {
   const { goHome, sessions, canResume, startLevel, progress } = useMahjong();
   const { t } = useSettings();
+  const { listRef, gridKeys } = useLevelList();
   const highest = progress.highestUnlocked;
   const [confirmLevel, setConfirmLevel] = useState<number | null>(null);
 
@@ -38,6 +40,8 @@ export function MahjongLevelSelectScreen() {
           key={level}
           type="button"
           className={`level-cell ${level === highest ? 'level-cell-current' : ''}`}
+          tabIndex={level === highest ? 0 : -1}
+          aria-current={level === highest ? 'step' : undefined}
           aria-label={
             best !== undefined
               ? `${t('modeLevel', { n: level })}, ${t('bestTime')} ${formatDuration(best)}`
@@ -69,16 +73,12 @@ export function MahjongLevelSelectScreen() {
 
   return (
     <div className="screen levels-screen">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('levelSelect')}</h1>
-        <span className="icon-btn-placeholder" />
-      </header>
+      <GameSectionHeader onBack={goHome}>{t('levelSelect')}</GameSectionHeader>
 
-      <div className="level-grid-scroll">
-        <div className="level-grid">{cells}</div>
+      <div className="level-grid-scroll" ref={listRef}>
+        <div className="level-grid" {...gridKeys}>
+          {cells}
+        </div>
       </div>
 
       <ConfirmDialog

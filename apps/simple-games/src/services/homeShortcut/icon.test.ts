@@ -4,7 +4,7 @@
  * a self-contained light-palette image, bounded decoding, local cleanup, and
  * a usable app-icon fallback whenever drawing cannot finish.
  */
-import { act } from 'react';
+import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriesColors } from '@simple-games/brand';
 import { GAMES, type GameDefinition } from '../../app/registry';

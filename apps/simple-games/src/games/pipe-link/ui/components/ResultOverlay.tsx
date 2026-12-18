@@ -29,6 +29,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
 import { boardDigestOf, type PipeLinkSession } from '../../game';
@@ -64,6 +65,7 @@ function ResultCard({
   onHome,
 }: PipeLinkResultOverlayProps) {
   const { t } = useSettings();
+  const resultCard = useResultFocus(true);
   const armedRef = useRef(false);
   const later = useTransientTimeout();
   useEffect(() => {
@@ -107,6 +109,7 @@ function ResultCard({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('pipeLinkSolvedTitle')}
@@ -154,7 +157,7 @@ function ResultCard({
         <div className="result-actions">
           {/* The same board again leads, a new one follows (§8), and the daily
               has no second board. */}
-          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
             {t('tryAgain')}
           </button>
           {canStartNew ? (

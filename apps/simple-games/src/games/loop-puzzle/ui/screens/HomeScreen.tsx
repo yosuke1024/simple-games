@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { GameArtwork } from '@/ui/components/GameArtwork';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { IconChart, IconCheck } from '@/ui/components/icons';
 import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
@@ -70,7 +71,7 @@ export function LoopPuzzleHomeScreen() {
         <WebBetaNotice gameId="loop-puzzle" />
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <p className="lp-choose-label">{t('loopPuzzleChooseBoard')}</p>
 
         {DIFFICULTIES.map((difficulty: Difficulty) => {
@@ -123,7 +124,7 @@ export function LoopPuzzleHomeScreen() {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

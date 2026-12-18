@@ -4,7 +4,14 @@ export const ko: Messages = {
   findNearbyOpponents: '주변 모집 찾기',
   findNearbyOpponentsNote: 'Bluetooth 또는 같은 Wi-Fi · 여러 게임에서 찾기',
 
-  playTogether: '다른 사람과 플레이',
+  clubPlayShortcut: '대결',
+  clubOverview: 'Club House 홈',
+
+  onlinePlayEntry: '클럽 온라인 대전',
+  onlinePlayNote: 'Club House 회원과 대전합니다.',
+  onlineWaitingReturn: '대전 방으로 돌아가기',
+  onlineArrivalReturn: '참가자가 왔습니다. 준비되면 돌아오세요.',
+  playTogether: '가까운 사람과 대결',
   returnToTogether: '함께 플레이로 돌아가기',
   playTogetherNote: '가까운 사람과 연결해 대결하세요.',
   playTogetherAppOnlyNote: '앱에서만 사용할 수 있습니다.',
@@ -63,6 +70,13 @@ export const ko: Messages = {
   adPrivacyOptions: '광고 개인정보 설정',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: '게임별 설정',
+  settingsSaveFailed: '변경 사항이 저장되었는지 확인할 수 없습니다.',
+  settingsSectionLoadFailed: '설정을 불러올 수 없습니다.',
+  operationPending: '처리 중…',
+  localDataResetDone: '로컬 데이터를 삭제했습니다.',
+  backupReadFailed: '백업을 확인할 수 없습니다. 다시 시도해 주세요.',
+  backupRestoreUnverified: '이 기기의 데이터를 확인할 수 없습니다. 백업 파일을 보관해 주세요.',
   backupTitle: '백업 및 복원',
   backupBody: '진행 상황을 다른 기기로 옮기거나, 사본을 보관할 수 있습니다.',
   backupPrivacyNote:
@@ -101,8 +115,11 @@ export const ko: Messages = {
   removeFromFavorites: '즐겨찾기에서 제거',
   addToHomeScreen: '홈 화면에 추가',
   searchGames: '게임 검색',
+  clearSearch: '검색어 지우기',
   searchNoResults: '일치하는 게임이 없습니다.',
   expandAllCategories: '모두 펼치기',
+  openCategory: '카테고리 열기',
+  backToTop: '맨 위로',
   collapseAllCategories: '모두 접기',
   categoryNewGames: '신규',
   categoryLogic: '로직',
@@ -118,6 +135,7 @@ export const ko: Messages = {
   learnMore: '자세히 보기',
 
   // About & open source
+  externalLinksNeedInternet: '인터넷 연결이 필요해요',
   aboutTitle: '앱 정보',
   viewSource: '소스 코드 보기',
   reportBug: '버그 신고',
@@ -125,10 +143,11 @@ export const ko: Messages = {
   viewLicenses: '라이선스 보기',
 
   // Ads & support
-  removeAdsTitle: '광고 제거하고 Simple Games 후원하기',
-  adSupportBody:
-    'Simple Games는 온라인일 때 작은 배너 광고 하나로 유지됩니다. 광고는 제가 앱을 유지하고 개선하는 데 쓰입니다. 광고 없이 쓰고 싶다면, 한 번만 구매하면 영구히 제거됩니다.',
-  removeAdsAction: '광고 제거',
+  removeAdsTitle: '구매 혜택',
+  adSupportBody: '배너 광고를 영구적으로 제거합니다.',
+  removeAdsAction: 'SimpleGames 응원하기',
+  adRemovalClubBenefit: 'Club House의 일일 대전 가능 횟수가 3회에서 5회로 늘어납니다.',
+  adRemovalRewardedExclusion: '대전 횟수를 추가하는 보상형 광고는 제거 대상이 아닙니다.',
   restorePurchase: '구매 복원',
   purchaseThanks: '배너 광고가 제거되었습니다. Simple Games를 후원해 주셔서 감사합니다.',
 

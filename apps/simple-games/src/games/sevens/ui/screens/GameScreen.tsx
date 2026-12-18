@@ -1,12 +1,13 @@
+import { moveCardFocus } from '@/ui/cards/moveCardFocus';
 import { SevensGrid } from '../components/SevensGrid';
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canPlay, type Action, type Card } from '../../game';
 import { useSevens } from '../../state/GameContext';
 import { CardFace, cardClass, rankText, SUITS } from '../components/CardFace';
@@ -20,7 +21,7 @@ export function GameScreen() {
   const [confirmPass, setConfirmPass] = useState(false);
   const [passRequested, setPassRequested] = useState(false);
   const handRef = useRef<HTMLDivElement>(null),
-    drawRef = useRef<HTMLDivElement>(null),
+    passRef = useRef<HTMLButtonElement>(null),
     hadHandFocus = useRef(false);
 
   const blocked = confirmRestart || confirmPass;
@@ -33,30 +34,6 @@ export function GameScreen() {
   }, [passRequested, blocked, play]);
   const send = (action: Action) => {
     if (play(action)) sounds.select();
-  };
-  const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
-    if (!keys.includes(event.key)) return;
-    const buttons = Array.from(
-      (event.target as HTMLElement)
-        .closest('.sv-hand, .sv-draw-hand')
-        ?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
-    );
-    if (!buttons.length) return;
-    const current = buttons.indexOf(document.activeElement as HTMLButtonElement),
-      offset =
-        event.key === 'ArrowLeft'
-          ? -1
-          : event.key === 'ArrowRight'
-            ? 1
-            : event.key === 'ArrowUp'
-              ? -7
-              : 7;
-    buttons[
-      (((Math.max(0, current) + offset) % buttons.length) + buttons.length) % buttons.length
-    ]?.focus();
-    event.preventDefault();
   };
   useGameKeys(
     (e) => {
@@ -75,7 +52,10 @@ export function GameScreen() {
       !playback &&
       (document.activeElement === document.body || !document.activeElement?.isConnected)
     ) {
-      handRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+      (
+        handRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ??
+        passRef.current
+      )?.focus();
     }
   }, [session?.moves, session?.turn, blocked, playback]);
   if (!session) return null;
@@ -92,7 +72,7 @@ export function GameScreen() {
     fn();
   };
   return (
-    <div className="screen game-screen sv-screen">
+    <div className="screen game-screen sg-four-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmRestart || confirmPass}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -109,23 +89,24 @@ export function GameScreen() {
           </button>
         </header>
         <div
-          className="sv-body"
-          onKeyDown={moveFocus}
-          onFocusCapture={(e) => {
-            hadHandFocus.current =
-              !!handRef.current?.contains(e.target) || !!drawRef.current?.contains(e.target);
+          className="sg-four-body sv-body"
+          onFocusCapture={() => {
+            hadHandFocus.current = true;
           }}
           onBlurCapture={(e) => {
             if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
               hadHandFocus.current = false;
           }}
         >
-          <div className="sv-arena">
+          <div className="sg-four-arena">
             <TableSeats
               session={session}
               activeSeat={playback ? session.event.seat : session.turn}
             />
-            <section className="sv-table sv-sevens-table" aria-label={t('sevensField')}>
+            <section
+              className="sg-four-table sv-table sv-sevens-table"
+              aria-label={t('sevensField')}
+            >
               <SevensGrid
                 hand={hand}
                 table={session.table}
@@ -134,21 +115,29 @@ export function GameScreen() {
                 animate={!!playback}
                 onPlay={(card) => send({ kind: 'play', card })}
               />
-              <p className="sv-table-label">{eventText}</p>
+              <p className="sg-four-table-label sv-table-label">{eventText}</p>
             </section>
           </div>
-          <p className={`sv-status ${yourTurn && !playback ? 'is-yours' : ''}`} role="status">
+          <p
+            className={`sg-four-status sv-status ${yourTurn && !playback ? 'is-yours' : ''}`}
+            role="status"
+          >
             {playback
               ? eventText
               : yourTurn
                 ? t('sevensYourTurn')
                 : t('sevensTurn', { name: seatName(session.turn) })}
           </p>
-          <div className="sv-hand-heading">
+          <div className="sg-four-hand-heading">
             <strong>{t('sevensHand')}</strong>
             <span>{t('sevensCards', { n: hand.length })}</span>
           </div>
-          <div className="sv-hand" ref={handRef} aria-label={t('sevensHand')}>
+          <div
+            className="sg-four-hand sv-hand"
+            onKeyDown={moveCardFocus}
+            ref={handRef}
+            aria-label={t('sevensHand')}
+          >
             {hand.map((card) => (
               <button
                 type="button"
@@ -162,7 +151,7 @@ export function GameScreen() {
               </button>
             ))}
           </div>
-          <div className="sv-controls">
+          <div className="sg-four-controls sv-controls">
             <span className="sv-pass-track">
               <span className="sv-pass-dots" aria-hidden="true">
                 {[0, 1, 2].map((i) => (
@@ -173,6 +162,7 @@ export function GameScreen() {
             </span>
             <button
               type="button"
+              ref={passRef}
               className="btn btn-secondary"
               disabled={!yourTurn || !!playback}
               onClick={() =>

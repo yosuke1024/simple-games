@@ -35,6 +35,9 @@
 /* The board sits in the space between the top bar and the action bar, centred
    so a tall phone brings it into thumb reach instead of pinning it up top. */
 .c4-body {
+  --turn-min: 252px;
+  --turn-cap: 420px;
+  --turn-ratio: calc(7 / 6);
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -324,6 +327,9 @@
    the inverse, × 7/6) rather than a plain vh guess. */
 
 @media (min-width: 600px) {
+  .c4-body {
+    --turn-cap: 500px;
+  }
   .c4-board {
     width: min(100%, 500px, 66vh);
     width: min(100%, 500px, 66svh);
@@ -331,6 +337,9 @@
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
+  .c4-body {
+    --turn-cap: 560px;
+  }
   .c4-board {
     width: min(100%, 560px, calc((100vh - 290px) * 7 / 6));
     width: min(100%, 560px, calc((100svh - 290px) * 7 / 6));

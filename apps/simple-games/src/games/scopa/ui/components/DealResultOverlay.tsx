@@ -9,6 +9,7 @@
  * its table instead (§11.2).
  */
 import { useSettings } from '@/state/SettingsContext';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { CPU, YOU, type DealOutcome } from '../../game';
 import { DealTable, SweepLine } from './DealTable';
@@ -26,12 +27,19 @@ export function DealResultOverlay({ outcome, dealNumber, scores, onNext }: DealR
   // Mounted the moment the deal is settled, so mounting is the moment: the
   // last card and where the table went get their beat first (§11.2).
   const revealed = useResultReveal(true);
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
   const title = t('scopaDealTitle', { n: dealNumber });
 
   return (
     <div className="overlay overlay-result">
-      <div className="dialog result" role="alertdialog" aria-modal="true" aria-label={title}>
+      <div
+        className="dialog result"
+        ref={resultCard}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={title}
+      >
         <h2 className="dialog-title">{title}</h2>
         <SweepLine outcome={outcome} />
         <DealTable outcome={outcome} />
@@ -48,7 +56,7 @@ export function DealResultOverlay({ outcome, dealNumber, scores, onNext }: DealR
         </dl>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onNext} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onNext} data-result-focus>
             {t('scopaNextDeal')}
           </button>
         </div>

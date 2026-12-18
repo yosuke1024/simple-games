@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { PlayTogetherButton, type PlayTogetherProps } from '@/ui/components/PlayTogetherButton';
 import { useSettings } from '@/state/SettingsContext';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { IconChart } from '@/ui/components/icons';
@@ -60,7 +61,7 @@ export function ReversiHomeScreen(props: PlayTogetherProps) {
         <p className="home-tagline">{t('tagline')}</p>
       </div>
 
-      <div className="home-actions">
+      <GameHomeMenu>
         <p className="rv-choose-label">{t('reversiChooseOpponent')}</p>
 
         {DIFFICULTIES.map((difficulty) => {
@@ -127,7 +128,7 @@ export function ReversiHomeScreen(props: PlayTogetherProps) {
             {t('howToPlay')}
           </button>
         </div>
-      </div>
+      </GameHomeMenu>
 
       <ConfirmDialog
         open={pending !== null}

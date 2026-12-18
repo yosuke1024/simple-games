@@ -1,0 +1,115 @@
+/* These solo tables use two taps to confirm a choice in an overlapping
+   hand. Focus cannot raise a card over the next one's rank or hit area. */
+.sg-fan-play {
+  display: contents;
+}
+.sg-fan-play button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* Some phones are locked to portrait in the app. Browsers and narrow
+   desktop windows can still show these tables in landscape. Keep the
+   reserved banner outside this grid, with the hand to the right and
+   enough space to scroll if large type makes the controls taller. */
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 600px) {
+  .sg-fan-play {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--sg-fan-width);
+    grid-template-rows: auto auto auto auto;
+    gap: 4px 10px;
+    align-content: start;
+    justify-items: center;
+    align-items: center;
+    padding: 4px 6px;
+    overflow-y: auto;
+  }
+  .sg-fan-play .game-topbar {
+    grid-area: 1 / 1;
+    padding: 0;
+    border-radius: var(--radius);
+    background: var(--paper);
+  }
+  .sg-fan-play .action-bar {
+    grid-area: 4 / 1;
+    align-self: start;
+    min-height: var(--tap-size);
+    width: 100%;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+  .sg-fan-play .action-btn {
+    min-height: var(--tap-size);
+  }
+
+  /* Score and Next on the left, hand details on the right. Keep a single
+     scroll surface for an unusually long settlement or enlarged text. */
+  .sg-fan-summary[aria-modal='true'] {
+    display: grid;
+    grid-template-columns: minmax(164px, 1fr) minmax(0, 2fr);
+    grid-template-rows: repeat(3, max-content) 1fr;
+    align-content: start;
+    column-gap: 20px;
+    max-width: 740px;
+    padding: 12px 16px;
+  }
+  .sg-fan-summary[aria-modal='true'] > * {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .sg-fan-summary[aria-modal='true'] > .result-actions {
+    display: flex;
+    align-self: start;
+    margin-top: 6px;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 380px) {
+  .sg-fan-play {
+    gap: 2px 8px;
+    padding-block: 1px;
+  }
+  .sg-fan-play .game-topbar {
+    width: 100%;
+  }
+
+  /* The two columns can have very different lengths. A long meld list
+     must not put the play-again button below a screen of empty space. */
+  .overlay-result .sg-fan-summary[aria-modal='true'] {
+    grid-template-columns: minmax(190px, 0.85fr) minmax(0, 1fr);
+    column-gap: 14px;
+    padding: 8px 14px;
+  }
+  .sg-fan-summary .dialog-title {
+    margin-bottom: 4px;
+    line-height: 1.2;
+    font-size: 18px;
+  }
+  .sg-fan-summary .dialog-body {
+    font-size: 13px;
+    line-height: 1.2;
+    margin-bottom: 2px;
+  }
+  .sg-fan-summary .result-facts div {
+    flex-direction: row;
+    gap: 6px;
+    align-items: baseline;
+  }
+  .sg-fan-summary .result-facts dd {
+    font-size: 18px;
+    line-height: 1.25;
+  }
+  .sg-fan-summary .result-actions .btn {
+    min-height: var(--tap-size);
+    padding: 4px 6px;
+  }
+}
+
+@media (max-width: 559px) and (max-height: 670px) {
+  .sg-fan-play .game-topbar {
+    padding-block: 1px;
+  }
+}

@@ -1,3 +1,4 @@
+import { usePileKeys } from '@/ui/cards/usePileKeys';
 import { PlayingCardFace, PlayingCardBack, PLAYING_CARD_SUITS } from '@/ui/cards/PlayingCardFace';
 /**
  * The whole table (docs/SOLITAIRE_RULES.md §1, §3, §12): stock, waste, and
@@ -428,6 +429,7 @@ export const SolitaireTable = memo(function SolitaireTable({
   const { t } = useSettings();
   const reducedMotion = useReducedMotion();
   const tableRef = useRef<HTMLDivElement>(null);
+  const onPileKey = usePileKeys(tableRef, board);
   const layoutRef = useRef<TableLayout | null>(null);
   const tickRef = useRef(moveTick);
   const dragRef = useRef<Drag | null>(null);
@@ -888,6 +890,7 @@ export const SolitaireTable = memo(function SolitaireTable({
           .filter(Boolean)
           .join(' ')}
         aria-label={label}
+        aria-pressed={isSelected(source)}
         onPointerDown={(event) => onCardPointerDown(event, source)}
         onClick={(event) => onTap(event, onClick)}
       >
@@ -899,6 +902,7 @@ export const SolitaireTable = memo(function SolitaireTable({
   return (
     <div
       ref={tableRef}
+      onKeyDown={onPileKey}
       className="sol-table"
       role="group"
       aria-label={t('solTableLabel')}
@@ -964,6 +968,7 @@ export const SolitaireTable = memo(function SolitaireTable({
               key={suit}
               type="button"
               data-card={top}
+              aria-pressed={isSelected({ type: 'foundation', suit })}
               data-foundation={suit}
               className={`sol-card ${suitIsRed(top) ? 'sol-card-red' : 'sol-card-black'} ${highlight}`}
               aria-label={t('solFoundationCard', {

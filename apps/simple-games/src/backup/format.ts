@@ -97,7 +97,21 @@ export function backupFileName(now: Date): string {
   return `simple-games-backup-${date}.json`;
 }
 
-/** The file's bytes. Pretty-printed: a backup a person can open and read. */
+/** Measure UTF-8 as the file picker does. */
+export function byteLength(text: string): number {
+  return typeof TextEncoder === 'undefined' ? text.length : new TextEncoder().encode(text).length;
+}
+
+/** Offer only a file we can read back. Preserve the readable layout when it fits. */
 export function serializeBackup(backup: BackupFile): string {
-  return `${JSON.stringify(backup, null, 2)}\n`;
+  for (const record of Object.values(backup.data)) {
+    if (byteLength(JSON.stringify(record)) > BACKUP_MAX_RECORD_BYTES) {
+      throw new Error('Backup record too large');
+    }
+  }
+  const readable = `${JSON.stringify(backup, null, 2)}\n`;
+  if (byteLength(readable) <= BACKUP_MAX_BYTES) return readable;
+  const compact = JSON.stringify(backup);
+  if (byteLength(compact) > BACKUP_MAX_BYTES) throw new Error('Backup file too large');
+  return compact;
 }

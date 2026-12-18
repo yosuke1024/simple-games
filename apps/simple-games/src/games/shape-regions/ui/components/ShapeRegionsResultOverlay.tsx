@@ -10,6 +10,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type ShapeRegionsSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -32,6 +33,7 @@ export function ShapeRegionsResultOverlay({
   const { t } = useSettings();
   // The finished board gets its beat before the card covers it (§13).
   const revealed = useResultReveal(session.status === 'solved');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   // A daily is one board a day: there is no other board to offer (§9).
@@ -52,6 +54,7 @@ export function ShapeRegionsResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('shapeRegionsSolvedTitle')}
@@ -92,7 +95,12 @@ export function ShapeRegionsResultOverlay({
 
         <div className="result-actions">
           {canStartNew ? (
-            <button type="button" className="btn btn-primary" onClick={onNewBoard} autoFocus>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onNewBoard}
+              data-result-focus
+            >
               {t('shapeRegionsNewBoard')}
             </button>
           ) : null}
@@ -100,7 +108,7 @@ export function ShapeRegionsResultOverlay({
             type="button"
             className={`btn ${canStartNew ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={!canStartNew}
+            data-result-focus={!canStartNew}
           >
             {t('tryAgain')}
           </button>

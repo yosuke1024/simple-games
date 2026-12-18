@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
 import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
 import { GameArtwork } from '@/ui/components/GameArtwork';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
@@ -38,7 +39,7 @@ export function HomeScreen() {
           <p className="home-tagline">{t('tagline')}</p>
           <WebBetaNotice gameId="frost-route" />
         </div>
-        <div className="home-actions">
+        <GameHomeMenu>
           <p className="fr-choose">{t('difficulty')}</p>
           {MODES.map((mode) => (
             <button
@@ -68,7 +69,7 @@ export function HomeScreen() {
               {t('howToPlay')}
             </button>
           </div>
-        </div>
+        </GameHomeMenu>
       </div>
       <ConfirmDialog
         open={pending !== null}

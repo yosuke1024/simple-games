@@ -4,7 +4,14 @@ export const tr: Messages = {
   findNearbyOpponents: 'Yakındaki rakipleri bul',
   findNearbyOpponentsNote: 'Bluetooth veya aynı Wi-Fi · oyunlar arasında',
 
-  playTogether: 'Biriyle oyna',
+  clubPlayShortcut: 'Oyna',
+  clubOverview: 'Club House ana sayfası',
+
+  onlinePlayEntry: 'Kulüpte çevrimiçi oyna',
+  onlinePlayNote: 'Club House üyelerinizle oynayın.',
+  onlineWaitingReturn: 'Oyun odasına dön',
+  onlineArrivalReturn: 'Bir oyuncu katıldı. Hazır olduğunuzda dönün.',
+  playTogether: 'Yakındakilerle oyna',
   returnToTogether: 'Birlikte oyuna dön',
   playTogetherNote: 'Bir maç için yakındaki biriyle bağlan.',
   playTogetherAppOnlyNote: 'Yalnızca uygulamada kullanılabilir.',
@@ -63,6 +70,13 @@ export const tr: Messages = {
   adPrivacyOptions: 'Reklam gizlilik seçenekleri',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Oyuna özel ayarlar',
+  settingsSaveFailed: 'Değişikliğin kaydedildiği doğrulanamadı.',
+  settingsSectionLoadFailed: 'Bu ayarlar yüklenemedi.',
+  operationPending: 'İşleniyor…',
+  localDataResetDone: 'Yerel veriler silindi.',
+  backupReadFailed: 'Bu yedek kontrol edilemedi. Lütfen tekrar deneyin.',
+  backupRestoreUnverified: 'Bu cihazdaki veriler doğrulanamadı. Yedeğinizi saklayın.',
   backupTitle: 'Yedekleme ve Geri Yükleme',
   backupBody: 'İlerlemeni başka bir cihaza taşı ya da bir kopyasını sakla.',
   backupPrivacyNote:
@@ -103,8 +117,11 @@ export const tr: Messages = {
   removeFromFavorites: 'Favorilerden çıkar',
   addToHomeScreen: 'Ana ekrana ekle',
   searchGames: 'Oyun ara',
+  clearSearch: 'Aramayı temizle',
   searchNoResults: 'Eşleşen oyun yok.',
   expandAllCategories: 'Tümünü genişlet',
+  openCategory: 'Kategori aç',
+  backToTop: 'Başa dön',
   collapseAllCategories: 'Tümünü daralt',
   categoryNewGames: 'Yeni',
   categoryLogic: 'Mantık',
@@ -120,6 +137,7 @@ export const tr: Messages = {
   learnMore: 'Daha Fazla',
 
   // About & open source
+  externalLinksNeedInternet: 'Bağlantılar için internet gerekir',
   aboutTitle: 'Hakkında',
   viewSource: 'Kaynak Kodu Görüntüle',
   reportBug: 'Hata Bildir',
@@ -127,10 +145,11 @@ export const tr: Messages = {
   viewLicenses: 'Lisansları Görüntüle',
 
   // Ads & support
-  removeAdsTitle: "Reklamları Kaldır ve Simple Games'e Destek Ol",
-  adSupportBody:
-    'Simple Games, çevrimiçiyken gösterilen küçük bir banner reklamla desteklenir. Bu, uygulamayı sürdürmeme ve geliştirmeme yardımcı olur. Reklam istemiyor musun? Tek seferlik bir satın alma reklamları kalıcı olarak kaldırır.',
-  removeAdsAction: 'Reklamları Kaldır',
+  removeAdsTitle: 'Satın alma avantajları',
+  adSupportBody: 'Banner reklamları kalıcı olarak kaldırır.',
+  removeAdsAction: 'SimpleGames’i destekle',
+  adRemovalClubBenefit: 'Club House içindeki günlük maç sayısı 3’ten 5’e çıkar.',
+  adRemovalRewardedExclusion: 'Ek maçlar için izlenen ödüllü reklamlar kaldırılmaz.',
   restorePurchase: 'Satın Almayı Geri Yükle',
   purchaseThanks: "Banner reklamlar kaldırıldı. Simple Games'e destek olduğun için teşekkürler.",
 

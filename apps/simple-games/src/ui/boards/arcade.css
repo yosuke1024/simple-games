@@ -1,0 +1,165 @@
+/* Imported only with an arcade game. The native strip stays OUTSIDE the
+   play area. Keep captured input coordinates still when a banner loads. */
+.sg-arcade .game-content {
+  max-height: var(--sg-play-height);
+  overflow: auto;
+}
+.sg-arcade .game-topbar {
+  flex: none;
+}
+
+/* Four vertical canvases share the same logical aspect ratio. Measure once
+   against the space above ads and below safe areas. Each game retains its
+   own width limit, drawing, input and state announcements. */
+.sg-arcade {
+  --arcade-header: 64px;
+  --arcade-cap: 360px;
+  --arcade-inset: 20px;
+}
+@media (max-height: 700px) {
+  .sg-arcade {
+    --arcade-header: 56px;
+  }
+}
+@media (min-width: 600px) {
+  .sg-arcade {
+    --arcade-cap: 420px;
+  }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .sg-arcade {
+    --arcade-cap: 480px;
+  }
+}
+.sg-arcade.sf-screen {
+  --arcade-inset: 40px;
+}
+.sg-arcade.bo-screen {
+  --arcade-cap: 540px;
+  --arcade-inset: 40px;
+}
+.sg-arcade.ot-screen {
+  --arcade-cap: 360px;
+  --arcade-inset: 52px;
+}
+.ot-screen.ot-buttons {
+  --arcade-inset: 108px;
+}
+@media (any-pointer: coarse) {
+  .sg-arcade.ot-screen {
+    --arcade-inset: 108px;
+  }
+}
+
+.bo-body,
+.ot-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.bo-stage {
+  position: relative;
+}
+.bo-stage,
+.ot-board {
+  line-height: 0;
+}
+
+.bb-canvas,
+.sf-canvas {
+  max-height: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.bb-canvas,
+.sf-canvas,
+.bo-stage,
+.ot-board {
+  width: min(
+    100%,
+    var(--arcade-cap),
+    (var(--sg-play-height) - var(--arcade-header) - var(--arcade-inset)) * 9 / 16
+  );
+}
+
+/* On a short screen the whole height matters. In DOM order the controls
+   are unchanged. Only the visual columns change, without re-mounting a
+   canvas (which would restart the run). */
+@media (min-width: 480px) and (max-height: 600px) {
+  .sg-arcade-side .game-content {
+    --arcade-header: 0px;
+    --arcade-inset: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 46vw, 368px);
+    grid-template-rows: minmax(0, 1fr) repeat(5, auto) minmax(0, 1fr);
+    width: 100%;
+    max-width: 864px;
+    margin-inline: auto;
+  }
+  .sg-arcade-side .game-topbar {
+    grid-area: 2 / 2;
+    padding-inline: 6px;
+  }
+
+  .sg-arcade-side .game-board-body,
+  .bo-body,
+  .ot-body,
+  .bo-stage,
+  .sg-arcade-side .bu-board-wrap,
+  .sg-arcade-side .pr-play-area {
+    display: contents;
+  }
+
+  .sg-arcade-side .iv-play-area,
+  .sg-arcade-side .bb-canvas,
+  .sg-arcade-side .sf-canvas,
+  .sg-arcade-side .bu-canvas,
+  .sg-arcade-side .bo-board,
+  .sg-arcade-side .ot-board,
+  .sg-arcade-side .pr-board {
+    grid-area: 1 / 1 / 8 / 2;
+    place-self: center;
+    min-width: 0;
+    min-height: 0;
+  }
+  .sg-arcade-side .bo-board {
+    width: min(100% - 16px, (var(--sg-play-height) - 12px) * 9 / 16);
+  }
+  .sg-arcade-side .ot-board {
+    max-width: calc(100% - 16px);
+  }
+
+  .bo-state,
+  .ot-race-row,
+  .sf-weapons,
+  .iv-metrics,
+  .pr-score {
+    grid-area: 3 / 2;
+  }
+  .iv-state,
+  .pr-status {
+    grid-area: 4 / 2;
+  }
+  .bo-pad,
+  .ot-pad,
+  .bu-tray,
+  .iv-controls,
+  .pr-controls {
+    grid-area: 5 / 2;
+    justify-content: center;
+    margin-top: 12px;
+  }
+  .iv-controls-note {
+    grid-area: 6 / 2;
+  }
+}

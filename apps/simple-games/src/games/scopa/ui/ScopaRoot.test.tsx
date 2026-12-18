@@ -259,6 +259,18 @@ describe('first run', () => {
 // ---------- the lift-and-take machine ----------
 
 describe('taking (§2.5)', () => {
+  it('keeps the first printed index above the overlap and the second clear of the bar', async () => {
+    const user = userEvent.setup();
+    await resume(user, ONE_WAY);
+    for (const card of document.querySelectorAll('.sc-table-card, .sc-hand-card')) {
+      const indices = card.querySelectorAll('.sg-card-index');
+      expect(indices).toHaveLength(2);
+      expect(Number(indices[0]!.getAttribute('y'))).toBeLessThan(40);
+      expect(Number(indices[1]!.getAttribute('x'))).toBeLessThan(20);
+      expect(indices[1]!.parentElement).toHaveAttribute('transform', 'rotate(180 50 70)');
+    }
+  });
+
   it('lifts a card, marks what it can take, and takes it on the second tap', async () => {
     const user = userEvent.setup();
     await resume(user, ONE_WAY);
@@ -382,6 +394,10 @@ describe('taking (§2.5)', () => {
       expect(document.activeElement).toBe(element);
     };
     await tabTo(handCard(card));
+    await user.keyboard('{ArrowRight}');
+    expect(handCard(card)).not.toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(handCard(card)).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(handCard(card)).toHaveAttribute('aria-pressed', 'true');
     await user.keyboard('{Escape}');
@@ -390,6 +406,11 @@ describe('taking (§2.5)', () => {
 
     await user.keyboard(' ');
     expect(handCard(card)).toHaveAttribute('aria-pressed', 'true');
+    await tabTo(tableCard(target!));
+    await user.keyboard('{Escape}');
+    expect(handCard(card)).toHaveFocus();
+    expect(tableCard(target!)).toBeDisabled();
+    await user.keyboard('{Enter}');
     await tabTo(tableCard(target!));
     await user.keyboard(' ');
     expect(table().querySelector(`[data-card="${target}"]`)).toBeNull();

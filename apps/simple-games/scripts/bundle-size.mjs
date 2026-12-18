@@ -50,6 +50,10 @@ const GAME_CHUNK_GZIP_BUDGET = 500 * 1024;
 const CLUB_CHUNK_GZIP_BUDGET = 200 * 1024;
 /** エントリチャンク(gzip)がベースラインからこれ以上育ったら意図確認を求める。 */
 const ENTRY_GROWTH_RATIO = 1.1;
+// Splitting the entry cannot hide work from the cold-start budget. Allow
+// small platform differences, but never one request per title or per hook.
+const INITIAL_JS_GZIP_BUDGET = 170 * 1024;
+const INITIAL_JS_FILE_BUDGET = 16;
 
 // ---------- 計測 ----------
 
@@ -139,6 +143,7 @@ function measureDist(distDir, ids) {
 
   return {
     files,
+    initial: initialGraph(distDir, ids, files),
     total,
     club,
     byType,
@@ -154,12 +159,13 @@ function measureDist(distDir, ids) {
  * 届いたら失敗として返す。動的 import(dynamicImports)は辿らない — それが
  * 「選んだときだけ読む」の定義そのもの。
  */
-function staticallyReachableOffenders(distDir, ids) {
+function initialGraph(distDir, ids, files) {
   const manifestPath = join(distDir, '.vite/manifest.json');
   if (!existsSync(manifestPath)) return null; // 分割前のビルド、または manifest 無効
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const entries = Object.entries(manifest).filter(([, chunk]) => chunk.isEntry);
   const seen = new Set();
+  const scripts = new Set();
   const queue = entries.map(([key]) => key);
   const offenders = new Set();
   while (queue.length > 0) {
@@ -168,13 +174,26 @@ function staticallyReachableOffenders(distDir, ids) {
     seen.add(key);
     const chunk = manifest[key];
     if (!chunk) continue;
+    scripts.add(chunk.file);
     const id = gameOfChunk(basename(chunk.file), ids);
     if (id !== null) offenders.add(id);
     if (isClubChunk(basename(chunk.file))) offenders.add('club');
     if (/^nearby-/.test(basename(chunk.file))) offenders.add('nearby');
+    const playOnly = /^(play-ui|play-controls|grid-controls|gameArtworkImage)-/.exec(
+      basename(chunk.file),
+    );
+    if (playOnly) offenders.add(playOnly[1]);
     for (const dep of chunk.imports ?? []) queue.push(dep);
   }
-  return [...offenders].sort();
+  // index-*.js の外へ出た静的依存も起動時に読む。収録数に比例して小さな
+  // リクエストが増える退行は gzip の合計だけを見ていても分からない。
+  const js = files.filter((f) => f.type === 'js' && scripts.has(f.rel));
+  return {
+    offenders: [...offenders].sort(),
+    count: js.length,
+    gzip: js.reduce((sum, file) => sum + file.gzip, 0),
+    separateKeys: js.filter((f) => /^keys-/.test(f.name)).length,
+  };
 }
 
 // ---------- 出力 ----------
@@ -202,6 +221,9 @@ function summarize(label, m, base, ids) {
     );
   }
   lines.push(`エントリ (gzip): ${kb(m.entryGzip)} ${diffLabel(m.entryGzip, base?.entryGzip)}`);
+  if (m.initial) {
+    lines.push(`初期 JS (静的依存込み): ${m.initial.count} ファイル、gzip ${kb(m.initial.gzip)}`);
+  }
   if (m.club.files > 0) {
     lines.push(
       `Club House (gzip): ${kb(m.club.gzip)} (${m.club.files} ファイル) ${diffLabel(m.club.gzip, base?.club)}`,
@@ -304,15 +326,27 @@ for (const target of targets) {
 
   // 3. 初期グラフ(ゲームと club。どちらかが存在するビルドで見る)
   if (split || m.club.files > 0) {
-    const offenders = staticallyReachableOffenders(target.dir, ids);
-    if (offenders === null) {
+    if (m.initial === null) {
       problems.push(
         `${target.label}: .vite/manifest.json がなく初期グラフを検証できません(vite.config.ts の build.manifest)。`,
       );
-    } else if (offenders.length > 0) {
-      problems.push(
-        `${target.label}: ホームの初期グラフにゲーム / Club House のチャンクが静的に届いています: ${offenders.join(', ')}`,
-      );
+    } else {
+      if (m.initial.offenders.length > 0) {
+        problems.push(
+          `${target.label}: ホームの初期グラフに遅延読み込み用のチャンクが静的に届いています: ${m.initial.offenders.join(', ')}`,
+        );
+      }
+      if (m.initial.count > INITIAL_JS_FILE_BUDGET || m.initial.gzip > INITIAL_JS_GZIP_BUDGET) {
+        problems.push(
+          `${target.label}: 初期 JS ${m.initial.count} ファイル・gzip ${kb(m.initial.gzip)} が` +
+            `上限 ${INITIAL_JS_FILE_BUDGET} ファイル・${kb(INITIAL_JS_GZIP_BUDGET)} を超えています。`,
+        );
+      }
+      if (m.initial.separateKeys > 1) {
+        problems.push(
+          `${target.label}: 起動時に keys-* を ${m.initial.separateKeys} 件読み込みます。vite.config.ts の registry-data にまとめてください。`,
+        );
+      }
     }
   }
 

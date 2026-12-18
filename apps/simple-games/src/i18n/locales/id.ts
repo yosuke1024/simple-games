@@ -4,7 +4,14 @@ export const id: Messages = {
   findNearbyOpponents: 'Cari lawan di sekitar',
   findNearbyOpponentsNote: 'Bluetooth atau Wi-Fi yang sama · lintas game',
 
-  playTogether: 'Main bersama',
+  clubPlayShortcut: 'Main',
+  clubOverview: 'Beranda Club House',
+
+  onlinePlayEntry: 'Main online di klub',
+  onlinePlayNote: 'Main bersama anggota Club House Anda.',
+  onlineWaitingReturn: 'Kembali ke ruang permainan',
+  onlineArrivalReturn: 'Seorang pemain bergabung. Kembali saat siap.',
+  playTogether: 'Main dengan orang di sekitar',
   returnToTogether: 'Kembali bermain bersama',
   playTogetherNote: 'Terhubung dengan orang di dekat Anda untuk bertanding.',
   playTogetherAppOnlyNote: 'Hanya tersedia di aplikasi.',
@@ -63,6 +70,13 @@ export const id: Messages = {
   adPrivacyOptions: 'Opsi Privasi Iklan',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Pengaturan tiap game',
+  settingsSaveFailed: 'Penyimpanan perubahan ini tidak dapat dipastikan.',
+  settingsSectionLoadFailed: 'Pengaturan ini tidak dapat dimuat.',
+  operationPending: 'Sedang memproses…',
+  localDataResetDone: 'Data lokal dihapus.',
+  backupReadFailed: 'Cadangan ini tidak dapat diperiksa. Coba lagi.',
+  backupRestoreUnverified: 'Data di perangkat ini tidak dapat diverifikasi. Simpan cadangan Anda.',
   backupTitle: 'Cadangkan & Pulihkan',
   backupBody: 'Pindahkan progresmu ke perangkat lain, atau simpan salinannya.',
   backupPrivacyNote:
@@ -103,8 +117,11 @@ export const id: Messages = {
   removeFromFavorites: 'Keluarkan dari Favorit',
   addToHomeScreen: 'Tambahkan ke Layar Utama',
   searchGames: 'Cari game',
+  clearSearch: 'Hapus pencarian',
   searchNoResults: 'Tidak ada game yang cocok.',
   expandAllCategories: 'Buka semua',
+  openCategory: 'Buka kategori',
+  backToTop: 'Kembali ke atas',
   collapseAllCategories: 'Tutup semua',
   categoryNewGames: 'Baru',
   categoryLogic: 'Logika',
@@ -120,6 +137,7 @@ export const id: Messages = {
   learnMore: 'Pelajari Lebih Lanjut',
 
   // About & open source
+  externalLinksNeedInternet: 'Tautan perlu internet',
   aboutTitle: 'Tentang aplikasi',
   viewSource: 'Lihat Kode Sumber',
   reportBug: 'Laporkan Masalah',
@@ -127,10 +145,11 @@ export const id: Messages = {
   viewLicenses: 'Lihat Lisensi',
 
   // Ads & support
-  removeAdsTitle: 'Hapus Iklan & Dukung Simple Games',
-  adSupportBody:
-    'Simple Games menampilkan satu banner iklan kecil hanya saat online, untuk membantu saya merawat dan mengembangkan aplikasi. Tidak ingin iklan? Sekali beli, iklan hilang selamanya.',
-  removeAdsAction: 'Hapus Iklan',
+  removeAdsTitle: 'Manfaat pembelian',
+  adSupportBody: 'Menghapus iklan banner secara permanen.',
+  removeAdsAction: 'Dukung SimpleGames',
+  adRemovalClubBenefit: 'Jumlah pertandingan harian di Club House bertambah dari 3 menjadi 5.',
+  adRemovalRewardedExclusion: 'Iklan berhadiah untuk menambah pertandingan tidak dihapus.',
   restorePurchase: 'Pulihkan Pembelian',
   purchaseThanks: 'Banner iklan sudah dihapus. Terima kasih telah mendukung Simple Games.',
 

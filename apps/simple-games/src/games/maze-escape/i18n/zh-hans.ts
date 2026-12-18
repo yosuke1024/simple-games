@@ -7,7 +7,7 @@ export const zhHans: MazeEscapeMessages = {
   mazeEscapeBoard: '迷宫',
   mazeEscapeClear: '找到路了！',
   mazeEscapeClearBody: '你到达了旗帜。',
-  mazeEscapeRule1: '将圆点从左上角移到右下角的旗帜。',
+  mazeEscapeRule1: '将圆点从左上角移到右下角的旗帜。走过的道路周围的迷雾会逐渐散去。',
   mazeEscapeRule2: '点按相邻通道、滑动或使用箭头移动。',
   mazeEscapeRule3: '可撤销任意一步，或用提示查看下一步；没有时间限制。',
   mazeEscapeGoal: '前往旗帜 ⚑',

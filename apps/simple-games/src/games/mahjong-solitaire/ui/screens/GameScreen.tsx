@@ -23,7 +23,7 @@ import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { currentFreeTiles, isStuck, remainingCount } from '../../game';
 import { useMahjong } from '../../state/GameContext';
 import { MahjongBoard } from '../components/MahjongBoard';
@@ -144,12 +144,17 @@ export function MahjongGameScreen() {
   const stuck = isStuck(session);
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={finished || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="game-status">
             <span className="game-mode">
               {session.mode === 'daily'
@@ -194,12 +199,6 @@ export function MahjongGameScreen() {
           </div>
         ) : null}
 
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
-          </div>
-        ) : null}
-
         <div className="action-bar">
           <button
             type="button"
@@ -219,9 +218,8 @@ export function MahjongGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <MahjongResultOverlay
         session={session}

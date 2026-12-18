@@ -7,7 +7,8 @@ export const de: MazeEscapeMessages = {
   mazeEscapeBoard: 'Labyrinth',
   mazeEscapeClear: 'Weg gefunden!',
   mazeEscapeClearBody: 'Du hast die Flagge erreicht.',
-  mazeEscapeRule1: 'Bewege den Punkt von oben links zur Flagge unten rechts.',
+  mazeEscapeRule1:
+    'Bewege den Punkt von oben links zur Flagge unten rechts. Der Nebel lichtet sich entlang der Wege, die du erkundest.',
   mazeEscapeRule2: 'Tippe auf einen benachbarten Gang, wische oder bewege dich mit den Pfeilen.',
   mazeEscapeRule3:
     'Mache Schritte rückgängig oder frage mit Hinweis nach dem nächsten; es gibt kein Zeitlimit.',

@@ -22,7 +22,7 @@ import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { applyPour, isTubeComplete, type Pour } from '../../game';
 import { useWaterSort } from '../../state/GameContext';
 import { WaterBoard, type PourEffect } from '../components/WaterBoard';
@@ -65,6 +65,7 @@ export function WaterGameScreen() {
   useEffect(() => {
     setSelected(null);
     setHint(null);
+    setToast(null);
   }, [tubes]);
 
   /** Replays a pour as a gesture; purely visual (§12). */
@@ -185,12 +186,17 @@ export function WaterGameScreen() {
   if (!session) return null;
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={solved || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="ws-status">
             <span className="ws-mode">
               {session.mode === 'daily'
@@ -242,15 +248,8 @@ export function WaterGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
-
-      {toast ? (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      ) : null}
+      <BannerSlot />
 
       <WaterResultOverlay
         session={session}

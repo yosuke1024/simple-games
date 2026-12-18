@@ -18,10 +18,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/boards/drill.css';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { answerDigits, currentQuestion } from '../../game';
 import { useQuickMath } from '../../state/GameContext';
 import { Keypad } from '../components/Keypad';
@@ -101,7 +102,10 @@ export function QuickMathGameScreen() {
   const cleared = session.status === 'cleared';
 
   return (
-    <div className="screen game-screen">
+    <div
+      className="screen game-screen sg-drill-screen qmath-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={cleared || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -127,14 +131,13 @@ export function QuickMathGameScreen() {
           </button>
         </header>
 
-        <div className="qmath-body">
+        <div className="qmath-body" aria-live="polite" aria-atomic="true">
           {question ? <QuestionView question={question} entry={entry} digits={digits} /> : null}
         </div>
 
         <Keypad onDigit={onDigit} onBackspace={onBackspace} backspaceDisabled={entry === ''} />
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <QuickMathResultOverlay
         session={session}

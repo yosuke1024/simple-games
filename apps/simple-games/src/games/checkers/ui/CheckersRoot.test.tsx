@@ -269,6 +269,11 @@ describe('playing', () => {
       expect(screen.getByText('Your turn')).toBeInTheDocument();
       // Pick up, then put down: the destination is only offered once a piece
       // is held, which is what the second label proves.
+      const from = screen.getByRole('button', { name: 'Row 6, column 3: your piece' });
+      fireEvent.click(from);
+      expect(from).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(from).toHaveAttribute('aria-pressed', 'false');
       fireEvent.click(screen.getByRole('button', { name: 'Row 6, column 3: your piece' }));
       expect(
         screen.getByRole('button', { name: 'Row 6, column 3: your piece, selected' }),
@@ -715,7 +720,7 @@ describe('nearby entry preserves the CPU game', () => {
     renderGame(tutorialDone);
     await screen.findByRole('button', { name: /Easy/ });
     expect(
-      screen.queryByRole('button', { name: /Play with someone|Back to multiplayer/ }),
+      screen.queryByRole('button', { name: /Play nearby|Back to multiplayer/ }),
     ).not.toBeInTheDocument();
   });
   it.each([false, true])('only invokes the shell with an active gathering=%s', async (active) => {
@@ -738,7 +743,7 @@ describe('nearby entry preserves the CPU game', () => {
     await act(async () => undefined);
     const before = new Map(deviceStore);
     fireEvent.click(
-      screen.getByRole('button', { name: active ? /Back to multiplayer/ : /Play with someone/ }),
+      screen.getByRole('button', { name: active ? /Back to multiplayer/ : /Play nearby/ }),
     );
     await act(async () => undefined);
     expect(onPlayTogether).toHaveBeenCalledTimes(1);

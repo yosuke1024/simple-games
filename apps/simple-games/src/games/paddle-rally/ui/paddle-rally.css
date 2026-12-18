@@ -3,6 +3,8 @@
   height: 72px;
 }
 .pr-play-area {
+  --pr-chrome: 264px;
+  flex-shrink: 0;
   width: min(100%, 390px);
   margin: auto;
   padding: 8px 18px 18px;
@@ -44,7 +46,9 @@
   color: var(--accent);
 }
 .pr-board {
-  width: min(100%, 39.6vh, 320px);
+  /* Keep the 320×420 court and all three controls in view. Sizing from
+     the stable play height avoids a jump on the first banner callback. */
+  width: min(100%, max(160px, (var(--sg-play-height) - var(--pr-chrome)) * 320 / 420), 320px);
   height: auto;
   touch-action: none;
   user-select: none;
@@ -146,7 +150,8 @@
   text-align: center;
   color: var(--ink-soft);
   font-size: 12px;
-  min-height: 2.5em;
+  line-height: 1.35;
+  min-height: 2.7em;
   margin: 0;
   display: flex;
   align-items: center;
@@ -200,21 +205,42 @@
   transform: rotate(180deg);
 }
 .paddle-rally-screen .game-content {
+  /* Leave surplus space below the controls. An ad arriving during a
+     rally must not move the court under a resting finger. */
+  max-height: var(--sg-play-height);
   overflow-y: auto;
-  padding-bottom: var(--banner-height, 0px);
 }
-@media (max-height: 650px) {
+.paddle-rally-screen .game-topbar {
+  flex: none;
+}
+@media (max-height: 740px) {
   .pr-play-area {
+    --pr-chrome: 216px;
     gap: 6px;
     padding: 3px 16px 12px;
-  }
-  .pr-board {
-    width: min(100%, 33.5vh, 320px);
   }
   .pr-score strong {
     font-size: 22px;
   }
   .pr-score {
     padding-block: 0;
+  }
+}
+
+@media (min-width: 480px) and (max-height: 600px) {
+  .paddle-rally-screen .pr-board {
+    width: min(100% - 16px, (var(--sg-play-height) - 12px) * 320 / 420, 320px);
+  }
+  .paddle-rally-screen .pr-controls,
+  .paddle-rally-screen .pr-score {
+    justify-self: center;
+    width: calc(100% - 16px);
+  }
+  .paddle-rally-screen .pr-controls {
+    margin-top: 0;
+  }
+  .paddle-rally-screen .pr-status {
+    padding-inline: 6px;
+    margin-block: 4px;
   }
 }

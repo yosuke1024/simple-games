@@ -191,6 +191,8 @@ describe('composing and checking (§3, §4)', () => {
 
     await user.click(check());
     const rows = within(history()).getAllByRole('listitem');
+    expect(history().parentElement).toHaveAttribute('aria-live', 'polite');
+    expect(history().parentElement).toHaveAttribute('tabindex', '0');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent(/Guess 1: Heart, Star, Square, Diamond\. Hit \d, Blow \d\./);
     // The row empties and the counter moves on.

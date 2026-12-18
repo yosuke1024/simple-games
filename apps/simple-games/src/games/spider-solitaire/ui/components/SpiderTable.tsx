@@ -1,3 +1,4 @@
+import { usePileKeys } from '@/ui/cards/usePileKeys';
 import { PlayingCardFace, PlayingCardBack, PLAYING_CARD_SUITS } from '@/ui/cards/PlayingCardFace';
 /**
  * The whole table (docs/SPIDER_SOLITAIRE_RULES.md §1, §3, §12): the stock and
@@ -385,6 +386,7 @@ export const SpiderTable = memo(function SpiderTable({
   const { t } = useSettings();
   const reducedMotion = useReducedMotion();
   const tableRef = useRef<HTMLDivElement>(null);
+  const onPileKey = usePileKeys(tableRef, board);
   const layoutRef = useRef<TableLayout | null>(null);
   const tickRef = useRef(moveTick);
   const suitCount = board.suitCount;
@@ -771,6 +773,7 @@ export const SpiderTable = memo(function SpiderTable({
   return (
     <div
       ref={tableRef}
+      onKeyDown={onPileKey}
       className="sp-table"
       role="group"
       aria-label={t('spiderTableLabel')}
@@ -897,6 +900,7 @@ export const SpiderTable = memo(function SpiderTable({
                           .filter(Boolean)
                           .join(' ')}
                         aria-label={cardLabel(t, card, suitCount)}
+                        aria-pressed={held}
                         onPointerDown={(event) => onCardPointerDown(event, source)}
                         onClick={(event) => onTap(event, () => onColumnTap(pileIndex, i))}
                       >

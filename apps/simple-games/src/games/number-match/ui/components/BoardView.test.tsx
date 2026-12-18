@@ -27,6 +27,24 @@ function renderBoard(rows: string[], onCellTap = vi.fn()) {
 }
 
 describe('BoardView', () => {
+  it('keeps a single keyboard stop and real columns across holes, stones and cleared cells', async () => {
+    const user = userEvent.setup();
+    const tap = renderBoard(['1S.2', '....', '3..*']);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.filter((el) => el.tabIndex === 0)).toEqual([buttons[0]]);
+    await user.tab();
+    expect(buttons[0]).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(buttons[1]).toHaveFocus();
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(buttons[3]).toHaveFocus();
+    expect(tap).toHaveBeenCalledWith(21);
+    await user.keyboard('{Home}');
+    expect(buttons[0]).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(buttons.filter((el) => el.tabIndex === 0)).toEqual([buttons[3]]);
+  });
+
   it('renders one button per live cell and none for stones', () => {
     // '1', wild, '2' are playable; the stone is not, so it must stay out of the
     // tab order rather than being a button that does nothing.

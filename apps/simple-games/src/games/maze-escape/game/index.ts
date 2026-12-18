@@ -11,6 +11,8 @@ export interface Session {
   board: number[];
   position: number;
   history: number[];
+  /** Cells ever visited in this attempt; Undo does not erase exploration. */
+  explored: number[];
   status: 'playing' | 'over';
   elapsedSeconds: number;
   cleared: boolean;
@@ -71,6 +73,9 @@ export function move(session: Session, target: number): Session | null {
     ...session,
     position: target,
     history: [...session.history, target],
+    explored: session.explored.includes(target)
+      ? session.explored
+      : [...session.explored, target].sort((a, b) => a - b),
     status: solved ? 'over' : 'playing',
     cleared: session.cleared || solved,
   };
@@ -79,6 +84,18 @@ export function undo(session: Session): Session | null {
   if (!session.history.length) return null;
   const history = session.history.slice(0, -1);
   return { ...session, history, position: history.at(-1) ?? 0, status: 'playing' };
+}
+/** Reveal the immediate surroundings of the route, without exposing distant passages. */
+export function revealedCells(session: Session): Set<number> {
+  if (session.cleared) return new Set(session.board.map((_, cell) => cell));
+  const revealed = new Set(session.explored);
+  for (const cell of session.explored) {
+    for (const direction of DIRECTIONS) {
+      const next = adjacent(session.size, cell, direction);
+      if (next !== null) revealed.add(next);
+    }
+  }
+  return revealed;
 }
 /** At most size² nodes; called only by an explicit Hint action. */
 export function solution(session: Session): number[] {
@@ -105,6 +122,7 @@ export function createSession(size: Size, seed: number): Session {
     board: opening(size, seed),
     position: 0,
     history: [],
+    explored: [0],
     status: 'playing',
     elapsedSeconds: 0,
     cleared: false,

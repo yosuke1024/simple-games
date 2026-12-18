@@ -287,6 +287,38 @@ describe('the "solved" beat', () => {
 });
 
 describe('the stroke (§4)', () => {
+  it('shares the same undo step for a Shift stroke and never wraps across a row', () => {
+    const { cells, onStroke } = renderBoard();
+    cells[0]!.focus();
+    const key = { key: 'ArrowRight', shiftKey: true };
+    fireEvent.keyDown(cells[0]!, key);
+    fireEvent.keyDown(cells[1]!, { ...key, repeat: true });
+    expect(cells[1]).toHaveFocus();
+    fireEvent.keyDown(cells[1]!, key);
+    fireEvent.keyDown(cells[2]!, key);
+    expect(cells[2]).toHaveFocus();
+    expect(cells.filter((cell) => cell.tabIndex === 0)).toEqual([cells[2]]);
+    fireEvent.keyUp(cells[2]!, { key: 'Shift' });
+    expect(onStroke.mock.calls).toEqual([
+      [0, [1], false],
+      [0, [2], true],
+    ]);
+    cells[3]!.focus();
+    fireEvent.keyDown(cells[3]!, key);
+    expect(onStroke.mock.calls[2]).toEqual([1, [4], false]);
+  });
+
+  it('uses the release position of a quick flick, with one Undo and no following tap', () => {
+    const { cells, onStroke, onTap } = renderBoard();
+    giveCellsALayout();
+    const origin = cells[0]!;
+    press(origin, 0);
+    release(origin, 2);
+    fireEvent.click(origin, { detail: 1 });
+    expect(onStroke.mock.calls).toEqual([[0, [1, 2], false]]);
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
   it('offers each cell the finger crosses to the region the press began on', () => {
     const { cells, onStroke } = renderBoard();
     giveCellsALayout();

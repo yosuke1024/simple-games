@@ -15,20 +15,21 @@ import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
-import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
+import {
+  IconBack,
+  IconErase,
+  IconHint,
+  IconPencil,
+  IconRetry,
+  IconUndo,
+} from '@/ui/components/icons';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
-import {
-  colOf,
-  indexOf,
-  isGiven,
-  rowOf,
-  SIZE,
-  unitsCompletedBy,
-  type Digit,
-  type Hint,
-} from '../../game';
+import '@/ui/boards/sudoku.css';
+import { useBoardReveal } from '@/ui/useBoardReveal';
+import { focusSudokuCell, sudokuArrow } from '@/ui/boards/sudokuCursor';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
+import { digitCount, isGiven, SIZE, unitsCompletedBy, type Digit, type Hint } from '../../game';
 import { useSudoku6x6 } from '../../state/GameContext';
 import { DigitPad } from '../components/DigitPad';
 import { Sudoku6x6ResultOverlay } from '../components/ResultOverlay';
@@ -66,6 +67,7 @@ export function Sudoku6x6GameScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const [notesMode, setNotesMode] = useState(false);
   const [hint, setHint] = useState<Hint | null>(null);
+  const viewport = useBoardReveal(hint ?? selected, 'button[aria-pressed="true"]');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   /** The cells of the units the last digit finished, while they glow. */
@@ -95,6 +97,7 @@ export function Sudoku6x6GameScreen() {
   const onCellTap = useCallback((index: number) => {
     setSelected(index);
     setHint(null);
+    setToast(null);
     sounds.select();
     void haptics.tap();
   }, []);
@@ -102,8 +105,13 @@ export function Sudoku6x6GameScreen() {
   const onDigit = useCallback(
     (digit: Digit) => {
       if (selected === null || session === null) return;
-      if (isGiven(session.board, selected)) return;
+      if (
+        isGiven(session.board, selected) ||
+        (!notesMode && digitCount(session.board, digit) >= SIZE)
+      )
+        return;
       setHint(null);
+      setToast(null);
       if (notesMode) {
         if (toggleNote(selected, digit)) sounds.select();
         return;
@@ -137,11 +145,13 @@ export function Sudoku6x6GameScreen() {
   const onErase = useCallback(() => {
     if (selected === null) return;
     setHint(null);
+    setToast(null);
     if (erase(selected)) sounds.undo();
   }, [erase, selected]);
 
   const onUndo = useCallback(() => {
     setHint(null);
+    setToast(null);
     if (applyUndo()) sounds.undo();
   }, [applyUndo]);
 
@@ -153,16 +163,18 @@ export function Sudoku6x6GameScreen() {
       return;
     }
     setHint(next);
-    setSelected(next.target ?? next.focus[0] ?? null);
+    const cell = next.target ?? next.focus[0] ?? null;
+    setSelected(cell);
+    if (cell !== null && viewport.current?.contains(document.activeElement))
+      focusSudokuCell(viewport.current, cell);
     sounds.select();
     showToast(t(HINT_MESSAGE[next.kind], { value: next.digit ?? 0 }));
-  }, [showToast, t, takeHint]);
+  }, [showToast, t, takeHint, viewport]);
 
   /* Keyboard as an adapter over the tap handlers above (§3, issue #93):
      arrows move the selection, 1-6 place (or note), Backspace/Delete/0 erase,
      N flips notes, H asks for the hint, Ctrl/Cmd+Z undoes. State-changing keys
-     ignore key repeat; arrows accept it, because held-arrow travel is the
-     point of arrows. Backspace answers `true` even when there is nothing to
+     and arrows both ignore key repeat. Backspace answers `true` even when there is nothing to
      erase, so the browser never treats it as "navigate back" mid-game. */
   const onKey = (event: KeyboardEvent): boolean => {
     if (session === null) return false;
@@ -173,18 +185,12 @@ export function Sudoku6x6GameScreen() {
     if (event.ctrlKey || event.metaKey || event.altKey) return false;
     const { key } = event;
     if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
-      setSelected((current) => {
-        // The first arrow lands near the middle of the board, and edges clamp
-        // instead of wrapping.
-        if (current === null) return indexOf(2, 2);
-        const row = rowOf(current);
-        const col = colOf(current);
-        if (key === 'ArrowUp') return row > 0 ? indexOf(row - 1, col) : current;
-        if (key === 'ArrowDown') return row < SIZE - 1 ? indexOf(row + 1, col) : current;
-        if (key === 'ArrowLeft') return col > 0 ? indexOf(row, col - 1) : current;
-        return col < SIZE - 1 ? indexOf(row, col + 1) : current;
-      });
+      if (event.repeat) return true;
+      const next = sudokuArrow(SIZE, selected, key);
+      setSelected(next);
+      focusSudokuCell(viewport.current, next);
       setHint(null);
+      setToast(null);
       return true;
     }
     if (key.length === 1 && key >= '1' && key <= '6') {
@@ -212,12 +218,17 @@ export function Sudoku6x6GameScreen() {
   const solved = session.status === 'solved';
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-sudoku" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={solved || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
           <div className="s6-status">
             <span className="s6-mode">
               {session.mode === 'daily' ? t('modeDaily') : t(DIFFICULTY_KEY[session.difficulty])}
@@ -234,24 +245,26 @@ export function Sudoku6x6GameScreen() {
           </button>
         </header>
 
-        <div className="s6-body">
-          <Sudoku6x6Grid
-            board={session.board}
-            solution={session.solution}
-            selected={selected}
-            hint={hint}
-            completed={completed}
-            highlightMistakes={prefs.highlightMistakes}
-            onCellTap={onCellTap}
-          />
-          <DigitPad board={session.board} notesMode={notesMode} onDigit={onDigit} />
-        </div>
-
-        {toast ? (
-          <div className="toast" role="status">
-            {toast}
+        <div className="s6-body sg-sudoku-body">
+          <div className="sg-sudoku-stage" ref={viewport}>
+            <Sudoku6x6Grid
+              board={session.board}
+              solution={session.solution}
+              selected={selected}
+              hint={hint}
+              completed={completed}
+              highlightMistakes={prefs.highlightMistakes}
+              onCellTap={onCellTap}
+              onCellFocus={setSelected}
+            />
           </div>
-        ) : null}
+          <DigitPad
+            board={session.board}
+            selected={selected}
+            notesMode={notesMode}
+            onDigit={onDigit}
+          />
+        </div>
 
         <div className="action-bar">
           <button
@@ -272,7 +285,7 @@ export function Sudoku6x6GameScreen() {
             disabled={selected === null || isGiven(session.board, selected)}
           >
             <span className="action-icon" aria-hidden="true">
-              ⌫
+              <IconErase />
             </span>
             {t('sudoku6x6Erase')}
           </button>
@@ -283,7 +296,7 @@ export function Sudoku6x6GameScreen() {
             onClick={() => setNotesMode((current) => !current)}
           >
             <span className="action-icon" aria-hidden="true">
-              ✎
+              <IconPencil />
             </span>
             {t('sudoku6x6Notes')}
           </button>
@@ -294,9 +307,8 @@ export function Sudoku6x6GameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <Sudoku6x6ResultOverlay
         session={session}

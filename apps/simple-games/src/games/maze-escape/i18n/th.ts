@@ -7,7 +7,7 @@ export const th: MazeEscapeMessages = {
   mazeEscapeBoard: 'เขาวงกต',
   mazeEscapeClear: 'พบทางแล้ว!',
   mazeEscapeClearBody: 'คุณไปถึงธงแล้ว',
-  mazeEscapeRule1: 'ย้ายจุดจากมุมซ้ายบนไปยังธงที่มุมขวาล่าง',
+  mazeEscapeRule1: 'ย้ายจุดจากมุมซ้ายบนไปยังธงที่มุมขวาล่าง หมอกจะจางลงรอบเส้นทางที่คุณเดินผ่าน',
   mazeEscapeRule2: 'แตะทางเดินที่ติดกัน ปัด หรือใช้ลูกศรเพื่อเคลื่อนที่',
   mazeEscapeRule3: 'ย้อนกลับได้ทุกก้าว หรือขอคำใบ้สำหรับก้าวถัดไป โดยไม่มีเวลาจำกัด',
   mazeEscapeGoal: 'ไปให้ถึงธง ⚑',

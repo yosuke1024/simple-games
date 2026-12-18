@@ -47,9 +47,15 @@ describe('records written by the published Maze Escape build', () => {
     expect(await loadRecord(flagsSchema, kv)).toEqual(JSON.parse(RELEASED['me.flags']));
     expect(await loadRecord(prefsSchema, kv)).toEqual(JSON.parse(RELEASED['me.prefs']));
     expect(await loadRecord(statsSchema, kv)).toEqual(JSON.parse(RELEASED['me.stats']));
-    expect(await loadRecord(gameSchema, kv)).toEqual(JSON.parse(RELEASED['me.saveGame']));
+    expect(await loadRecord(gameSchema, kv)).toMatchObject({
+      ...JSON.parse(RELEASED['me.saveGame']),
+      schemaVersion: 2,
+    });
     const undone = createMemoryKV({ 'me.saveGame': SAVED_AFTER_UNDO });
-    expect(await loadRecord(gameSchema, undone)).toEqual(JSON.parse(SAVED_AFTER_UNDO));
+    expect(await loadRecord(gameSchema, undone)).toMatchObject({
+      ...JSON.parse(SAVED_AFTER_UNDO),
+      schemaVersion: 2,
+    });
   });
 
   it('reads the flag, the remembered size and every statistic the player earned', async () => {
@@ -91,10 +97,15 @@ describe('records written by the published Maze Escape build', () => {
     expect(session!.elapsedSeconds).toBe(14);
   });
 
-  it('writes the restored mazes back byte for byte at their original save times', async () => {
+  it('migrates published mazes without changing their original game fields', async () => {
     const session = await loadSavedGame(createMemoryKV(RELEASED));
-    expect(JSON.stringify(toPersisted(session!, 1793268504306))).toBe(RELEASED['me.saveGame']);
+    const { explored, schemaVersion, ...original } = toPersisted(session!, 1793268504306);
+    expect({ schemaVersion: 1, ...original }).toEqual(JSON.parse(RELEASED['me.saveGame']));
+    expect(schemaVersion).toBe(2);
+    expect(explored).toEqual([...new Set([0, ...session!.history])].sort((a, b) => a - b));
     const undone = await loadSavedGame(createMemoryKV({ 'me.saveGame': SAVED_AFTER_UNDO }));
-    expect(JSON.stringify(toPersisted(undone!, 1793268486706))).toBe(SAVED_AFTER_UNDO);
+    const migrated = toPersisted(undone!, 1793268486706);
+    expect(migrated).toMatchObject({ ...JSON.parse(SAVED_AFTER_UNDO), schemaVersion: 2 });
+    expect(migrated.explored).toEqual([...new Set([0, ...undone!.history])].sort((a, b) => a - b));
   });
 });

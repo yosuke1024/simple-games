@@ -1,5 +1,17 @@
 # Club House — クライアント側の契約
 
+**2026-12-02: バナー非表示の購入者は、既存購入者も全クラブ共通の日次最低回数を5回とする。**
+通常は3回。回数追加用のリワード広告は購入の非表示対象外。以下の初期3回・同条件という
+旧記述よりこの判断を優先し、詳細は[オンライン対戦](club-online-play.md) §3を正とする。
+
+**2026-12-01: Club Houseをオンラインの起点にする実装を承認。** 記録に加え、会員同士の
+直接対戦とクラブ別の対人レートを「記録 / 対戦 / 対戦順位」で扱う。回数は全クラブ共通、
+日付変更で `max(残高, 3)`、本人が選んだ広告のSSV確認で5回追加。無料5名Trialを含め同条件。
+トップとクラブ内に残高・追加ボタンを置き、募集はアプリ前景内の別ソロ/CPU画面でも続けられる。
+正典は [club-online-play.md](club-online-play.md)。以下の過去の「結果だけ」「通算指標なし」
+「対人戦なし」は記録・Challengeの境界として残し、新オンライン仕様には新正典を優先する。
+**実装中であり、今回の公開・配布・実機検証を完了した記録ではない。**
+
 **2026-10-23: Managed Club House の追加。** オーナー向けホスティング契約、Basic 50 名 × 3 クラブ、
 公開範囲・参加承認・対象ゲーム、オーナー記録帳・アルバムの現在の契約は
 [managed-clubs.md](managed-clubs.md) に定める。本文の「1 デプロイ = 1 クラブ」、Railway の
@@ -146,7 +158,7 @@ PRODUCT_PRINCIPLES「Core が Shared から受け取る変更は次の 3 つま�
   - **1 つの Club のとき**: `Sent to Suzuki Family` / `Will send when you open the Club`(端末のキューに
     残った。§4-2、§10)/ `Could not send to Suzuki Family`(最終的に拒まれた)。
     **2 つ以上のとき**: 全部届けば `Sent to 2 Clubs`、一部だけなら `Sent to 1 of 2 Clubs. The rest will
-    send when you open them.`。サーバがその結果を既に持っていた Club(デイリーを 2 度目に送った)は
+send when you open them.`。サーバがその結果を既に持っていた Club(デイリーを 2 度目に送った)は
     数えず、全部がそうなら何も言わない — 先に送ったものが数える(§6-3)。
   - **自動送信に同意していない接続へは送らない**(§4-1 の `autoSend`)。自動送信の前に参加した接続
     (v1.3.2 から更新した端末)は、Club の画面の上の箱で開示を受け入れるまで、送らず・キューに積まず・
@@ -274,7 +286,7 @@ interface ClubConnection {
   clubId: string; // サーバが発行。§5-2 `club.id`
   clubName: string; // 表示用キャッシュ。§5-2 `club.name` を最後に読んだ値
   memberId: string; // サーバが発行
-  memberToken: string; // 秘密。この端末だけ。バックアップに入れない(下記)
+  memberToken: string; // 秘密。本人が書き出すバックアップにも含む(下記)
   nickname: string; // この Club でのこの端末の名前
   role: 'owner' | 'member';
   joinedAt: string; // ISO 8601
@@ -300,26 +312,20 @@ interface ClubConnection {
   Club へ入り直したとき、**同じメンバー(同じ member id・同じ記録・Owner なら Owner のまま)に戻す**こと
   (§7-4。入り直すたびに別の人として登録されると、1 人が何行も記録を持てる)。**追加だけの変更**で、
   `schemaVersion` は 1 のまま・`departed` の無いレコードも有効。
-  - **最大 10 件**。要素ごとの検査は `connections` と同じ(壊れた要素だけが落ちる)。バックアップに入れない
-    のも同じ(レコードごと `SHELL_KEYS_LEFT_BEHIND`。上)。
+  - **最大 10 件**。要素ごとの検査は `connections` と同じ(壊れた要素だけが落ちる)。
   - **`departed` の要素は何も起こさない**: **送らない・キューに積まない・起動時に `club` のチャンクを
     読まない**(§3 の契機は `connections` だけを見る。切断しただけの端末は §5.16 の「接続していない端末」と
     同じ — 通信 0)。ホームの入口(§2-2)の「接続済み」にも数えない。
   - **使われるのは入り直すときだけ**(§7-4): 参加の画面が、その endpoint の `departed` を見つけたら
     `GET /club` でトークンを確かめ、生きていれば `connections` へ戻し、`departed` から外す。
   - **`Reset Local Data` は `connections` と同じく消す**(同じレコード)。そのあとの参加は新しいメンバー。
-  - **これは秘密を端末に残しておくことである**: 切断しても member token は端末に残る。バックアップに
-    入らず、端末の外へ出ず、Reset で消える(`connections` にいた間と同じ扱い)。本人が「この端末から
-    完全に消したい」なら `Reset Local Data` がそれである。
-- **validate は要素ごと**。壊れた要素は落とし、正しい要素は残す。全体が読めなければ
-  既定値(0 件)に倒す — その端末は「未接続」に見えるだけで、Core のゲーム・保存・
-  設定には何も起きない(PRODUCT_PRINCIPLES「Shared 情報破損で Core game data を
-  消さない」)。**member token はサーバ側に hash でしか無い**ので、端末側のレコードが
-  消えれば(アンインストール・`Reset Local Data`・別の端末)その端末は同じメンバーとして
-  認識されず、再参加は**新しいメンバー**になる(判断 43)。これは受け入れる — token を復元できる
-  経路(バックアップ、クラウド)を作るほうが害が大きい。端末を識別する値(device id)も作らない
-  ので、サーバは「同じ端末」を知らない。同じメンバーに戻れるのは、**この端末のレコードが残って
-  いるときだけ**である。
+  - 切断しても member token は端末に残る。`Reset Local Data` で端末から消せるが、
+    既に書き出したファイルには残る。切断済みの資格も本人のバックアップに含む。
+- **validate は要素ごと**。壊れた要素は落とし、正しい要素は残す。全体が読めなくても
+  Core のゲーム・保存・設定には影響させない。Club House を開いたときは読み取りの
+  失敗を表示し、再試行を選べる。端末にレコードがない場合だけ新規として扱う。
+  サーバには member token の hash しかない。端末とバックアップの両方に token が
+  残っていなければ、再参加は新しいメンバーになる。端末を識別する値は作らない。
 - `endpoint` は **https のみ**。例外は `http://localhost` と `http://127.0.0.1`
   (開発用)だけで、private network(`10.`, `192.168.`, `.local`)への http は v1 では
   受け付けない(#161「arbitrary URL 接続時は localhost / private network 等の扱いを
@@ -328,12 +334,15 @@ interface ClubConnection {
 - 1 端末の接続は **10 件まで**(Owner として / Member として、を問わず合計)。11 件目は
   参加画面で断る。アカウントが無いので「1 人あたり」の上限はサーバにも端末にも
   置けず、置けるのはこの端末単位の上限だけである。
-- **バックアップに入れない**: `src/backup/keys.ts` の `SHELL_KEYS_LEFT_BEHIND` に
-  理由付きで載せる — `sg.iap` と同じく、ファイルはコピーできるので入れた時点で
-  「コピーできる鍵」になる。復元しても接続は戻らない。**`Reset Local Data` は消す**
-  (端末のデータの一部だから)。
-- `docs/architecture/storage-keys.md` の表への追加は、キーが実在する PR(段取りの
-  PR C)で行う。
+- **本人が書き出すバックアップに含める**(2026-10-24 のオーナー判断。判断 43 の
+  バックアップに関する部分を更新)。参加中・切断済みの接続、承認待ちの受領証、
+  契約キーと、2026-12-01 に追加したオンラインの `installationKey` も含む。
+  書き出し前にファイルの扱いを説明する。オーナー特典、オンライン同意、広告の確認中の
+  受付は移さない。除外の範囲と古いファイルの扱いは [backup.md](backup.md) に従う。
+- **端末の保存を確認する**。入口では参加・申請・オーナーを一度に読み取る。鍵や参加状態を
+  変更するときは `checkedRecord` で削除と同じ列に並べ、保存した値を読み直す。
+  形式が読めないときは空の接続で置き換えない。オーナー特典の拒否は読み取り失敗時にも
+  反映し、新たな付与は書き込みを確認してから反映する。
 
 ### 4-2. `sg.clubOutbox` — 未送信の結果
 
@@ -343,7 +352,7 @@ interface ClubConnection {
 ```ts
 interface ClubOutbox {
   schemaVersion: 1;
-  items: OutboxItem[]; // 古い順。上限は約 100 件(超えたら統合したうえで古いものから落とす)
+  items: OutboxItem[]; // 古い順。上限は約 100 件(超えたら統合したうえで古いものから落とす。順は下の「上限」)
 }
 
 type OutboxItem =
@@ -360,7 +369,9 @@ type OutboxItem =
   鍵は `endpoint|clientId`。`clientId` はキューへ入れるときに端末が作る乱数(`^[A-Za-z0-9_-]{8,64}$`)で、
   サーバはこれで**再送の重複を弾く**(§5-4)。2026-10-10 より前の版が残した `clientId` の無い項目は、今までどおり
   `endpoint|gameId|paramsKey` を鍵に良いほうだけを残す。
-- **上限は約 100 件。** 統合した**あとで**だけ古いものから落とす。以前の 50 件は、すべてのゲーム × すべての
+- **上限は約 100 件。** 統合した**あとで**だけ古いものから落とす。落とす順は、契約の停止でサーバが送信を
+  断った Managed のクラブの古いものが先で、いま入れた 1 件は落とさない(2026-12-14。
+  [managed-clubs.md](managed-clubs.md) §9「配布済みのアプリとの互換」)。以前の 50 件は、すべてのゲーム × すべての
   Club を持つと良い記録を捨てうるので広げた。
 - **キューの変更はすべて直列化する**(モジュールの Promise 連鎖。ネットワーク待ちの間は握らない)。
   並列に失敗した 2 つの結果が互いの書き込みを消さないため(lost update)。
@@ -380,8 +391,8 @@ type OutboxItem =
   忘れない — 忘れると、描き直された結果画面が同じ結果をもう 1 行送ってしまう。
 
 ゲームの保存とは混ぜない(#161「Shared 専用の小さな local queue」)。送るのは §10 の契機のときだけで、
-タイマーもバックグラウンドも無い。**起動時には送らない。** バックアップに入れない・削除で消える、は
-`sg.club` と同じ。
+タイマーもバックグラウンドも無い。**起動時には送らない。** 未送信の結果はバックアップに入れず、
+`Reset Local Data` で消す。
 
 ## 5. サーバとの契約 — API v1
 
@@ -401,23 +412,23 @@ type OutboxItem =
   `message` は開発者向けで、画面には出さない(画面の文言は `code` から
   クライアントのカタログで引く。§11)。
 
-| HTTP | code                  | いつ                                                                    |
-| ---- | --------------------- | ----------------------------------------------------------------------- |
-| 400  | `invalid_request`     | body が契約に合わない                                                   |
-| 401  | `unauthorized`        | token が無い / 不正 / **revoke 済み**(Member 削除)                      |
-| 403  | `forbidden`           | Owner 専用の操作を Member が呼んだ                                      |
-| 404  | `not_found`           | Challenge / Member が無い                                               |
+| HTTP | code                  | いつ                                                                                             |
+| ---- | --------------------- | ------------------------------------------------------------------------------------------------ |
+| 400  | `invalid_request`     | body が契約に合わない                                                                            |
+| 401  | `unauthorized`        | token が無い / 不正 / **revoke 済み**(Member 削除)                                               |
+| 403  | `forbidden`           | Owner 専用の操作を Member が呼んだ                                                               |
+| 404  | `not_found`           | Challenge / Member が無い                                                                        |
 | 409  | `already_submitted`   | その Challenge にこの member の Result が既にある、または**本人が取り下げた**(§6-3「1 人 1 回」) |
-| 409  | `board_mismatch`      | Result の `boardDigest` が Challenge のものと違う(§6-4)                 |
-| 409  | `invite_expired`      | 招待 token が無効(再発行済み)                                           |
-| 409  | `setup_key_used`      | Setup Key が既に使われた / 一致しない(§8)                               |
-| 409  | `last_owner`          | 最後の Owner を外そうとした(§8-3)                                       |
-| 409  | `too_many_owners`     | Club の Owner が上限(5)に達している(§8-3)                               |
-| 409  | `too_many_members`    | Club の member が上限(100)に達している                                  |
-| 413  | `too_large`           | body が 16KB を超えた(`params` / `facts` が 1KB を超えたときは 400)     |
-| 429  | `rate_limited`        | 下記の上限                                                              |
-| 500  | `internal_error`      | サーバの不具合。クライアントは他の未知の code と同じく汎用の 1 行で扱う |
-| 501  | `unsupported_version` | `contractVersion` をサーバが知らない                                    |
+| 409  | `board_mismatch`      | Result の `boardDigest` が Challenge のものと違う(§6-4)                                          |
+| 409  | `invite_expired`      | 招待 token が無効(再発行済み)                                                                    |
+| 409  | `setup_key_used`      | Setup Key が既に使われた / 一致しない(§8)                                                        |
+| 409  | `last_owner`          | 最後の Owner を外そうとした(§8-3)                                                                |
+| 409  | `too_many_owners`     | Club の Owner が上限(5)に達している(§8-3)                                                        |
+| 409  | `too_many_members`    | Club の member が上限(100)に達している                                                           |
+| 413  | `too_large`           | body が 16KB を超えた(`params` / `facts` が 1KB を超えたときは 400)                              |
+| 429  | `rate_limited`        | 下記の上限                                                                                       |
+| 500  | `internal_error`      | サーバの不具合。クライアントは他の未知の code と同じく汎用の 1 行で扱う                          |
+| 501  | `unsupported_version` | `contractVersion` をサーバが知らない                                                             |
 
 - rate limit は最小限: `/join` と `/claim` は IP あたり 10 回 / 分、それ以外は
   member あたり 60 回 / 分。超えたら 429 で、クライアントは再試行しない(次の操作まで)。
@@ -484,41 +495,41 @@ interface Hosting {
 
 ### 5-3. エンドポイント
 
-| Method / Path                      | 認証   | 目的                                                                                                                                                                                                                                                                                                               |
-| ---------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /health`                      | 不要   | `{ ok: true, api: 1, claimed, open }`。接続画面の疎通確認とテンプレートの healthcheck。`claimed` は Create 導線が「deploy 済み・claim 待ち」を知るため。`open` は nickname だけで `POST /join` できるデプロイか(Public。§15-1)                                                                                     |
-| `POST /join`                       | invite | `{ nickname, inviteToken? }` → member token。`inviteToken` は `open` でないサーバでは必須(無ければ `400 invalid_request`)。`open` なサーバでは nickname だけで member として参加でき、招待 token / Owner リンクも今までどおり効く(§15-1)                                                                           |
-| `POST /claim`                      | setup  | `{ setupKey, nickname, clubName? }` → **owner** の member token(§8-3)。`clubName` 省略時は `<nickname>'s Club`。Setup Key が再設定されていればもう 1 回                                                                                                                                                            |
-| `GET /club`                        | member | `{ club, me, members[] }`                                                                                                                                                                                                                                                                                          |
-| `GET /challenges`                  | member | 新しい順。`?after=<id>` で続き。最大 50 件。`?daily=YYYY-MM-DD` でその日の印が付いた挑戦だけ(§6-3、§9 の `Today`)                                                                                                                                                                                                  |
-| `POST /challenges`                 | member | 作成 + 作成者の Result を同時に(§6-3)。任意の `daily`。**同じ盤面(gameId + seed + boardDigest)の挑戦が生きていれば作らず、送った人の Result をそこへ足して `200`**(§6-3「盤面ごとに 1 つ」)。既に自分の Result があれば `409 already_submitted`                                                                    |
-| `DELETE /challenges/:id`           | member | 作成者本人か Owner だけ。Result ごと消える                                                                                                                                                                                                                                                                         |
-| `GET /challenges/:id`              | member | 1 件                                                                                                                                                                                                                                                                                                               |
-| `GET /challenges/:id/results`      | member | **ゲームの軸で上位 N 件**(§6-1 の `order`。完了が先、同値は到着順)。要求した本人の行は常に含める(§15-2)。応答の形は変わらない                                                                                                                                                                                                                                                   |
-| `POST /challenges/:id/results`     | member | 自分の Result を 1 回だけ                                                                                                                                                                                                                                                                                          |
-| `GET /records`                     | member | `{ gameId, paramsKey, facts, memberId, nickname, challengeId }[]`。導出値。サーバは結果が届いたときに更新した行を読むだけで、一覧のたびに導出しない(§15-3)                                                                                                                                                         |
-| `POST /rankings/results`           | member | `{ gameId, contractVersion, paramsKey, params, seed, boardDigest, outcome, facts }` → その結果を**ゲーム × モードのランキング**へ(§16)。`completed` は**必ず 1 行として入り** `201`(2026-10-10。`played` は何も変えず `200`)。`{ gameId, paramsKey, improved, entry, entryCount }` — `improved` はこの行がその表での自分の最良か、`entry` は入った行。1 人が 1 つの表に持てる行は `rankingRowsPerMember`(50)まで(§16-1)。任意の `clientId`(結果ごとの乱数。同じメンバーの同じ `clientId` は 2 回目以降挿入せず最初の行を `200` で返す。§16-1)サーバが知らないゲーム / 軸の無い facts は `400 invalid_request` |
-| `GET /rankings`                    | member | 表の一覧 `{ gameId, paramsKey, entryCount, leader: Entry }[]`(サーバは `gameId` / `paramsKey` の文字列順で返し、表示順はクライアントが決める。§16-2)。`entryCount` は結果の行数(2026-10-10)。`GET /records` はこの `leader` を旧い形で返すだけになった(2026-10-02)                                                                                                                                                             |
-| `GET /rankings/:gameId/:paramsKey` | member | 1 つの表 `{ gameId, paramsKey, entryCount, entries: Entry[], me }`。`?top=` で上位 N(既定 50、最大 100)。`me` は `{ rank, entry, nextValue }` — 自分の**最良の**行とその順位(表に無ければ null。順位は数える上限より下なら null)と、それより厳密に良い最も近い値 `nextValue`(無ければ null。2026-10-10)                                                                                                                                 |
-| `GET /club`(改定)                  | member | `{ club, me, memberCount, members }`。`members` は新しい順に最大 `membersPage`(50)件。Public の 1 万人を毎回は読まない(§17-2)                                                                                                                                                                                      |
-| `PATCH /members/:id`               | owner  | `{ nickname }` — 表示名を変える(通報への対処)。Result とランキングの行の名前も変わる(§17-3)                                                                                                                                                                                                                        |
-| `DELETE /members/:id?purge=1`      | owner  | 外すと同時に、その人の Result とランキングの行を消す(`purge` 無しは今までどおり名前つきで残す)(§17-3)                                                                                                                                                                                                              |
-| `POST /members/:id/report`         | member | 表示名を Club の持ち主に通報する。1 人 1 回。本文なし(§17-3)                                                                                                                                                                                                                                                       |
-| `GET /members/reported`            | owner  | 通報された人 `[{ member, reportCount }]`、多い順(§17-3)                                                                                                                                                                                                                                                            |
-| `GET /members/:id`                 | member | `{ member: Member, rankings: [{ gameId, paramsKey, entryCount, leader, best: { rank, entry, nextValue } }] }`。ある 1 人の名前・参加日と、その人が入っている表(§9「Member」。2026-10-22)。`rankings` は `GET /rankings/mine` と同じ形・同じ読み量(`rankingsMine(id, rankingMineScan)`。§5-4)で、Club の大きさにも表の人数にも比例しない。外された人・知らない id は `404 not_found`(無いサーバも `404`)。`GET /members/reported` より**後に**登録する(同じ GET で `reported` が `:id` に食われないため) |
-| `GET /members?before=<id>`         | member | `{ members: Member[], memberCount }`。`before` の人より**前に**参加した(seq が小さい)有効なメンバーを新しい順に `membersPage`(50)件(Members 画面の `これより前のメンバーを見る`。§9、§17-2。2026-10-22)。`before` 無しは `GET /club` と同じ先頭ページ。`before` が知らない id なら `400 invalid_request`。外された人は cursor としては有効(ページの途中で外されても続きが読める)。無いサーバは `404` |
-| `GET /public`                      | 不要   | LP 向けの読み取り専用ビュー(§18)。`open` なデプロイだけ。`?date=YYYY-MM-DD`                                                                                                                                                                                                                                        |
-| `GET /hosting`                     | member | `Hosting`。`manageUrl` は **Owner にだけ**返す(Member には null)                                                                                                                                                                                                                                                   |
-| `PATCH /hosting`                   | owner  | `{ referralUrl }` の設定 / 解除(`null`)                                                                                                                                                                                                                                                                            |
-| `GET /invite`                      | owner  | 現在の Member 招待 `{ token, url }`                                                                                                                                                                                                                                                                                |
-| `POST /invite`                     | owner  | `{ role: 'member' }` は Member 招待を**作り直す**(前のものは即無効)。`{ role: 'owner' }` は **Owner リンク** `{ token, url, expiresAt }` を 1 本発行(1 回限り・24 時間。§8-3)                                                                                                                                      |
-| `DELETE /members/:id`              | owner  | member を外す(Owner も外せる)。その token は即 401。Result は残る(nickname 付き)。最後の Owner は外せない(`409 last_owner`)                                                                                                                                                                                        |
-| `PATCH /club`                      | owner  | `{ name }`                                                                                                                                                                                                                                                                                                         |
-| `PATCH /me`                        | member | `{ nickname }` — **自分の**表示名を変える(§5-4。Owner も使える)。Result とランキングの行の名前も変わる。**通報は消えない**(§17-3)                                                                                                                                                                                  |
-| `DELETE /rankings/:gameId/:paramsKey/me` | member | **互換**(2026-10-10): その表の**自分の全部の行**を消す(v1.4.0 のクライアントの「自分の記録を消す」)。新しいクライアントは `entries/:id` を使う。行が無ければ `404`。`204` |
-| `DELETE /rankings/:gameId/:paramsKey/entries/:id` | member | **自分の**結果を **1 件**消す(§5-4。Owner も使える。2026-10-10)。自分の行でなければ / 無ければ `404`。`204` |
-| `GET /rankings/mine` | member | 自分が入っている表だけ `[{ gameId, paramsKey, entryCount, leader, best: { rank, entry, nextValue } }]`(§5-4、§16-1。2026-10-10)。無いサーバは `404` |
-| `DELETE /challenges/:id/results/me` | member | **自分の** Result を 1 つ消し、**その挑戦への以後の送信を断る**(`409 already_submitted`。§5-4)。Result が無ければ `404`。`204` |
+| Method / Path                                     | 認証   | 目的                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                     | 不要   | `{ ok: true, api: 1, claimed, open }`。接続画面の疎通確認とテンプレートの healthcheck。`claimed` は Create 導線が「deploy 済み・claim 待ち」を知るため。`open` は nickname だけで `POST /join` できるデプロイか(Public。§15-1)                                                                                                                                                                                                                                                                                                                                                                                |
+| `POST /join`                                      | invite | `{ nickname, inviteToken? }` → member token。`inviteToken` は `open` でないサーバでは必須(無ければ `400 invalid_request`)。`open` なサーバでは nickname だけで member として参加でき、招待 token / Owner リンクも今までどおり効く(§15-1)                                                                                                                                                                                                                                                                                                                                                                      |
+| `POST /claim`                                     | setup  | `{ setupKey, nickname, clubName? }` → **owner** の member token(§8-3)。`clubName` 省略時は `<nickname>'s Club`。Setup Key が再設定されていればもう 1 回                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `GET /club`                                       | member | `{ club, me, members[] }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET /challenges`                                 | member | 新しい順。`?after=<id>` で続き。最大 50 件。`?daily=YYYY-MM-DD` でその日の印が付いた挑戦だけ(§6-3、§9 の `Today`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `POST /challenges`                                | member | 作成 + 作成者の Result を同時に(§6-3)。任意の `daily`。**同じ盤面(gameId + seed + boardDigest)の挑戦が生きていれば作らず、送った人の Result をそこへ足して `200`**(§6-3「盤面ごとに 1 つ」)。既に自分の Result があれば `409 already_submitted`                                                                                                                                                                                                                                                                                                                                                               |
+| `DELETE /challenges/:id`                          | member | 作成者本人か Owner だけ。Result ごと消える                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `GET /challenges/:id`                             | member | 1 件                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `GET /challenges/:id/results`                     | member | **ゲームの軸で上位 N 件**(§6-1 の `order`。完了が先、同値は到着順)。要求した本人の行は常に含める(§15-2)。応答の形は変わらない                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `POST /challenges/:id/results`                    | member | 自分の Result を 1 回だけ                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET /records`                                    | member | `{ gameId, paramsKey, facts, memberId, nickname, challengeId }[]`。導出値。サーバは結果が届いたときに更新した行を読むだけで、一覧のたびに導出しない(§15-3)                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `POST /rankings/results`                          | member | `{ gameId, contractVersion, paramsKey, params, seed, boardDigest, outcome, facts }` → その結果を**ゲーム × モードのランキング**へ(§16)。`completed` は**必ず 1 行として入り** `201`(2026-10-10。`played` は何も変えず `200`)。`{ gameId, paramsKey, improved, entry, entryCount }` — `improved` はこの行がその表での自分の最良か、`entry` は入った行。1 人が 1 つの表に持てる行は `rankingRowsPerMember`(50)まで(§16-1)。任意の `clientId`(結果ごとの乱数。同じメンバーの同じ `clientId` は 2 回目以降挿入せず最初の行を `200` で返す。§16-1)サーバが知らないゲーム / 軸の無い facts は `400 invalid_request` |
+| `GET /rankings`                                   | member | 表の一覧 `{ gameId, paramsKey, entryCount, leader: Entry }[]`(サーバは `gameId` / `paramsKey` の文字列順で返し、表示順はクライアントが決める。§16-2)。`entryCount` は結果の行数(2026-10-10)。`GET /records` はこの `leader` を旧い形で返すだけになった(2026-10-02)                                                                                                                                                                                                                                                                                                                                            |
+| `GET /rankings/:gameId/:paramsKey`                | member | 1 つの表 `{ gameId, paramsKey, entryCount, entries: Entry[], me }`。`?top=` で上位 N(既定 50、最大 100)。`me` は `{ rank, entry, nextValue }` — 自分の**最良の**行とその順位(表に無ければ null。順位は数える上限より下なら null)と、それより厳密に良い最も近い値 `nextValue`(無ければ null。2026-10-10)                                                                                                                                                                                                                                                                                                       |
+| `GET /club`(改定)                                 | member | `{ club, me, memberCount, members }`。`members` は新しい順に最大 `membersPage`(50)件。Public の 1 万人を毎回は読まない(§17-2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `PATCH /members/:id`                              | owner  | `{ nickname }` — 表示名を変える(通報への対処)。Result とランキングの行の名前も変わる(§17-3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `DELETE /members/:id?purge=1`                     | owner  | 外すと同時に、その人の Result とランキングの行を消す(`purge` 無しは今までどおり名前つきで残す)(§17-3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `POST /members/:id/report`                        | member | 表示名を Club の持ち主に通報する。1 人 1 回。本文なし(§17-3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `GET /members/reported`                           | owner  | 通報された人 `[{ member, reportCount }]`、多い順(§17-3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `GET /members/:id`                                | member | `{ member: Member, rankings: [{ gameId, paramsKey, entryCount, leader, best: { rank, entry, nextValue } }] }`。ある 1 人の名前・参加日と、その人が入っている表(§9「Member」。2026-10-22)。`rankings` は `GET /rankings/mine` と同じ形・同じ読み量(`rankingsMine(id, rankingMineScan)`。§5-4)で、Club の大きさにも表の人数にも比例しない。外された人・知らない id は `404 not_found`(無いサーバも `404`)。`GET /members/reported` より**後に**登録する(同じ GET で `reported` が `:id` に食われないため)                                                                                                       |
+| `GET /members?before=<id>`                        | member | `{ members: Member[], memberCount }`。`before` の人より**前に**参加した(seq が小さい)有効なメンバーを新しい順に `membersPage`(50)件(Members 画面の `これより前のメンバーを見る`。§9、§17-2。2026-10-22)。`before` 無しは `GET /club` と同じ先頭ページ。`before` が知らない id なら `400 invalid_request`。外された人は cursor としては有効(ページの途中で外されても続きが読める)。無いサーバは `404`                                                                                                                                                                                                          |
+| `GET /public`                                     | 不要   | LP 向けの読み取り専用ビュー(§18)。`open` なデプロイだけ。`?date=YYYY-MM-DD`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `GET /hosting`                                    | member | `Hosting`。`manageUrl` は **Owner にだけ**返す(Member には null)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `PATCH /hosting`                                  | owner  | `{ referralUrl }` の設定 / 解除(`null`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `GET /invite`                                     | owner  | 現在の Member 招待 `{ token, url }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `POST /invite`                                    | owner  | `{ role: 'member' }` は Member 招待を**作り直す**(前のものは即無効)。`{ role: 'owner' }` は **Owner リンク** `{ token, url, expiresAt }` を 1 本発行(1 回限り・24 時間。§8-3)                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `DELETE /members/:id`                             | owner  | member を外す(Owner も外せる)。その token は即 401。Result は残る(nickname 付き)。最後の Owner は外せない(`409 last_owner`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `PATCH /club`                                     | owner  | `{ name }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `PATCH /me`                                       | member | `{ nickname }` — **自分の**表示名を変える(§5-4。Owner も使える)。Result とランキングの行の名前も変わる。**通報は消えない**(§17-3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `DELETE /rankings/:gameId/:paramsKey/me`          | member | **互換**(2026-10-10): その表の**自分の全部の行**を消す(v1.4.0 のクライアントの「自分の記録を消す」)。新しいクライアントは `entries/:id` を使う。行が無ければ `404`。`204`                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `DELETE /rankings/:gameId/:paramsKey/entries/:id` | member | **自分の**結果を **1 件**消す(§5-4。Owner も使える。2026-10-10)。自分の行でなければ / 無ければ `404`。`204`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `GET /rankings/mine`                              | member | 自分が入っている表だけ `[{ gameId, paramsKey, entryCount, leader, best: { rank, entry, nextValue } }]`(§5-4、§16-1。2026-10-10)。無いサーバは `404`                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `DELETE /challenges/:id/results/me`               | member | **自分の** Result を 1 つ消し、**その挑戦への以後の送信を断る**(`409 already_submitted`。§5-4)。Result が無ければ `404`。`204`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ### 5-4. 主な request / response
 
@@ -625,7 +636,7 @@ already_submitted`**(`POST /challenges/:id/results` と、同じ盤面のデイ�
 メンバーを外して結果ごと消す `DELETE /members/:id?purge=1`(§17-3)は別で、同じ消し方の実装を使う。
 
 `GET /records` の `paramsKey` は §6-1 のゲームごとの規則で作る文字列(`hard` /
-`medium` / `easy` など)。**Club 記録は Result から導出する値であり、サーバは
+`medium` / `easy` など)。**Club 記録は Result から導出する値であり、記録APIは
 Result 以外の集計(通算・ポイント・回数の順位)を持たない**。順位が付くのは 1 つの
 挑戦の中だけで、積み上げた順位は作らない(PRODUCT_PRINCIPLES「順位表」)。この導出のためだけに、
 サーバは §6-1 の表の `order`(比較軸)と `paramsKey`(モードを決める params の項目)を
@@ -748,7 +759,7 @@ interface GameChallengeContract<P, F> {
 | ----------- | --------------------------------------------------------------- | ---------------------------------------------------- | ----------------- | ---------------- | ------------ |
 | sudoku      | `{ difficulty: 'easy' \| 'medium' \| 'hard' }`                  | `{ elapsedSeconds: int, mistakes: int, hints: int }` | (起きない)        | `elapsedSeconds` | `difficulty` |
 | minesweeper | `{ difficulty: 'easy' \| 'medium' \| 'hard', firstIndex: int }` | `{ elapsedSeconds: int, hints: int }`                | `{}`              | `elapsedSeconds` | `difficulty` |
-| water-sort  | `{ tier: 'easy' \| 'medium' \| 'hard' \| 'daily' }`              | `{ moves: int, elapsedSeconds: int, hints: int }`    | (起きない)        | `moves`          | `tier`       |
+| water-sort  | `{ tier: 'easy' \| 'medium' \| 'hard' \| 'daily' }`             | `{ moves: int, elapsedSeconds: int, hints: int }`    | (起きない)        | `moves`          | `tier`       |
 
 - `int` は 0 以上の整数。`elapsedSeconds` は 0..86400、`moves` / `mistakes` / `hints` は
   0..100000。範囲外は validate が落とす。
@@ -935,7 +946,7 @@ https://<endpoint>/join#invite=<inviteToken>
 | 招待 URL をブラウザで開く(SharedHost の Web)                     | nickname → `Join and Play`。**インストール不要**。同じ origin なので CORS の問題が無い                                                                                 |
 | アプリの設定 > Advanced > `Club House` > 参加                    | 招待 URL を**貼り付ける**(`inviteFromHref` で endpoint と token を読む)→ nickname → 参加                                                                               |
 | アプリ / Web 版の `Play together` > `Join the Public Club House` | 開示(ニックネームと結果が公開される)→ nickname → `POST /join { nickname }`。endpoint はアプリが名前で知る唯一のもの(`club/public.ts` の `PUBLIC_CLUB_ENDPOINT`。§15-1) |
-| pixapps.ai の Web 版の `Play together`                           | Public への参加(上の行)と、「招待リンクを開いてください」の説明、Host になる導線(§8。判断 56 で作らない)。任意 endpoint への直接接続は無い                                                 |
+| pixapps.ai の Web 版の `Play together`                           | Public への参加(上の行)と、「招待リンクを開いてください」の説明、Host になる導線(§8。判断 56 で作らない)。任意 endpoint への直接接続は無い                             |
 
 **v1.4.0 で隠すもの**(`PRIVATE_CLUBS_ENABLED === false` のとき。`Coming Soon` の予告も**置かない** —
 PRODUCT_PRINCIPLES が Coming Soon を採らないのは Club House の中でも同じ。判断 44):
@@ -1156,6 +1167,31 @@ claim the Club again.`(§8-3)。確認すれば切断できる — 端末を手�
 
 `club/ui/`。すべて `club/` の中で、Core の画面は §2 の 3 つ以外変わらない。
 
+### 一覧を移動するときの扱い(2026-12-18)
+
+見出しと戻る操作を残し、`.club-body` の中だけをスクロールする。画面を進めると
+見出しに、戻ると元のボタンにフォーカスを移す。折り返しで見出しの高さが変わっても
+本文の上端からの位置を合わせる。戻り先が後から届く場合は、既に別の場所に
+移った人のフォーカスを奪わない。履歴は画面を開いている間だけ保持し、入力内容や鍵を
+保存しない。Android の戻る、Escape、見出しの戻るで、同じ編集確認を通る。
+確認中は `ScreenFrame` の見出しと本文を `inert` にする。ダイアログはその両方の外に置き、
+キャンセル後は操作したボタンに戻す。
+
+文字の入力中は本文だけをスクロールし、入力欄がキーボードや保存ボタンに隠れないようにする。
+キーボードが画面の上に重なる場合は本文との重なりだけを差し引き、
+画面自体が縮む場合は同じ高さをもう一度引かない。Web 版で下端の広告の上に
+1 行ほどしか残らない場合は、見出しと本文を左右に並べる。ピンチ拡大には介入しない。
+
+- 公開クラブは取得済みの一覧から名前で絞り込める。入力は送信しない。続きの取得に
+  失敗してもそれまでの結果を残し、同じ続きから再試行する。参加画面から戻っても
+  絞り込みと読んだ位置が残る。
+- 招待リンクの手入力中は照会しない。確定したリンクを変えたら以前の確認は引き継がない。
+  オーナーがリンクを更新した後に応答が途切れた場合は古いリンクを隠し、現在のリンクを
+  取り直す。コピーは本人の操作で行い、使えない環境ではリンクを選択できる。
+- メンバーは明示的に続きを開いた時だけ追加で取得する。名前検索は設けない。
+  同じ名前が並んでも、編集・削除・失敗の案内を操作した行に表示する。ランキングの
+  再読み込みやタブ移動では、前の画面の応答で今の一覧を置き換えない。
+
 ### 入口(`ClubRoot`)
 
 `entry: 'settings' | 'home' | 'discover' | 'invite'` で最初の画面が決まる。
@@ -1358,12 +1394,22 @@ nickname を**持ち主が**通報への対処として変える `PATCH /members
 掲示板 / スレッド / リアクション / pin、投票、Club の書き出し、Group identity
 (アイコン・色)、Member プロフィール(2026-10-22 の Member 画面(§9)は、その人が入っている表の一覧だけで、
 ここでいうプロフィールではない)。入れるときは §5 の版を上げる(`X-Club-Api: 2`)。
-DM / リアルタイムチャット / フォロー / アルゴリズムフィード / 無限フィード /
-Push は後続でも作らない(PRODUCT_PRINCIPLES「Club House」)。**公開の Club House は
+DM / クラブ全体の常設リアルタイムチャット / フォロー / アルゴリズムフィード / 無限フィード /
+再訪を促すPush は後続でも作らない(PRODUCT_PRINCIPLES「Club House」)。2026-12-02承認の
+本人の募集への参加希望通知だけは [club-online-play.md](club-online-play.md) §2の例外とする。
+**公開の Club House は
 2026-09-30 に「作らない」から外れた** — ただし作るのは PixApps が運用する 1 デプロイ
 だけで、利用者の Private を公開に切り替える機能は作らない。
 
 ## 10. 通信・オフライン・障害
+
+この節は既存の記録とChallengeの通信。オンライン対戦の会員確認・共通残高・SSV・
+開始確定・合意結果、前景内の期限つき募集は [club-online-play.md](club-online-play.md) の
+契機を加える。通常起動・近隣通信だけの利用でオンライン本人資格を作らない。
+2026-12-02の同期改善により、対戦一覧を前景で表示している間に限る30秒間隔・最大10分の
+有限更新も同正本§2に従う。以下の記録・Challenge・順位表の手動更新規則は維持する。
+同日追加承認の任意参加希望通知はAPNs/FCM Messagingで送る。登録は7日・最大4端末、
+背景募集は最大5分・募集全体10分以内。通常起動や記録の同期・順位変化には使わない。
 
 - **通信が起きる契機**(すべて本人の操作の直後):
   Club / Challenge / Ranking / Member の画面を開く・明示の再読み込み(GET。Club の画面は club /
@@ -1423,12 +1469,12 @@ Push は後続でも作らない(PRODUCT_PRINCIPLES「Club House」)。**公開�
   詰まると、その Club の後続が一つも送れないため)。`X-Club-Api` が**知らない版を名乗る**サーバも
   同じ(次項: その Club へは何も送らない。残せば開くたびに送ってしまう)。応答が無い・
   429・形の崩れた応答・5xx は再送の対象だが、ネットワークの失敗と 429 以外は 5 回で捨てる(§4-2)。
-  - **Cloudflare 自体のエラーは非最終**(リードの設計注記。§14 末尾): 応答に `X-Club-Api` が無い(無料枠の使い切りなど、
+  - **Cloudflare 自体のエラーは非最終**(リードの設計注記。§14 末尾): 応答に `X-Club-Api` が無い(プラットフォームの障害や制限など、
     プラットフォームが返したページ)は、`unsupported_server` として**捨てず**、キューに残す。最終扱いに
     するのは、`X-Club-Api` が**ある**のに知らない版のときだけ。
-  結果画面の 1 行は §2-2 のとおり(送れたら `Sent to <club>`、キューに入ったら
-  `Will send when you open the Club`、最終的に拒まれたら `Could not send to <club>`)。Club との接続を
-  切ったら、その Club 宛てのキューも捨てる(§4-2)。
+    結果画面の 1 行は §2-2 のとおり(送れたら `Sent to <club>`、キューに入ったら
+    `Will send when you open the Club`、最終的に拒まれたら `Could not send to <club>`)。Club との接続を
+    切ったら、その Club 宛てのキューも捨てる(§4-2)。
 - **既知の制限 — 結果カードの 0.9 秒**(リードの設計注記。§14 末尾): 結果カードは、局が終わってから約 0.9 秒の「間」
   (`useResultReveal`)のあとに現れ、送信はそのカードが現れたときに始まる。**その間に盤面を離れる**
   (Back / ↻)と、その結果は**何も送られず、キューにも入らない**。気づきにくい失敗だが、塞ぐには
@@ -1637,6 +1683,8 @@ friends or family.`。押した先が §8-2 の説明画面で、**お金の話�
 11. **Cloudflare を使い、固定費が限りなくゼロに近いことが前提。** 前提が崩れたら機能を
     削るかデプロイを畳む。利用者への課金・サブスク・広告の強化で埋めない
     (PRODUCT_PRINCIPLES「費用の上限」)。**未計測なので金額を書かない。**
+    (2026-12-04: この前提は判断 58 で外した。「費用の上限」の節は、いまの PRODUCT_PRINCIPLES
+    「Club House のサーバー」。)
 12. **順位表を作る。** 同じ盤面・同じモードの中でだけ順位の数字を付ける。挑戦をまたいだ
     通算・シーズン・ラダーと、熱心さの順位は作らない(同「順位表」)。
 13. **Public と Private は同じ体験。** Public にあって Private に無いゲーム体験を作らない。
@@ -1685,7 +1733,7 @@ friends or family.`。押した先が §8-2 の説明画面で、**お金の話�
 25. **Web 版(pixapps.ai)からも Public に参加できる。** Public のサーバの CORS に
     `https://pixapps.ai` を足す(§15-1)。
 26. **Public の `maxMembers` は 10,000。** `wrangler.toml` の `CLUB_LIMITS` で上げる。超えたら
-    `This Club is full`(無料枠の天井とは別の、濫用の上限)。
+    `This Club is full`(濫用の上限)。
 27. **対応ゲームは 3 本に留めない。** Sudoku / Minesweeper / Water Sort は配線を通すための
     最初の 3 本(§6-0)。§6-0 の 3 条件を満たすゲームは順次 `challenge` を宣言する
     (段取りの PR E2。盤面が揃わないゲームの扱いは別の判断)。
@@ -1824,7 +1872,7 @@ friends or family.`。押した先が §8-2 の説明画面で、**お金の話�
   する。
 - **既知の制限 — 結果カードの 0.9 秒**: `useResultReveal` の「間」の間に盤面を離れると何も送られない
   (§10)。塞ぐにはゲームごとの変更が要り、v1.4.0 には入れない。
-- **Cloudflare のプラットフォームエラーは非最終**: `X-Club-Api` の無い応答(無料枠の使い切りなど)は
+- **Cloudflare のプラットフォームエラーは非最終**: `X-Club-Api` の無い応答(プラットフォームの障害や制限など)は
   キューに残し、`X-Club-Api` が有って版が違うときだけ最終(§10)。
 - Solitaire / Spider は版(めくり枚数・スート数)が digest に入るので、版ごとに別の `Today` の挑戦。
   Water Sort のデイリーは `{ tier: 'daily' }`(§6-3)。
@@ -1904,6 +1952,31 @@ friends or family.`。押した先が §8-2 の説明画面で、**お金の話�
     数える最初のクリアだけ)。Scopa は負けた試合も自分の得点で送る(Gin Rummy / Yacht と同じ)。Chain Territory は
     勝った局だけ送る。Falling Blocks / Marble Weave(`in-development`)は対象外。
 
+**2026-12-04 に製品オーナーが確認した判断**(12 か月パスの計画
+`docs/plans/2026-12-03-managed-club-pass.md` の中で):
+
+58. **判断 11 の費用の前提を外す。** Club House と、会員同士のオンライン対戦の接続には、PixApps が
+    運営するサーバーが要る。正典にはそれだけを書き、費用の内訳(料金の額・プランの名前・枠の数字)を
+    書かない(ここまでがオーナーの判断)。これを受けて、判断 11 の「固定費が限りなくゼロに近いこと」
+    「前提が崩れたら機能を削るかデプロイを畳む」を取り消す。Core の無料・無制限・通常バナーだけの
+    体験を費用回収のために変えないことは変わらない(PRODUCT_PRINCIPLES「Club House のサーバー」)。
+    同じ日に決めた、12 か月パスの販売を終えるときの扱いは managed-clubs.md §9「販売を終えるとき」。
+
+    (整理。オーナーの新しい判断ではなく、すでにある判断との突き合わせ: 判断 11 の「利用者への課金・
+    サブスク・広告の強化で埋めない」のうち、回数追加リワードは 2026-12-01 にサーバー維持費の補填として
+    認めた(PRODUCT_PRINCIPLES「Club House のサーバー」)。オーナー向け 12 か月パスは、オーナー向けの
+    サービスとして 2026-12-03 に承認した(同「広告と課金」「Managed Club House」)。公式 Public の
+    メンバーを課金必須にしないこと、自動で更新される課金を作らないことは変わらない。)
+
+59. **契約全体を削除しても、12 か月パスの行は残す(2026-12-05、製品オーナー確認)。** 残すのは、購入を
+    一方向に変換した識別子・プラットフォーム・テストか本番か・商品・時刻・期間・状態と、パスに付いた印。
+    消すのは、契約との結び付き・暗号化したストアの参照・注文 ID の鍵付きハッシュ・再確認の予定・契約の
+    結び付けの値・契約に付いた印。行ごと消す案と、ストアの参照と注文 ID の鍵付きハッシュまで残す案は
+    採らなかった。
+    行を残すのは、販売と返金の件数と履歴が削除で変わらないようにするためと、同じ購入がほかの契約から
+    送られたときに、反映済みの購入として答えるため。残る行に、どの契約のものだったかは残らない。正本は
+    managed-clubs.md §9「パスの API」の「サービスが購入について持つもの」。
+
 **外部の事実確認**(#161 Phase 0 と `simple-games-club#1` の未完了項目。確認できるまで
 文言と数字を出さない。**6〜9 は判断 56 で Host 導線を作らないと決めたので、確かめない**):
 
@@ -1928,6 +2001,8 @@ friends or family.`。押した先が §8-2 の説明画面で、**お金の話�
     未読で、金額は書いていない。** 一覧(`GET /challenges`)と記録(`GET /records`)の
     読み量が Club の大きさに比例することが分かり、PR C で件数と記録を行で持つ形に直した
     (§15-3)。本番での再計測は PR F。
+    **2026-12-04: 判断 58 で前提を外したので、この確認は閉じる。** 上の「無料枠の上限は…天井」は
+    2026-10-02 の時点の記録で、いまの条件ではない。ダッシュボードの実測値は未読のまま。
 11. **表示名の安全策がどこまで要るか。** 表示名が pixapps.ai の公開ページに出る以上、
     長さ・文字種の制約と通報・削除の手段が要る。14 言語を一人で見る前提で、どこまでが
     現実的かを決める。 **2026-10-02 に判断 32・33 で決めた**(§17-1、§17-3)。

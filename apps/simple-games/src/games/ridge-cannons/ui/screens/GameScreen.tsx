@@ -1,6 +1,8 @@
 import { RidgeCannonsSurface } from '../components/RidgeCannonsSurface';
 import { useEffect, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/boards/side-board.css';
+import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
@@ -28,7 +30,10 @@ export function GameScreen() {
   const over = session.status !== 'playing',
     ready = session.phase === 'player' && !over && !playback;
   return (
-    <div className="screen game-screen rc-screen">
+    <div
+      className="screen game-screen sg-side-screen rc-screen"
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={over || confirmRestart}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>

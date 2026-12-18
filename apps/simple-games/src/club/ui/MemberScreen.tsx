@@ -19,8 +19,8 @@ import type { ClubConnection } from '@/storage/schemas';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { createClient, type ClubClient } from '../api/client';
 import type { Member, MemberView, RankingSummary } from '../api/types';
-import { dateLabel, errorText, ScreenFrame } from './common';
-import { RemoveDialog, RenamePanel } from './memberActions';
+import { ActionFeedback, dateLabel, errorText, ScreenFrame } from './common';
+import { MemberTools, RemoveDialog } from './memberActions';
 import { shelfGames, sortByShelf, StandingRow } from './standings';
 
 export function MemberScreen({
@@ -56,6 +56,7 @@ export function MemberScreen({
   /** A report went through: one quiet line, and the button stays (reporting twice is harmless). */
   const [reportedNote, setReportedNote] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const clientRef = useRef<ClubClient | null>(null);
@@ -122,7 +123,9 @@ export function MemberScreen({
   };
 
   const remove = async (purge: boolean) => {
+    if (removing) return;
     setConfirmRemove(false);
+    setRemoving(true);
     setActionError(null);
     try {
       await client().removeMember(memberId, { purge });
@@ -130,14 +133,53 @@ export function MemberScreen({
       onRemoved(memberId, purge);
     } catch (e) {
       if (alive.current) setActionError(errorText(e, t, connection.clubName));
+    } finally {
+      if (alive.current) setRemoving(false);
     }
   };
+
+  function edit(active: boolean) {
+    setActionError(null);
+    setRenaming(active);
+  }
 
   const games = shelfGames();
   const rows = view ? sortByShelf(view.rankings, games) : [];
 
   return (
-    <ScreenFrame title={name} onBack={onBack} t={t}>
+    <ScreenFrame
+      title={name}
+      onBack={renaming ? () => edit(false) : onBack}
+      waiting={loading}
+      t={t}
+      dialog={
+        confirmRemove ? (
+          <RemoveDialog
+            member={{ nickname: name }}
+            t={t}
+            onCancel={() => setConfirmRemove(false)}
+            onRemove={(purge) => void remove(purge)}
+          />
+        ) : (
+          confirmReport && (
+            <ConfirmDialog
+              open
+              readFromStart
+              title={t('clubReportTitle')}
+              body={t('clubReportBody')}
+              cancelLabel={t('cancel')}
+              confirmLabel={t('clubReport')}
+              onCancel={() => setConfirmReport(false)}
+              onConfirm={() => {
+                // The dialog goes first; the screen says "Reported" once the server answers.
+                setConfirmReport(false);
+                void report();
+              }}
+            />
+          )
+        )
+      }
+    >
       {loading ? <p className="club-quiet">{t('clubLoading')}</p> : null}
       {error ? (
         <p className="club-note club-note-error" role="alert">
@@ -170,40 +212,20 @@ export function MemberScreen({
         </>
       ) : null}
 
-      {actionError ? (
-        <p className="club-note club-note-error" role="alert">
-          {actionError}
-        </p>
-      ) : null}
-      {reportedNote ? (
-        <p className="club-quiet" role="status">
-          {t('clubReported')}
-        </p>
-      ) : null}
+      {actionError ? <ActionFeedback>{actionError}</ActionFeedback> : null}
+      {reportedNote ? <ActionFeedback success>{t('clubReported')}</ActionFeedback> : null}
 
       {own ? null : isOwner ? (
         // The Owner deals with a member rather than reporting them (club.md §17-3).
-        renaming ? (
-          <RenamePanel
-            member={{ nickname: name }}
-            t={t}
-            onCancel={() => setRenaming(false)}
-            onSave={rename}
-          />
-        ) : (
-          <div className="club-member-actions">
-            <button type="button" className="club-text-btn" onClick={() => setRenaming(true)}>
-              {t('clubRename')}
-            </button>
-            <button
-              type="button"
-              className="club-text-btn club-danger"
-              onClick={() => setConfirmRemove(true)}
-            >
-              {t('clubRemove')}
-            </button>
-          </div>
-        )
+        <MemberTools
+          member={{ nickname: name }}
+          t={t}
+          editing={renaming}
+          onEdit={edit}
+          onSave={rename}
+          pending={removing}
+          onRemove={() => setConfirmRemove(true)}
+        />
       ) : (
         <div className="club-member-actions">
           <button
@@ -215,28 +237,6 @@ export function MemberScreen({
           </button>
         </div>
       )}
-
-      <ConfirmDialog
-        open={confirmReport}
-        title={t('clubReportTitle')}
-        body={t('clubReportBody')}
-        cancelLabel={t('cancel')}
-        confirmLabel={t('clubReport')}
-        onCancel={() => setConfirmReport(false)}
-        onConfirm={() => {
-          // The dialog goes first; the screen says "Reported" once the server answers.
-          setConfirmReport(false);
-          void report();
-        }}
-      />
-      {confirmRemove ? (
-        <RemoveDialog
-          member={{ nickname: name }}
-          t={t}
-          onCancel={() => setConfirmRemove(false)}
-          onRemove={(purge) => void remove(purge)}
-        />
-      ) : null}
     </ScreenFrame>
   );
 }

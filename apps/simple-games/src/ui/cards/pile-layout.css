@@ -1,0 +1,68 @@
+/* Preserve the geometry shared by the top row, piles and drag targets.
+   On short screens spend the available height on the cards. The felt
+   can scroll as a column grows, independently of Hint and Undo. */
+@media (min-width: 560px) and (max-height: 540px) {
+  .sg-pile-screen .game-content {
+    width: 100%;
+    max-width: 1000px;
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(182px, 31vw, 308px);
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    justify-items: center;
+    overflow: auto;
+  }
+
+  .sg-pile-screen .sg-pile-felt {
+    grid-area: 1 / 1 / 4 / 2;
+    place-self: stretch;
+    min-width: 0;
+    padding: 8px 12px;
+  }
+
+  .sg-pile-screen .game-topbar {
+    grid-area: 1 / 2;
+    padding: 4px;
+    width: 100%;
+  }
+
+  .sg-pile-screen .sg-pile-status {
+    min-width: 0;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .sg-pile-screen .sg-pile-finish {
+    grid-area: 2 / 2;
+    min-width: 0;
+    padding: 2px 6px;
+  }
+
+  .sg-pile-finish .btn {
+    padding-inline: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .sg-pile-screen .game-content .action-bar {
+    grid-area: 3 / 2;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 6px 6px;
+    background: transparent;
+    border: 0;
+  }
+
+  .sg-pile-screen .action-btn {
+    flex: 1 1 auto;
+    min-width: var(--tap-size);
+    min-height: var(--tap-size);
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}

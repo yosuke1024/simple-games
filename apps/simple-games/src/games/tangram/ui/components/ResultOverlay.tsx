@@ -28,6 +28,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type TangramSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -55,6 +56,7 @@ export function TangramResultOverlay({
 }: TangramResultOverlayProps) {
   const { t } = useSettings();
   const revealed = useResultReveal(session.status === 'complete');
+  const resultCard = useResultFocus(revealed);
   // The Club's one figure (§14), from the same completion seconds the card's
   // time and the share's `details` read below — nothing recomputed (docs/
   // architecture/club.md §6-1). Built above every return, as a hook must be.
@@ -93,6 +95,7 @@ export function TangramResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear tn-result"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('tangramResultTitle')}
@@ -113,12 +116,17 @@ export function TangramResultOverlay({
 
         <div className="result-actions">
           {daily ? (
-            <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
               {t('tryAgain')}
             </button>
           ) : (
             <>
-              <button type="button" className="btn btn-primary" onClick={onNextFigure} autoFocus>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={onNextFigure}
+                data-result-focus
+              >
                 {t('tangramNextFigure')}
               </button>
               <button type="button" className="btn btn-secondary" onClick={onRetry}>

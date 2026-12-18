@@ -1,39 +1,69 @@
 /**
- * One React.lazy wrapper per game, created on first open and reused after —
- * a fresh lazy() on every render would remount the game each time the shell
- * re-renders, and re-run its load.
- *
- * `resetLazyRoot` exists for the error path only: React caches a rejected
- * load inside the lazy component, so retrying means making a new wrapper.
- * Even then the retry is best-effort — Chromium also caches a *failed* module
- * fetch in the module map, so a re-import of the same URL can reject
- * immediately without hitting the network. On the native build chunks are
- * local files and a failure is next to impossible; on the web build the
- * error UI treats "back to the collection" as the dependable way out and
- * retry as a bonus (ui/components/GameErrorBoundary.tsx).
+ * One stable wrapper per available game. A React.lazy boundary that shows
+ * its fallback can hold back even a local, already loaded game for ~300 ms.
+ * Render on import completion instead. The cache keeps only code, never
+ * a mounted game, its props or a player's records.
  */
-import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import { createElement, useEffect, useRef, useState, type ComponentType } from 'react';
+import { GameLoadingFallback } from '../ui/components/GameLoadingFallback';
+import { GameMenuPlaceContext, type GameMenuPlace } from '../ui/gameMenuPlace';
 import { findAvailableGame } from './gameChannel';
-import type { GameId, GameRootProps } from './registry';
+import type { GameDefinition, GameId, GameRootProps } from './registry';
 
-type LazyRoot = LazyExoticComponent<ComponentType<GameRootProps>>;
+type Root = ComponentType<GameRootProps>;
+type Loaded = { default: Root };
+const cache = new Map<GameId, Root>();
 
-const cache = new Map<GameId, LazyRoot>();
+function deferredRoot(load: GameDefinition['loadRoot']): Root {
+  let pending: Promise<Loaded> | undefined;
+  let ready: Loaded | undefined;
 
-export function getLazyRoot(id: GameId): LazyRoot | null {
-  const cached = cache.get(id);
-  if (cached) return cached;
-  // Only a title this build offers gets a root: a web-beta id that somehow
-  // reached the shell on the app (app/gameChannel.ts) mounts nothing, and the
-  // shell shows the collection instead of a game the app does not have.
+  return function GameRoot(props: GameRootProps) {
+    const menuPlace = useRef<GameMenuPlace | null>(null);
+    const [result, setResult] = useState<Loaded | { error: unknown } | undefined>(() => ready);
+
+    useEffect(() => {
+      if (result) return;
+      let active = true;
+      // Reopening while a load is in flight (including StrictMode's second
+      // mount) joins it. A failure may be retried on the next visit.
+      pending ??= load();
+      void pending.then(
+        (module) => {
+          ready = module;
+          if (active) setResult(module);
+        },
+        (error: unknown) => {
+          pending = undefined;
+          if (active) setResult({ error });
+        },
+      );
+      return () => {
+        active = false;
+      };
+    }, [result]);
+
+    if (!result) return createElement(GameLoadingFallback, { onExit: props.onExit });
+    if ('error' in result) throw result.error;
+    return createElement(
+      GameMenuPlaceContext.Provider,
+      { value: menuPlace },
+      createElement(result.default, props),
+    );
+  };
+}
+
+export function getLazyRoot(id: GameId): Root | null {
   const game = findAvailableGame(id);
   if (!game) return null;
-  const created = lazy(game.loadRoot);
+  const cached = cache.get(id);
+  if (cached) return cached;
+  const created = deferredRoot(game.loadRoot);
   cache.set(id, created);
   return created;
 }
 
-/** Drops the cached wrapper so the next open attempts a fresh import(). */
+/** A retry gets a fresh loader even if the previous root failed to render. */
 export function resetLazyRoot(id: GameId): void {
   cache.delete(id);
 }

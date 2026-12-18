@@ -1,3 +1,6 @@
+import type { OnlineLaunchContext, OnlineStatusSnapshot } from './online';
+import { BannerSlot } from '../ui/components/BannerSlot';
+import { useWaitingViewport } from './useWaitingViewport';
 import { isWithheldHere } from '../app/iosWithheldGames';
 import { isGroupGameId } from '../app/nearbyGameIds';
 import { loadGroupGame } from './groupGames';
@@ -12,28 +15,57 @@ import {
   blockIdentity,
   clearHistory,
   deleteGathering,
-  loadHistory,
+  readLocalHistory,
   savedGameId,
   savedGameResult,
   type Gathering,
 } from './history';
 import { useNearbyText } from './i18n';
-import { isChatText, isPlayerName } from './session';
+import { OnlineRatingNotice } from './OnlineRatingNotice';
+import { useNearbyNotifications } from './useNearbyNotifications';
+import { MAX_CHAT_MESSAGES, isPlayerName } from './session';
+import { ChatBubble, ChatComposer, LiveMessages } from './NearbyChat';
 import { GAME_NAME_KEYS, GAME_TITLES, loadNearbyGame, type NearbyGame } from './games';
 import type { NearbyGameId } from './gameTypes';
 import { NearbyBrowser } from './NearbyBrowser';
-import { filteredNearbyText, isAllowedNearbyText } from './contentFilter';
+import { filteredNearbyText } from './contentFilter';
 import { ReportDialog } from './ReportDialog';
-import { listingKey, type ReportTarget } from './report';
+import type { ReportTarget } from './report';
+import { DiscoveryControls, NearbyListings } from './NearbyListings';
+import {
+  ChatOption,
+  ConductAgreement,
+  ConnectionOptions,
+  NearbyNameField,
+  NearbyRole,
+} from './SetupFields';
+import { useNearbyBack } from './useNearbyBack';
+import { HistoryList, HistoryTarget, RecentEntries, useLocalDate } from './HistoryList';
+import {
+  HistoryButton,
+  HistoryNotice,
+  HistoryWriteError,
+  lobbyPage,
+  useLocalPages,
+  type ReadState,
+} from './localPages';
+
 import './nearby.css';
 import type { GroupSelection } from './GroupRoot';
+import { createRemotePlugin, RemotePanel, type RemoteConnection } from './remoteGate';
 const GroupRoot = lazy(() => import('./GroupRoot'));
 
-type Screen = 'home' | 'setup' | 'active' | 'history' | 'detail';
+type Screen = 'setup' | 'active' | 'history' | 'detail';
 type Question = 'leave' | 'delete' | 'clear' | 'block' | 'blockHistory' | null;
+
+const pageIsForeground = () => document.visibilityState !== 'hidden';
 
 export interface NearbyRootProps {
   gameId: NearbyGameId | null;
+  onlineLaunch?: OnlineLaunchContext;
+  onOnlineStatusChange?: (status: OnlineStatusSnapshot) => void;
+  remoteLink?: string | null;
+  onRemoteLinkConsumed?: () => void;
   onGameSelected?: (gameId: NearbyGameId | null) => void;
   onOpenGame?: (gameId: NearbyGameId) => void;
   onExit: () => void;
@@ -158,12 +190,17 @@ function NearbyGameRoot({
   onRegisterStop,
   initialController,
   onReturnToBrowser,
+  remoteLink,
+  onRemoteLinkConsumed,
+  onlineLaunch,
+  onOnlineStatusChange,
 }: GameRootProps & { game: NearbyGame }) {
   const n = useNearbyText();
   const { locale, t } = useSettings();
   const gameTitle = t(GAME_NAME_KEYS[gameId]);
-  const [boardSize, setBoardSize] = useState<3 | 4 | 5>(3);
-  const [screen, setScreen] = useState<Screen>(initialController ? 'active' : 'home');
+  const alerts = useNearbyNotifications(gameId, gameTitle);
+  const [boardSize, setBoardSize] = useState<3 | 4 | 5>(onlineLaunch?.hostSetup?.boardSize ?? 3);
+  const [screen, setScreen] = useState<Screen>(initialController ? 'active' : 'setup');
   const [setup, setSetup] = useState<Setup>(() =>
     initialController?.setup.gameId
       ? {
@@ -172,16 +209,26 @@ function NearbyGameRoot({
         }
       : {
           gameId,
-          host: true,
-          name: '',
+          host: !remoteLink && !onlineLaunch?.initialListing,
+          name: onlineLaunch?.displayName ?? '',
           // A public, editable title, not a connection secret or identity.
           roomName: `${[...gameTitle].slice(0, 19).join('')} ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
-          transport: 'ble',
+          transport: onlineLaunch || remoteLink ? 'remote' : 'ble',
           chatEnabled: false,
         },
   );
-  const nameEdited = useRef(!!initialController);
-  const [accepted, setAccepted] = useState(false);
+  const nameEdited = useRef(!!initialController || !!onlineLaunch);
+  const trustedOnline = onlineLaunch?.onlineDisclosureAccepted === true;
+  const automaticOnlineLaunch =
+    trustedOnline && !!(onlineLaunch.initialListing || onlineLaunch.hostSetup);
+  const [accepted, setAccepted] = useState(trustedOnline);
+  // Stop can finish before native permission/start replies. Only the
+  // current attempt may clear the next search's pending state.
+  const starting = useRef(0);
+  const startAttempt = useRef(0);
+  const nativeForeground = useRef(true);
+  const shown = useRef(visible);
+  shown.current = visible;
   const [controller, setController] = useState<NearbyController | null>(initialController ?? null);
   const controllerRef = useRef<NearbyController | null>(initialController ?? null);
   const [, render] = useState(0);
@@ -189,30 +236,34 @@ function NearbyGameRoot({
   const [hidden, setHidden] = useState(false);
   const [draft, setDraft] = useState('');
   const [readMessages, setReadMessages] = useState(0);
-  const [foreground, setForeground] = useState(document.visibilityState !== 'hidden');
+  const [foreground, setForeground] = useState(pageIsForeground());
   const [question, setQuestion] = useState<Question>(null);
   const [history, setHistory] = useState<Gathering[]>([]);
+  const [reading, setReading] = useState<ReadState>('ready');
+  const historyRequest = useRef(0);
   const [detail, setDetail] = useState<Gathering | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [remoteFailure, setRemoteFailure] = useState<'remoteUnavailable' | 'remoteError' | null>(
+    null,
+  );
+  const [remote, setRemote] = useState<RemoteConnection | null>(null);
+  useEffect(() => remote?.subscribe?.(() => render((v) => v + 1)), [remote]);
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [blocked, setBlocked] = useState<string[]>([]);
   const [hiddenListings, setHiddenListings] = useState<Set<string>>(new Set());
   const safeText = (text: string) => filteredNearbyText(text, n('contentHidden'));
   const live = useRef(true);
-  const chatEnd = useRef<HTMLDivElement>(null);
-  const backRef = useRef<() => void>(() => {});
   const activeChangeRef = useRef(onActiveChange);
   const containerRef = useRef<HTMLDivElement>(null);
   const chatHeadingRef = useRef<HTMLHeadingElement>(null);
   const chatButtonRef = useRef<HTMLButtonElement>(null);
-  const date = (at: number) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+  const date = useLocalDate();
 
   useEffect(() => {
     if (screen !== 'setup' || nameEdited.current) return;
     let current = true;
-    void loadHistory()
+    void readLocalHistory()
       .then((data) => {
         if (current && !nameEdited.current && data.displayName)
           setSetup((value) => ({ ...value, name: data.displayName! }));
@@ -225,8 +276,35 @@ function NearbyGameRoot({
     };
   }, [screen]);
 
+  const stopping = useRef(false);
+  const stopSearch = async (exit: boolean) => {
+    if (stopping.current || !controller || controller.session?.paired) return;
+    stopping.current = true;
+    const attempt = ++startAttempt.current;
+    try {
+      await controller.stop();
+      if (
+        !live.current ||
+        !shown.current ||
+        attempt !== startAttempt.current ||
+        controllerRef.current !== controller
+      )
+        return;
+      starting.current = 0;
+      setBusy(false);
+      if (exit) onExit();
+      else if (onReturnToBrowser) onReturnToBrowser();
+      else {
+        controllerRef.current = null;
+        setController(null);
+        setScreen('setup');
+      }
+    } finally {
+      stopping.current = false;
+    }
+  };
   const back = () => {
-    if (!visible || busy) return;
+    if (!visible || stopping.current || (busy && screen !== 'active')) return;
     if (report) {
       setReport(null);
       return;
@@ -245,29 +323,45 @@ function NearbyGameRoot({
       return;
     }
     if (screen === 'active' && controller?.state !== 'ended') {
-      onExit();
+      if (unapprovedGuest) void stopSearch(true);
+      else onExit();
       return;
     }
     if (screen === 'active') {
+      if (onlineLaunch) {
+        onExit();
+        return;
+      }
       if (onReturnToBrowser) {
         onReturnToBrowser();
         return;
       }
-      setScreen('home');
+      setScreen('setup');
       return;
     }
     if (screen === 'detail') {
+      pages.setFailure(null);
+      setDetail(null);
       setScreen('history');
       return;
     }
-    if (screen === 'home') onExit();
-    else setScreen('home');
+    if (screen === 'history' && pages.clearQuery()) return;
+    if (screen === 'setup') onExit();
+    else {
+      historyRequest.current++;
+      setHistory([]);
+      setDetail(null);
+      setScreen('setup');
+    }
   };
-  backRef.current = back;
+  useNearbyBack(back, visible);
   useEffect(() => {
     live.current = true;
     return () => {
       live.current = false;
+      // Cancel the current async launch, not the generation captured at mount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      startAttempt.current++;
       activeChangeRef.current?.(false);
       void controllerRef.current?.stop();
     };
@@ -279,35 +373,45 @@ function NearbyGameRoot({
     return () => onRegisterStop?.(null);
   }, [onRegisterStop]);
   useEffect(() => {
-    if (!visible) return;
-    let listening = true;
-    const handle = Capacitor.isNativePlatform()
-      ? CapacitorApp.addListener('backButton', () => {
-          if (listening) backRef.current();
-        })
-      : null;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) backRef.current();
-    };
-    window.addEventListener('keydown', escape);
-    return () => {
-      listening = false;
-      window.removeEventListener('keydown', escape);
-      void handle?.then((h) => h.remove()).catch(() => undefined);
-    };
-  }, [visible]);
-  useEffect(() => {
+    if (!visible) {
+      startAttempt.current++;
+      if (starting.current) setRemoteFailure('remoteError');
+    }
     if (!visible && containerRef.current?.contains(document.activeElement))
       (document.activeElement as HTMLElement).blur();
   }, [visible]);
 
   useEffect(() => {
-    const updateForeground = () => setForeground(document.visibilityState !== 'hidden');
+    let listening = true;
+    const updateForeground = () => {
+      const foreground = pageIsForeground() && nativeForeground.current;
+      setForeground(foreground);
+      if (!foreground && starting.current) {
+        startAttempt.current++;
+        setRemoteFailure('remoteError');
+      }
+    };
+    const listener = Capacitor.isNativePlatform()
+      ? CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+          if (!listening) return;
+          nativeForeground.current = isActive;
+          updateForeground();
+        })
+      : null;
     document.addEventListener('visibilitychange', updateForeground);
-    return () => document.removeEventListener('visibilitychange', updateForeground);
+    return () => {
+      listening = false;
+      document.removeEventListener('visibilitychange', updateForeground);
+      void listener?.then((handle) => handle.remove()).catch(() => undefined);
+    };
   }, []);
 
   const session = controller?.session;
+  const clearArrivalNotifications = alerts.clear;
+  const localNotificationEnded = controller?.state === 'ended' || !!session?.match;
+  useEffect(() => {
+    if (localNotificationEnded) void clearArrivalNotifications();
+  }, [localNotificationEnded, clearArrivalNotifications]);
   const gameStatus = !session?.match
     ? ''
     : session.suspended
@@ -320,10 +424,27 @@ function NearbyGameRoot({
             : n('won', { name: session.names[session.result!.winner as 0 | 1]! })
           : n('playerTurn', { name: session.names[session.adapter.turn(session.match.state)]! });
   const active = controller !== null && controller.state !== 'ended';
+  const local = setup.transport !== 'remote';
+  // Only a host or an admitted guest has a local room to return to.
+  const unapprovedGuest =
+    local && active && !setup.host && !session?.paired && controller.state !== 'reconnecting';
+  const retainedRoom = active && !unapprovedGuest;
+  const searching = unapprovedGuest && controller.state === 'discovering';
   const inRoom = screen === 'active' && active && !!session?.paired;
-  const chatEnabled = session?.chatEnabled === true;
+  const chatEnabled = setup.transport !== 'remote' && session?.chatEnabled === true;
   const chatOpen = chatEnabled && panel === 'chat';
   const showingBoard = inRoom && !!session?.match && !chatOpen;
+  const adWaiting =
+    setup.transport === 'remote' &&
+    (screen === 'setup' || (screen === 'active' && (!session?.match || session.matchComplete)));
+  const lobby = local && screen === 'active' && (!session?.match || chatOpen);
+  const localPage = lobby
+    ? lobbyPage(active, searching, inRoom)
+    : screen === 'active' || adWaiting
+      ? null
+      : screen;
+  const pages = useLocalPages(containerRef, localPage, visible, busy);
+  const waitingHeight = useWaitingViewport(visible && (adWaiting || localPage !== null));
   const needsInitialProposal =
     inRoom && !session?.match && !session?.gameProposed && !session?.suspended && !session?.pending;
   useEffect(() => {
@@ -333,62 +454,110 @@ function NearbyGameRoot({
     activeChangeRef.current = onActiveChange;
   }, [onActiveChange]);
   useEffect(() => {
-    activeChangeRef.current?.(active);
-  }, [active]);
+    activeChangeRef.current?.(retainedRoom);
+  }, [retainedRoom]);
 
-  const messageCount = session?.messages.length ?? 0;
+  useEffect(() => {
+    controller?.setScreenVisible?.(visible);
+    if (!visible && unapprovedGuest && !stopping.current) void controller.stop();
+  }, [controller, visible, unapprovedGuest]);
+  const onlineStatus = onlineLaunch
+    ? JSON.stringify({
+        clubId: onlineLaunch.clubId,
+        gameId,
+        phase:
+          controller?.state === 'ended'
+            ? 'ended'
+            : session?.match && !session.matchComplete
+              ? 'playing'
+              : controller?.onlineRound?.paused
+                ? 'paused'
+                : remote?.publicStatus === 'waiting'
+                  ? 'recruiting'
+                  : session?.paired
+                    ? 'waiting'
+                    : controller
+                      ? 'paused'
+                      : 'setup',
+        arrived: session?.paired ? 1 : 0,
+        needsAttention: !visible && !!session?.paired && (!session.match || session.matchComplete),
+      } satisfies OnlineStatusSnapshot)
+    : '';
+  useEffect(() => {
+    if (onlineStatus) onOnlineStatusChange?.(JSON.parse(onlineStatus) as OnlineStatusSnapshot);
+  }, [onlineStatus, onOnlineStatusChange]);
   const receivedMessages =
-    session?.messages.filter((message) => message.sender === 'peer').length ?? 0;
+    session?.messages.reduce((count, m) => count + (m.sender === 'peer' ? 1 : 0), 0) ?? 0;
   const unread = chatEnabled && !hidden && receivedMessages > readMessages;
   useEffect(() => {
-    if (
-      !visible ||
-      !foreground ||
-      !chatOpen ||
-      !inRoom ||
-      hidden ||
-      question !== null ||
-      report !== null
-    )
-      return;
-    setReadMessages(receivedMessages);
-    chatEnd.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [
-    visible,
-    foreground,
-    chatOpen,
-    inRoom,
-    hidden,
-    question,
-    report,
-    receivedMessages,
-    messageCount,
-  ]);
-  useEffect(() => {
-    if (visible && inRoom && chatOpen) chatHeadingRef.current?.focus({ preventScroll: true });
+    if (visible && inRoom && chatOpen) {
+      const heading = chatHeadingRef.current;
+      const main = heading?.closest('.nearby-scroll');
+      if (main) main.scrollTop = 0;
+      heading?.focus({ preventScroll: true });
+    }
   }, [visible, inRoom, chatOpen]);
   const closeChat = () => {
     setPanel('game');
     chatButtonRef.current?.focus();
   };
 
-  const begin = () => {
+  const begin = async () => {
+    if (!shown.current || !pageIsForeground() || !nativeForeground.current) {
+      if (automaticOnlineLaunch) setRemoteFailure('remoteError');
+      return;
+    }
     if (
-      !visible ||
+      starting.current ||
       active ||
       !isPlayerName(setup.name.trim()) ||
       (setup.host && !isPlayerName(setup.roomName.trim())) ||
       !accepted ||
-      busy
+      busy ||
+      alerts.busy
     )
       return;
+    const attempt = ++startAttempt.current;
+    starting.current = attempt;
+    setBusy(true);
+    setRemoteFailure(null);
+    let remotePlugin: RemoteConnection | undefined;
+    try {
+      if (setup.transport === 'remote') remotePlugin = await createRemotePlugin(onlineLaunch);
+      else if (setup.host && alerts.enabled) await alerts.arm();
+    } catch (error) {
+      starting.current = 0;
+      if (live.current) {
+        setBusy(false);
+        if (attempt === startAttempt.current)
+          setRemoteFailure(
+            error instanceof Error && error.message === 'unsupported'
+              ? 'remoteUnavailable'
+              : 'remoteError',
+          );
+      }
+      return;
+    }
+    if (
+      !live.current ||
+      !shown.current ||
+      attempt !== startAttempt.current ||
+      !nativeForeground.current ||
+      !pageIsForeground()
+    ) {
+      starting.current = 0;
+      if (live.current) setBusy(false);
+      await alerts.clear();
+      return;
+    }
+    setRemote(remotePlugin ?? null);
     const adapter = game.makeAdapter ? game.makeAdapter(boardSize) : game.adapter;
     const next = new NearbyController(
       { ...setup, name: setup.name.trim(), roomName: setup.host ? setup.roomName.trim() : '' },
       () => {
         if (live.current) render((v) => v + 1);
       },
-      undefined,
+      remotePlugin,
       adapter,
     );
     controllerRef.current = next;
@@ -399,19 +568,61 @@ function NearbyGameRoot({
     setReadMessages(0);
     setPanel('game');
     setScreen('active');
-    void next.start();
+    try {
+      await next.start();
+      if (
+        trustedOnline &&
+        setup.host &&
+        remotePlugin &&
+        next.state !== 'ended' &&
+        live.current &&
+        shown.current &&
+        attempt === startAttempt.current &&
+        nativeForeground.current &&
+        pageIsForeground()
+      )
+        await remotePlugin.publishPublic({
+          language: locale,
+          chatEnabled: setup.chatEnabled,
+          seats: [1],
+          humans: 1,
+        });
+    } catch {
+      if (starting.current !== attempt) return;
+      if (setup.transport !== 'remote') await alerts.clear();
+      if (live.current && attempt === startAttempt.current) setRemoteFailure('remoteError');
+    } finally {
+      if (starting.current === attempt) {
+        starting.current = 0;
+        if (live.current) setBusy(false);
+      }
+    }
   };
+  useEffect(() => {
+    if (!automaticOnlineLaunch) return;
+    let current = true;
+    void Promise.resolve().then(() => {
+      if (current) void begin();
+    });
+    return () => {
+      current = false;
+    };
+    // A launch owns one submitted setup or selected room. Failure retries remain explicit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const readHistory = async () => {
-    setBusy(true);
+    const request = ++historyRequest.current;
+    setReading('reading');
+    pages.setFailure(null);
     setStorageError(false);
     try {
-      const data = await loadHistory();
+      const data = await readLocalHistory();
+      if (!live.current || request !== historyRequest.current) return;
       setHistory(data.gatherings);
       setBlocked(data.blocked);
+      setReading('ready');
     } catch {
-      setStorageError(true);
-    } finally {
-      setBusy(false);
+      if (live.current && request === historyRequest.current) setReading('failed');
     }
   };
   const confirm = async () => {
@@ -431,24 +642,30 @@ function NearbyGameRoot({
       return;
     }
     setBusy(true);
-    setStorageError(false);
+    pages.setFailure(null);
     try {
       if (action === 'blockHistory' && detail?.peerIdentity) {
         await blockIdentity(detail.peerIdentity);
         setBlocked((old) => [...old, detail.peerIdentity!]);
         return;
       }
-      if (action === 'delete' && detail) await deleteGathering(detail.id);
+      if (action === 'delete' && detail) {
+        await deleteGathering(detail.id);
+        setHistory((old) => old.filter((item) => item.id !== detail.id));
+      }
       if (action === 'clear') {
         await clearHistory();
+        pages.afterRemoval('all');
+        setBlocked([]);
+        setHistory([]);
+        setReading('ready');
         nameEdited.current = false;
         setSetup((value) => ({ ...value, name: '' }));
       }
       setDetail(null);
-      await readHistory();
       setScreen('history');
     } catch {
-      setStorageError(true);
+      pages.setFailure(action);
     } finally {
       setBusy(false);
     }
@@ -487,29 +704,46 @@ function NearbyGameRoot({
   return (
     <div
       ref={containerRef}
-      className={`screen nearby-screen accent-${gameId}`}
+      className={`screen nearby-screen accent-${gameId}${adWaiting ? ' nearby-ad-waiting' : localPage ? ' nearby-local nearby-pair' : ''}`}
+      style={{ maxHeight: waitingHeight }}
       hidden={!visible}
       inert={!visible}
       data-game={gameId}
     >
       <div
         className="nearby-content"
-        inert={question !== null || report !== null || busy}
+        inert={question !== null || report !== null || (busy && screen !== 'active')}
         aria-busy={busy}
       >
         <header className="screen-header">
-          <button className="icon-btn" aria-label={n('back')} disabled={busy} onClick={back}>
+          <button
+            className="icon-btn"
+            aria-label={n('back')}
+            disabled={busy && screen !== 'active'}
+            onClick={back}
+          >
             <IconBack />
           </button>
-          <h1 className="nearby-title">{gameTitle}</h1>
-          {inRoom && chatEnabled ? (
+          <h1 className="nearby-title" tabIndex={-1}>
+            {screen === 'history' || screen === 'detail' ? n('history') : gameTitle}
+          </h1>
+          {screen === 'setup' && !onlineLaunch ? (
+            <HistoryButton
+              disabled={busy}
+              open={() => {
+                pages.openHistory();
+                setScreen('history');
+                void readHistory();
+              }}
+            />
+          ) : inRoom && chatEnabled ? (
             <button
               ref={chatButtonRef}
               className="icon-btn nearby-chat-toggle"
               aria-label={panel === 'chat' ? n('closeChat') : n(unread ? 'unreadChat' : 'chat')}
               aria-expanded={panel === 'chat'}
               data-unread={unread}
-              aria-controls="nearby-chat-panel"
+              aria-controls={chatOpen ? 'nearby-chat-panel' : undefined}
               onClick={() => (panel === 'chat' ? closeChat() : setPanel('chat'))}
             >
               {panel === 'chat' ? <IconClose /> : <ConversationIcon />}
@@ -519,170 +753,193 @@ function NearbyGameRoot({
             <span className="icon-btn-placeholder" />
           )}
         </header>
-        {screen === 'home' && (
-          <main className="nearby-stack">
-            <h2>{n('playTogether')}</h2>
-            <p className="nearby-note">{n('twoPeople')}</p>
-            <button
-              className="btn btn-primary"
-              onClick={() => {
-                setSetup({ ...setup, host: true, chatEnabled: false });
-                setScreen('setup');
-              }}
-            >
-              {n('create')}
-            </button>
-            <button
-              className="btn btn-secondary"
-              onClick={() => {
-                setSetup({ ...setup, host: false, chatEnabled: false });
-                setScreen('setup');
-              }}
-            >
-              {n('join')}
-            </button>
-            <button
-              className="btn btn-ghost"
-              onClick={() => {
-                setScreen('history');
-                void readHistory();
-              }}
-            >
-              {n('history')}
-            </button>
-            <p className="nearby-note">{n('localNote')}</p>
-          </main>
+        {searching && (
+          <DiscoveryControls
+            method={n(setup.transport === 'ble' ? 'bluetooth' : 'wifi')}
+            onStop={() => void stopSearch(false)}
+          />
         )}
-        {screen === 'setup' && (
-          <form
-            className="nearby-stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              begin();
-            }}
-          >
-            <h2>{n(setup.host ? 'create' : 'join')}</h2>
-            {storageError && (
-              <p className="nearby-warning" role="alert">
-                {n('storageError')}
-              </p>
-            )}
-            {setup.host && (
+        {screen === 'setup' && automaticOnlineLaunch ? (
+          <main className="nearby-stack">
+            <p>{onlineLaunch.clubName}</p>
+            {remoteFailure ? (
               <>
-                <label className="nearby-field">
-                  {n('roomName')}
-                  <input
-                    value={setup.roomName}
-                    maxLength={48}
-                    autoComplete="off"
-                    aria-describedby="nearby-room-name-hint"
-                    onChange={(e) => setSetup({ ...setup, roomName: e.target.value })}
-                  />
-                </label>
-                <p id="nearby-room-name-hint" className="nearby-note">
-                  {n('roomNameHint')}
-                </p>
-                {!isAllowedNearbyText(setup.roomName) && <p role="alert">{n('contentBlocked')}</p>}
+                <p role="alert">{n(remoteFailure)}</p>
+                <button className="btn btn-primary" disabled={busy} onClick={() => void begin()}>
+                  {n('remoteRetry')}
+                </button>
               </>
+            ) : (
+              <p role="status">{n('connecting')}</p>
             )}
-            {setup.host && game.makeAdapter && (
-              <label className="nearby-field">
-                {t('dotsAndBoxesChooseBoard')}
-                <select
-                  value={boardSize}
-                  onChange={(e) => setBoardSize(Number(e.target.value) as 3 | 4 | 5)}
-                >
-                  <option value={3}>3 × 3</option>
-                  <option value={4}>4 × 4</option>
-                  <option value={5}>5 × 5</option>
-                </select>
-              </label>
-            )}
-            <label className="nearby-field">
-              {n('name')}
-              <input
-                value={setup.name}
-                maxLength={48}
-                autoComplete="off"
-                aria-describedby="nearby-name-hint"
-                onChange={(e) => {
-                  nameEdited.current = true;
-                  setSetup({ ...setup, name: e.target.value });
-                }}
-              />
-            </label>
-            <p id="nearby-name-hint" className="nearby-note">
-              {n('nameHint')}
-            </p>
-            {!isAllowedNearbyText(setup.name) && <p role="alert">{n('contentBlocked')}</p>}
-            {setup.host && (
-              <>
-                <label className="nearby-check">
-                  <input
-                    type="checkbox"
-                    checked={setup.chatEnabled}
-                    aria-describedby="nearby-chat-setting-hint"
-                    onChange={(e) => setSetup({ ...setup, chatEnabled: e.target.checked })}
-                  />
-                  {n('useChat')}
-                </label>
-                <p id="nearby-chat-setting-hint" className="nearby-note">
-                  {n('chatSettingHint')}
-                </p>
-              </>
-            )}
-            <fieldset className="nearby-choices">
-              <legend>{n('connectionHint')}</legend>
-              <label>
-                <input
-                  type="radio"
-                  name="transport"
-                  checked={setup.transport === 'ble'}
-                  onChange={() => setSetup({ ...setup, transport: 'ble' })}
-                />
-                {n('bluetooth')}
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="transport"
-                  checked={setup.transport === 'lan'}
-                  onChange={() => setSetup({ ...setup, transport: 'lan' })}
-                />
-                {n('wifi')}
-              </label>
-            </fieldset>
-            <p className="nearby-note">{n('conduct')}</p>
-            <label className="nearby-check">
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={(e) => setAccepted(e.target.checked)}
-              />
-              {n('accept')}
-            </label>
-            <button
-              className="btn btn-primary"
-              disabled={
-                !isPlayerName(setup.name.trim()) ||
-                (setup.host && !isPlayerName(setup.roomName.trim())) ||
-                !accepted
-              }
+          </main>
+        ) : (
+          screen === 'setup' && (
+            <form
+              className="nearby-stack nearby-setup nearby-scroll"
+              onSubmit={(e) => {
+                e.preventDefault();
+                begin();
+              }}
             >
-              {n(setup.host ? 'start' : 'search')}
-            </button>
-          </form>
+              {onlineLaunch ? (
+                <h2>{n(setup.host ? 'create' : 'join')}</h2>
+              ) : remoteLink ? (
+                <h2>{n('playTogether')}</h2>
+              ) : (
+                <NearbyRole
+                  host={setup.host}
+                  onChange={(host) => setSetup((s) => ({ ...s, host }))}
+                />
+              )}
+              {storageError && (
+                <p className="nearby-warning" role="alert">
+                  {n('storageError')}
+                </p>
+              )}
+              {setup.host && !onlineLaunch && (
+                <NearbyNameField
+                  room
+                  value={setup.roomName}
+                  onChange={(roomName) => setSetup((s) => ({ ...s, roomName }))}
+                />
+              )}
+              {setup.host && game.makeAdapter && (
+                <label className="nearby-field">
+                  {t('dotsAndBoxesChooseBoard')}
+                  <select
+                    value={boardSize}
+                    onChange={(e) => setBoardSize(Number(e.target.value) as 3 | 4 | 5)}
+                  >
+                    <option value={3}>3 × 3</option>
+                    <option value={4}>4 × 4</option>
+                    <option value={5}>5 × 5</option>
+                  </select>
+                </label>
+              )}
+              {!onlineLaunch && (
+                <NearbyNameField
+                  value={setup.name}
+                  onChange={(name) => {
+                    nameEdited.current = true;
+                    setSetup((s) => ({ ...s, name }));
+                  }}
+                />
+              )}
+              {!onlineLaunch && (
+                <ConnectionOptions
+                  transport={setup.transport}
+                  onChange={(transport) => setSetup((s) => ({ ...s, transport }))}
+                />
+              )}
+              {setup.host && setup.transport !== 'remote' && (
+                <ChatOption
+                  enabled={!!setup.chatEnabled}
+                  onChange={(chatEnabled) => setSetup((s) => ({ ...s, chatEnabled }))}
+                />
+              )}
+              {setup.host && setup.transport !== 'remote' ? alerts.control : null}
+              {onlineLaunch && <p className="nearby-note">{onlineLaunch.clubName}</p>}
+              {remoteFailure && <p role="alert">{n(remoteFailure)}</p>}
+              {!trustedOnline && setup.transport === 'remote' && (
+                <>
+                  <p className="nearby-note">{n('remoteBetaNotice')}</p>
+                  <p className="nearby-note">{n('remoteDisclosure')}</p>
+                  <p className="nearby-note">{n('remotePublicNote')}</p>
+                </>
+              )}
+              {!trustedOnline && <ConductAgreement accepted={accepted} onChange={setAccepted} />}
+              <button
+                className="btn btn-primary"
+                disabled={
+                  !isPlayerName(setup.name.trim()) ||
+                  alerts.busy ||
+                  (setup.host && !isPlayerName(setup.roomName.trim())) ||
+                  !accepted ||
+                  busy
+                }
+              >
+                {n(
+                  setup.host
+                    ? trustedOnline
+                      ? 'remotePublicStart'
+                      : 'start'
+                    : setup.transport === 'remote'
+                      ? remoteLink
+                        ? 'remoteOpen'
+                        : 'remotePublicSearch'
+                      : 'search',
+                )}
+              </button>
+            </form>
+          )
         )}
         {screen === 'active' && controller && (
-          <main className={`nearby-stack ${showingBoard ? 'nearby-playing' : ''}`}>
+          <main
+            className={`nearby-stack ${showingBoard ? 'nearby-playing' : lobby ? 'nearby-scroll nearby-lobby' : ''}`}
+          >
+            {onlineLaunch && <p className="nearby-note">{n('onlineRated')}</p>}
+            {controller.onlineRound?.error && (
+              <p role="alert">
+                {controller.onlineRound.refusalText(locale) ?? n('onlineStartError')}
+              </p>
+            )}
+            {controller.onlineRound?.resultError && (
+              <div role="alert">
+                <p>{n('onlineResultError')}</p>
+                <button
+                  className="btn btn-secondary"
+                  disabled={controller.onlineRound.resultsBusy}
+                  onClick={() => {
+                    void controller.onlineRound?.retryResults();
+                  }}
+                >
+                  {n('onlineResultRetry')}
+                </button>
+              </div>
+            )}
+            {remote && controller.state !== 'ended' && (!session?.paired || session.suspended) && (
+              <Suspense fallback={null}>
+                <RemotePanel
+                  plugin={remote}
+                  launching={busy}
+                  host={setup.host}
+                  language={locale}
+                  chatEnabled={setup.chatEnabled}
+                  onHostRequested={async () => {
+                    await controller.stop();
+                    controllerRef.current = null;
+                    setController(null);
+                    setRemote(null);
+                    setSetup((value) => ({ ...value, host: true }));
+                    setAccepted(trustedOnline);
+                    setScreen('setup');
+                  }}
+                  incomingLink={remoteLink}
+                  onLinkConsumed={onRemoteLinkConsumed}
+                  onJoin={(id) => controller.connect(id)}
+                  reconnecting={controller.state === 'reconnecting'}
+                  onReconnect={() => controller.retryRemote()}
+                />
+              </Suspense>
+            )}
+            {remote &&
+              setup.host &&
+              session?.paired &&
+              !session.suspended &&
+              remote.publicStatus === 'failed' && <p role="alert">{n('remotePublicHostError')}</p>}
             {(controller.storageFailed || storageError) && (
               <p className="nearby-warning" role="alert">
                 {n('storageError')}
               </p>
             )}
-            {controller.state !== 'ended' && session?.peerName && !showingBoard && (
-              <p className="nearby-note">{n(chatEnabled ? 'chatOn' : 'chatOff')}</p>
-            )}
+            {setup.transport !== 'remote' &&
+              controller.state !== 'ended' &&
+              session?.peerName &&
+              !chatOpen &&
+              !showingBoard && (
+                <p className="nearby-note">{n(chatEnabled ? 'chatOn' : 'chatOff')}</p>
+              )}
             {controller.state === 'ended' ? (
               <>
                 <h2>{n('ended')}</h2>
@@ -690,14 +947,20 @@ function NearbyGameRoot({
                 {controller.gathering && <p className="nearby-note">{n('localNote')}</p>}
                 <button
                   className="btn btn-primary"
-                  onClick={() => (onReturnToBrowser ? onReturnToBrowser() : setScreen('home'))}
+                  onClick={() =>
+                    onlineLaunch
+                      ? void begin()
+                      : onReturnToBrowser
+                        ? onReturnToBrowser()
+                        : setScreen('setup')
+                  }
                 >
                   {onReturnToBrowser ? n('search') : n('retry', { game: gameTitle })}
                 </button>
               </>
             ) : session && (session.paired || controller.state === 'reconnecting') ? (
               <>
-                {!showingBoard && (
+                {!showingBoard && !chatOpen && (
                   <div className="nearby-room-heading">
                     <h2>{session.roomName}</h2>
                     <span>{session.names.join(' · ')}</span>
@@ -723,7 +986,7 @@ function NearbyGameRoot({
                             session.suspended
                           }
                           onClick={() => {
-                            session.ready();
+                            void controller.ready();
                             setPanel('game');
                           }}
                         >
@@ -734,7 +997,7 @@ function NearbyGameRoot({
                       <button
                         className="btn btn-secondary"
                         disabled={!visible || session.pending || session.suspended}
-                        onClick={() => session.proposeGame()}
+                        onClick={() => controller.requestRematch()}
                       >
                         {n('rematch')}
                       </button>
@@ -746,6 +1009,12 @@ function NearbyGameRoot({
                     <p className="nearby-game-status" role="status">
                       {gameStatus}
                     </p>
+                    {session.matchComplete && (
+                      <OnlineRatingNotice
+                        online={controller.onlineRound}
+                        round={session.match.round}
+                      />
+                    )}
                     <game.Board
                       key={`${gameId}:${session.match.round}`}
                       visible={visible && foreground && question === null && report === null}
@@ -777,81 +1046,64 @@ function NearbyGameRoot({
                     className="nearby-chat-panel"
                     aria-labelledby="nearby-chat-heading"
                   >
-                    <h2 id="nearby-chat-heading" ref={chatHeadingRef} tabIndex={-1}>
-                      {n('chat')}
-                    </h2>
+                    <div className="nearby-chat-heading">
+                      <h2 id="nearby-chat-heading" ref={chatHeadingRef} tabIndex={-1}>
+                        {n('chat')}
+                      </h2>
+                      <button className="btn btn-ghost" onClick={() => setHidden(!hidden)}>
+                        {n(hidden ? 'showChat' : 'hideChat')}
+                      </button>
+                    </div>
                     {session.gameProposed && (
                       <button className="btn btn-secondary" onClick={closeChat}>
                         {n('proposed', { game: gameTitle })} · {n('openGame')}
                       </button>
                     )}
-                    <div
-                      className="nearby-messages"
-                      role="log"
-                      aria-label={n('chat')}
-                      aria-live="polite"
-                      aria-relevant="additions"
+                    <LiveMessages
+                      key={hidden ? 'mine' : 'all'}
+                      messages={session.messages}
+                      own={(m) => m.sender === 'self'}
+                      active={visible && foreground && inRoom && !question && !report}
+                      hidden={hidden}
+                      read={setReadMessages}
+                      systemMessages={<OnlineRatingNotice online={controller.onlineRound} chat />}
                     >
-                      {hidden && <p className="nearby-note">{n('chatHidden')}</p>}
-                      {session.messages
-                        .filter((m) => !hidden || m.sender === 'self')
-                        .map((m) => (
-                          <article
-                            key={m.id}
-                            className={`nearby-message nearby-message-${m.sender}`}
-                          >
-                            <strong>{m.sender === 'self' ? session.name : session.peerName}</strong>
-                            <p>{safeText(m.text)}</p>
-                            {m.sender === 'self' && <small>{n(m.status)}</small>}
-                            {m.sender === 'peer' && (
-                              <button
-                                className="btn btn-ghost nearby-message-report"
-                                onClick={() =>
+                      {(m, self) => (
+                        <ChatBubble
+                          key={m.id}
+                          name={self ? session.name : session.peerName}
+                          text={m.text}
+                          status={self ? n(m.status) : undefined}
+                          report={
+                            self
+                              ? undefined
+                              : () =>
                                   setReport({
                                     title: `${gameTitle} · ${session.peerName}`,
                                     content: m.text,
                                   })
-                                }
-                              >
-                                {n('report')}
-                              </button>
-                            )}
-                          </article>
-                        ))}
-                      <div ref={chatEnd} />
-                    </div>
-                    <form
-                      className="nearby-compose"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (visible && chatEnabled && session.sendChat(draft.trim())) setDraft('');
-                      }}
-                    >
-                      <label className="nearby-field">
-                        {n('message')}
-                        <input
-                          value={draft}
-                          disabled={session.suspended}
-                          maxLength={320}
-                          autoComplete="off"
-                          enterKeyHint="send"
-                          onChange={(e) => setDraft(e.target.value)}
+                          }
                         />
-                      </label>
-                      <button
-                        className="btn btn-primary"
-                        disabled={
-                          session.suspended ||
-                          session.chatPending ||
-                          session.pending ||
-                          !isChatText(draft.trim())
-                        }
-                      >
-                        {n('send')}
-                      </button>
-                    </form>
-                    {!isAllowedNearbyText(draft) && <p role="alert">{n('contentBlocked')}</p>}
-                    <p className="nearby-note">{n('chatHint')}</p>
+                      )}
+                    </LiveMessages>
+                    <ChatComposer
+                      draft={draft}
+                      change={setDraft}
+                      suspended={session.suspended}
+                      canSend={
+                        visible &&
+                        foreground &&
+                        inRoom &&
+                        !report &&
+                        !question &&
+                        !session.chatPending &&
+                        !session.pending
+                      }
+                      full={session.messages.length >= MAX_CHAT_MESSAGES}
+                      onSend={(text) =>
+                        session.messages.length < MAX_CHAT_MESSAGES && session.sendChat(text)
+                      }
+                    />
                   </section>
                 )}
                 <details className="nearby-safety">
@@ -859,7 +1111,7 @@ function NearbyGameRoot({
                   <p>{session.roomName}</p>
                   <p>{session.names.join(' · ')}</p>
                   <p>{n('confirmation', { code: controller.code })}</p>
-                  {chatEnabled && (
+                  {chatEnabled && !chatOpen && (
                     <button className="btn btn-ghost" onClick={() => setHidden(!hidden)}>
                       {n(hidden ? 'showChat' : 'hideChat')}
                     </button>
@@ -883,19 +1135,29 @@ function NearbyGameRoot({
               </>
             ) : (
               <>
-                <h2>
-                  {session?.peerName
-                    ? setup.host
-                      ? n('request', { name: session.peerName })
-                      : n('awaiting')
-                    : n(
-                        controller.state === 'discovering'
-                          ? setup.host
-                            ? 'hosting'
-                            : 'searching'
-                          : 'connecting',
-                      )}
-                </h2>
+                {!searching && (
+                  <h2>
+                    {setup.transport === 'remote' && !session?.peerName
+                      ? n(
+                          onlineLaunch
+                            ? setup.host
+                              ? 'groupOpen'
+                              : 'connecting'
+                            : 'remoteWaiting',
+                        )
+                      : session?.peerName
+                        ? setup.host
+                          ? n('request', { name: session.peerName })
+                          : n('awaiting')
+                        : n(
+                            controller.state === 'discovering'
+                              ? setup.host
+                                ? 'hosting'
+                                : 'searching'
+                              : 'connecting',
+                          )}
+                  </h2>
+                )}
                 {setup.host && (
                   <section className="nearby-card">
                     <h3>{setup.roomName}</h3>
@@ -951,56 +1213,18 @@ function NearbyGameRoot({
                   </section>
                 )}
                 {!setup.host && controller.state === 'discovering' && (
-                  <div className="nearby-stack">
-                    {controller.peers.filter((peer) => !hiddenListings.has(listingKey(peer)))
-                      .length === 0 && <p className="nearby-note">{n('noPeers')}</p>}
-                    {controller.peers
-                      .filter((peer) => !hiddenListings.has(listingKey(peer)))
-                      .map((peer) => (
-                        <article className="nearby-listing" key={peer.id}>
-                          <button
-                            className="nearby-peer"
-                            onClick={() => {
-                              void controller.connect(peer.id);
-                            }}
-                          >
-                            <strong>{peer.roomName}</strong>
-                            <span>{t(GAME_NAME_KEYS[peer.gameId])}</span>
-                            <span>{n('participants', { count: 1, capacity: 2 })}</span>
-                          </button>
-                          <div className="nearby-actions nearby-listing-actions">
-                            <button
-                              className="btn btn-ghost"
-                              onClick={() =>
-                                setHiddenListings((old) => new Set([...old, listingKey(peer)]))
-                              }
-                            >
-                              {n('hideListing')}
-                            </button>
-                            <button
-                              className="btn btn-ghost"
-                              onClick={() =>
-                                setReport({
-                                  title: GAME_TITLES[peer.gameId],
-                                  content: peer.roomName ?? '',
-                                })
-                              }
-                            >
-                              {n('report')}
-                            </button>
-                          </div>
-                        </article>
-                      ))}
-                    {hiddenListings.size > 0 && (
-                      <p className="nearby-note" role="status">
-                        {n('hideListingHint')}
-                      </p>
-                    )}
-                  </div>
+                  <NearbyListings
+                    peers={controller.peers}
+                    hidden={hiddenListings}
+                    setHidden={setHiddenListings}
+                    busy={!visible}
+                    onChoose={(peer) => void controller.connect(peer.id)}
+                    onReport={setReport}
+                  />
                 )}
               </>
             )}
-            {controller.state !== 'ended' && (
+            {controller.state !== 'ended' && !searching && (
               <button className="btn btn-ghost nearby-leave" onClick={() => setQuestion('leave')}>
                 {n(setup.host ? 'dissolve' : 'leave')}
               </button>
@@ -1008,86 +1232,109 @@ function NearbyGameRoot({
           </main>
         )}
         {screen === 'history' && (
-          <main className="nearby-stack">
-            <h2>{n('history')}</h2>
+          <main className="nearby-stack nearby-scroll nearby-history">
             <p className="nearby-note">{n('historyReadOnly')}</p>
-            {storageError && <p role="alert">{n('storageError')}</p>}
-            {!busy && !storageError && history.length === 0 && <p>{n('historyEmpty')}</p>}
-            {history.map((g) => (
+            <HistoryNotice state={reading} retry={() => void readHistory()} />
+            {!busy && reading === 'ready' && history.length === 0 && <p>{n('historyEmpty')}</p>}
+            <HistoryList items={history} {...pages.listing}>
+              {(g, index, games, when) => (
+                <button
+                  className="nearby-peer"
+                  key={g.id}
+                  aria-label={[
+                    g.roomName && safeText(g.roomName),
+                    safeText(g.names.join(' · ')),
+                    games,
+                    when,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  onClick={() => {
+                    pages.openEntry(index);
+                    setDetail(g);
+                    setScreen('detail');
+                  }}
+                >
+                  <strong>{safeText(g.roomName ?? g.names.join(' · '))}</strong>
+                  {g.roomName && <span>{safeText(g.names.join(' · '))}</span>}
+                  <span className="nearby-history-meta">
+                    {games && <span>{games}</span>}
+                    <span>{when}</span>
+                  </span>
+                </button>
+              )}
+            </HistoryList>
+            {pages.failure === 'clear' && <HistoryWriteError />}
+            {reading !== 'reading' && !pages.query && (
               <button
-                className="nearby-peer"
-                key={g.id}
-                onClick={() => {
-                  setDetail(g);
-                  setScreen('detail');
-                }}
+                className="btn btn-ghost"
+                disabled={busy}
+                onClick={() => setQuestion('clear')}
               >
-                <strong>{safeText(g.roomName ?? g.names.join(' · '))}</strong>
-                {g.roomName && <span>{safeText(g.names.join(' · '))}</span>}
-                <span>{date(g.at)}</span>
+                {n('clear')}
               </button>
-            ))}
-            <button className="btn btn-ghost" disabled={busy} onClick={() => setQuestion('clear')}>
-              {n('clear')}
-            </button>
+            )}
           </main>
         )}
         {screen === 'detail' && detail && (
-          <main className="nearby-stack">
+          <main className="nearby-stack nearby-scroll nearby-history">
             <h2>{safeText(detail.roomName ?? detail.names.join(' · '))}</h2>
             {detail.roomName && <p>{safeText(detail.names.join(' · '))}</p>}
             <p>{date(detail.at)}</p>
             <p className="nearby-note">{n('historyReadOnly')}</p>
-            {storageError && <p role="alert">{n('storageError')}</p>}
-            {detail.games.map((game) => (
-              <section className="nearby-card" key={game.round}>
-                <h3>
-                  {GAME_TITLES[savedGameId(game)]} · {game.round}
-                </h3>
-                <p>
-                  {!game.finished
-                    ? n('interrupted')
-                    : savedGameResult(game).winner === 'draw'
-                      ? n('draw')
-                      : n('won', {
-                          name: safeText(detail.names[savedGameResult(game).winner as 0 | 1]!),
-                        })}
-                </p>
-                {!['chess', 'nim'].includes(savedGameId(game)) && (
+            <RecentEntries items={detail.games}>
+              {(game) => (
+                <section className="nearby-card" key={game.round}>
+                  <h3>
+                    {GAME_TITLES[savedGameId(game)]} · {game.round}
+                  </h3>
                   <p>
-                    {safeText(detail.names[0])} {game.scores[0]} · {safeText(detail.names[1])}{' '}
-                    {game.scores[1]}
+                    {!game.finished
+                      ? n('interrupted')
+                      : savedGameResult(game).winner === 'draw'
+                        ? n('draw')
+                        : n('won', {
+                            name: safeText(detail.names[savedGameResult(game).winner as 0 | 1]!),
+                          })}
                   </p>
-                )}
-              </section>
-            ))}
-            {detail.messages.map((m) => (
-              <article className={`nearby-message nearby-message-${m.sender}`} key={m.id}>
-                <strong>
-                  {safeText(detail.names[(m.sender === 'self') === detail.host ? 0 : 1])}
-                </strong>
-                <p>{safeText(m.text)}</p>
-                <small>
-                  {date(m.at)}
-                  {m.sender === 'self'
-                    ? ` · ${n(m.status === 'sending' ? 'failed' : m.status)}`
-                    : ''}
-                </small>
-                {m.sender === 'peer' && (
-                  <button
-                    className="btn btn-ghost nearby-message-report"
-                    onClick={() =>
-                      setReport({
-                        title: `${n('history')} · ${detail.names[detail.host ? 1 : 0]}`,
-                        content: m.text,
-                      })
-                    }
-                  >
-                    {n('report')}
-                  </button>
-                )}
-              </article>
-            ))}
+                  {!['chess', 'nim'].includes(savedGameId(game)) && (
+                    <p>
+                      {safeText(detail.names[0])} {game.scores[0]} · {safeText(detail.names[1])}{' '}
+                      {game.scores[1]}
+                    </p>
+                  )}
+                </section>
+              )}
+            </RecentEntries>
+            <RecentEntries items={detail.messages} messages>
+              {(m) => (
+                <article className={`nearby-message nearby-message-${m.sender}`} key={m.id}>
+                  <strong>
+                    {safeText(detail.names[(m.sender === 'self') === detail.host ? 0 : 1])}
+                  </strong>
+                  <p>{safeText(m.text)}</p>
+                  <small>
+                    {date(m.at)}
+                    {m.sender === 'self'
+                      ? ` · ${n(m.status === 'sending' ? 'failed' : m.status)}`
+                      : ''}
+                  </small>
+                  {m.sender === 'peer' && (
+                    <button
+                      className="btn btn-ghost nearby-message-report"
+                      onClick={() =>
+                        setReport({
+                          title: `${n('history')} · ${detail.names[detail.host ? 1 : 0]}`,
+                          content: m.text,
+                        })
+                      }
+                    >
+                      {n('report')}
+                    </button>
+                  )}
+                </article>
+              )}
+            </RecentEntries>
             <button
               className="btn btn-ghost"
               onClick={() =>
@@ -1099,6 +1346,7 @@ function NearbyGameRoot({
             >
               {n('report')}
             </button>
+            {pages.failure === 'blockHistory' && <HistoryWriteError />}
             {detail.peerIdentity &&
               (blocked.includes(detail.peerIdentity) ? (
                 <p role="status">{n('blocked')}</p>
@@ -1107,17 +1355,25 @@ function NearbyGameRoot({
                   {n('blockPlayer')}
                 </button>
               ))}
+            {pages.failure === 'delete' && <HistoryWriteError />}
             <button className="btn btn-ghost" onClick={() => setQuestion('delete')}>
               {n('delete')}
             </button>
           </main>
         )}
       </div>
+      {visible && adWaiting && <BannerSlot />}
       {visible && report && <ReportDialog target={report} onClose={() => setReport(null)} />}
       <ConfirmDialog
         open={visible && question !== null}
         title={questionTitle}
-        body={questionBody}
+        body={
+          question === 'delete' && detail ? (
+            <HistoryTarget entry={detail}>{questionBody}</HistoryTarget>
+          ) : (
+            questionBody
+          )
+        }
         confirmLabel={questionAction}
         cancelLabel={n('cancel')}
         danger

@@ -1,9 +1,11 @@
+import { useHeldDirection } from '@/ui/boards/useHeldDirection';
+import '@/ui/boards/arcade.css';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { usePaddleRally } from '../../state/GameContext';
 import { ResultOverlay } from '../components/ResultOverlay';
 export function GameScreen() {
@@ -21,72 +23,64 @@ export function GameScreen() {
     resumeGame,
   } = usePaddleRally();
   const [confirmNewGame, setConfirmNewGame] = useState(false);
-  const directionRef = useRef(0);
+  const pausedBeforePrompt = useRef(false);
   const pointerRef = useRef<number | null>(null);
   const pointerTypeRef = useRef('mouse');
   const touchStart = useRef<{ x: number; y: number; time: number; moved: boolean } | null>(null);
   const lastTap = useRef<{ x: number; y: number; time: number } | null>(null);
   const running = !!session && session.status === 'playing' && !paused && !confirmNewGame;
-  useGameKeys((event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return false;
-    if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') {
-      directionRef.current = -1;
-      if (session?.serving) updatePaddle(session.player - 18);
-      return true;
-    }
-    if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') {
-      directionRef.current = 1;
-      if (session?.serving) updatePaddle(session.player + 18);
-      return true;
-    }
-    if (event.key.toLowerCase() === 'p') {
-      if (!event.repeat) pauseGame();
-      return true;
-    }
-    if (event.key === ' ' && (event.target as HTMLElement)?.tagName !== 'BUTTON') {
-      if (!event.repeat) serveBall();
-      return true;
-    }
-    return false;
-  }, running && !confirmNewGame);
+  const { direction, hold, release, clear } = useHeldDirection(running);
+  useGameKeys(
+    (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return false;
+      const key = event.key.toLowerCase();
+      if (key === 'p') {
+        if (!event.repeat) {
+          if (paused) resumeGame();
+          else pauseGame();
+        }
+        return true;
+      }
+      if (!running) return false;
+      if (key === 'arrowleft' || key === 'a') {
+        if (!event.repeat) hold(event.code || key, -1);
+        if (session?.serving) updatePaddle(session.player - 18);
+        return true;
+      }
+      if (key === 'arrowright' || key === 'd') {
+        if (!event.repeat) hold(event.code || key, 1);
+        if (session?.serving) updatePaddle(session.player + 18);
+        return true;
+      }
+      if (event.key === ' ' && (event.target as HTMLElement)?.tagName !== 'BUTTON') {
+        if (!event.repeat) serveBall();
+        return true;
+      }
+      return false;
+    },
+    session?.status === 'playing' && !confirmNewGame,
+  );
   useEffect(() => {
     pointerRef.current = null;
     touchStart.current = null;
     lastTap.current = null;
   }, [running, session?.serving]);
   useEffect(() => {
-    const release = () => {
-      directionRef.current = 0;
-    };
-    window.addEventListener('keyup', release);
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    return () => {
-      window.removeEventListener('keyup', release);
-      window.removeEventListener('pointerup', release);
-      window.removeEventListener('pointercancel', release);
-      release();
-    };
-  }, []);
-  useEffect(() => {
-    if (!running || session?.serving) {
-      directionRef.current = 0;
-      return;
-    }
+    if (!running || session?.serving) return;
     let frame = 0,
       previous = 0;
     const tick = (now: number) => {
       const dt = previous ? Math.min((now - previous) / 1000, 1 / 30) : 0;
       previous = now;
-      if (dt) advanceFrame(dt, directionRef.current);
+      if (dt) advanceFrame(dt, direction.current);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
-      directionRef.current = 0;
+      clear();
     };
-  }, [running, session?.serving, advanceFrame]);
+  }, [running, session?.serving, advanceFrame, direction, clear]);
   if (!session) return null;
   const over = session.status !== 'playing';
   const move = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -97,14 +91,15 @@ export function GameScreen() {
       lastTap.current = null;
     }
     const box = event.currentTarget.getBoundingClientRect();
-    updatePaddle(((event.clientX - box.left) / box.width) * 320);
+    if (box.width > 0) updatePaddle(((event.clientX - box.left) / box.width) * 320);
   };
   const releasePointer = (event: React.PointerEvent<SVGSVGElement>) => {
     if (pointerRef.current !== event.pointerId) return;
+    if (event.type === 'pointerup') move(event);
     pointerRef.current = null;
     const start = touchStart.current;
     touchStart.current = null;
-    if (event.type === 'pointercancel') lastTap.current = null;
+    if (event.type !== 'pointerup') lastTap.current = null;
     else if (event.pointerType === 'touch' && start && running && session.serving) {
       const now = event.timeStamp;
       const tap = lastTap.current;
@@ -119,12 +114,13 @@ export function GameScreen() {
         } else lastTap.current = { x: event.clientX, y: event.clientY, time: now };
       } else lastTap.current = null;
     }
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
   };
   return (
     <div
-      className="screen game-screen paddle-rally-screen"
+      className="screen game-screen sg-arcade sg-arcade-side paddle-rally-screen"
+      onKeyDownCapture={preventRepeatActivation}
       data-state={paused ? 'paused' : session.serving ? 'ready' : 'running'}
     >
       <div className="game-content" inert={confirmNewGame || over}>
@@ -138,6 +134,7 @@ export function GameScreen() {
             className="icon-btn"
             aria-label={t('newGame')}
             onClick={() => {
+              pausedBeforePrompt.current = paused;
               pauseGame();
               setConfirmNewGame(true);
             }}
@@ -173,12 +170,13 @@ export function GameScreen() {
                 event.pointerType === 'touch'
                   ? { x: event.clientX, y: event.clientY, time: event.timeStamp, moved: false }
                   : null;
-              event.currentTarget.setPointerCapture(event.pointerId);
+              event.currentTarget.setPointerCapture?.(event.pointerId);
               move(event);
             }}
             onPointerMove={move}
             onPointerUp={releasePointer}
             onPointerCancel={releasePointer}
+            onLostPointerCapture={releasePointer}
             onDoubleClick={() => {
               if (pointerTypeRef.current !== 'touch' && running && session.serving) serveBall();
             }}
@@ -252,16 +250,14 @@ export function GameScreen() {
                   disabled={!running}
                   aria-label={t(dir === -1 ? 'paddleRallyLeft' : 'paddleRallyRight')}
                   onPointerDown={(event) => {
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    directionRef.current = dir;
+                    if (event.button !== 0) return;
+                    event.currentTarget.setPointerCapture?.(event.pointerId);
+                    hold(event.pointerId, dir);
                     updatePaddle(session.player + dir * 18);
                   }}
-                  onPointerUp={() => {
-                    directionRef.current = 0;
-                  }}
-                  onPointerCancel={() => {
-                    directionRef.current = 0;
-                  }}
+                  onPointerUp={(event) => release(event.pointerId)}
+                  onPointerCancel={(event) => release(event.pointerId)}
+                  onLostPointerCapture={(event) => release(event.pointerId)}
                   onClick={(event) => {
                     if (event.detail === 0) updatePaddle(session.player + dir * 22);
                   }}
@@ -284,7 +280,7 @@ export function GameScreen() {
         confirmLabel={t('confirm')}
         onCancel={() => {
           setConfirmNewGame(false);
-          resumeGame();
+          if (!pausedBeforePrompt.current) resumeGame();
         }}
         onConfirm={() => {
           setConfirmNewGame(false);

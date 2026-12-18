@@ -38,21 +38,18 @@
 
 /* ---------- board area (§9) ----------
 
-   From the top: the turn line, then the board, centred in what the top bar
-   and the action bar leave. The board's side is the smallest of the column
-   (the viewport less a 16px gutter each side), the height left over
-   (`--ch-chrome`: top bar 64 + turn line 36 + gaps and padding 22 + Undo bar
-   77, rounded up to 200, + the native banner slot's 64 that BannerSlot keeps
-   inside the game content = 264 — Nested Tic-Tac-Toe's frame, the same rows)
-   and a 420px ceiling — never below the floor, though: eight 36px squares
-   (288px). A screen too short for that scrolls rather than shrinking the
-   squares under a finger (a phone on its side). */
+   Solo sizing lives in turn-board.css. The room keeps its original
+   64px allowance and the same minimum and maximum cell sizes. */
 .ch-body {
-  --ch-chrome: 264px;
+  --turn-min: var(--ch-floor);
+  --turn-cap: var(--ch-ceiling);
+  --ch-chrome: 200px;
+  --ch-ceiling: 420px;
   --ch-floor: calc(8 * 36px);
-  --ch-size: max(
-    min(100vw - 32px, var(--ch-floor)),
-    min(100vw - 32px, 100vh - var(--ch-chrome), 420px)
+  --ch-size: clamp(
+    var(--ch-floor),
+    var(--sg-play-height, var(--sg-viewport) - 64px) - var(--ch-chrome),
+    var(--ch-ceiling)
   );
   flex: 1;
   min-height: 0;
@@ -65,20 +62,10 @@
   padding: 4px 16px 12px;
 }
 
-@supports (height: 100svh) {
+@media (min-width: 600px) {
   .ch-body {
-    --ch-size: max(
-      min(100vw - 32px, var(--ch-floor)),
-      min(100vw - 32px, 100svh - var(--ch-chrome), 420px)
-    );
+    --ch-ceiling: 560px;
   }
-}
-
-/* The web build has no banner slot but keeps 116px at the bottom of every
-   screen for the anchored ad (src/ui/styles.css): 200 + 116. The board gives
-   that height back rather than pushing Undo under it. */
-:root[data-sg-web-ads] .ch-body {
-  --ch-chrome: 316px;
 }
 
 /* Fixed height, whatever it says and in whatever language: two lines' room,
@@ -104,8 +91,8 @@
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
   flex-shrink: 0;
-  width: var(--ch-size);
-  height: var(--ch-size);
+  width: min(100%, var(--ch-size));
+  aspect-ratio: 1;
   margin-bottom: auto;
   overflow: hidden;
   border: 2px solid var(--ink-soft);
@@ -439,28 +426,6 @@
 .ch-figure-row > .ch-piece {
   width: 22px;
   height: 22px;
-}
-
-/* ---------- wide viewports (issue #93) ----------
-
-   Tiers are defined in src/ui/styles.css「wide viewports」. Only the board's
-   ceiling grows: on a tablet or a desktop window the board uses the width. */
-@media (min-width: 600px) {
-  .ch-body {
-    --ch-size: max(
-      min(100vw - 32px, var(--ch-floor)),
-      min(100vw - 32px, 100vh - var(--ch-chrome), 560px)
-    );
-  }
-
-  @supports (height: 100svh) {
-    .ch-body {
-      --ch-size: max(
-        min(100vw - 32px, var(--ch-floor)),
-        min(100vw - 32px, 100svh - var(--ch-chrome), 560px)
-      );
-    }
-  }
 }
 
 /* The early-release note in Quick Rules gets the screen's 16px side gutter,

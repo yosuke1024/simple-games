@@ -10,6 +10,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { countBoxes, type DotsAndBoxesSession } from '../../game';
 import type { Stats } from '../../storage/schemas';
@@ -30,6 +31,7 @@ export function DotsAndBoxesResultOverlay({
   const { t } = useSettings();
   // The final board gets its beat before the card covers it (§10).
   const revealed = useResultReveal(session.status !== 'playing');
+  const resultCard = useResultFocus(revealed);
   const { player, cpu } = countBoxes(session.board);
   // The match's facts, once: the share's strings and the Club's figures are
   // read from the same fields (docs/architecture/club.md §6-1).
@@ -58,6 +60,7 @@ export function DotsAndBoxesResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${session.status === 'won' ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -82,7 +85,7 @@ export function DotsAndBoxesResultOverlay({
         </p>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRematch} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

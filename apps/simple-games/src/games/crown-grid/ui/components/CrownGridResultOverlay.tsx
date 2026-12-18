@@ -10,6 +10,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type CrownGridSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -33,6 +34,7 @@ export function CrownGridResultOverlay({
   const { t } = useSettings();
   // The finished board gets its beat before the card covers it (§13).
   const revealed = useResultReveal(session.status === 'solved');
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   // A daily is one board a day: there is no other board to offer (§9).
@@ -53,6 +55,7 @@ export function CrownGridResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('crownGridSolvedTitle')}
@@ -93,7 +96,12 @@ export function CrownGridResultOverlay({
 
         <div className="result-actions">
           {canStartNew ? (
-            <button type="button" className="btn btn-primary" onClick={onNewBoard} autoFocus>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onNewBoard}
+              data-result-focus
+            >
               {t('crownGridNewBoard')}
             </button>
           ) : null}
@@ -101,7 +109,7 @@ export function CrownGridResultOverlay({
             type="button"
             className={`btn ${canStartNew ? 'btn-secondary' : 'btn-primary'}`}
             onClick={onRetry}
-            autoFocus={!canStartNew}
+            data-result-focus={!canStartNew}
           >
             {t('tryAgain')}
           </button>

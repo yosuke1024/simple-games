@@ -10,6 +10,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { storeCounts, type MancalaSession } from '../../game';
 import type { Stats } from '../../storage/schemas';
@@ -30,6 +31,7 @@ export function MancalaResultOverlay({
   const { t } = useSettings();
   // The swept board gets its beat before the card covers it (§10).
   const revealed = useResultReveal(session.status !== 'playing');
+  const resultCard = useResultFocus(revealed);
   const stores = storeCounts(session.pits);
   const you = stores.player;
   const cpu = stores.cpu;
@@ -60,6 +62,7 @@ export function MancalaResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${session.status === 'won' ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -84,7 +87,7 @@ export function MancalaResultOverlay({
         </p>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRematch} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

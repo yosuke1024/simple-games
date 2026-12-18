@@ -13,6 +13,7 @@ import { BestDelta } from '@/ui/components/BestDelta';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { LastResult } from '../../state/GameContext';
 
@@ -26,6 +27,7 @@ export function BunnyResultOverlay({ result, onRunAgain, onHome }: BunnyResultOv
   const { t } = useSettings();
   // The stopped track gets its beat before the card covers it (§12).
   const revealed = useResultReveal(result !== null);
+  const resultCard = useResultFocus(revealed);
   const score = result?.score ?? 0;
   const obstaclesPassed = result?.obstaclesPassed ?? 0;
   // The run's facts, once: the share's strings and the Club's figures are
@@ -41,6 +43,7 @@ export function BunnyResultOverlay({ result, onRunAgain, onHome }: BunnyResultOv
     <div className="overlay overlay-result">
       <div
         className="dialog result"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('bunnyOverTitle')}
@@ -82,7 +85,7 @@ export function BunnyResultOverlay({ result, onRunAgain, onHome }: BunnyResultOv
         )}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRunAgain} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRunAgain} data-result-focus>
             {t('bunnyRunAgain')}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHome}>

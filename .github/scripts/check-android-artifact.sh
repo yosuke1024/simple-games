@@ -75,7 +75,7 @@ python3 - "$manifest" "$mode" "${allowed_common[*]}" "${allowed_meta[*]}" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 sys.path.insert(0, '.github/scripts')
-from android_permission_policy import NEARBY, CONTINUITY, nearby_errors, permissions
+from android_permission_policy import NEARBY, CONTINUITY, NOTIFICATIONS, nearby_errors, notification_errors, permissions
 
 path, mode, common, meta = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4].split()
 A = '{http://schemas.android.com/apk/res/android}'
@@ -83,13 +83,14 @@ root = ET.parse(path).getroot()
 app = root.find('application')
 errors = []
 
-allowed = set(common) | set(NEARBY + CONTINUITY) | (set(meta) if mode == 'on' else set())
+allowed = set(common) | set(NEARBY + CONTINUITY + NOTIFICATIONS) | (set(meta) if mode == 'on' else set())
 perms = sorted({p.get(A + 'name') or '(missing name)' for p in permissions(root)})
 for p in perms:
     if p not in allowed:
         errors.append(f'許可リスト外の権限: {p}')
 
 errors.extend(nearby_errors(root))
+errors.extend(notification_errors(root, merged=True))
 
 names = [(el.tag, el.get(A + 'name') or '') for el in app]
 if any(n == 'com.facebook.internal.FacebookInitProvider' for _, n in names):
@@ -160,6 +161,12 @@ if grep -q '^Lcom/pixapps/nearbypoc/' <<< "$native_descriptors"; then
   echo "::error::隔離 PoC の native クラスが製品 release dex に混入しています"
   exit 1
 fi
+for component in MatchNotificationsPlugin MatchMessagingService; do
+  if ! grep -q "^Lcom/pixapps/simplegames/notifications/$component;$" <<< "$native_descriptors"; then
+    echo "::error::通知の $component が release dex にありません"
+    exit 1
+  fi
+done
 echo "Nearby product plugin: present; prototype native package: absent"
 # Capacitor reads its plugin annotations at run time. In 1.7.0 R8's optimizer saw no
 # instance of them and compiled Bridge.getPermissionStates to `throw null`, so every

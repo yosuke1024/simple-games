@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ClubConnection } from '@/storage/schemas';
 import { useSettings } from '@/state/SettingsContext';
+import { IconRetry } from '@/ui/components/icons';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import {
   createRecordsClient,
@@ -8,9 +9,23 @@ import {
   type OwnerRecords,
   type RecordAlbum,
 } from '../api/ownerRecords';
-import { operationId } from '../api/managed';
 import { currentTables, gameTitle, isCurrentBoard } from '../contract/challenge';
-import { axisText, dateLabel, errorText, rankingTitle, ScreenFrame, todayLocal } from './common';
+import {
+  ActionFeedback,
+  axisText,
+  dateLabel,
+  errorText,
+  rankingTitle,
+  ScreenFrame,
+  todayLocal,
+} from './common';
+import { AlbumEditor, type Publication } from './AlbumEditor';
+import { readRecords } from './recordPages';
+
+const MAX_ALBUMS = 24;
+type Page =
+  { kind: 'create'; initial: OwnerRecords; day: string } | { kind: 'album'; album: RecordAlbum };
+type Action = 'list' | 'create' | 'publish' | 'delete' | `read:${string}`;
 
 export function AlbumsScreen({
   connection,
@@ -20,31 +35,30 @@ export function AlbumsScreen({
   onBack: () => void;
 }) {
   const { t, locale } = useSettings();
-  const [albums, setAlbums] = useState<AlbumSummary[]>([]);
-  const [current, setCurrent] = useState<RecordAlbum | null>(null);
-  const [records, setRecords] = useState<OwnerRecords | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [title, setTitle] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [albums, setAlbums] = useState<AlbumSummary[] | null>(null);
+  const [page, setPage] = useState<Page | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState<Action | null>('list');
+  const [error, setError] = useState<{ action: Action; message: string } | null>(null);
+  const pending = useRef(false);
   const alive = useRef(true);
-  const clientId = useRef<string | null>(null);
-  const recordsDate = useRef(todayLocal());
   const api = () => createRecordsClient(connection.endpoint, connection.memberToken);
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true);
+  async function run(action: Action, work: () => Promise<void>) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(action);
     setError(null);
     try {
       await work();
     } catch (e) {
-      if (alive.current) setError(errorText(e, t));
+      if (alive.current) setError({ action, message: errorText(e, t) });
     } finally {
-      if (alive.current) setBusy(false);
+      pending.current = false;
+      if (alive.current) setBusy(null);
     }
-  };
+  }
   const load = () =>
-    run(async () => {
+    run('list', async () => {
       const list = await api().albums();
       if (alive.current) setAlbums(list);
     });
@@ -55,66 +69,62 @@ export function AlbumsScreen({
       alive.current = false;
     };
   }, [connection.endpoint]); // eslint-disable-line react-hooks/exhaustive-deps
-  const select = (key: string) => {
-    setSelected((s) => {
-      const next = new Set(s);
-      if (next.has(key)) next.delete(key);
-      else if (next.size < 50) next.add(key);
-      return next;
+
+  const edit = () =>
+    run('create', async () => {
+      const day = todayLocal();
+      const initial = await readRecords(connection, day);
+      if (alive.current) setPage({ kind: 'create', initial, day });
     });
-    clientId.current = null;
-  };
-  const publish = () =>
-    run(async () => {
-      if (!records || selected.size === 0) return;
-      clientId.current ??= operationId();
-      const album = await api().publish(
-        title.trim(),
-        records.tables
-          .filter((r) => selected.has(`t:${r.gameId}:${r.paramsKey}`))
-          .map(({ gameId, paramsKey }) => ({ gameId, paramsKey })),
-        records.daily.filter((r) => selected.has(`d:${r.challengeId}`)).map((r) => r.challengeId),
-        clientId.current,
+  const publish = ({ title, tables, challengeIds, clientId }: Publication) =>
+    run('publish', async () => {
+      const album = await api().publish(title, tables, challengeIds, clientId);
+      if (!alive.current) return;
+      // Only the confirmed server summary joins the list. If the owner
+      // left the editor while waiting, stay on that list.
+      const { id, createdAt, itemCount } = album;
+      setAlbums((old) => [
+        { id, title: album.title, createdAt, itemCount },
+        ...(old ?? []).filter((a) => a.id !== id),
+      ]);
+      setPage((view) => (view?.kind === 'create' ? { kind: 'album', album } : view));
+    });
+  const remove = (id: string) =>
+    run('delete', async () => {
+      await api().deleteAlbum(id);
+      if (!alive.current) return;
+      setAlbums((old) => old?.filter((item) => item.id !== id) ?? null);
+      setPage(null);
+    });
+  function backToList() {
+    setPage(null);
+    setError(null);
+  }
+  if (page?.kind === 'create')
+    return (
+      <AlbumEditor
+        connection={connection}
+        initial={page.initial}
+        day={page.day}
+        publishing={busy === 'publish'}
+        error={error?.message}
+        onPublish={publish}
+        onBack={backToList}
+      />
+    );
+  const current = page?.album;
+  const full = !!albums && albums.length >= MAX_ALBUMS;
+  const owner = connection.role === 'owner';
+  function feedback(action: Action) {
+    if (busy === action)
+      return (
+        <p role="status" className="club-quiet">
+          {t('clubLoading')}
+        </p>
       );
-      clientId.current = null;
-      if (alive.current) {
-        setCurrent(album);
-        setRecords(null);
-        setTitle('');
-        setSelected(new Set());
-        setAlbums(await api().albums());
-      }
-    });
-  const more = () =>
-    run(async () => {
-      if (!records) return;
-      const next = await api().records({
-        daily: recordsDate.current,
-        ...(records.nextAfter ? { after: records.nextAfter } : {}),
-        ...(records.nextDailyAfter ? { dailyAfter: records.nextDailyAfter } : {}),
-      });
-      if (alive.current)
-        setRecords({
-          ...next,
-          tables: [
-            ...records.tables,
-            ...next.tables.filter(
-              (r) =>
-                !records.tables.some(
-                  (old) => old.gameId === r.gameId && old.paramsKey === r.paramsKey,
-                ),
-            ),
-          ],
-          daily: [
-            ...records.daily,
-            ...next.daily.filter(
-              (r) => !records.daily.some((old) => old.challengeId === r.challengeId),
-            ),
-          ],
-          nextAfter: records.nextAfter ? next.nextAfter : null,
-          nextDailyAfter: records.nextDailyAfter ? next.nextDailyAfter : null,
-        });
-    });
+    if (error?.action === action) return <ActionFeedback>{error.message}</ActionFeedback>;
+    return null;
+  }
   // A table the game's contract no longer makes, or a daily another version of the game
   // made (104-card Spider), is another game's record: never offered, and an album that
   // holds one counts it with the records that are no longer available.
@@ -125,27 +135,57 @@ export function AlbumsScreen({
       (current.tables.length - shownTables.length) +
       (current.daily.length - shownDaily.length)
     : 0;
+
   return (
     <ScreenFrame
       title={current?.title ?? t('clubAlbums')}
-      onBack={() => {
-        if (current) setCurrent(null);
-        else if (records) setRecords(null);
-        else onBack();
-      }}
+      onBack={current ? backToList : onBack}
+      subpage={current ? 'album' : undefined}
+      right={
+        !current ? (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('clubReload')}
+            disabled={!!busy}
+            onClick={() => void load()}
+          >
+            <IconRetry />
+          </button>
+        ) : undefined
+      }
       t={t}
+      dialog={
+        current &&
+        confirm && (
+          <ConfirmDialog
+            open
+            readFromStart
+            title={t('clubDeleteAlbum')}
+            body={
+              <>
+                <strong>{current.title}</strong>
+                <br />
+                {t('clubDeleteAlbumBody')}
+              </>
+            }
+            cancelLabel={t('cancel')}
+            confirmLabel={t('clubDeleteConfirm')}
+            danger
+            onCancel={() => setConfirm(false)}
+            onConfirm={() => {
+              setConfirm(false);
+              void remove(current.id);
+            }}
+          />
+        )
+      }
     >
-      <p className="club-disclosure">{t('clubAlbumDisclosure')}</p>
-      {busy ? (
-        <p className="club-quiet" role="status">
-          {t('clubLoading')}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="club-note club-note-error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <p className="club-disclosure">
+        <strong>{connection.clubName}</strong>
+        <br />
+        {t('clubAlbumDisclosure')}
+      </p>
       {current ? (
         <>
           <p className="club-quiet">{dateLabel(current.createdAt, locale)}</p>
@@ -170,135 +210,61 @@ export function AlbumsScreen({
           {unavailable > 0 ? (
             <p className="club-quiet">{t('clubAlbumUnavailable', { n: unavailable })}</p>
           ) : null}
-          {connection.role === 'owner' ? (
-            <button className="btn btn-ghost" disabled={busy} onClick={() => setConfirm(true)}>
-              {t('clubDeleteAlbum')}
-            </button>
+
+          {owner ? (
+            <div className="club-actions">
+              <button className="btn btn-ghost" disabled={!!busy} onClick={() => setConfirm(true)}>
+                {t('clubDeleteAlbum')}
+              </button>
+              {feedback('delete')}
+            </div>
           ) : null}
         </>
-      ) : records ? (
-        <form
-          className="club-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void publish();
-          }}
-        >
-          <label className="club-field">
-            <span>{t('clubAlbumTitle')}</span>
-            <input
-              className="club-input"
-              maxLength={60}
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                clientId.current = null;
-              }}
-            />
-          </label>
-          {currentTables(records.tables)
-            .filter((r) => r.leader !== null)
-            .map((row) => {
-              const key = `t:${row.gameId}:${row.paramsKey}`;
-              return (
-                <label key={key} className="club-choice">
-                  <input type="checkbox" checked={selected.has(key)} onChange={() => select(key)} />
-                  {rankingTitle(row.gameId, row.paramsKey, t)}
-                </label>
-              );
-            })}
-          {records.daily
-            .filter((r) => r.leader !== null && isCurrentBoard(r.gameId, r.params))
-            .map((row) => {
-              const key = `d:${row.challengeId}`;
-              return (
-                <label key={key} className="club-choice">
-                  <input type="checkbox" checked={selected.has(key)} onChange={() => select(key)} />
-                  {gameTitle(row.gameId)} · {t('clubDaily')} · {row.daily}
-                </label>
-              );
-            })}
-          {records.nextAfter || records.nextDailyAfter ? (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={busy}
-              onClick={() => void more()}
-            >
-              {t('clubMoreRecords')}
-            </button>
-          ) : null}
-          <button
-            className="btn btn-primary"
-            disabled={busy || !title.trim() || selected.size === 0}
-          >
-            {t('clubPublishAlbum')}
-          </button>
-        </form>
       ) : (
         <>
-          <button className="club-text-btn" disabled={busy} onClick={() => void load()}>
-            {t('clubReload')}
-          </button>
-          {albums.map((album) => (
-            <button
-              className="settings-row club-line"
-              key={album.id}
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const value = await api().album(album.id);
-                  if (alive.current) setCurrent(value);
-                })
-              }
-            >
-              <span className="settings-row-label">{album.title}</span>
-              <span className="settings-row-value">{dateLabel(album.createdAt, locale)}</span>
-            </button>
-          ))}
-          {!busy && albums.length === 0 ? (
-            <p className="club-quiet">{t('clubNothingYet')}</p>
+          {feedback('list')}
+          {feedback('publish')}
+          {feedback('delete')}
+          {owner && albums ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!!busy || full}
+                onClick={() => void edit()}
+              >
+                {t('clubCreateAlbum')}
+              </button>
+              {full ? (
+                <p className="club-quiet">{t('clubAlbumsFull', { max: MAX_ALBUMS })}</p>
+              ) : null}
+              {feedback('create')}
+            </>
           ) : null}
-          {connection.role === 'owner' ? (
-            <button
-              className="btn btn-primary"
-              disabled={busy || albums.length >= 24}
-              onClick={() =>
-                void run(async () => {
-                  recordsDate.current = todayLocal();
-                  const value = await api().records({ daily: recordsDate.current });
-                  if (alive.current) {
-                    setRecords(value);
-                    setSelected(new Set());
-                  }
-                })
-              }
-            >
-              {t('clubPublishAlbum')}
-            </button>
+          {albums?.map((album, i) => (
+            <div className="club-album-row" key={album.id}>
+              <button
+                className="settings-row club-line"
+                data-club-place={'album-' + i}
+                disabled={!!busy}
+                onClick={() =>
+                  void run(`read:${album.id}`, async () => {
+                    const value = await api().album(album.id);
+                    if (alive.current) setPage({ kind: 'album', album: value });
+                  })
+                }
+              >
+                <span className="settings-row-label">{album.title}</span>
+                <span className="settings-row-value">{dateLabel(album.createdAt, locale)}</span>
+              </button>
+              {feedback(`read:${album.id}`)}
+            </div>
+          ))}
+          {!busy && albums?.length === 0 ? (
+            <p className="club-quiet">{t('clubNothingYet')}</p>
           ) : null}
         </>
       )}
-      <ConfirmDialog
-        open={confirm}
-        title={t('clubDeleteAlbum')}
-        body={t('clubDeleteAlbumBody')}
-        cancelLabel={t('cancel')}
-        confirmLabel={t('clubDeleteConfirm')}
-        danger
-        onCancel={() => setConfirm(false)}
-        onConfirm={() => {
-          setConfirm(false);
-          if (current)
-            void run(async () => {
-              await api().deleteAlbum(current.id);
-              if (alive.current) {
-                setCurrent(null);
-                setAlbums(await api().albums());
-              }
-            });
-        }}
-      />
     </ScreenFrame>
   );
 }

@@ -1,5 +1,25 @@
 # Web / Android / iOS
 
+## 選択的な横画面対応 (2026-12-01)
+
+オーナーの次バージョンの指示により、アプリの縦画面固定をゲームごとに解除する。
+対象の正は `app/gameOrientation.ts`。初期対象は Crazy Eights / Durak / Spades /
+Texas Hold’em / Blackjack / Indian Rummy / Maze Escape。iOSで出さない2本の扱いは
+変わらない。対応ゲームのホーム・プレイ画面・そのゲームの近隣対戦で端末の回転を許し、
+コレクション・設定・未対応ゲームへ戻ると縦画面に戻す。Webの回転は制限しない。
+
+Androidは既存のportrait起動を保ち、登録したローカル `GameOrientationPlugin` が
+`SCREEN_ORIENTATION_USER` / `PORTRAIT` を切り替える。端末の自動回転設定に従う。
+manifestの既存 `configChanges` により回転でWebViewを再作成しない。
+iOSはInfo.plistで左右の横画面を許し、`MainViewController` が初期値portraitの
+supported orientation maskを同名のローカルプラグイン経由で切り替える。
+iOS 16以降の縦画面への復帰にはsceneのgeometry updateを使う。
+iPad配布の `TARGETED_DEVICE_FAMILY` は今回変えない。
+
+ゲームの進行・保存・操作は回転に依存させない。native bridgeが失敗してもゲームは続く。
+実機の回転、広告SDKの横向き再計測、OSの回転ロックの組合せは公開前の確認対象で、
+ブラウザのviewport検証だけを実機検証済みとは扱わない。
+
 docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約は [../ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 - Vite で静的 Web アプリとしてビルドし、Capacitor で Android / iOS アプリ化する。

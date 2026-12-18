@@ -23,6 +23,9 @@ export const fr: ClubMessages = {
   clubOwnerUsage: '{used} Clubs sur {max} · {members} membres par Club',
   clubCreate: 'Créer un Club',
   clubName: 'Nom du Club',
+  clubFilterClubs: 'Filtrer par nom',
+  clubNoClubMatch: 'Aucun des clubs chargés ne correspond.',
+  clubMoreClubs: 'Voir plus de clubs',
   clubFindClubs: 'Trouver un Club',
   clubVisibilityPublic: 'Public',
   clubVisibilityPrivate: 'Privé',
@@ -34,6 +37,9 @@ export const fr: ClubMessages = {
   clubJoinRequestsWaiting: 'Demandes d’adhésion en attente : {n}',
   clubGames: 'Jeux du Club',
   clubGamesAll: 'Tous les jeux compatibles',
+  clubSelectMatches: 'Sélectionner tous les jeux correspondants',
+  clubLeaveDraft: 'Revenir sans enregistrer les modifications ?',
+  clubLeaveWithoutSaving: 'Retour sans enregistrer',
   clubGamesSelected: 'Choisir les jeux',
   clubSettingsSaved: 'Réglages enregistrés',
   clubJoinRequests: 'Demandes d’adhésion',
@@ -43,6 +49,8 @@ export const fr: ClubMessages = {
   clubPendingTitle: 'En attente d’approbation',
   clubPendingHelp:
     'Vos résultats ne sont pas envoyés pendant l’attente. Consultez cet écran pour connaître la décision du propriétaire.',
+  clubRequestCancelled: 'Demande annulée',
+  clubRequestUntil: 'Expire le {date}',
   clubCheckRequest: 'Vérifier la demande',
   clubCancelRequest: 'Annuler la demande',
   clubRequestRejected: 'Le propriétaire a refusé cette demande.',
@@ -54,6 +62,12 @@ export const fr: ClubMessages = {
   clubRecordMedian: 'Médiane des meilleurs résultats : {value}',
   clubRecordOwnRank: 'Votre place parmi les membres : #{rank}',
   clubAlbums: 'Albums de records',
+  clubFilterRecords: 'Jeu ou mode',
+  clubNoRecordMatch: 'Aucun résultat dans les records chargés.',
+  clubCreateAlbum: 'Créer un album',
+  clubAlbumSelected: 'Sélection {n}/{max}',
+  clubAlbumsFull: 'La limite de {max} albums est atteinte.',
+  clubSelectedOnly: 'Sélection seule',
   clubAlbumTitle: 'Titre de l’album',
   clubPublishAlbum: 'Publier l’album',
   clubAlbumDisclosure:
@@ -69,7 +83,58 @@ export const fr: ClubMessages = {
     'L’accès à l’hébergement a expiré. Les résultats existants restent consultables et supprimables.',
   clubOwnerLimit: 'La limite de Clubs de votre formule est atteinte.',
   clubOwnerKeyInvalid: 'Cette clé propriétaire n’est pas valide.',
-  clubOwnerExpires: 'Accès jusqu’au {date}',
+  clubOwnerExpires: 'Date de fin : {date}',
+  // 12-month pass (managed-clubs.md chapter 9).
+  clubBasicPlan: 'Basic',
+  clubPassTitle: 'Pass de {months} mois',
+  clubPassAdds: 'Les {months} mois s’ajoutent après votre date de fin actuelle.',
+  clubPassBuy: 'Acheter pour {price}',
+  clubPassWhat: 'Jusqu’à {clubs} Clubs, chacun pour {members} membres maximum, vous compris.',
+  clubPassOnce:
+    'Un seul achat couvre {months} mois. Il n’y a ni renouvellement automatique ni paiement automatique.',
+  clubPassMembers:
+    'Les membres n’ont pas besoin de pass. Leur nombre de parties par jour et les publicités qu’ils voient ne dépendent pas d’un pass.',
+  clubPassAfter:
+    'Après la date de fin, vos Clubs et vos résultats restent. Votre Club le plus ancien continue de fonctionner comme avec un essai gratuit tant qu’il compte {members} membres ou moins. Rien de nouveau ne peut être lancé dans vos autres Clubs.',
+  clubPassTermsNote:
+    "Les Conditions d'utilisation expliquent le remboursement et l’annulation d’un achat déjà effectué.",
+  clubPassEndsSoon: 'La période de votre formule prend fin le {date}.',
+  clubPassEnded: 'La période de votre formule a pris fin le {date}.',
+  clubPassRestoreNote:
+    'Si vous avez acheté un pass, « Vérifier les achats précédents » pourrait vous permettre de retrouver votre espace propriétaire avec le même compte de la boutique.',
+  clubPassRestoreConfirm:
+    'Une nouvelle clé propriétaire sera émise. Les clés des autres appareils et des fichiers de sauvegarde précédents ne fonctionneront plus. Toute personne pouvant utiliser le même compte de la boutique peut aussi prendre le contrôle de l’espace propriétaire de cette façon.',
+  clubPassRestoreReplace: 'La clé propriétaire actuellement sur cet appareil sera remplacée.',
+  clubPassNotFound:
+    'Les achats précédents n’ont pas permis de retrouver un espace propriétaire ici.',
+  clubPassRevoked:
+    'Un achat remboursé ou révoqué ne permet pas de retrouver un espace propriétaire.',
+  clubPassRecoverLimited:
+    'La limite quotidienne d’émission de nouvelles clés est atteinte. Réessayez dans 24 heures.',
+  clubPassProofStale: 'La boutique n’a pas fourni de preuve d’achat récente. Réessayez plus tard.',
+  clubPassRecoverUnavailable:
+    'Sur ce serveur, les achats précédents ne permettent pas de retrouver un espace propriétaire.',
+  clubPassElsewhere:
+    'Un achat de pass précédent a déjà été appliqué à un autre espace propriétaire.',
+  clubPassElsewhereCheckNote:
+    '« Vérifier les achats précédents » pourrait vous permettre de retrouver cet autre espace propriétaire.',
+  clubPassElsewhereBuyNote:
+    'Vous pouvez aussi acheter un pass pour cet espace. L’achat précédent ne permettra alors plus de retrouver l’autre espace.',
+  clubPassPendingStore: 'En attente que la boutique finalise le paiement ou l’approbation.',
+  clubPassSaved:
+    'L’achat de votre pass est finalisé dans la boutique. Son application n’a pas encore été confirmée.',
+  clubPassNotApplied:
+    'Cet achat n’a pas été appliqué à cet espace propriétaire. La boutique le conserve pour l’instant.',
+  clubPassStoreUnavailable:
+    'La boutique n’est pas disponible pour le moment : le pass ne peut donc pas être acheté ici.',
+  clubPassSalesEnded:
+    'Le pass n’est plus en vente. Un pass déjà acheté reste valable jusqu’à sa date de fin.',
+  clubPassWebNote:
+    'Le pass peut être acheté dans la dernière version de l’application iOS ou Android, avec cet espace propriétaire ouvert.',
+  clubPassCheck: 'Vérifier les achats précédents',
+  clubPassRestoreAction: 'Émettre une nouvelle clé',
+  clubPassBuyHere: 'Acheter pour cet espace',
+  clubPassRetry: 'Réessayer',
   clubNoGames: 'Aucun jeu sélectionné.',
   clubMoreRecords: 'Plus de résultats',
 
@@ -93,6 +158,14 @@ export const fr: ClubMessages = {
   clubDaily: 'Quotidien',
   clubJoinAnother: 'Rejoindre un autre Club',
   clubAllClubs: 'Tous les Clubs',
+  clubCopyLink: 'Copier le lien',
+  clubCopyCodeManually: 'Sélectionnez le code et copiez-le manuellement.',
+  clubManualCopy: 'Sélectionnez le lien et copiez-le manuellement.',
+  clubLinkUpdated: 'Nouveau lien créé',
+  clubDeviceReadError:
+    'Impossible de lire les informations des clubs enregistrées sur cet appareil.',
+  clubRetrySave: 'Réessayer d’enregistrer',
+  clubKeepForRetry: 'Réessayez d’enregistrer avant de quitter cet écran.',
   clubInviteLink: 'Lien d’invitation',
   clubInvitePaste: 'Collez ici le lien d’invitation',
   clubNickname: 'Pseudo',
@@ -114,6 +187,7 @@ export const fr: ClubMessages = {
   clubNewLinkTitle: 'Créer un nouveau lien ?',
   clubNewLinkBody:
     'Le lien actuel cessera de fonctionner. Les personnes déjà inscrites restent dans le Club.',
+  clubManageClub: 'Réglages du club',
   clubSettings: 'Réglages',
   clubDisconnect: 'Déconnecter cet appareil',
   clubDisconnectBody:

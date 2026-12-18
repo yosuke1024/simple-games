@@ -16,6 +16,7 @@
  * screen on its own (state/GameContext.tsx says the same from the other side).
  */
 import { useSettings } from '@/state/SettingsContext';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { SEATS, YOU, type BySeat, type HandOutcome } from '../../game';
 import { seatLabel } from './cardText';
@@ -33,6 +34,7 @@ export function HandResultOverlay({ outcome, scores, onNext }: HandResultOverlay
   // moment: the folded last trick gets its beat before the table covers it
   // (§11.2).
   const revealed = useResultReveal(true);
+  const resultCard = useResultFocus(revealed);
   if (!revealed) return null;
 
   const moon = outcome.moonShooter;
@@ -40,7 +42,13 @@ export function HandResultOverlay({ outcome, scores, onNext }: HandResultOverlay
 
   return (
     <div className="overlay overlay-result">
-      <div className="dialog result" role="alertdialog" aria-modal="true" aria-label={title}>
+      <div
+        className="dialog result sg-fan-summary"
+        ref={resultCard}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={title}
+      >
         <h2 className="dialog-title">{title}</h2>
 
         {moon === null ? null : (
@@ -71,7 +79,7 @@ export function HandResultOverlay({ outcome, scores, onNext }: HandResultOverlay
         </table>
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onNext} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onNext} data-result-focus>
             {t('heartsNextHand')}
           </button>
         </div>

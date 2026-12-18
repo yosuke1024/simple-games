@@ -6,7 +6,8 @@
  * of days. All local: no ranking, no streak, no score.
  */
 import { useSettings } from '@/state/SettingsContext';
-import { IconBack } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
+import { StatsBody } from '@/ui/components/StatsBody';
 import { formatDuration } from '@/ui/format';
 import { LEVELS, STATS_ROWS, type StatsRow } from '../../game';
 import { useEchoPads } from '../../state/GameContext';
@@ -25,15 +26,9 @@ export function EchoPadsStatsScreen() {
 
   return (
     <div className="screen stats-screen">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('statistics')}</h1>
-        <span className="icon-btn-placeholder" />
-      </header>
+      <GameSectionHeader onBack={goHome}>{t('statistics')}</GameSectionHeader>
 
-      <div className="stats-body">
+      <StatsBody>
         {STATS_ROWS.map((row) => {
           const counts = stats.rows[row];
           const padCount = row === 'pads4' ? 4 : 6;
@@ -74,7 +69,7 @@ export function EchoPadsStatsScreen() {
             </section>
           );
         })}
-      </div>
+      </StatsBody>
     </div>
   );
 }

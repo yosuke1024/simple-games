@@ -6,7 +6,14 @@ export const en = {
   findNearbyOpponents: 'Find nearby opponents',
   findNearbyOpponentsNote: 'Bluetooth or the same Wi-Fi · across games',
 
-  playTogether: 'Play with someone',
+  clubPlayShortcut: 'Play',
+  clubOverview: 'Club House home',
+
+  onlinePlayEntry: 'Club online play',
+  onlinePlayNote: 'Play with members of your Club House.',
+  onlineWaitingReturn: 'Return to the game room',
+  onlineArrivalReturn: 'A player joined. Return when ready.',
+  playTogether: 'Play nearby',
   returnToTogether: 'Back to multiplayer',
   playTogetherNote: 'Connect with someone nearby for a match.',
   playTogetherAppOnlyNote: 'Available in the app only.',
@@ -78,6 +85,13 @@ export const en = {
   adPrivacyOptions: 'Ad Privacy Options',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'Game settings',
+  settingsSaveFailed: 'Could not confirm this change was saved.',
+  settingsSectionLoadFailed: 'Could not load these settings.',
+  operationPending: 'Working…',
+  localDataResetDone: 'Local data deleted.',
+  backupReadFailed: 'Could not check this backup. Please try again.',
+  backupRestoreUnverified: 'Could not verify the data on this device. Keep your backup.',
   backupTitle: 'Backup & Restore',
   backupBody: 'Move your progress to another device, or keep a copy of it.',
   backupPrivacyNote:
@@ -129,10 +143,13 @@ export const en = {
   // placeholder — because all three are asking the same question. The empty
   // state says only that nothing matched: no suggestions, no alternatives.
   searchGames: 'Search games',
+  clearSearch: 'Clear search',
   searchNoResults: 'No games match.',
   // Section headings on the collection home, one per GameCategoryId
   // (app/registry.ts GAME_CATEGORIES)
   expandAllCategories: 'Expand all',
+  openCategory: 'Open a category',
+  backToTop: 'Back to top',
   collapseAllCategories: 'Collapse all',
   categoryNewGames: 'New',
   categoryLogic: 'Logic',
@@ -148,6 +165,7 @@ export const en = {
   learnMore: 'Learn More',
 
   // About & open source
+  externalLinksNeedInternet: 'Links need internet access',
   aboutTitle: 'About',
   viewSource: 'View Source Code',
   reportBug: 'Report a Bug',
@@ -155,10 +173,11 @@ export const en = {
   viewLicenses: 'View Licenses',
 
   // Ads & support (quiet, never a popup)
-  removeAdsTitle: 'Remove Ads & Support Simple Games',
-  adSupportBody:
-    'Simple Games is supported by a small banner ad while you’re online. It helps me maintain and improve the app. Prefer no ads? A single one-time purchase removes them permanently.',
-  removeAdsAction: 'Remove Ads',
+  removeAdsTitle: 'Purchase benefits',
+  adSupportBody: 'Permanently removes banner ads.',
+  removeAdsAction: 'Support SimpleGames',
+  adRemovalClubBenefit: 'Daily matches in Club House increase from 3 to 5.',
+  adRemovalRewardedExclusion: 'Reward ads for extra matches are not removed.',
   restorePurchase: 'Restore Purchase',
   purchaseThanks: 'Banner ads are removed. Thank you for supporting Simple Games.',
 

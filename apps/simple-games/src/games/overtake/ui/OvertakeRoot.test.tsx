@@ -601,7 +601,8 @@ describe('Buttons (§3)', () => {
     expect(boardLabel()).toMatch(/running$/);
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 300, clientY: 500 });
     fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 40, clientY: 300, button: 0 });
-    pump(40);
+    // Observe input before physical contact with a rival can re-anchor steering.
+    pump(8);
     expect(targetPx()).toBe(PLAYER_START_X);
     expect(raceState().player.w).toBeGreaterThan(300);
   });

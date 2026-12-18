@@ -35,6 +35,7 @@ import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { formatDuration } from '@/ui/format';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { boardDigestOf, type UnblockSession } from '../../game';
 import type { LastResult } from '../../state/GameContext';
@@ -62,6 +63,7 @@ export function UnblockPuzzleResultOverlay({
   const { t } = useSettings();
   // The finished board gets its beat before the card covers it (§14).
   const revealed = useResultReveal(session.status === 'solved');
+  const resultCard = useResultFocus(revealed);
   // The Club's figures (§18), from the same clear facts the card and the share
   // read below — nothing recomputed (docs/architecture/club.md §6-1). The
   // fewest moves (the board's, not the run's) and the net cells moved stay on
@@ -90,6 +92,7 @@ export function UnblockPuzzleResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result result-clear ub-result"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={t('unblockPuzzleSolvedTitle')}
@@ -141,7 +144,12 @@ export function UnblockPuzzleResultOverlay({
         <div className="result-actions">
           {canStartNew ? (
             <>
-              <button type="button" className="btn btn-primary" onClick={onNewBoard} autoFocus>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={onNewBoard}
+                data-result-focus
+              >
                 {t('unblockPuzzleNewBoard')}
               </button>
               <button type="button" className="btn btn-secondary" onClick={onRetry}>
@@ -149,7 +157,7 @@ export function UnblockPuzzleResultOverlay({
               </button>
             </>
           ) : (
-            <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
               {t('tryAgain')}
             </button>
           )}

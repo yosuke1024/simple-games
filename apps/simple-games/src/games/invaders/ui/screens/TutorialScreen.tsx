@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
-import { IconClose } from '@/ui/components/icons';
+import { TutorialHeader, TutorialClose, TutorialStart } from '@/ui/components/TutorialHeader';
 import { useInvaders } from '../../state/GameContext';
 import { Invader, Ship } from '../components/Shapes';
 export function TutorialScreen() {
@@ -20,16 +20,15 @@ export function TutorialScreen() {
   };
   return (
     <div className="screen tutorial-screen">
-      <header className="screen-header">
-        <h1>{t('howToPlay')}</h1>
+      <TutorialHeader>
         {tutorialCompleted ? (
-          <button type="button" className="icon-btn" aria-label={t('close')} onClick={goHome}>
-            <IconClose />
-          </button>
+          <TutorialClose onClick={goHome} />
+        ) : page < 2 ? (
+          <TutorialStart onClick={finish} />
         ) : null}
-      </header>
+      </TutorialHeader>
       <WebBetaNotice gameId="invaders" />
-      <div className="tutorial-card">
+      <div className="tutorial-card" aria-live="polite" aria-atomic="true">
         <div className="tutorial-step-count" aria-hidden="true">
           {page + 1} / 3
         </div>

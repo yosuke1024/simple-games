@@ -409,6 +409,20 @@ describe('the table', () => {
 // ---------- the pass ----------
 
 describe('the pass', () => {
+  it('moves focus in the fan without lifting or passing a card', async () => {
+    renderGame(saved(createSession('normal', PASS_SEED)));
+    await settle();
+    resume();
+    const cards = liveCards();
+    cards[0]!.focus();
+    fireEvent.keyDown(cards[0]!, { key: 'End' });
+    expect(document.activeElement).toBe(cards.at(-1));
+    fireEvent.keyDown(cards.at(-1)!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(cards[0]);
+    expect(hand().querySelector('[aria-pressed="true"]')).toBeNull();
+    expect(within(tray()).queryAllByRole('button')).toHaveLength(0);
+  });
+
   it('takes three cards, waits for the other seats, and opens on the two of clubs', async () => {
     const session = createSession('normal', PASS_SEED);
     const three = session.hand.hands[YOU].slice(0, 3);

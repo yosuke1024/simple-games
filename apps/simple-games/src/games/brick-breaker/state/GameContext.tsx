@@ -15,13 +15,11 @@
  * on leaving the screen, and at the end of a run — so an app the OS kills
  * still has its minutes counted (§9).
  */
-import { App as CapacitorApp } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -196,22 +194,16 @@ export function BrickProvider({
 
   // Android hardware back: leave sub-screens; from the game's home, hand
   // control back to the collection.
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const backHandle = CapacitorApp.addListener('backButton', () => {
-      if (screen === 'home') {
-        exitToCollection();
-      } else {
-        // Leaving Quick Rules by Back counts as having seen them (issue #142):
-        // otherwise this game opens on the tutorial on every launch.
-        if (screen === 'tutorial') completeTutorial();
-        goHome();
-      }
-    });
-    return () => {
-      void backHandle.then((handle) => handle.remove()).catch(() => undefined);
-    };
-  }, [screen, exitToCollection, goHome, completeTutorial]);
+  useHardwareBackExit(() => {
+    if (screen === 'home') {
+      exitToCollection();
+    } else {
+      // Leaving Quick Rules by Back counts as having seen them (issue #142):
+      // otherwise this game opens on the tutorial on every launch.
+      if (screen === 'tutorial') completeTutorial();
+      goHome();
+    }
+  });
 
   const value = useMemo<BrickContextValue>(
     () => ({

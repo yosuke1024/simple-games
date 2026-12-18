@@ -27,6 +27,7 @@ import { BestDelta } from '@/ui/components/BestDelta';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import type { LastResult } from '../../state/GameContext';
 
@@ -51,6 +52,7 @@ export function SnakeResultOverlay({
 }: SnakeResultOverlayProps) {
   const { t } = useSettings();
   const revealed = useResultReveal(result !== null);
+  const resultCard = useResultFocus(revealed);
   const score = result?.score ?? 0;
   // The run's facts, once: the share's strings and the Club's figures are
   // read from the same field (docs/architecture/club.md §6-1). The length is
@@ -75,6 +77,7 @@ export function SnakeResultOverlay({
     <div className="overlay overlay-result">
       <div
         className="dialog result"
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -123,7 +126,7 @@ export function SnakeResultOverlay({
         ) : null}
 
         <div className="result-actions">
-          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRetry} data-result-focus>
             {t('tryAgain')}
           </button>
           <button type="button" className="btn btn-secondary" onClick={onNewBoard}>

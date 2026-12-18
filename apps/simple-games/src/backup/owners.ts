@@ -101,9 +101,16 @@ const CLUB_OWNER: RecordOwner = {
   validate: (raw) => {
     const record: ClubConnections | null = clubConnectionsSchema.validate(raw);
     if (record === null) return null;
-    if (record.managedOwner?.adRemoval === undefined) return record;
+    // Keep the online key with the membership keys so a new device reaches
+    // the same server ledger, never a copied balance. Consent is shown again;
+    // pending ad operations belong to the original install.
+    const portable: ClubConnections = {
+      ...record,
+      ...(record.online ? { online: { installationKey: record.online.installationKey } } : {}),
+    };
+    if (record.managedOwner?.adRemoval === undefined) return portable;
     const { adRemoval: _cached, ...owner } = record.managedOwner;
-    return { ...record, managedOwner: owner };
+    return { ...portable, managedOwner: owner };
   },
 };
 

@@ -17,7 +17,7 @@ export function rankText(card: Card): string {
             : String(rank);
 }
 export function cardClass(card: Card): string {
-  return `th-card${isJoker(card) ? ' th-card-joker' : suitOf(card) === 1 || suitOf(card) === 2 ? ' th-card-red' : ''}`;
+  return `sg-table-card${isJoker(card) ? ' sg-table-card-joker' : suitOf(card) === 1 || suitOf(card) === 2 ? ' sg-table-card-red' : ''}`;
 }
 export function CardFace({ card }: { card: Card }) {
   return (

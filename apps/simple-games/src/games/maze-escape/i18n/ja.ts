@@ -7,7 +7,7 @@ export const ja: MazeEscapeMessages = {
   mazeEscapeBoard: '迷路',
   mazeEscapeClear: 'ゴール！',
   mazeEscapeClearBody: '旗にたどり着きました。',
-  mazeEscapeRule1: '左上の丸を右下の旗まで動かします。',
+  mazeEscapeRule1: '左上の丸を右下の旗まで動かします。進んだ道の周りの霧が晴れていきます。',
   mazeEscapeRule2: '隣の通路をタップ、スワイプ、または矢印で迷路を進みます。',
   mazeEscapeRule3: '一歩戻ったり、ヒントで次の一歩を確認できます。時間制限はありません。',
   mazeEscapeGoal: '旗を目指そう ⚑',

@@ -17,6 +17,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
+import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { finished, STAGE_COUNT, type Session } from '../../game';
 export function ResultOverlay({
@@ -34,6 +35,7 @@ export function ResultOverlay({
 }) {
   const { t } = useSettings();
   const reveal = useResultReveal(finished(session));
+  const resultCard = useResultFocus(reveal);
   const { score, stage } = session;
   // The run's facts, once: the share's strings and the Club's figures are
   // read from the same fields (docs/architecture/club.md §6-1).
@@ -50,6 +52,7 @@ export function ResultOverlay({
     <div className="overlay overlay-result">
       <div
         className={`dialog result ${between || won ? 'result-clear' : ''}`}
+        ref={resultCard}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -81,11 +84,11 @@ export function ResultOverlay({
         </dl>
         <div className="result-actions">
           {between ? (
-            <button type="button" className="btn btn-primary" autoFocus onClick={onNext}>
+            <button type="button" className="btn btn-primary" data-result-focus onClick={onNext}>
               {t('invadersNextStage')}
             </button>
           ) : (
-            <button type="button" className="btn btn-primary" autoFocus onClick={onRetry}>
+            <button type="button" className="btn btn-primary" data-result-focus onClick={onRetry}>
               {t('invadersRetry')}
             </button>
           )}

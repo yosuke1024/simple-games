@@ -21,7 +21,8 @@ import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconRetry, IconUndo } from '@/ui/components/icons';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import '@/ui/boards/turn-board.css';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { canUndo, currentMoves, CPU, PLAYER, type Move } from '../../game';
 import { useCheckers } from '../../state/GameContext';
 import { useCheckersSelection } from '../useCheckersSelection';
@@ -95,6 +96,10 @@ export function CheckersGameScreen() {
      new-game dialog is up. */
   const onKey = (event: KeyboardEvent): boolean => {
     if (session === null) return false;
+    if (event.key === 'Escape' && selected !== null && forcedFrom === null) {
+      clearSelection();
+      return true;
+    }
     if (isUndoKey(event)) {
       if (!event.repeat && canUndo(session)) onUndo();
       return true;
@@ -117,7 +122,7 @@ export function CheckersGameScreen() {
           : t('checkersYourTurn');
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-turn-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={over || confirmNewGame}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -143,16 +148,18 @@ export function CheckersGameScreen() {
           </button>
         </header>
 
-        <div className="ck-body">
-          <CheckersBoard
-            board={session.board}
-            selected={selected}
-            targets={targets}
-            movable={movable}
-            playing={playersTurn}
-            lastMove={lastMove}
-            onSquare={onSquare}
-          />
+        <div className="ck-body sg-turn-body">
+          <div className="sg-turn-stage">
+            <CheckersBoard
+              board={session.board}
+              selected={selected}
+              targets={targets}
+              movable={movable}
+              playing={playersTurn}
+              lastMove={lastMove}
+              onSquare={onSquare}
+            />
+          </div>
           {/* One line, always present, so the board never jumps (§10). */}
           <p className="ck-turn-line" role="status">
             {turnLine}
@@ -172,9 +179,8 @@ export function CheckersGameScreen() {
             {t('undo')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       <CheckersResultOverlay
         session={session}

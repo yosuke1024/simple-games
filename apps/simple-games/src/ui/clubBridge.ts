@@ -12,6 +12,8 @@
  */
 import { createContext, type ComponentType } from 'react';
 import type { GameId } from '../app/registry';
+import type { NearbyGameId } from '../app/nearbyGate';
+import type { OnlineLaunchContext } from './clubOnlineBridge';
 
 /** A connection as the shell needs it for its two entries — never the token. */
 export interface ClubConnectionSummary {
@@ -116,6 +118,14 @@ export interface ClubPlayRequest {
 }
 
 export interface ClubRootProps {
+  /** A joined club selected on the collection home; the Club layer validates membership. */
+  clubEndpoint?: string;
+  clubTab?: 'records' | 'play';
+  onlineGame?: NearbyGameId;
+  onlineEndpoint?: string;
+  /** The shell still owns a recruiting, waiting or playing online session. */
+  onlineSessionActive?: boolean;
+  onPlayOnline?: (launch: OnlineLaunchContext) => void;
   entry: ClubEntry;
   /** An invite link that was opened; the Join screen comes first (club.md §7-4). */
   invite?: ClubInvite | null;

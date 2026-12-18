@@ -1,13 +1,13 @@
 /**
  * What counts as a match when somebody is looking for a game by name
- * (issue #122). The whole of it is a case-insensitive substring test against
- * the title the home is already showing.
+ * (issue #122). Match a title substring, regardless of case or of how
+ * the keyboard spells the same punctuation and full-width characters.
  *
  * Deliberately no more than that: no fuzzy matching, no romaji/kana folding,
  * no tag or description index, no history, no ranking, and nothing asked of
  * the network. Somebody who types a name they already know should reach it;
  * that is the entire job, and every one of those additions would turn a
- * static filter over thirty short strings into something that has to be kept
+ * static filter over short strings into something that has to be kept
  * current — which is exactly what the collection home refuses to be.
  *
  * **Language does not enter into it.** Game titles are proper nouns, identical
@@ -19,6 +19,7 @@
  * nouns; the locale-invariant mapping is the correct one for them.
  */
 import { availableGames } from './gameChannel';
+import { searchText } from './searchText';
 import { GAME_CATEGORIES, type GameDefinition } from './registry';
 
 /**
@@ -34,7 +35,7 @@ import { GAME_CATEGORIES, type GameDefinition } from './registry';
  */
 const homeOrder = (): readonly GameDefinition[] => {
   // Read per call rather than once at load: which titles this build offers is
-  // a runtime answer (app/gameChannel.ts), and thirty-odd entries cost nothing.
+  // a runtime answer (app/gameChannel.ts).
   const games = availableGames();
   return GAME_CATEGORIES.flatMap((category) =>
     games.filter((game) => game.category === category.id),
@@ -48,8 +49,26 @@ const homeOrder = (): readonly GameDefinition[] => {
  * every game rather than to an empty state.
  */
 export function searchGames(query: string): readonly GameDefinition[] {
-  const needle = query.trim().toLowerCase();
-  const order = homeOrder();
-  if (needle === '') return order;
-  return order.filter((game) => game.title.toLowerCase().includes(needle));
+  return filterGames(homeOrder(), query);
+}
+
+/** Settings shows the same names in registry order, even while filtering. */
+export function filterGames(
+  games: readonly GameDefinition[],
+  query: string,
+): readonly GameDefinition[] {
+  const needle = searchText(query);
+  if (needle === '') return games;
+  const literal = query.trim().toLowerCase();
+  return games.filter(
+    (game) => game.title.toLowerCase().includes(literal) || searchText(game.title).includes(needle),
+  );
+}
+
+/** Enter can choose "Sudoku" even with "Sudoku 6×6" still in the list. */
+export function searchChoice(query: string, results: readonly GameDefinition[]) {
+  const needle = searchText(query);
+  if (!needle) return undefined;
+  if (results.length === 1) return results[0];
+  return results.find((game) => searchText(game.title) === needle);
 }

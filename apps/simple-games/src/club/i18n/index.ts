@@ -21,13 +21,14 @@ import { tr } from './tr';
 import { vi } from './vi';
 import { zhHans } from './zh-hans';
 import { zhHant } from './zh-hant';
+import { catalogs as onlineCatalogs, type OnlineMessages } from '../online/i18n';
 
 declare module '@/i18n/registry' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the extends clause is the contribution
   interface GameMessages extends ClubMessages {}
 }
 
-export const catalogs: Record<Locale, ClubMessages> = {
+const recordCatalogs: Record<Locale, ClubMessages> = {
   en,
   ja,
   hi,
@@ -43,5 +44,12 @@ export const catalogs: Record<Locale, ClubMessages> = {
   de,
   tr,
 };
+
+export const catalogs = Object.fromEntries(
+  (Object.keys(recordCatalogs) as Locale[]).map((locale) => [
+    locale,
+    { ...recordCatalogs[locale], ...onlineCatalogs[locale] },
+  ]),
+) as Record<Locale, ClubMessages & OnlineMessages>;
 
 registerGameMessages('club', catalogs);

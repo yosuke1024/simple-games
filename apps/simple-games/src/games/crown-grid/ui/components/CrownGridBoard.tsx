@@ -33,6 +33,8 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
+import { cellsBetween } from '@/ui/boards/cellsBetween';
+import { useCellKeys } from '@/ui/boards/useCellKeys';
 import { useSettings } from '@/state/SettingsContext';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
 import {
@@ -52,13 +54,6 @@ import { tileClasses } from '../tileClasses';
 
 /** How long the row/column/region/8-neighbour flash lasts (§13, "reach"). */
 const REACH_MS = 700;
-
-/**
- * How finely one pointer move is walked, in samples per cell. A flick sends a
- * single move across several cells, and marking only where the events landed
- * would leave holes in the run; two samples per cell cannot skip one.
- */
-const STROKE_SAMPLES_PER_CELL = 2;
 
 /**
  * One drag in progress. A ref, not state: none of it is drawn, and it does not
@@ -99,6 +94,8 @@ export const CrownGridBoard = memo(function CrownGridBoard({
 }: CrownGridBoardProps) {
   const { t } = useSettings();
   const { size, regions, marks } = session;
+  const keys = useCellKeys(size);
+  const entry = 0;
   const violations = violationsOf(session);
 
   const cellsRef = useRef<HTMLDivElement | null>(null);
@@ -171,38 +168,10 @@ export const CrownGridBoard = memo(function CrownGridBoard({
    */
   const handledRef = useRef<number | null>(null);
 
-  /**
-   * Every cell the straight line between two samples passes through, in order.
-   * Samples off the grid contribute nothing, so a finger that leaves the board
-   * and comes back marks only the part of its path that was on it.
-   */
-  const cellsBetween = useCallback(
-    (rect: DOMRect, fromX: number, fromY: number, toX: number, toY: number): number[] => {
-      const width = rect.width / size;
-      const height = rect.height / size;
-      const fromCol = (fromX - rect.left) / width;
-      const fromRow = (fromY - rect.top) / height;
-      const toCol = (toX - rect.left) / width;
-      const toRow = (toY - rect.top) / height;
-      const span = Math.max(Math.abs(toCol - fromCol), Math.abs(toRow - fromRow));
-      const steps = Math.max(1, Math.ceil(span * STROKE_SAMPLES_PER_CELL));
-      const out: number[] = [];
-      let previous = -1;
-      for (let step = 1; step <= steps; step++) {
-        const col = Math.floor(fromCol + ((toCol - fromCol) * step) / steps);
-        const row = Math.floor(fromRow + ((toRow - fromRow) * step) / steps);
-        if (col < 0 || col >= size || row < 0 || row >= size) continue;
-        const index = row * size + col;
-        if (index === previous) continue;
-        previous = index;
-        out.push(index);
-      }
-      return out;
-    },
-    [size],
-  );
-
   const onPointerDown = useCallback((event: PointerEvent<HTMLButtonElement>, index: number) => {
+    // A second touch must not take over the first stroke.
+    if (!event.isPrimary && strokeRef.current && strokeRef.current.pointerId !== event.pointerId)
+      return;
     // Only the primary press arms anything: not a middle button, not a pen's
     // eraser end. Nothing here has a second meaning for the right button.
     if (event.button !== 0) return;
@@ -242,7 +211,15 @@ export const CrownGridBoard = memo(function CrownGridBoard({
       // A grid with no layout yet can say nothing honest about where a cell is.
       if (stroke.rect.width === 0 || stroke.rect.height === 0) return;
 
-      const crossed = cellsBetween(stroke.rect, stroke.x, stroke.y, event.clientX, event.clientY);
+      const crossed = cellsBetween(
+        size,
+        size,
+        stroke.rect,
+        stroke.x,
+        stroke.y,
+        event.clientX,
+        event.clientY,
+      );
       stroke.x = event.clientX;
       stroke.y = event.clientY;
 
@@ -260,7 +237,7 @@ export const CrownGridBoard = memo(function CrownGridBoard({
       for (const index of fresh) stroke.visited.add(index);
       onStroke(fresh);
     },
-    [cellsBetween, onStroke],
+    [size, onStroke],
   );
 
   /**
@@ -270,11 +247,21 @@ export const CrownGridBoard = memo(function CrownGridBoard({
    * platform saying no release is coming, so it must end the stroke too, or
    * the next press would find one still armed (issue #169).
    */
-  const onCellsPointerEnd = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const stroke = strokeRef.current;
-    if (stroke === null || stroke.pointerId !== event.pointerId) return;
-    strokeRef.current = null;
-  }, []);
+  const onCellsPointerEnd = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const stroke = strokeRef.current;
+      if (stroke === null || stroke.pointerId !== event.pointerId) return;
+      // Only an actual release carries one last sample. Never draw on cancel.
+      if (
+        event.type === 'pointerup' &&
+        (stroke.x !== event.clientX || stroke.y !== event.clientY)
+      ) {
+        onCellsPointerMove(event);
+      }
+      strokeRef.current = null;
+    },
+    [onCellsPointerMove],
+  );
 
   const onClick = useCallback(
     (event: MouseEvent<HTMLButtonElement>, index: number) => {
@@ -323,6 +310,7 @@ export const CrownGridBoard = memo(function CrownGridBoard({
     <div
       className={solved ? 'cg-board cg-board-solved' : 'cg-board'}
       role="group"
+      {...keys}
       aria-label={t('crownGridBoardLabel', { size })}
       style={{ '--cg-size': size } as CSSProperties}
     >
@@ -332,6 +320,7 @@ export const CrownGridBoard = memo(function CrownGridBoard({
         onPointerMove={onCellsPointerMove}
         onPointerUp={onCellsPointerEnd}
         onPointerCancel={onCellsPointerEnd}
+        onLostPointerCapture={onCellsPointerEnd}
       >
         {marks.map((mark, index) => {
           const row = rowOf(index, size);
@@ -363,6 +352,7 @@ export const CrownGridBoard = memo(function CrownGridBoard({
           return (
             <button
               key={index}
+              tabIndex={index === entry ? 0 : -1}
               type="button"
               className={classes}
               data-region={region}

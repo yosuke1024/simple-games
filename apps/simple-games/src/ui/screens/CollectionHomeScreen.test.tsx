@@ -8,7 +8,7 @@
  * show, rather than a line of its own that claimed the app cost nothing at all
  * (docs/BRAND.md,「表現ルール」).
  */
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -155,6 +155,57 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+it('keeps every button, draws near the viewport once, and promotes new matches immediately', () => {
+  const watching = new Set<Element>();
+  let intersect!: (el: Element) => void;
+  vi.stubGlobal('innerWidth', 360);
+  vi.stubGlobal('innerHeight', 640);
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(onEntries: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+        intersect = (target) => onEntries([{ target, isIntersecting: true }]);
+      }
+      observe(el: Element) {
+        watching.add(el);
+      }
+      unobserve(el: Element) {
+        watching.delete(el);
+      }
+    },
+  );
+  try {
+    const { container, unmount } = renderHome();
+    const all = container.querySelectorAll('.game-cell');
+    const first = all[0]!;
+    const last = all[all.length - 1]!;
+    expect(all.length).toBeGreaterThan(20);
+    expect(first.querySelector('svg')).not.toBeNull();
+    expect(last.querySelector('.game-artwork')).toBeNull();
+    expect(watching.has(last)).toBe(true);
+    act(() => intersect(last));
+    expect(last.querySelector('.game-artwork')).not.toBeNull();
+    expect(watching.has(last)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: en.searchGames }));
+    expect(watching.has(all[all.length - 2]!)).toBe(false);
+    const results = container.querySelectorAll<HTMLElement>('#game-search-results .game-cell');
+    const pane = container.querySelector('.game-search-pane')!;
+    expect(pane).toContainElement(screen.getByRole('search'));
+    expect(pane).toContainElement(results[0]!);
+    expect(pane).not.toContainElement(screen.getByRole('contentinfo'));
+    const match = results[results.length - 1]!;
+    expect(watching.has(match)).toBe(true);
+    const value = match.querySelector('.game-cell-title')!.textContent;
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
+    expect(match).toBeInTheDocument();
+    expect(match.querySelector('.game-artwork')).not.toBeNull();
+    unmount();
+    expect(watching.size).toBe(0);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 describe('collection tagline', () => {
@@ -527,6 +578,50 @@ function longPress(target: HTMLElement) {
 }
 
 describe('favorites', () => {
+  it('keeps a failed pin, search and focus while retrying the save', async () => {
+    const kv = createMemoryKV();
+    await initFavoriteGames(kv);
+    const write = vi.spyOn(kv, 'set').mockRejectedValueOnce(new Error('full'));
+    const user = userEvent.setup();
+    renderHome();
+    await openSearch(user);
+    await user.type(searchField(), 'sudo');
+    const tile = tileFor('Sudoku');
+    await act(async () => {
+      fireEvent.contextMenu(tile);
+    });
+    await user.click(screen.getByRole('button', { name: 'Add to Favorites' }));
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(tile).toHaveFocus();
+    expect(tile.nextElementSibling).toContainElement(retry);
+    expect(searchField()).toHaveValue('sudo');
+    await user.click(retry);
+    await waitFor(() => expect(retry).not.toBeInTheDocument());
+    expect(tile).toHaveFocus();
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls[0]).toEqual(write.mock.calls[1]);
+    expect(getFavoriteGames()).toEqual(['sudoku']);
+  });
+
+  it('offers the last retry on returning home and updates the shelf when older pins return', async () => {
+    const kv = createMemoryKV({
+      'sg.favorites': JSON.stringify({ schemaVersion: 1, ids: ['sudoku'] }),
+    });
+    const read = vi.spyOn(kv, 'get').mockRejectedValue(new Error('locked'));
+    await initFavoriteGames(kv);
+    toggleFavoriteGame('hearts');
+    const user = userEvent.setup();
+    const { unmount } = renderHome();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    unmount();
+    read.mockRestore();
+    renderHome();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    const shelf = screen.getByRole('navigation', { name: 'Favorites' });
+    await waitFor(() => expect(cardsIn(shelf)).toEqual(['Sudoku', 'Hearts']));
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
   it('is absent until something is pinned, rather than showing an empty section', async () => {
     await initFavoriteGames(createMemoryKV());
     renderHome();
@@ -617,6 +712,62 @@ describe('favorites', () => {
  * cost a plain tap its meaning.
  */
 describe('the tile action sheet', () => {
+  it.each([
+    'second finger',
+    'pinch outside the tile',
+    'blur',
+    'pagehide',
+    'release outside',
+    'delayed scroll',
+  ])('cancels a pending hold on %s and still accepts a fresh press', (reason) => {
+    renderHome();
+    const tile = tileFor('Sudoku');
+    const point = { clientX: 70, clientY: 120 };
+    const second = { clientX: 190, clientY: 240 };
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(tile, { pointerType: 'touch', ...point });
+      fireEvent.touchStart(tile, { touches: [point] });
+      act(() => vi.advanceTimersByTime(GAME_MENU_PRESS_MS - 60));
+      if (reason === 'second finger') {
+        fireEvent.pointerDown(tile, { pointerType: 'touch', ...second });
+        fireEvent.touchStart(tile, { touches: [point, second] });
+      } else if (reason === 'pinch outside the tile') {
+        fireEvent.touchStart(document.body, { touches: [point, second] });
+      } else if (reason === 'release outside') {
+        fireEvent.pointerUp(document.body, { pointerType: 'touch' });
+      } else if (reason === 'delayed scroll') {
+        vi.stubGlobal('scrollY', window.scrollY + GAME_MENU_SCROLL_PX + 2);
+      } else {
+        window.dispatchEvent(new Event(reason));
+      }
+      act(() => vi.advanceTimersByTime(GAME_MENU_PRESS_MS + 20));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.pointerDown(tile, { pointerType: 'mouse' });
+      act(() => vi.advanceTimersByTime(GAME_MENU_PRESS_MS + 20));
+      expect(screen.getByRole('dialog', { name: 'Sudoku' })).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('only offers the last deliberate action when a different menu opens during a hold', () => {
+    renderHome();
+    const first = tileFor('Sudoku');
+    const other = tileFor('Hearts');
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(first, { pointerType: 'touch' });
+      fireEvent.contextMenu(other);
+      act(() => vi.advanceTimersByTime(GAME_MENU_PRESS_MS + 20));
+      expect(screen.getByRole('dialog', { name: 'Hearts' })).toBeVisible();
+      expect(screen.queryByRole('dialog', { name: 'Sudoku' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('opens on a long press, and that press does not also open the game', async () => {
     await initFavoriteGames(createMemoryKV());
     const onOpenGame = vi.fn();
@@ -1160,11 +1311,11 @@ describe('the tile action sheet', () => {
 
     await openSearch(user);
     await user.type(searchField(), 'sudo');
-    fireEvent.contextMenu(tileFor('Sudoku'));
+    await user.pointer({ target: tileFor('Sudoku'), keys: '[MouseRight]' });
 
     expect(screen.getByRole('dialog', { name: 'Sudoku' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add to Favorites' }));
+    await user.click(screen.getByRole('button', { name: 'Add to Favorites' }));
 
     expect(getFavoriteGames()).toEqual(['sudoku']);
     expect(searchField()).toBeInTheDocument();
@@ -1212,9 +1363,8 @@ describe('the sheet and the keyboard', () => {
   });
 
   /**
-   * The same unpin with the game's category closed. Its one tile left is still
-   * in the DOM, inside the hidden grid, and a `focus()` there lands nowhere —
-   * so the heading that hides it is where focus goes, still closed.
+   * The same unpin with the game's category closed. There is no visible tile
+   * to focus, so the heading that hides it is where focus goes, still closed.
    */
   it("lands on the closed category's heading when the only tile left is behind it", async () => {
     await initFavoriteGames(createMemoryKV());
@@ -1373,6 +1523,80 @@ const titlesOnScreen = () =>
   });
 
 describe('the search action', () => {
+  it('lets the keyboard inspect results, return to the field and keep the query without launching', async () => {
+    const onOpen = vi.fn();
+    const { container } = renderHome(onOpen);
+    await openSearch(userEvent.setup());
+    const field = searchField();
+    fireEvent.change(field, { target: { value: 'sud' } });
+    expect(container.querySelector('.game-search-input [aria-live]')).toHaveTextContent('Games 2');
+    for (const data of [
+      { isComposing: true },
+      { keyCode: 229 },
+      { ctrlKey: true },
+      { shiftKey: true },
+      { metaKey: true },
+      { altKey: true },
+    ]) {
+      expect(fireEvent.keyDown(field, { key: 'ArrowDown', ...data })).toBe(true);
+      expect(field).toHaveFocus();
+    }
+    fireEvent.keyDown(field, { key: 'ArrowDown' });
+    const [first, last] = Array.from(container.querySelectorAll<HTMLElement>('.game-cell'));
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first!, { key: 'ArrowRight' });
+    expect(last).toHaveFocus();
+    fireEvent.keyDown(last!, { key: 'ArrowUp' });
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue('sud');
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('follows the displayed grid and category headings without changing the folded state', () => {
+    const { container } = renderHome();
+    const [first, next] = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.category-toggle'),
+    );
+    const group = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.game-grid')[0]!.querySelectorAll('button'),
+    );
+    group.forEach((item, i) =>
+      Object.defineProperty(item, 'offsetTop', { value: Math.floor(i / 3) * 160 }),
+    );
+    first!.focus();
+    fireEvent.keyDown(first!, { key: 'ArrowDown' });
+    expect(next).toHaveFocus();
+    expect(first).toHaveAttribute('aria-expanded', 'true');
+    group[1]!.focus();
+    fireEvent.keyDown(group[1]!, { key: 'ArrowDown' });
+    expect(group[4]).toHaveFocus();
+    fireEvent.keyDown(group[4]!, { key: 'End' });
+    expect(group[group.length - 1]).toHaveFocus();
+    fireEvent.keyDown(group[group.length - 1]!, { key: 'Home' });
+    expect(group[0]).toHaveFocus();
+    fireEvent.keyDown(group[0]!, { key: 'ArrowUp' });
+    expect(first).toHaveFocus();
+    expect(group.every((tile) => tile.tabIndex === 0)).toBe(true);
+  });
+
+  it('lets a focused tile open search with slash and returns to the same shelf when cancelled', () => {
+    const { container } = renderHome();
+    const tile = container.querySelector<HTMLButtonElement>(
+      '.game-sections [data-game-id="hearts"]',
+    )!;
+    tile.focus();
+    expect(fireEvent.keyDown(tile, { key: '/', ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(tile, { key: '/', isComposing: true })).toBe(true);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    fireEvent.keyDown(tile, { key: '/' });
+    const field = searchField();
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue('');
+    expect(fireEvent.keyDown(field, { key: '/' })).toBe(true);
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(tileFor('Hearts')).toHaveFocus();
+  });
+
   it('is one small action in the header, not a field on the home', () => {
     renderHome();
     expect(screen.getByRole('button', { name: 'Search games' })).toBeInTheDocument();
@@ -1419,6 +1643,52 @@ describe('the search action', () => {
 });
 
 describe('what a search matches', () => {
+  it('clears the text in place and keeps the field ready for the next name', async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await openSearch(user);
+    expect(screen.queryByRole('button', { name: en.clearSearch })).toBeNull();
+    await user.type(searchField(), 'zebra');
+    await user.click(screen.getByRole('button', { name: en.clearSearch }));
+    expect(searchField()).toHaveFocus();
+    expect(searchField()).toHaveValue('');
+    expect(titlesOnScreen()).toHaveLength(shown.length);
+  });
+
+  it('submits an exact title or a sole match without treating IME confirmation as a request to play', async () => {
+    const onOpenGame = vi.fn();
+    renderHome(onOpenGame);
+    await openSearch(userEvent.setup());
+    const field = searchField();
+    fireEvent.change(field, { target: { value: '６ｘ６' } });
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 });
+    fireEvent.keyDown(field, { key: 'Enter', repeat: true });
+    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(field, { key: 'Escape', isComposing: true });
+    expect(onOpenGame).not.toHaveBeenCalled();
+    expect(field).toHaveFocus();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onOpenGame).toHaveBeenCalledWith('sudoku-6x6');
+    fireEvent.change(field, { target: { value: 'Sudoku' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onOpenGame).toHaveBeenCalledWith('sudoku');
+    expect(onOpenGame).toHaveBeenCalledTimes(2);
+  });
+
+  it('moves to the first of several possible matches and lets Escape leave from the grid', async () => {
+    const user = userEvent.setup();
+    const onOpenGame = vi.fn();
+    renderHome(onOpenGame);
+    await openSearch(user);
+    await user.type(searchField(), 'sud{Enter}');
+    expect(tileFor('Sudoku')).toHaveFocus();
+    expect(onOpenGame).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByRole('button', { name: en.searchGames })).toHaveFocus();
+  });
+
   it('narrows the list as the name is typed', async () => {
     const user = userEvent.setup();
     renderHome();
@@ -1631,7 +1901,7 @@ describe('the hardware back button on the collection', () => {
 
     await openSearch(user);
     await user.type(searchField(), 'sudoku');
-    fireEvent.contextMenu(tileFor('Sudoku'));
+    await user.pointer({ target: tileFor('Sudoku'), keys: '[MouseRight]' });
     expect(screen.getByRole('dialog', { name: 'Sudoku' })).toBeInTheDocument();
 
     pressBack();
@@ -1694,7 +1964,12 @@ describe('the hardware back button on the collection', () => {
 });
 
 describe('the Club House slot', () => {
-  const renderWith = (clubConnections: { clubName: string }[]) => {
+  const family = { endpoint: 'https://club.example/family', clubName: 'Family' };
+  const friends = { endpoint: 'https://club.example/friends', clubName: 'Friends' };
+  const renderWith = (
+    clubConnections: { endpoint: string; clubName: string }[],
+    clubPlayAvailable = false,
+  ) => {
     const onOpenClub = vi.fn();
     render(
       <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
@@ -1703,6 +1978,7 @@ describe('the Club House slot', () => {
           onOpenSettings={() => undefined}
           onOpenClub={onOpenClub}
           clubConnections={clubConnections}
+          clubPlayAvailable={clubPlayAvailable}
         />
       </SettingsProvider>,
     );
@@ -1710,11 +1986,63 @@ describe('the Club House slot', () => {
   };
 
   it('offers joining one more Club under the joined ones (2026-10-24)', () => {
-    const onOpenClub = renderWith([{ clubName: 'Family' }]);
+    const onOpenClub = renderWith([family]);
     fireEvent.click(screen.getByRole('button', { name: 'Join a new Club House' }));
     expect(onOpenClub).toHaveBeenCalledWith('join');
     fireEvent.click(screen.getByRole('button', { name: /Family/ }));
+    expect(onOpenClub).toHaveBeenLastCalledWith('home', family.endpoint, 'records');
+    fireEvent.click(screen.getByRole('button', { name: en.clubOverview }));
     expect(onOpenClub).toHaveBeenLastCalledWith('home');
+  });
+
+  it('opens each club directly and gives each native club its own online shortcut', () => {
+    const onOpenClub = renderWith([family, friends], true);
+    for (const club of [family, friends]) {
+      fireEvent.click(screen.getByRole('button', { name: club.clubName }));
+      expect(onOpenClub).toHaveBeenLastCalledWith('home', club.endpoint, 'records');
+      fireEvent.click(
+        screen.getByRole('button', { name: `${en.clubPlayShortcut} BETA · ${club.clubName}` }),
+      );
+      expect(onOpenClub).toHaveBeenLastCalledWith('home', club.endpoint, 'play');
+    }
+  });
+
+  it('keeps direct club access without offering online play when unavailable', () => {
+    renderWith([family, friends]);
+    expect(screen.getByRole('button', { name: 'Family' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: `${en.clubPlayShortcut} BETA · Family` }),
+    ).toBeNull();
+  });
+
+  it('remembers the fold, removes hidden doors from navigation, and follows expand/collapse all', async () => {
+    const kv = createMemoryKV();
+    await initCategoryDisclosure(kv);
+    const onOpenClub = renderWith([family, friends], true);
+    const heading = screen.getByRole('button', { name: en.clubEntry });
+    expect(heading).toHaveAttribute('aria-expanded', 'true');
+    expect(heading).toHaveAttribute('aria-controls', 'home-club-doors');
+    fireEvent.click(heading);
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Family' })).toBeNull();
+    expect(screen.queryByRole('button', { name: en.clubJoinNew })).toBeNull();
+    expect(onOpenClub).not.toHaveBeenCalled();
+
+    cleanup();
+    await initCategoryDisclosure(kv);
+    renderWith([family, friends], true);
+    expect(screen.getByRole('button', { name: en.clubEntry })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    fireEvent.click(screen.getByRole('button', { name: en.expandAllCategories }));
+    expect(screen.getByRole('button', { name: 'Family' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: en.collapseAllCategories }));
+    expect(screen.queryByRole('button', { name: 'Family' })).toBeNull();
+    expect(screen.getByRole('button', { name: en.clubEntry })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it('keeps the one quiet Play together row on a device that has joined nothing', () => {
@@ -1795,6 +2123,60 @@ describe("PixApps' other apps", () => {
 });
 
 describe('collapsible categories', () => {
+  it('opens a category from the index without losing the other choices', async () => {
+    await initCategoryDisclosure(createMemoryKV());
+    const onOpen = vi.fn();
+    renderHome(onOpen);
+    const jump = () => screen.getByRole('button', { name: en.openCategory });
+    const heading = (prefix: RegExp) => screen.getByRole('button', { name: prefix });
+    const logic = heading(/^Logic \d+/);
+    const cards = heading(/^Cards \d+/);
+    fireEvent.click(logic);
+    fireEvent.click(cards);
+    expect(jump()).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(jump());
+    const list = screen.getByRole('group', { name: en.openCategory });
+    expect(within(list).getAllByRole('button').map(cardText)).toEqual(
+      GAME_CATEGORIES.map((category) => en[category.headingKey]),
+    );
+    fireEvent.click(within(list).getByRole('button', { name: en.categoryCards }));
+    expect(jump()).toHaveAttribute('aria-expanded', 'false');
+    expect(cards).toHaveFocus();
+    expect(cards).toHaveAttribute('aria-expanded', 'true');
+    expect(logic).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: en.backToTop }));
+    expect(screen.getByRole('button', { name: en.searchGames })).toHaveFocus();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('closes the index first on Escape or Android Back, and omits it for a short list or search', async () => {
+    capacitorMock.platform = 'android';
+    await initCategoryDisclosure(createMemoryKV());
+    renderHome();
+    const jump = screen.getByRole('button', { name: en.openCategory });
+    fireEvent.click(jump);
+    fireEvent.keyDown(jump, { key: 'Escape', isComposing: true });
+    expect(jump).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(jump, { key: 'Escape' });
+    expect(jump).toHaveFocus();
+    expect(jump).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(jump);
+    act(() => appMock.fire('backButton', {}));
+    expect(jump).toHaveAttribute('aria-expanded', 'false');
+    expect(appMock.App.minimizeApp).not.toHaveBeenCalled();
+    fireEvent.click(jump);
+    fireEvent.click(screen.getByRole('button', { name: en.searchGames }));
+    expect(screen.queryByRole('button', { name: en.openCategory })).toBeNull();
+    fireEvent.keyDown(searchField(), { key: 'Escape' });
+    expect(screen.getByRole('button', { name: en.openCategory })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    fireEvent.click(screen.getByRole('button', { name: en.collapseAllCategories }));
+    expect(screen.queryByRole('button', { name: en.openCategory })).toBeNull();
+    expect(screen.queryByRole('button', { name: en.backToTop })).toBeNull();
+  });
+
   it('supports keyboard disclosure, keeps counts, and restores choices on remount', async () => {
     const kv = createMemoryKV();
     await initCategoryDisclosure(kv);
@@ -1841,6 +2223,25 @@ describe('collapsible categories', () => {
     expect(cardsIn(screen.getByRole('navigation', { name: 'Games' })).sort()).toEqual(
       shown.map(cardFor).sort(),
     );
+  });
+
+  it('shows only useful bulk actions and keeps keyboard focus on the remaining control', async () => {
+    await initCategoryDisclosure(createMemoryKV());
+    renderHome();
+    const expand = () => screen.queryByRole('button', { name: en.expandAllCategories });
+    const collapse = () => screen.queryByRole('button', { name: en.collapseAllCategories });
+    expect(expand()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Logic \d+$/ }));
+    expect(collapse()).toBeVisible();
+    expand()!.focus();
+    fireEvent.click(expand()!);
+    expect(expand()).toBeNull();
+    expect(collapse()).toHaveFocus();
+    fireEvent.click(collapse()!);
+    expect(collapse()).toBeNull();
+    expect(expand()).toHaveFocus();
+    fireEvent.click(expand()!);
+    expect(collapse()).toHaveFocus();
   });
 
   it('marks additions to closed shelves until opened, without marking a fresh collapse', async () => {

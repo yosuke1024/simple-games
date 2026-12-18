@@ -132,6 +132,8 @@ dependencies {
     // source compiles against it directly.
     implementation "androidx.core:core:$androidxCoreVersion"
     implementation project(':capacitor-android')
+    // Opt-in match alerts only; no Analytics SDK and FCM auto-init remains off.
+    implementation 'com.google.firebase:firebase-messaging:26.0.2'
     // Meta install measurement (issue #204): facebook-core only — App Events,
     // nothing else of the SDK (no Login, Share, Messenger, Audience Network).
     // The Install Referrer client is already one of its dependencies; it is
@@ -149,11 +151,19 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+// Distribution builds require the app's own Firebase client configuration.
+// Debug/local radio work may compile without it; the bridge reports pushAvailable=false.
+def matchPushRequired = System.getenv('MATCH_PUSH_REQUIRED') == 'true'
+def servicesJSON = file('google-services.json')
+if (servicesJSON.exists()) {
+    def config
+    try { config = new groovy.json.JsonSlurper().parse(servicesJSON) }
+    catch (Exception ignored) { throw new GradleException('Invalid FCM client configuration') }
+    def client = config.client?.find { it.client_info?.android_client_info?.package_name == 'com.pixapps.simplegames' }
+    if (!client?.client_info?.mobilesdk_app_id || !config.project_info?.project_number || !config.project_info?.project_id
+        || !client.api_key?.any { it.current_key })
+        throw new GradleException('FCM client configuration does not match Simple Games')
+    apply plugin: 'com.google.gms.google-services'
+} else if (matchPushRequired) {
+    throw new GradleException('MATCH_PUSH_REQUIRED requires app/google-services.json')
 }

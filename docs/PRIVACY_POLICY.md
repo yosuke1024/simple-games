@@ -5,8 +5,8 @@
 - プライバシーポリシー: <https://pixapps.ai/simple-games/privacy>
 - 利用規約: <https://pixapps.ai/simple-games/terms>
 
-ソースは別リポジトリ `pixapps-landing` の `simple-games/privacy.html` /
-`simple-games/terms.html`(日英)。**文面を変えるならそこを変える。**
+ソースは別リポジトリ `pixapps-landing` の `public/simple-games/privacy.html` /
+`public/simple-games/terms.html`(日英)。**文面を変えるならそこを変える。**
 
 ## なぜ移したか
 
@@ -44,8 +44,9 @@
 公開ページへ移したのは**文面**であって、**実装が文面どおりであること**の検証責任は
 ここに残る。以下は引き続きこのリポジトリの担当:
 
-- `.github/scripts/check-principles.sh` — 通信 API の不在、広告フォーマット、
-  トラッキング依存、Android 権限、本番広告 ID の不在、禁止表現。
+- `.github/scripts/check-principles.sh` — 通常の Core における外部通信の制限、
+  許可された Club・対戦通信と広告フォーマットの境界、トラッキング依存、
+  Android 権限、本番広告 ID の不在、禁止表現。
 - `docs/ADS_POLICY.md` / `docs/OFFLINE_POLICY.md` / `docs/PRODUCT_PRINCIPLES.md` —
   何を約束しているかの定義。公開ページはその要約にすぎない。
 - `docs/WEB_VERSION.md`「計測」/ `docs/GROWTH_MEASUREMENT.md` — Web 版が何を
@@ -59,24 +60,39 @@
   アプリ内に opt-out は無い)に合わせて書き換え済み(2026-10-02 に pixapps-landing main で
   確認)。機械判定は `check-principles.sh` §3b / §8 と `check-android-artifact.sh`。
 
-- `docs/architecture/club.md` — Club House(任意。参加した端末だけ)が送るもの・送らない
-  もの(§5-5)、Public の運用(§17)と LP の読み取り専用ビュー(§18)。公開ページの
-  「Club House(任意の機能)」の節(pixapps-landing PR #193、2026-10-02)はこれと一致して
-  いなければならない。**2026-10-02 に結果の送信がボタンから自動(参加している間は遊び終えた結果が
-  自動で送られる)へ変わった**ので、公開ページの「ボタンを押したときだけ」の文言は、この変更を載せた
-  アプリが利用者に届く前に書き換える。Play Console のデータセーフティと App Store のプライバシー申告にも
-  Club House の項が要る([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) §6)。
+- `docs/architecture/club.md` — Club House の記録送信(§5-5)、Public の運用(§17)と
+  LP の読み取り専用ビュー(§18)。2026-10-02 の自動送信への変更は過去の経緯であり、
+  今回の参加・オンライン利用・記録の自動共有の境界は
+  [club-online-play.md](architecture/club-online-play.md)と現行の加入画面を併せて確認する。
+  「参加していない端末は一切通信しない」「加入すれば必ず全 Club に記録を送る」を
+  新しい Club House の説明として流用しない。公開ページとストア申告の整合を確認する責任は
+  [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) §6 に残る。
 
-- `docs/PRODUCT_PRINCIPLES.md`「遠隔対戦」と `docs/architecture/nearby-multiplayer.md` 冒頭の
-  2026-11-14 節 — 招待リンクでインターネット越しに遊ぶ遠隔対戦(issue #280。2026-11-14 に採った
-  方針で、未実装・未出荷)で、誰に何が伝わるか。招待と返事には接続に使う IP アドレスが入り、
-  受け取った相手(転送された人を含む)と STUN 事業者(Cloudflare、`stun.cloudflare.com`)がそれを
-  知る。IP からおおよその地域が推定されうる。**遠隔対戦を載せたアプリが利用者に届く前に**、公開ページへ
-  遠隔対戦の節を足してこれを開示する。文面は pixapps-landing に書き、ここには書かない。
-  Play Console のデータセーフティと App Store のプライバシー申告での扱い、日本の電気通信事業法の
-  外部送信規律に当たるかは未決で、出荷の門([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
-  「5.19 遠隔対戦」)に置く。機械判定には `check-principles.sh` §1c(WebRTC の語を書けるのは
-  `src/nearby/remote/` だけ、STUN / TURN の URL は `stun.cloudflare.com` の 1 つだけ、WebRTC の依存を足さない)が加わる。
+- `docs/PRODUCT_PRINCIPLES.md`、`docs/architecture/nearby-multiplayer.md`、
+  `services/remote-signaling/API.md` — 近隣通信・直接接続と従来の接続補助の契約。
+  新しい Club House の通信全体を「接続開始・復旧時だけ」と説明しない。
+  従来の試験配布・版番号調整と公開説明の経緯は
+  [実施記録](plans/2026-12-01-remote-signaling-beta.md)を参照し、今回の配布完了と混同しない。
+- [club-online-play.md](architecture/club-online-play.md) と
+  [ONLINE_API.md](../services/remote-signaling/ONLINE_API.md) — 今回承認された
+  端末保存のオンラインキー、全クラブ共通残高、クラブ別レート、会員照合、
+  開始・結果・広告確認の通信と保持期限の正典。
+  [backup.md](architecture/backup.md)はキーを含む本人のバックアップと復元の境界、
+  [ADS_POLICY.md](ADS_POLICY.md)は AdMob SSV に渡す不透明な識別子と署名検証、
+  本番・テストの分離を定める。ゲーム中の操作・盤面・チャットの P2P 通信と、
+  サーバーへ送る開始・終了結果の区別も公開説明へ反映する。
+
+## 今回の変更の観測状態（2026-12-01）
+
+Club House オンライン機能は実装・ローカル検証の段階であり、公開ページの改定、
+ストア申告・審査、今回の TestFlight / Android 内部テスト配布、実広告の SSV 確認、
+実機対戦を完了した記録ではない。リモートサービスの追跡設定は `ONLINE_ENABLED=0` のまま。
+日英の公開ページの変更案は準備済みだが、この文書の更新で公開・適用したことにはならない。
+
+オンライン残高・レート等を削除する運用者向け機能は現時点で未実装。
+`DELETE /v2/online/membership` は資格の無効化であり、台帳・残高・レートの消去ではない。
+削除依頼を受け付ける公開説明と、対象確認・実際の消去手順の運用を整合させてから公開する。
+ローカル契約テストの成功を、この運用や外部サービス設定の確認済みという意味にしない。
 
 **公開ページと実装が食い違ったら、直すのは実装か、公開ページか、その両方である。**
 この文書を書き足して辻褄を合わせてはいけない — ここはもう文面を持っていない。

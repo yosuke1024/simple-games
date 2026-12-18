@@ -10,6 +10,7 @@
  * phase ends when the player taps `1`, which is the whole point: the look is
  * ended by the person doing the looking (§3).
  */
+import { useCellKeys } from '@/ui/boards/useCellKeys';
 import { useSettings } from '@/state/SettingsContext';
 import { colOf, EMPTY, isFaceUp, rowOf, type RecallSession } from '../../game';
 
@@ -21,10 +22,13 @@ export interface RecallBoardProps {
 export function RecallBoard({ session, onCellTap }: RecallBoardProps) {
   const { t } = useSettings();
   const { size, layout } = session;
+  const keys = useCellKeys(size);
+  const first = layout.findIndex((value) => value !== EMPTY);
 
   return (
     <div
-      className="recall-board"
+      className="recall-board sg-drill-grid"
+      {...keys}
       style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}
       role="group"
       aria-label={t('recallBoardLabel')}
@@ -39,6 +43,7 @@ export function RecallBoard({ session, onCellTap }: RecallBoardProps) {
               key={index}
               className="recall-cell recall-cell-empty"
               role="presentation"
+              data-cell-gap=""
               aria-hidden="true"
             />
           );
@@ -50,6 +55,7 @@ export function RecallBoard({ session, onCellTap }: RecallBoardProps) {
           <button
             key={index}
             type="button"
+            tabIndex={index === first ? 0 : -1}
             className={[
               'recall-cell',
               'recall-tile',

@@ -1,7 +1,6 @@
 /**
- * The collection's ONLY ad surface: one anchored adaptive banner
- * (docs/ADS_POLICY.md). There is no interstitial, no rewarded, no app-open —
- * not just unused but absent, so the public source proves the promise.
+ * The collection's automatic ad surface: one anchored adaptive banner
+ * (docs/ADS_POLICY.md). Club House's explicit reward action is separate.
  *
  * Hard rules implemented here:
  * - Ads never gate game features; every failure path is silent.
@@ -23,6 +22,7 @@ import { Capacitor } from '@capacitor/core';
 import { isAdRemovalActive, subscribeAdRemoval } from '../../monetization/adRemoval';
 import { isOnline } from '../network';
 import { canRequestAds } from './consent';
+import { ensureAdSdkInitialized } from './sdk';
 
 /**
  * AdMob app IDs and unit IDs are per-OS, so every ID here is keyed by
@@ -113,7 +113,7 @@ export async function initAds(): Promise<void> {
     void applyBannerState();
   });
   try {
-    await AdMob.initialize({});
+    if (!(await ensureAdSdkInitialized())) return;
     initialized = true;
     if (isAdRemovalActive()) return;
     // Fire-and-forget like the rest of init — and caught like the rest of it:
@@ -213,6 +213,7 @@ export async function setBannerVisible(visible: boolean): Promise<void> {
 
 async function applyBannerState(): Promise<void> {
   if (!initialized || bannerBusy) return;
+  const wantedAtStart = bannerWanted;
   bannerBusy = true;
   try {
     if (isAdRemovalActive()) {
@@ -260,6 +261,10 @@ async function applyBannerState(): Promise<void> {
     // Banner failure: the reserved slot stays quietly empty.
   } finally {
     bannerBusy = false;
+    // A waiting screen can disappear while show/resume is in flight, or a
+    // new screen can arrive during hide. Apply only a changed intent: an
+    // SDK failure with the same intent must never become a retry loop.
+    if (bannerWanted !== wantedAtStart) await applyBannerState();
   }
 }
 

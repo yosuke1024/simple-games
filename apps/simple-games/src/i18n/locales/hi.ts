@@ -4,7 +4,14 @@ export const hi: Messages = {
   findNearbyOpponents: 'आसपास के प्रतिद्वंद्वी खोजें',
   findNearbyOpponentsNote: 'Bluetooth या एक ही Wi-Fi · सभी समर्थित गेम',
 
-  playTogether: 'किसी के साथ खेलें',
+  clubPlayShortcut: 'खेलें',
+  clubOverview: 'Club House होम',
+
+  onlinePlayEntry: 'क्लब में ऑनलाइन खेलें',
+  onlinePlayNote: 'अपने Club House के सदस्यों के साथ खेलें।',
+  onlineWaitingReturn: 'मैच रूम में लौटें',
+  onlineArrivalReturn: 'एक खिलाड़ी जुड़ गया है। तैयार होने पर लौटें।',
+  playTogether: 'आस-पास के लोगों के साथ खेलें',
   returnToTogether: 'मल्टीप्लेयर पर लौटें',
   playTogetherNote: 'पास मौजूद किसी व्यक्ति से जुड़कर मुकाबला करें।',
   playTogetherAppOnlyNote: 'केवल ऐप में उपलब्ध है।',
@@ -67,6 +74,13 @@ export const hi: Messages = {
   adPrivacyOptions: 'विज्ञापन गोपनीयता विकल्प',
   // Backup & Restore (issue #160). One file the player moves themselves —
   // Simple Games has no account, no cloud save, and nothing that uploads it.
+  settingsByGame: 'हर गेम की सेटिंग',
+  settingsSaveFailed: 'बदलाव सेव हुआ या नहीं, इसकी पुष्टि नहीं हो सकी।',
+  settingsSectionLoadFailed: 'ये सेटिंग लोड नहीं हो सकीं।',
+  operationPending: 'प्रक्रिया जारी है…',
+  localDataResetDone: 'इस डिवाइस का स्थानीय डेटा मिटा दिया गया है।',
+  backupReadFailed: 'इस बैकअप की जाँच नहीं हो सकी। फिर से कोशिश करें।',
+  backupRestoreUnverified: 'इस डिवाइस के डेटा की पुष्टि नहीं हो सकी। अपना बैकअप संभालकर रखें।',
   backupTitle: 'बैकअप और रीस्टोर',
   backupBody: 'अपनी प्रगति दूसरे डिवाइस पर ले जाएँ, या उसकी एक कॉपी अपने पास रखें।',
   backupPrivacyNote:
@@ -104,8 +118,11 @@ export const hi: Messages = {
   removeFromFavorites: 'पसंदीदा से निकालें',
   addToHomeScreen: 'होम स्क्रीन पर जोड़ें',
   searchGames: 'गेम खोजें',
+  clearSearch: 'खोज साफ़ करें',
   searchNoResults: 'कोई गेम मेल नहीं खाता।',
   expandAllCategories: 'सभी खोलें',
+  openCategory: 'श्रेणी खोलें',
+  backToTop: 'सबसे ऊपर जाएँ',
   collapseAllCategories: 'सभी समेटें',
   categoryNewGames: 'नया',
   categoryLogic: 'लॉजिक',
@@ -121,6 +138,7 @@ export const hi: Messages = {
   learnMore: 'और जानें',
 
   // About & open source
+  externalLinksNeedInternet: 'लिंक खोलने के लिए इंटरनेट चाहिए',
   aboutTitle: 'ऐप के बारे में',
   viewSource: 'सोर्स कोड देखें',
   reportBug: 'समस्या रिपोर्ट करें',
@@ -128,10 +146,12 @@ export const hi: Messages = {
   viewLicenses: 'लाइसेंस देखें',
 
   // Ads & support
-  removeAdsTitle: 'विज्ञापन हटाएँ और Simple Games का समर्थन करें',
-  adSupportBody:
-    'Simple Games केवल ऑनलाइन होने पर ही एक छोटा बैनर विज्ञापन दिखाता है, जो मुझे ऐप को बनाए रखने और बेहतर बनाने में मदद करता है। विज्ञापन नहीं चाहिए? एक बार की खरीद से उन्हें हमेशा के लिए हटा सकते हैं।',
-  removeAdsAction: 'विज्ञापन हटाएँ',
+  removeAdsTitle: 'खरीद के लाभ',
+  adSupportBody: 'बैनर विज्ञापन हमेशा के लिए हट जाते हैं।',
+  removeAdsAction: 'SimpleGames को समर्थन दें',
+  adRemovalClubBenefit:
+    'Club House में रोज़ खेले जा सकने वाले मैचों की संख्या 3 से बढ़कर 5 हो जाती है।',
+  adRemovalRewardedExclusion: 'अतिरिक्त मैच पाने के लिए देखे जाने वाले रिवॉर्ड विज्ञापन नहीं हटते।',
   restorePurchase: 'खरीद पुनर्स्थापित करें',
   purchaseThanks: 'बैनर विज्ञापन हटा दिए गए हैं। Simple Games का समर्थन करने के लिए धन्यवाद।',
 

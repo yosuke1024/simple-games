@@ -49,10 +49,8 @@ it('stops the game loop and listeners when unmounted mid-play', async () => {
       // The dev seam appears only after the loop effect passed the canvas
       // guard — without it this test would silently be testing nothing.
       expect('__buFrame' in window).toBe(true);
-      // The loop starts the instant the board mounts and the page is visible
-      // (unlike Brick Breaker's physics, nothing here needs a shot in flight
-      // to be "live" — the loop redraws every frame regardless, ready for a
-      // drag at any time). Give it a beat.
+      // Start an actual flight. A resting board no longer schedules frames.
+      await user.keyboard(' ');
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       });

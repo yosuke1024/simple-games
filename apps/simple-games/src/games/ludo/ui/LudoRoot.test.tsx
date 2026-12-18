@@ -863,7 +863,7 @@ describe('home', () => {
       </SettingsProvider>,
     );
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: /Play with someone/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Play nearby/ }));
     expect(onPlayTogether).toHaveBeenCalledTimes(1);
     expect(await kv.get(LD_STORAGE_KEYS.game)).toBe(initial[LD_STORAGE_KEYS.game]);
     expect(screen.getByRole('button', { name: /Normal.*Resume/ })).toBeInTheDocument();

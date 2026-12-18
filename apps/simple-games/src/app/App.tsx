@@ -1,3 +1,6 @@
+import type { OnlineLaunchContext, OnlineStatusSnapshot } from '../ui/clubOnlineBridge';
+import { OnlinePlayContext } from '../ui/onlinePlayBridge';
+import { OnlineSessionReturn } from './OnlineSessionReturn';
 /**
  * The collection shell: which surface is on screen — the game list, the
  * shared settings, or one game. Games mount exclusively (battery: an
@@ -35,7 +38,16 @@
  */
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useInsertionEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { isManagedOwnerAdRemovalActive } from '../monetization/adRemoval';
 import { markReviewPromptShown, shouldPromptReview } from '../services/review';
 import { releaseSound } from '../services/sound';
@@ -54,6 +66,7 @@ import { GameLoadingFallback } from '../ui/components/GameLoadingFallback';
 import { ReviewPrompt } from '../ui/components/ReviewPrompt';
 import { consumeManagedOwnerReturn } from '../ui/managedOwnerReturn';
 import { CollectionHomeScreen } from '../ui/screens/CollectionHomeScreen';
+import { placeAtDoor, type CollectionPlace } from '../ui/screens/collectionPlace';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import {
   clubConnections,
@@ -66,13 +79,15 @@ import {
   noteClubConnections,
   takeInviteFromLocation,
 } from './clubGate';
-import { isAvailableGameId } from './gameChannel';
+import { findAvailableGame, isAvailableGameId } from './gameChannel';
+import { applyGameOrientation } from './gameOrientation';
 import { getLazyRoot, resetLazyRoot } from './lazyRoots';
 import {
   clearNearbyLocalData,
   getNearbyRoot,
   nearbyAvailable,
   nearbyDiscoveryAvailable,
+  listenForMatchReturn,
   resetNearbyRoot,
   type NearbyGameId,
 } from './nearbyGate';
@@ -80,6 +95,7 @@ import { recordGameOpened } from './recentGames';
 import { type GameEntry, type GameId } from './registry';
 import { shortcutLaunchGame, shortcutLaunchUrl } from './shortcutLaunch';
 import { nativeGameTarget } from './nativeGameLink';
+import { remoteGameTarget } from './remoteGameLink';
 import {
   currentRouteGame,
   popRoute,
@@ -92,7 +108,7 @@ import {
 type View =
   | { kind: 'collection' }
   | { kind: 'nearby' }
-  | { kind: 'settings' }
+  | { kind: 'settings'; clubTop?: number }
   | {
       kind: 'game';
       gameId: GameId;
@@ -102,6 +118,11 @@ type View =
     }
   | {
       kind: 'club';
+      settingsTop?: number;
+      clubEndpoint?: string;
+      clubTab?: 'records' | 'play';
+      onlineGame?: NearbyGameId;
+      onlineEndpoint?: string;
       entry: ClubEntry;
       invite?: ClubInvite | null;
       focus?: ClubFocus | null;
@@ -183,6 +204,9 @@ function initialView(): View {
 }
 
 export function App() {
+  const [onlineLaunch, setOnlineLaunch] = useState<OnlineLaunchContext | null>(null);
+  const onlineLaunchRef = useRef<OnlineLaunchContext | null>(null);
+  const [onlineStatus, setOnlineStatus] = useState<OnlineStatusSnapshot | null>(null);
   const [view, setView] = useState<View>(initialView);
   const [reviewPromptOpen, setReviewPromptOpen] = useState(false);
   // Bumped by the error screen's retry so the game subtree remounts and the
@@ -190,6 +214,9 @@ export function App() {
   const [gameNonce, setGameNonce] = useState(0);
   // Mount this feature only after a supported game's explicit request. Keep
   // that one instance across navigation so Back does not end a peer session.
+  const [remoteLink, setRemoteLink] = useState<string | null>(null);
+  const remoteLaunchHandled = useRef(false);
+  const remoteOffer = useRef<string | null>(null);
   const [nearbyGame, setNearbyGame] = useState<NearbyGameId | null>(null);
   const [nearbyBrowsing, setNearbyBrowsing] = useState(false);
   const [nearbyActive, setNearbyActive] = useState(false);
@@ -197,8 +224,20 @@ export function App() {
   const nearbyStop = useRef<(() => Promise<void>) | null>(null);
   const nearbyReset = useRef<Promise<void> | null>(null);
   const [nearbyResetting, setNearbyResetting] = useState(false);
-  const nearbyOrigin = useRef<Extract<View, { kind: 'game' | 'collection' }> | null>(null);
+  const nearbyOrigin = useRef<Extract<View, { kind: 'game' | 'collection' | 'club' }> | null>(null);
   const [nearbyNonce, setNearbyNonce] = useState(0);
+
+  const orientationGame =
+    view.kind === 'game' ? view.gameId : view.kind === 'nearby' ? nearbyGame : null;
+  useEffect(() => {
+    void applyGameOrientation(orientationGame);
+  }, [orientationGame]);
+  useEffect(
+    () => () => {
+      void applyGameOrientation(null);
+    },
+    [],
+  );
 
   /**
    * The Club House layer, once something asked for it (app/clubGate.ts) —
@@ -226,16 +265,91 @@ export function App() {
    * `onExit` every game is handed — keeps one identity for the shell's life.
    */
   const viewRef = useRef(view);
+  const collectionPlace = useRef<CollectionPlace | null>(null);
+  const pendingClub = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => () => pendingClub.current?.(), []);
   const show = useCallback((next: View) => {
+    pendingClub.current?.();
+    if (viewRef.current.kind === 'collection' && next.kind !== 'collection') {
+      // A tile carries its own anchor. Browser Forward and other exits can
+      // leave the list without a click on a tile.
+      collectionPlace.current ??= { kind: 'scroll', y: window.scrollY };
+    }
     viewRef.current = next;
     setView(next);
   }, []);
 
+  const returningToSettings = view.kind === 'settings' && view.clubTop !== undefined;
+  useLayoutEffect(() => {
+    if (view.kind !== 'collection' && !returningToSettings && window.scrollY !== 0)
+      window.scrollTo(0, 0);
+  }, [view.kind, returningToSettings]);
+
+  useEffect(() => {
+    if (!nearbyActive) return;
+    let disposed = false;
+    let remove: (() => void) | undefined;
+    void listenForMatchReturn(() => {
+      if (disposed || !nearbyActiveRef.current || nearbyReset.current) return;
+      releaseSound();
+      show({ kind: 'nearby' });
+    })
+      .then((stop) => {
+        if (disposed) stop();
+        else remove = stop;
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      remove?.();
+    };
+  }, [nearbyActive, show]);
+
   const goCollection = useCallback(() => show({ kind: 'collection' }), [show]);
+  const backFromClub = useCallback(() => {
+    const current = viewRef.current;
+    if (current.kind !== 'club') return;
+    if (current.settingsTop !== undefined) show({ kind: 'settings', clubTop: current.settingsTop });
+    else goCollection();
+  }, [goCollection, show]);
   const noteNearbyActive = useCallback((active: boolean) => {
     nearbyActiveRef.current = active;
     setNearbyActive(active);
   }, []);
+  const noteOnlineStatus = useCallback((status: OnlineStatusSnapshot) => {
+    if (status.clubId === onlineLaunchRef.current?.clubId) setOnlineStatus(status);
+  }, []);
+  const launchOnline = useCallback(
+    (launch: OnlineLaunchContext) => {
+      if (nearbyReset.current || !nearbyAvailable(launch.gameId)) return;
+      if (nearbyActiveRef.current) {
+        show({ kind: 'nearby' });
+        return;
+      }
+      const current = viewRef.current;
+      nearbyOrigin.current =
+        current.kind === 'club'
+          ? {
+              ...current,
+              ...(current.onlineGame ? { onlineGame: launch.gameId } : {}),
+              clubEndpoint: launch.clubEndpoint ?? current.clubEndpoint,
+              clubTab: 'play',
+              onlineEndpoint: launch.clubEndpoint ?? current.onlineEndpoint,
+            }
+          : { kind: 'club', entry: 'home', onlineEndpoint: launch.clubEndpoint };
+      onlineLaunchRef.current = launch;
+      setOnlineLaunch(launch);
+      setOnlineStatus(null);
+      setRemoteLink(null);
+      remoteOffer.current = null;
+      setNearbyBrowsing(false);
+      setNearbyGame(launch.gameId);
+      setNearbyNonce((n) => n + 1);
+      releaseSound();
+      show({ kind: 'nearby' });
+    },
+    [show],
+  );
   const registerNearbyStop = useCallback((stop: (() => Promise<void>) | null) => {
     nearbyStop.current = stop;
   }, []);
@@ -249,7 +363,12 @@ export function App() {
       show({ kind: 'nearby' });
       return;
     }
+    onlineLaunchRef.current = null;
+    setOnlineLaunch(null);
+    setOnlineStatus(null);
     nearbyOrigin.current = { ...current, entry: 'collection' };
+    setRemoteLink(null);
+    remoteOffer.current = null;
     releaseSound();
     setNearbyBrowsing(false);
     setNearbyGame(current.gameId);
@@ -257,9 +376,15 @@ export function App() {
   }, [show]);
   const findNearbyOpponent = useCallback(() => {
     if (nearbyReset.current || !nearbyDiscoveryAvailable()) return;
+    collectionPlace.current = placeAtDoor('nearby');
     releaseSound();
     if (!nearbyActiveRef.current) {
+      onlineLaunchRef.current = null;
+      setOnlineLaunch(null);
+      setOnlineStatus(null);
       nearbyOrigin.current = { kind: 'collection' };
+      setRemoteLink(null);
+      remoteOffer.current = null;
       setNearbyGame(null);
       setNearbyBrowsing(true);
       // A previously joined match may have ended while this view was hidden.
@@ -272,10 +397,27 @@ export function App() {
     releaseSound();
     show(nearbyOrigin.current ?? { kind: 'collection' });
     if (!nearbyActiveRef.current) {
+      onlineLaunchRef.current = null;
+      setOnlineLaunch(null);
+      setOnlineStatus(null);
+      setRemoteLink(null);
+      remoteOffer.current = null;
       setNearbyGame(null);
       setNearbyBrowsing(false);
     }
   }, [show]);
+  const stopBeforeRestore = useCallback(async () => {
+    const stop = nearbyStop.current;
+    noteNearbyActive(false);
+    onlineLaunchRef.current = null;
+    setOnlineLaunch(null);
+    setOnlineStatus(null);
+    setRemoteLink(null);
+    remoteOffer.current = null;
+    setNearbyGame(null);
+    setNearbyBrowsing(false);
+    await stop?.();
+  }, [noteNearbyActive]);
   const resetNearbyData = useCallback(() => {
     if (nearbyReset.current) return nearbyReset.current;
     // Stop before the history deletion barrier; no retained session may
@@ -284,6 +426,11 @@ export function App() {
     // including when Settings is left during the bounded native stop.
     const stop = nearbyStop.current;
     noteNearbyActive(false);
+    onlineLaunchRef.current = null;
+    setOnlineLaunch(null);
+    setOnlineStatus(null);
+    setRemoteLink(null);
+    remoteOffer.current = null;
     setNearbyGame(null);
     setNearbyBrowsing(false);
     setNearbyResetting(true);
@@ -438,17 +585,68 @@ export function App() {
    * the press came from.
    */
   const openClub = useCallback(
-    (entry: 'settings' | 'home' | 'join' | 'discover') => {
-      const pressedOn = viewRef.current;
+    (
+      entry: 'settings' | 'home' | 'join' | 'discover',
+      clubEndpoint?: string,
+      clubTab?: 'records' | 'play',
+      settingsTop?: number,
+    ) => {
+      const next: View = { kind: 'club', entry, clubEndpoint, clubTab, settingsTop };
+      // Capture the pressed row while mounted. Only commit it after a
+      // successful entry, so a cancelled or failed import leaves no return.
+      const place =
+        entry === 'settings'
+          ? null
+          : placeAtDoor(clubTab ?? (entry === 'join' ? 'join' : 'club'), connections, clubEndpoint);
+      // Listen only during the import. The site menu lives outside React's
+      // root, and leaving the page should also supersede a pending entry.
+      pendingClub.current?.();
+      const events = [
+        'pointerdown',
+        'click',
+        'keydown',
+        'input',
+        'change',
+        'wheel',
+        'pagehide',
+        'visibilitychange',
+      ];
+      function cancel() {
+        if (pendingClub.current !== cancel) return;
+        pendingClub.current = null;
+        for (const type of events) window.removeEventListener(type, cancel, true);
+      }
+      pendingClub.current = cancel;
+      for (const type of events)
+        window.addEventListener(type, cancel, { capture: true, passive: true });
       void loadClubForEntry().then((module) => {
-        if (!module || viewRef.current !== pressedOn) return;
+        if (pendingClub.current !== cancel) return;
+        cancel();
+        if (!module) return;
+        if (place) collectionPlace.current = place;
         setClubModule(module);
-        show({ kind: 'club', entry });
+        show(next);
       });
     },
-    [show],
+    [connections, show],
   );
-  const openClubFromSettings = useCallback(() => openClub('settings'), [openClub]);
+  const openOnlineFromGame = useCallback(() => {
+    const current = viewRef.current;
+    if (current.kind !== 'game' || !nearbyAvailable(current.gameId)) return;
+    if (onlineLaunchRef.current && nearbyActiveRef.current) {
+      show({ kind: 'nearby' });
+      return;
+    }
+    void loadClubForEntry().then((module) => {
+      if (!module || viewRef.current !== current) return;
+      setClubModule(module);
+      show({ kind: 'club', entry: 'home', onlineGame: current.gameId as NearbyGameId });
+    });
+  }, [show]);
+  const openClubFromSettings = useCallback(
+    (top: number) => openClub('settings', undefined, undefined, top),
+    [openClub],
+  );
 
   /**
    * `Play` on a Club challenge. The game opens by the ordinary door, recorded
@@ -468,10 +666,28 @@ export function App() {
     [enterGame],
   );
 
-  const onClubConnectionsChanged = useCallback((next: readonly ClubConnectionSummary[]) => {
-    noteClubConnections(next);
-    setConnections(next);
-  }, []);
+  const onClubConnectionsChanged = useCallback(
+    (next: readonly ClubConnectionSummary[]) => {
+      noteClubConnections(next);
+      setConnections(next);
+      const active = onlineLaunchRef.current;
+      if (
+        active?.clubEndpoint &&
+        !next.some((connection) => connection.endpoint === active.clubEndpoint)
+      ) {
+        const stop = nearbyStop.current;
+        onlineLaunchRef.current = null;
+        setOnlineLaunch(null);
+        setOnlineStatus(null);
+        noteNearbyActive(false);
+        setNearbyGame(null);
+        setNearbyBrowsing(false);
+        void stop?.();
+        if (viewRef.current.kind === 'nearby') show({ kind: 'club', entry: 'home' });
+      }
+    },
+    [noteNearbyActive, show],
+  );
 
   // The send function is the layer's, made once per module; it reads the
   // joined Clubs at call time, so a Club joined or left since needs no new one.
@@ -557,9 +773,28 @@ export function App() {
       launchInviteToken.current = null;
     }
   }, [view]);
+  const openRemoteLink = useCallback(
+    (url: string | null) => {
+      const target = remoteGameTarget(url);
+      if (!target || !url || !nearbyDiscoveryAvailable() || nearbyReset.current) return false;
+      if (!onlineLaunchRef.current || !nearbyActiveRef.current) return true;
+      if (target.kind === 'offer') remoteOffer.current = url;
+      setRemoteLink(url);
+      releaseSound();
+      show({ kind: 'nearby' });
+      return true;
+    },
+    [show],
+  );
+  useEffect(() => {
+    if (remoteLaunchHandled.current) return;
+    remoteLaunchHandled.current = true;
+    openRemoteLink(shortcutLaunchUrl());
+  }, [openRemoteLink]);
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const handle = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+      if (openRemoteLink(url)) return;
       // An invite link while the app runs: its Join screen, over whatever was showing.
       // The cold-start replay of the same link finds that screen already up.
       const invite = inviteFromAppLink(url);
@@ -598,7 +833,7 @@ export function App() {
     return () => {
       void handle.then((h) => h.remove()).catch(() => undefined);
     };
-  }, [enterGame, leaveGame, show]);
+  }, [enterGame, leaveGame, openRemoteLink, show]);
 
   /**
    * Back and Forward, browser only. The address is the truth here: whatever
@@ -623,6 +858,10 @@ export function App() {
    */
   useEffect(() => {
     if (!webRoutingEnabled()) return;
+    // Browser restoration uses stale absolute pixels when a new recent row
+    // moves the list. The collection restores its own anchor before paint.
+    const restoration = window.history.scrollRestoration;
+    if (restoration) window.history.scrollRestoration = 'manual';
     const onPopState = () => {
       settleStaleRoute();
       const showing = viewRef.current.kind === 'game' ? viewRef.current.gameId : null;
@@ -640,70 +879,93 @@ export function App() {
       }
     };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      if (restoration) window.history.scrollRestoration = restoration;
+    };
   }, [enterGame, leaveGame, offerReviewIfDue, show]);
 
-  // One accent per title (packages/brand titleAccents): the shell stamps which
-  // game is on screen and styles.css swaps just the accent tokens. The series
-  // base never changes, which is what keeps two games looking like one app.
-  useEffect(() => {
+  // This selector activates the title's styles, including compact headings.
+  // Switch them before child layout effects measure a returning tile. A parent
+  // layout effect is too late and can give the collection a taller header.
+  const styledGame = view.kind === 'game' ? view.gameId : null;
+  useInsertionEffect(() => {
     const root = document.documentElement;
-    if (view.kind === 'game') root.dataset.game = view.gameId;
+    if (styledGame) root.dataset.game = styledGame;
     else delete root.dataset.game;
-  }, [view]);
-
-  // Hardware back for the settings screen. Every other screen owns its own,
-  // and exactly one owner is registered at a time: a game's while it is
-  // mounted, and the collection's otherwise — the collection answers back
-  // with state only it has (whether its search is open, issue #122), so the
-  // branch lives there rather than here (CollectionHomeScreen.tsx). Every
-  // Capacitor `backButton` listener fires, so a second one here would
-  // minimize the app underneath whatever that one just closed. That is why
-  // the review question below is handed to the collection as a way to close
-  // it instead of being given a listener of its own (issue #173).
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform() || view.kind !== 'settings') return;
-    const handle = CapacitorApp.addListener('backButton', goCollection);
     return () => {
-      void handle.then((h) => h.remove()).catch(() => undefined);
+      delete root.dataset.game;
     };
-  }, [goCollection, view.kind]);
+  }, [styledGame]);
 
   const NearbyRoot = nearbyGame || nearbyBrowsing ? getNearbyRoot() : null;
   const nearbyVisible = view.kind === 'nearby';
   return (
     <ClubBridgeContext.Provider value={bridge}>
-      {nearbyVisible ? null : renderView()}
-      {NearbyRoot && (
-        <div hidden={!nearbyVisible} inert={!nearbyVisible}>
-          <GameErrorBoundary
-            key={nearbyNonce}
-            active={nearbyVisible}
-            onExit={returnFromNearby}
-            onRetry={() => {
-              noteNearbyActive(false);
-              if (nearbyBrowsing) setNearbyGame(null);
-              resetNearbyRoot();
-              setNearbyNonce((n) => n + 1);
-            }}
-          >
-            <Suspense
-              fallback={<GameLoadingFallback onExit={returnFromNearby} active={nearbyVisible} />}
-            >
-              <NearbyRoot
-                key={nearbyBrowsing ? 'browser' : nearbyGame}
-                gameId={nearbyGame}
-                onGameSelected={setNearbyGame}
-                onOpenGame={openGameFromNearby}
-                visible={nearbyVisible}
-                onExit={returnFromNearby}
-                onActiveChange={noteNearbyActive}
-                onRegisterStop={registerNearbyStop}
+      <OnlinePlayContext.Provider
+        value={
+          view.kind === 'game' && nearbyAvailable(view.gameId)
+            ? { open: openOnlineFromGame, active: !!onlineLaunch && nearbyActive }
+            : null
+        }
+      >
+        <div className="online-session-shell">
+          {onlineLaunch &&
+            onlineStatus &&
+            onlineStatus.phase !== 'ended' &&
+            !nearbyVisible &&
+            nearbyActive && (
+              <OnlineSessionReturn
+                clubName={onlineLaunch.clubName}
+                gameTitle={findAvailableGame(onlineLaunch.gameId)?.title ?? onlineLaunch.gameId}
+                needsAttention={onlineStatus.needsAttention}
+                onReturn={() => {
+                  releaseSound();
+                  show({ kind: 'nearby' });
+                }}
               />
-            </Suspense>
-          </GameErrorBoundary>
+            )}
+          <div className="online-session-main">
+            {nearbyVisible ? null : renderView()}
+            {NearbyRoot && (
+              <div className="retained-peer-root" hidden={!nearbyVisible} inert={!nearbyVisible}>
+                <GameErrorBoundary
+                  key={nearbyNonce}
+                  active={nearbyVisible}
+                  onExit={returnFromNearby}
+                  onRetry={() => {
+                    noteNearbyActive(false);
+                    if (nearbyBrowsing) setNearbyGame(null);
+                    resetNearbyRoot();
+                    setNearbyNonce((n) => n + 1);
+                  }}
+                >
+                  <Suspense
+                    fallback={
+                      <GameLoadingFallback onExit={returnFromNearby} active={nearbyVisible} />
+                    }
+                  >
+                    <NearbyRoot
+                      key={nearbyBrowsing ? 'browser' : nearbyGame}
+                      gameId={nearbyGame}
+                      onlineLaunch={onlineLaunch ?? undefined}
+                      onOnlineStatusChange={noteOnlineStatus}
+                      remoteLink={remoteLink}
+                      onRemoteLinkConsumed={() => setRemoteLink(null)}
+                      onGameSelected={setNearbyGame}
+                      onOpenGame={openGameFromNearby}
+                      visible={nearbyVisible}
+                      onExit={returnFromNearby}
+                      onActiveChange={noteNearbyActive}
+                      onRegisterStop={registerNearbyStop}
+                    />
+                  </Suspense>
+                </GameErrorBoundary>
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </OnlinePlayContext.Provider>
     </ClubBridgeContext.Provider>
   );
 
@@ -715,7 +977,7 @@ export function App() {
       if (LazyRoot) {
         return (
           <GameErrorBoundary
-            key={gameNonce}
+            key={`${gameId}:${gameNonce}`}
             onExit={exitGame}
             onRetry={() => {
               resetLazyRoot(gameId);
@@ -729,18 +991,16 @@ export function App() {
               setGameNonce((n) => n + 1);
             }}
           >
-            <Suspense fallback={<GameLoadingFallback onExit={exitGame} />}>
-              <LazyRoot
-                onExit={exitGame}
-                entry={view.entry}
-                {...(!nearbyResetting && nearbyAvailable(gameId)
-                  ? {
-                      onPlayTogether: openPlayTogether,
-                      playTogetherActive: nearbyActive,
-                    }
-                  : {})}
-              />
-            </Suspense>
+            <LazyRoot
+              onExit={exitGame}
+              entry={view.entry}
+              {...(!nearbyResetting && !(onlineLaunch && nearbyActive) && nearbyAvailable(gameId)
+                ? {
+                    onPlayTogether: openPlayTogether,
+                    playTogetherActive: nearbyActive,
+                  }
+                : {})}
+            />
           </GameErrorBoundary>
         );
       }
@@ -750,24 +1010,31 @@ export function App() {
         <SettingsScreen
           onBack={backFromSettings}
           onOpenClub={openClubFromSettings}
+          clubTop={view.clubTop}
           onResetNearby={resetNearbyData}
+          onBeforeRestore={stopBeforeRestore}
         />
       );
     }
     // The Club view. Its hardware back is the Club screen's own (it registers
-    // the listener while mounted), so the shell adds none here — compare the
-    // settings effect above. Until the layer arrives, the same quiet waiting
+    // the listener while mounted), as in Settings. Until the layer arrives, the same quiet waiting
     // screen a game chunk gets, which owns back for that moment itself.
     if (view.kind === 'club') {
-      if (!clubModule) return <GameLoadingFallback onExit={goCollection} />;
+      if (!clubModule) return <GameLoadingFallback onExit={backFromClub} />;
       return (
         <clubModule.ClubRoot
           // A new invite is a new door: the Club decides its first screen once per mount.
           key={view.invite ? `invite:${view.invite.token}:${view.opened ?? 0}` : 'club'}
           entry={view.entry}
+          clubEndpoint={view.clubEndpoint}
+          clubTab={view.clubTab}
+          onlineGame={view.onlineGame}
+          onlineEndpoint={view.onlineEndpoint}
+          onlineSessionActive={!!onlineLaunch && nearbyActive}
+          onPlayOnline={launchOnline}
           invite={view.invite}
           focus={view.focus}
-          onBack={goCollection}
+          onBack={backFromClub}
           onPlayChallenge={playChallenge}
           onConnectionsChanged={onClubConnectionsChanged}
         />
@@ -777,14 +1044,18 @@ export function App() {
       <>
         <CollectionHomeScreen
           onOpenGame={openGame}
+          returnPlace={collectionPlace}
           onOpenSettings={openSettings}
           onFindOpponent={
-            !nearbyResetting && nearbyDiscoveryAvailable() ? findNearbyOpponent : undefined
+            !nearbyResetting && !(onlineLaunch && nearbyActive) && nearbyDiscoveryAvailable()
+              ? findNearbyOpponent
+              : undefined
           }
           nearbyActive={nearbyActive}
           dismissReviewPrompt={reviewPromptOpen ? closeReviewPrompt : null}
           onOpenClub={openClub}
           clubConnections={connections}
+          clubPlayAvailable={Capacitor.isNativePlatform() && import.meta.env.MODE !== 'web'}
         />
         {reviewPromptOpen && <ReviewPrompt onClose={closeReviewPrompt} />}
       </>

@@ -33,6 +33,82 @@ function ruleBody(selector: string, source = css): string {
   return source.slice(open + 1, close);
 }
 
+it('leaves room for the way out of a failed load on a short or notched screen', () => {
+  const screen = ruleBody('.game-load-screen');
+  expect(screen).toContain('height: auto');
+  expect(screen).toContain('min-height: 100%');
+  for (const edge of ['left', 'right', 'top', 'bottom']) {
+    expect(screen).toContain(`env(safe-area-inset-${edge})`);
+  }
+  expect(ruleBody('.game-load-screen .dialog-actions')).toContain('justify-content: center');
+});
+
+it('lets a long confirmation label wrap under enlarged text without changing board dialogs', () => {
+  expect(ruleBody('.overlay-review .dialog')).toContain('overflow-wrap: anywhere');
+  expect(ruleBody('.dialog')).toContain('overflow-wrap: break-word');
+  expect(ruleBody('.settings-language-value')).toContain('overflow-wrap: anywhere');
+});
+
+it('shares the waiting and arrival line without moving the active board', () => {
+  expect(ruleBody('.game-screen')).toContain('var(--sg-play-top, env(safe-area-inset-top))');
+  expect(ruleBody('.online-session-return .btn > span')).toContain('grid-area: 2 / 1');
+  expect(ruleBody(".online-session-return .btn > span[aria-hidden='true']")).toContain(
+    'visibility: hidden',
+  );
+  expect(ruleBody('.online-session-return + .online-session-main .screen')).toContain(
+    'padding-top: 0',
+  );
+});
+
+describe('a game home and its long lists', () => {
+  it('keeps the search bar off the display unit and keeps ad clearance on short screens', () => {
+    expect(ruleBody('.game-search-pane')).toContain('flex: none');
+    expect(ruleBody('.game-search-pane + .web-ad-slot')).toContain('margin-top: 16px');
+    const small = readFileSync(resolve('src/services/ads/web/shortViewport.css'), 'utf8');
+    expect(small).toContain('grid-template-columns: minmax(0, 2fr) minmax(0, 3fr)');
+    expect(small).not.toMatch(/padding-bottom:|scroll-padding-bottom:|--tap-size:/);
+  });
+
+  it('keeps Back and the favorite filter in one scroll area above the options', () => {
+    expect(ruleBody('.settings-screen')).toContain('height: auto');
+    expect(ruleBody('.settings-screen > .screen-header')).toContain('position: sticky');
+    expect(ruleBody('.settings-screen > .screen-header::before')).toContain(
+      'height: env(safe-area-inset-top)',
+    );
+    expect(ruleBody('.settings-list')).not.toMatch(/overflow/);
+    expect(ruleBody('.settings-favorites')).toContain('overflow-anchor: none');
+    expect(ruleBody('.favorite-picker')).toContain('min(140px, 100%)');
+    expect(ruleBody('.favorite-pick')).toContain('min-width: 0');
+    const field = ruleBody('.settings-filter');
+    expect(field).toContain('position: sticky');
+    expect(field).toContain('env(safe-area-inset-top) + var(--settings-bar)');
+    expect(ruleBody('.settings-list .favorite-pick')).toContain(
+      'var(--settings-bar) + var(--tap-size)',
+    );
+  });
+
+  it('puts the inset after the last action, even when content exceeds a phone height', () => {
+    const home = ruleBody('.home-screen');
+    expect(home).toContain('height: auto');
+    expect(home).toContain('min-height: 100%');
+    expect(home).toContain('env(safe-area-inset-bottom)');
+    expect(ruleBody('.illustrated-game-home .home-chip')).toContain('min-height: 48px');
+    expect(ruleBody('.illustrated-game-home .home-actions')).toContain('flex-flow: row wrap');
+  });
+
+  it('scrolls lists within the safe area and keeps their header available', () => {
+    expect(css).toMatch(
+      /:root\[data-sg-web-ads\] \.levels-screen,\s*:root\[data-sg-web-ads\] \.stats-screen\s*\{\s*height: 100%/,
+    );
+    for (const list of ['.stats-body', '.level-grid-scroll']) {
+      expect(ruleBody(list)).toContain('min-height: 0');
+      expect(ruleBody(list)).toContain('overflow-y: auto');
+    }
+    expect(ruleBody('.level-grid')).toContain('repeat(var(--level-columns), minmax(0, 1fr))');
+    expect(ruleBody('.level-cell-current .level-cell-check')).toContain('color: inherit');
+  });
+});
+
 describe('the home screens share .home-logo', () => {
   it('keeps the accent tile the game home screens draw their glyph in', () => {
     const tile = ruleBody('.home-logo');
@@ -114,6 +190,13 @@ describe('the CSS-per-game list in docs/architecture/css-split.md', () => {
  * on styles.css could drop without anything in TypeScript noticing.
  */
 describe('the reserved ad strips never yield their space (issue #120)', () => {
+  it('takes late slot growth from the gap above it on play screens', () => {
+    const gap = ruleBody('.game-screen .banner-slot');
+    expect(gap).toMatch(/margin-top:\s*max\(\s*0px,/);
+    expect(gap).toContain('var(--sg-app-banner-reserve)');
+    expect(gap).toContain('- env(safe-area-inset-bottom) - var(--sg-slot-height)');
+  });
+
   it('never lets the flex column squeeze .banner-slot under a tall board', () => {
     // If flex-shrink were allowed to default to 1 here, a board taller than
     // the viewport would shrink the banner strip to fit instead — the ad
@@ -209,6 +292,21 @@ describe('a play screen with no banner and no reservation keeps the bottom inset
   });
 });
 
+it('keeps both switch positions legible with the system high contrast palette', () => {
+  const start = css.indexOf('@media (forced-colors: active) {\n  .settings-screen .toggle-track {');
+  expect(start).toBeGreaterThan(-1);
+  const rules = css.slice(start, css.indexOf('\n}', start)).replaceAll('\n  ', '\n');
+  const track = ruleBody('.settings-screen .toggle-track', rules);
+  expect(track).toContain('forced-color-adjust: none');
+  expect(track).toContain('background: Canvas');
+  expect(ruleBody('.settings-screen .toggle-track:not(.on) .toggle-thumb', rules)).toContain(
+    'background: ButtonText',
+  );
+  expect(ruleBody('.settings-screen .toggle-track.on .toggle-thumb', rules)).toContain(
+    'background: HighlightText',
+  );
+});
+
 /**
  * Reduced Motion is applied by styles.css for two routes — the OS preference
  * and the app's own setting. Many boards also branch on useReducedMotion, but
@@ -221,7 +319,7 @@ describe('a play screen with no banner and no reservation keeps the bottom inset
  * frame late. With `css: false` in the test setup, nothing rendered can
  * notice either mistake; only this can.
  */
-describe('Reduced Motion reaches pseudo-elements', () => {
+describe('Reduced Motion reaches menu text and pseudo-elements', () => {
   type Rule = { selectors: string[]; body: string };
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -245,6 +343,16 @@ describe('Reduced Motion reaches pseudo-elements', () => {
     expect(elements).toMatch(/animation-duration:\s*0\.01ms !important/);
     expect(elements).toMatch(/animation-iteration-count:\s*1 !important/);
     expect(elements).toMatch(/transition-duration:\s*0\.01ms !important/);
+
+    // A short duration on every node also creates a transition at every
+    // level of inheritance. Ink can stay dark on a dark menu for frames.
+    const menu = rules.find(({ selectors }) => {
+      const list = selectors.join(',').replace(/\s+/g, ' ');
+      return (
+        list.includes(prefix + ':is(.collection-screen,.settings-screen,') && list.endsWith(') *')
+      );
+    });
+    expect(menu?.body).toMatch(/transition:\s*none !important/);
 
     const pseudo = rule(rules, [`${prefix}*::before`, `${prefix}*::after`]);
     expect(pseudo).toMatch(/animation-duration:\s*0\.01ms !important/);
@@ -302,11 +410,12 @@ describe('svh behind var(), env() or a custom property sits under @supports (Chr
   const DEFERRED = /\b(?:var|env)\(/;
 
   /** Each declaration that needs the guard, as guarded or `file:line declaration`. */
-  function scan(file: string): { guarded: number; unguarded: string[] } {
+  function scan(
+    file: string,
+    source = readFileSync(file, 'utf8'),
+  ): { guarded: number; unguarded: string[] } {
     // Comments are blanked rather than removed, so line numbers stay true.
-    const text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (comment) =>
-      comment.replace(/[^\n]/g, ' '),
-    );
+    const text = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
     const guards: boolean[] = [];
     const unguarded: string[] = [];
     let guarded = 0;
@@ -343,15 +452,33 @@ describe('svh behind var(), env() or a custom property sits under @supports (Chr
     return { guarded, unguarded };
   }
 
-  const results = stylesheets(resolve('src')).map(scan);
+  const results = stylesheets(resolve('src')).map((file) => scan(file));
 
   it('finds none outside the guard', () => {
     expect(results.flatMap((result) => result.unguarded)).toEqual([]);
   });
 
-  it('reads every stylesheet and the guarded ones — a broken scan would pass the test above vacuously', () => {
+  it('reads the full tree and the shared viewport fallback used by the boards', () => {
     expect(results.length).toBeGreaterThan(60);
-    expect(results.reduce((sum, result) => sum + result.guarded, 0)).toBeGreaterThan(28);
+    expect(scan(resolve('src/ui/styles.css')).guarded).toBeGreaterThan(0);
+    expect(css).toMatch(
+      /--sg-viewport:\s*100vh;[\s\S]*?@supports\s*\(height:\s*100svh\)\s*\{[^}]*--sg-viewport:\s*100svh;/,
+    );
+  });
+
+  it('recognises guarded and unguarded units even as games share fewer declarations', () => {
+    const raw =
+      '.test { --vh: 100svh; width: calc(80svh - var(--top)); height: calc(90svh - env(safe-area-inset-top)); }';
+    const file = resolve('src/probe.css');
+    const wrapped = (guard: string) =>
+      scan(file, '@supports ' + guard + ' { @media (min-width: 320px) { ' + raw + ' } }');
+    expect(wrapped('(height: 100svh)')).toEqual({ guarded: 3, unguarded: [] });
+    const outside = scan(file, raw);
+    expect(outside.guarded).toBe(0);
+    expect(outside.unguarded).toHaveLength(3);
+    for (const guard of ['not (height: 100svh)', '(height: 100svh) or (height: 100vh)']) {
+      expect(wrapped(guard)).toEqual(outside);
+    }
   });
 });
 
@@ -477,6 +604,20 @@ describe('a class one game anchors on appears in no other game, and no @keyframe
  * test can see these declarations go missing.
  */
 describe('the Sudoku grids give every row the same height', () => {
+  it.each(['sudoku', 'sudoku-6x6'])(
+    '%s separates the board from the pad in a short browser',
+    (id) => {
+      const source = readFileSync(resolve(`src/games/${id}/ui/screens/GameScreen.tsx`), 'utf8');
+      expect(source).toContain("import '@/ui/boards/sudoku.css'");
+      expect(source).toMatch(/sg-sudoku-stage[\s\S]*?<Sudoku\w*Grid[\s\S]*?<\/div>\s*<DigitPad/);
+      expect(source).toContain('useBoardReveal(');
+      expect(source).toContain('sudokuArrow(');
+      const shared = readFileSync(resolve('src/ui/boards/sudoku.css'), 'utf8');
+      expect(ruleBody('.sg-sudoku-body', shared)).toContain('var(--sg-play-height)');
+      expect(ruleBody(".sg-sudoku-stage > [role='group']", shared)).toContain('flex: none');
+    },
+  );
+
   it.each([
     ['src/games/sudoku/ui/sudoku.css', '.sudoku-grid', 9],
     ['src/games/sudoku-6x6/ui/sudoku-6x6.css', '.s6-grid', 6],
@@ -486,6 +627,220 @@ describe('the Sudoku grids give every row the same height', () => {
     // minmax(0, …) rather than 1fr, whose minimum is the content: a digit or a
     // notes block taller than its share would stretch its row again.
     expect(body).toContain(`grid-template-rows: repeat(${rows}, minmax(0, 1fr))`);
+  });
+});
+
+describe('logic boards with a stable touch area', () => {
+  const shared = readFileSync(resolve('src/ui/boards/logic-board.css'), 'utf8');
+
+  it.each([
+    'binary-balance',
+    'takuzu',
+    'box-regions',
+    'shape-regions',
+    'number-path',
+    'bridges',
+    'nonogram',
+    'crown-grid',
+  ])('%s keeps even the first row reachable on a short screen', (id) => {
+    const source = readFileSync(resolve(`src/games/${id}/ui/screens/GameScreen.tsx`), 'utf8');
+    const css = readFileSync(resolve(`src/games/${id}/ui/${id}.css`), 'utf8');
+    expect(source).toContain("import '@/ui/boards/logic-board.css'");
+    expect(source).toMatch(
+      /sg-logic-screen[\s\S]*sg-logic-area[\s\S]*?<\w+Board[\s\S]*?\/>\s*<\/div>[\s\S]*action-bar/,
+    );
+    expect(source).toContain('useBoardReveal(hint,');
+    if (id !== 'bridges' && id !== 'number-path') {
+      const boardFile = source.match(/<(\w+Board)\s+key=\{sessionEpoch\}/)?.[1];
+      expect(boardFile).toBeDefined();
+      const component = readFileSync(
+        resolve(`src/games/${id}/ui/components/${boardFile}.tsx`),
+        'utf8',
+      );
+      expect(component).toContain('useCellKeys(');
+      expect(component).toContain('tabIndex={index === entry ? 0 : -1}');
+    }
+    expect(css).toContain('var(--logic-cell)');
+    expect(css).toContain('--logic-rows:');
+    expect(css).toContain('--logic-cols:');
+    const port = ruleBody('.sg-logic-area', shared);
+    expect(port).toContain('var(--sg-play-height)');
+    expect(port).toContain('overflow: auto');
+    expect(port).not.toContain('justify-content: center');
+    const board = ruleBody(".sg-logic-area > [role='group']", shared);
+    expect(board).toContain('flex: none');
+    expect(board).toMatch(/margin-top:\s*max\(\s*0px,/);
+  });
+});
+
+describe('short screens with a grid and a separate control area', () => {
+  it.each(['number-match', 'peg-solitaire'])('%s scrolls the board separately from Undo', (id) => {
+    const source = readFileSync(resolve('src/games', id, 'ui/screens/GameScreen.tsx'), 'utf8');
+    expect(source).toContain("import '@/ui/boards/logic-board.css'");
+    expect(source).toMatch(/sg-logic-screen[\s\S]*?sg-logic-port[\s\S]*?<\/div>[\s\S]*?action-bar/);
+    expect(source).toContain('onKeyDownCapture={preventRepeatActivation}');
+    if (id === 'peg-solitaire') expect(source).toContain('pg-status sg-logic-note');
+  });
+
+  it.each(['pipe-link', 'sliding-puzzle', 'minesweeper', 'loop-puzzle', 'kakuro', 'futoshiki'])(
+    '%s leaves actions and guidance outside the grid scrollport',
+    (id) => {
+      const source = readFileSync(resolve('src/games', id, 'ui/screens/GameScreen.tsx'), 'utf8');
+      const css = readFileSync(resolve('src/games', id, 'ui', id + '.css'), 'utf8');
+      expect(source).toContain("import '@/ui/boards/logic-board.css'");
+      expect(source).toContain('onKeyDownCapture={preventRepeatActivation}');
+      expect(source).toMatch(
+        /sg-logic-screen[\s\S]*sg-logic-(?:area|port)[\s\S]*?<\w+Board[\s\S]*?\/>\s*<\/div>[\s\S]*action-bar/,
+      );
+      if (id === 'sliding-puzzle') {
+        const board = ruleBody('.slide-board', css);
+        expect(board).toContain('width: var(--logic-cell)');
+        expect(board).toContain('height: var(--logic-cell)');
+        return;
+      }
+      expect(source).toContain('useBoardReveal(');
+      if (id === 'kakuro' || id === 'futoshiki') {
+        expect(source).toMatch(/ref=\{playArea\}[\s\S]+<\/div>\s*<DigitPad/);
+        expect(css).toContain('var(--digit-side)');
+      } else {
+        expect(source).toMatch(/<\w+Board[\s\S]*?\/>\s*<\/div>[\s\S]*?sg-logic-note/);
+      }
+    },
+  );
+});
+
+describe('block puzzles', () => {
+  it.each(['unblock-puzzle', 'block-puzzle'])(
+    '%s keeps the tray above the banner and the drag in its original wrapper',
+    (id) => {
+      const source = readFileSync(resolve('src/games', id, 'ui/screens/GameScreen.tsx'), 'utf8');
+      expect(source).toContain("import '@/ui/boards/tray.css'");
+      expect(source).toContain('sg-tray-screen');
+      expect(source).toContain('onKeyDownCapture={preventRepeatActivation}');
+      expect(source).toMatch(/action-bar[\s\S]*?\n {6}<\/div>\s*<BannerSlot \/>/);
+    },
+  );
+});
+
+describe('a short drill keeps its input surface clear', () => {
+  it.each(['quick-math', 'number-recall', 'schulte-table', 'echo-pads'])(
+    '%s owns one scroll area and guards held activation',
+    (id) => {
+      const source = readFileSync(resolve('src/games', id, 'ui/screens/GameScreen.tsx'), 'utf8');
+      expect(source).toContain("import '@/ui/boards/drill.css'");
+      expect(source).toContain('sg-drill-screen');
+      expect(source).toContain('onKeyDownCapture={preventRepeatActivation}');
+      expect(source).toMatch(/game-content[\s\S]*?\n {6}<\/div>\s*<BannerSlot \/>/);
+    },
+  );
+  it('leaves the header in the column opposite the input surface', () => {
+    const shared = readFileSync(resolve('src/ui/boards/drill.css'), 'utf8');
+    expect(shared).toContain('var(--drill-header-column, 2)');
+    expect(
+      ruleBody(
+        '.qmath-screen',
+        readFileSync(resolve('src/games/quick-math/ui/quick-math.css'), 'utf8'),
+      ),
+    ).toContain('--drill-header-column: 1');
+  });
+});
+
+describe('a side column for short game windows', () => {
+  it('lets the board override padding even when its shared CSS is loaded last', () => {
+    const css = readFileSync(resolve('src/ui/boards/side-board.css'), 'utf8');
+    expect(css).toContain(':where(.sg-side-screen) .sg-side-stage');
+  });
+  it.each(['light-grid', 'hanoi-towers', 'ridge-cannons'])(
+    '%s keeps compact controls available with a status bar and gesture inset',
+    (id) => {
+      const css = readFileSync(resolve('src/games', id, 'ui', id + '.css'), 'utf8');
+      expect(css).toContain('@media (max-height: 760px)');
+    },
+  );
+  it.each([
+    'ludo',
+    'nim',
+    'frost-route',
+    'chain-territory',
+    'ridge-cannons',
+    'dominoes',
+    'river-cargo',
+    'fleet-search',
+    'three-peaks',
+    'scopa',
+  ])('%s keeps the banner and dialogs outside the scrolling game', (id) => {
+    const screen = readFileSync(resolve('src/games', id, 'ui/screens/GameScreen.tsx'), 'utf8');
+    expect(screen).toContain("import '@/ui/boards/side-board.css'");
+    expect(screen).toContain('sg-side-screen');
+    expect(screen).toContain('onKeyDownCapture={preventRepeatActivation}');
+    expect(screen).toMatch(/game-content[\s\S]*?\n {6}<\/div>\s*<BannerSlot \/>/);
+    if (!['nim', 'ridge-cannons'].includes(id)) expect(screen).toContain('sg-side-stage');
+  });
+});
+
+describe('turn boards with a fixed control column', () => {
+  const shared = readFileSync(resolve('src/ui/boards/turn-board.css'), 'utf8');
+
+  it.each([
+    'chess',
+    'nested-tic-tac-toe',
+    'gomoku',
+    'reversi',
+    'connect-four',
+    'dots-and-boxes',
+    'checkers',
+    'mancala',
+  ])('%s keeps the scrolling board separate from status, Undo and the reserved banner', (id) => {
+    const source = readFileSync(resolve(`src/games/${id}/ui/screens/GameScreen.tsx`), 'utf8');
+    expect(source).toContain("import '@/ui/boards/turn-board.css'");
+    expect(source).toContain('onKeyDownCapture={preventRepeatActivation}');
+    expect(source).toContain('sg-turn-screen');
+    expect(source).toMatch(
+      /sg-turn-body[\s\S]*sg-turn-stage">\s*<\w+Board[\s\S]*?\/>\s*<\/div>[\s\S]*action-bar[\s\S]*<BannerSlot \/>/,
+    );
+    expect(readFileSync(resolve(`src/games/${id}/ui/${id}.css`), 'utf8')).toContain('--turn-min:');
+  });
+
+  it('loads with the board, budgets the largest banner and respects each minimum', () => {
+    expect(css).not.toContain('turn-board.css');
+    const area = ruleBody('.sg-turn-screen .sg-turn-body', shared);
+    expect(area).toContain('var(--sg-play-height)');
+    expect(area).toContain('var(--turn-min)');
+    expect(shared).toMatch(
+      /@media \(max-width: 559px\) and \(max-height: 610px\)[\s\S]*?--turn-chrome: 144px/,
+    );
+    expect(shared).toMatch(/\.sg-turn-stage \{[^}]+overflow: auto/);
+  });
+
+  it.each([
+    ['chess', 'ch', '8 * 36px'],
+    ['nested-tic-tac-toe', 'nt', '9 * 30px + 18px'],
+  ])(
+    '%s budgets the reserved height, including an unchanged Nearby fallback',
+    (id, prefix, floor) => {
+      const source = readFileSync(resolve(`src/games/${id}/ui/${id}.css`), 'utf8');
+      const area = ruleBody(`.${prefix}-body`, source);
+      expect(area).toContain(`--${prefix}-floor: calc(${floor})`);
+      expect(area).toContain('var(--sg-play-height, var(--sg-viewport) - 64px)');
+      expect(ruleBody(`.${prefix}-board`, source)).toContain('aspect-ratio: 1');
+    },
+  );
+});
+
+describe('short portrait screens with both system bars', () => {
+  it.each(['chain-territory', 'ridge-cannons', 'frost-route', 'durak', 'texas-holdem'])(
+    '%s uses compact spacing before a 640px phone runs out of room',
+    (id) => {
+      const source = readFileSync(resolve(`src/games/${id}/ui/${id}.css`), 'utf8');
+      expect(source).toContain('@media (max-height: 680px)');
+    },
+  );
+
+  it('keeps Check, the palette and the latest guess together', () => {
+    const source = readFileSync(resolve('src/games/hit-and-blow/ui/hit-and-blow.css'), 'utf8');
+    expect(ruleBody('.hb-history', source)).toContain('overflow-y: auto');
+    expect(ruleBody('.hb-input', source)).toContain('flex: none');
+    expect(source).toMatch(/\.hb-input \{\s*grid-area: 1 \/ 2 \/ 3 \/ 3/);
   });
 });
 

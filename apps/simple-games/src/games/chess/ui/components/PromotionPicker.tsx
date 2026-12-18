@@ -32,12 +32,13 @@ export function PromotionPicker(props: PromotionPickerProps) {
 
 function PromotionCard({ color, onPick, onCancel }: PromotionPickerProps) {
   const { t } = useSettings();
-  useDialogDismiss(onCancel);
+  const card = useDialogDismiss(onCancel);
   const title = t('chessPromoteTitle');
 
   return (
     <div className="overlay" onClick={onCancel}>
       <div
+        ref={card}
         className="dialog ch-promotion"
         role="dialog"
         aria-modal="true"

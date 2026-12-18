@@ -1,5 +1,6 @@
 import { useSettings } from '@/state/SettingsContext';
-import { IconBack } from '@/ui/components/icons';
+import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
+import { StatsBody } from '@/ui/components/StatsBody';
 import { formatDuration } from '@/ui/format';
 import { useYacht } from '../../state/GameContext';
 import { averageScore } from '../../state/statsLogic';
@@ -17,15 +18,9 @@ export function YachtStatsScreen() {
 
   return (
     <div className="screen stats-screen">
-      <header className="screen-header">
-        <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
-          <IconBack />
-        </button>
-        <h1>{t('statistics')}</h1>
-        <span className="icon-btn-placeholder" />
-      </header>
+      <GameSectionHeader onBack={goHome}>{t('statistics')}</GameSectionHeader>
 
-      <div className="stats-body">
+      <StatsBody>
         <section className="stats-section">
           <dl className="stats-grid">
             <div className="stats-row">
@@ -58,7 +53,7 @@ export function YachtStatsScreen() {
             </div>
           </dl>
         </section>
-      </div>
+      </StatsBody>
     </div>
   );
 }

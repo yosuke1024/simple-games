@@ -1,0 +1,54 @@
+/* The tray is an input surface. Keep all of it on screen, including
+   after the safe-area and ad reserves have been applied. */
+.sg-tray-screen .game-content {
+  max-height: var(--sg-play-height);
+  overflow: auto;
+}
+.sg-tray-screen .game-topbar,
+.sg-tray-screen .action-bar {
+  flex: none;
+}
+@media (max-height: 700px) {
+  .sg-tray-screen .action-bar {
+    padding: 4px 8px 6px;
+  }
+  .sg-tray-screen .action-btn {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+
+@media (min-width: 520px) and (max-height: 560px) {
+  .sg-tray-screen .game-content {
+    --tray-column: clamp(252px, 43vw, 330px);
+    display: grid;
+    width: 100%;
+    max-width: 924px;
+    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr) var(--tray-column);
+    grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  }
+  .sg-tray-screen .game-topbar {
+    grid-area: 2 / 2;
+    padding-inline: 4px;
+  }
+  .sg-tray-screen .bp-body,
+  .sg-tray-screen .ub-play {
+    display: contents;
+  }
+  .sg-tray-screen .ub-board-area,
+  .sg-tray-screen .bp-board {
+    grid-area: 1 / 1 / 6 / 2;
+    place-self: center;
+  }
+  .sg-tray-screen .ub-controls,
+  .sg-tray-screen .bp-tray {
+    grid-area: 3 / 2;
+  }
+  .sg-tray-screen .action-bar {
+    grid-area: 4 / 2;
+    border-top: 0;
+    margin-top: 6px;
+  }
+}

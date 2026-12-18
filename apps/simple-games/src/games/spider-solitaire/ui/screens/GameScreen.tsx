@@ -21,11 +21,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { useSettings } from '@/state/SettingsContext';
+import '@/ui/cards/pile-layout.css';
+import { usePileHint } from '@/ui/cards/usePileKeys';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconHint, IconRetry, IconUndo } from '@/ui/components/icons';
 import { useTransientTimeout } from '@/ui/useTransientTimeout';
-import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
+import { isUndoKey, preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import {
   canDeal,
   canPlaceOnColumn,
@@ -84,6 +86,7 @@ export function SpiderGameScreen() {
    */
   const tapSelectionRef = useRef<Selection | null>(null);
   const [hint, setHint] = useState<HintMarks | null>(null);
+  const felt = usePileHint(hint, '.sp-hinted');
   const [toast, setToast] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   // Counts the moves made on the board now showing, so the table can replay
@@ -101,6 +104,7 @@ export function SpiderGameScreen() {
     setDrag(null);
     setDrop(null);
     setHint(null);
+    setToast(null);
   }, [board]);
 
   const showToast = useCallback(
@@ -256,15 +260,15 @@ export function SpiderGameScreen() {
 
   // A run finishing is the moment worth marking, and it is the only thing in
   // this game that happens without a tap of its own.
+  const won = session?.status === 'won';
   const completed = board?.completed.length ?? 0;
   const completedRef = useRef(completed);
   useEffect(() => {
-    if (completed > completedRef.current) sounds.clear();
+    if (!won && completed > completedRef.current) sounds.clear();
     completedRef.current = completed;
-  }, [completed]);
+  }, [completed, won]);
 
   // The win chime belongs to the win, not to a particular move.
-  const won = session?.status === 'won';
   const wonRef = useRef(won);
   useEffect(() => {
     if (won && !wonRef.current) {
@@ -281,6 +285,17 @@ export function SpiderGameScreen() {
      disable the keys either. */
   const onKey = (event: KeyboardEvent): boolean => {
     if (session === null) return false;
+    if (
+      event.key === 'Escape' &&
+      selection &&
+      !drag &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      setSelection(null);
+      return true;
+    }
     if (isUndoKey(event)) {
       if (!event.repeat && session.history.length > 0) onUndo();
       return true;
@@ -315,13 +330,18 @@ export function SpiderGameScreen() {
   const dropLegal = drop !== null && destinations.includes(drop.pile);
 
   return (
-    <div className="screen game-screen">
+    <div className="screen game-screen sg-pile-screen" onKeyDownCapture={preventRepeatActivation}>
       <div className="game-content" inert={won || confirmRestart}>
-        <header className="game-topbar">
+        <header className="game-topbar game-notice-bar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
             <IconBack />
           </button>
-          <div className="sp-status">
+          {toast ? (
+            <div className="toast" role="status" aria-atomic="true">
+              {toast}
+            </div>
+          ) : null}
+          <div className="sp-status sg-pile-status">
             <span className="sp-mode">
               {session.mode === 'daily' ? t('modeDaily') : t('spiderName')}
             </span>
@@ -346,7 +366,7 @@ export function SpiderGameScreen() {
           </button>
         </header>
 
-        <div className="sp-body">
+        <div className="sp-body sg-pile-felt" ref={felt}>
           <SpiderTable
             board={board}
             moveTick={moveTick}
@@ -392,15 +412,8 @@ export function SpiderGameScreen() {
             {t('hint')}
           </button>
         </div>
-
-        <BannerSlot />
       </div>
-
-      {toast ? (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      ) : null}
+      <BannerSlot />
 
       <SpiderResultOverlay
         session={session}

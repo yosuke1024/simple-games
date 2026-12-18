@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>aps-environment</key>
+	<string>$(APS_ENVIRONMENT)</string>
 	<!-- Club House invite links open the app when it is installed (Universal Links,
 	     verified by https://club.pixapps.ai/.well-known/apple-app-site-association,
 	     which lists /join only). AppDelegate hands the link to Capacitor's

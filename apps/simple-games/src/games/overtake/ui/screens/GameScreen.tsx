@@ -21,11 +21,12 @@
  * - The live region speaks once, at the finish: the place and the bumps.
  *   It sits outside `.game-content`, which is inert under the card.
  */
+import '@/ui/boards/arcade.css';
 import { useEffect, useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { IconBack, IconRetry } from '@/ui/components/icons';
-import { useGameKeys } from '@/ui/useGameKeys';
+import { preventRepeatActivation, useGameKeys } from '@/ui/useGameKeys';
 import { RIVAL_COUNT } from '../../game/constants';
 import type { RaceStatus } from '../../game/race';
 import { useOvertake } from '../../state/GameContext';
@@ -114,7 +115,10 @@ export function OvertakeGameScreen() {
   const boardLabel = t('overtakeBoardLabel', { n: session.level, state: t(STATE_KEYS[status]) });
 
   return (
-    <div className={`screen game-screen ot-screen ${controls === 'buttons' ? 'ot-buttons' : ''}`}>
+    <div
+      className={`screen game-screen sg-arcade sg-arcade-side ot-screen ${controls === 'buttons' ? 'ot-buttons' : ''}`}
+      onKeyDownCapture={preventRepeatActivation}
+    >
       <div className="game-content" inert={finished}>
         <header className="game-topbar">
           <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -189,9 +193,8 @@ export function OvertakeGameScreen() {
             downLabel={t('overtakeSlowDown')}
           />
         </div>
-
-        <BannerSlot />
       </div>
+      <BannerSlot />
 
       {/* Outside .game-content, so the finish is still heard while the board
           behind the result card is inert (§11「スクリーンリーダー」). */}
