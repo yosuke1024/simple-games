@@ -427,6 +427,48 @@ afterEach(() => {
 
 // ---- scenarios -----------------------------------------------------------
 
+describe('choosing a 30-day pass with both terms available', () => {
+  it.each(['ios', 'android'] as const)(
+    '%s shows the local price, sends the short SKU and saves the verified grace date',
+    async (platform) => {
+      device.platform = platform;
+      const short = 'club_pass_30d';
+      const graceUntil = new Date(Date.parse(PASS_END) + 7 * 86400000).toISOString();
+      server.view = { ...passesOpenTrial, shortProducts: { ios: short, android: short } };
+      server.activate = () =>
+        applyNew({ ...basicSpace, owner: { ...basicSpace.owner, graceUntil } });
+      plugin.getProduct.mockImplementation(({ productIdentifier }: { productIdentifier: string }) =>
+        Promise.resolve({
+          product: {
+            identifier: productIdentifier,
+            priceString: productIdentifier === short ? '¥160' : PRICE,
+          },
+        }),
+      );
+      await openReady();
+      const shortButton = () => screen.getByRole('button', { name: 'Buy for ¥160' });
+      fireEvent.click(shortButton());
+      await screen.findByRole('heading', { name: en.clubShortTitle });
+      expect(screen.getByText(en.clubGraceInfo.replace('{days}', '7'))).toBeInTheDocument();
+      fireEvent.click(shortButton());
+      await waitFor(() => expect(sheets).toHaveLength(1));
+      expect(plugin.purchaseProduct).toHaveBeenCalledWith({
+        ...(platform === 'ios' ? iosArgs : androidArgs),
+        productIdentifier: short,
+      });
+      await act(async () =>
+        completeSheet({
+          ...(platform === 'ios' ? iosTx('short') : androidTx('new-short-token', false)),
+          productIdentifier: short,
+        }),
+      );
+      await waitFor(() => expect(count('GET passes')).toBe(2));
+      expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
+      expect((await loadManagedOwner())?.adRemoval?.graceUntil).toBe(graceUntil);
+      expect(wire().filter((item) => item.startsWith('POST activate'))).toHaveLength(1);
+    },
+  );
+});
 describe('iOS', () => {
   it('1. happy path: Buy, the sheet, one activate, the new end date after one fresh read', async () => {
     await openReady();
