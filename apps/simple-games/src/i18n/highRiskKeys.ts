@@ -136,6 +136,7 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   // Free Trial, a conditional owner benefit, its counting rule, and a key absent from backups.
   // These promises need independent back-translation and author approval before release.
   'clubTrialHelp',
+  'clubOpenJoinNotice',
   'clubOwnerAdRemovalHelp',
   'clubOwnerMemberCountHelp',
   // 2026-10-24: the backup now carries the Club House keys — the file must be kept
@@ -161,7 +162,10 @@ export const HIGH_RISK_KEYS: readonly MessageKey[] = [
   // purchase stay exact; what stops and what stays after the end date are not swapped; a new key
   // stops the keys on other devices and in earlier backups, and the same store account can take the
   // owner space over; no refund conditions; no urgency. Unapproved until the release gate approves them.
+  'clubTrialStart',
   'clubPassEntry',
+  'clubPassCapacity',
+  'clubPassExtend',
   'clubPassRemaining',
   'clubPassEstimate',
   'clubPassLater',

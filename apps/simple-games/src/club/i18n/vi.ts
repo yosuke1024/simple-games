@@ -2,11 +2,10 @@ import type { ClubMessages } from './en';
 
 export const vi: ClubMessages = {
   clubTrialPlan: 'Miễn phí',
-  clubTrialStart: 'Bắt đầu miễn phí',
+  clubTrialStart: 'Tạo câu lạc bộ miễn phí',
   clubTrialHelp:
     'Miễn phí, không giới hạn thời gian. Tạo 1 Câu lạc bộ cho tối đa 10 thành viên, bao gồm bạn.',
   clubTrialNoExpiry: 'Không giới hạn thời gian',
-  clubTrialRetry: 'Tiếp tục thiết lập',
   clubOwnerAdRemovalTitle: 'Quyền lợi ẩn quảng cáo cho chủ sở hữu',
   clubOwnerMemberProgress: '{n} / {required} thành viên',
   clubOwnerAdRemovalActive: 'Quảng cáo đã được ẩn trên thiết bị này.',
@@ -16,11 +15,12 @@ export const vi: ClubMessages = {
   clubOwnerMemberCountHelp:
     'Số thành viên được cộng từ tất cả Câu lạc bộ của bạn, bao gồm bạn trong mỗi Câu lạc bộ. Người tham gia nhiều Câu lạc bộ được tính ở từng Câu lạc bộ. Không tính yêu cầu đang chờ duyệt.',
   clubOwnerSpace: 'Không gian chủ câu lạc bộ',
-  clubOwnerKey: 'Khóa chủ câu lạc bộ',
-  clubOwnerConnect: 'Mở không gian chủ câu lạc bộ',
-  clubOwnerKeyHelp: 'Giữ bí mật khóa này. Khóa mở không gian chủ câu lạc bộ trên thiết bị này.',
   clubOwnerUsage: '{used}/{max} câu lạc bộ · {members} thành viên mỗi câu lạc bộ',
   clubCreate: 'Tạo câu lạc bộ',
+  clubAddAnother: 'Tạo câu lạc bộ thứ {n}',
+  clubOpenJoinNotice:
+    'Bất kỳ ai cũng có thể tìm thấy câu lạc bộ này trong danh sách, tham gia và xem thành tích.',
+  clubCreatedRetry: 'Đã tạo câu lạc bộ. Hãy thử lại để hoàn tất thiết lập và mở câu lạc bộ.',
   clubName: 'Tên câu lạc bộ',
   clubFilterClubs: 'Lọc theo tên CLB',
   clubNoClubMatch: 'Không có tên phù hợp trong các CLB đã tải.',
@@ -82,8 +82,9 @@ export const vi: ClubMessages = {
     'Quyền sử dụng dịch vụ hosting đã hết hạn. Vẫn có thể xem hoặc xóa thành tích hiện có.',
   clubOwnerLimit: 'Đã đạt giới hạn câu lạc bộ của gói.',
   clubOwnerKeyInvalid: 'Khóa chủ câu lạc bộ không hợp lệ.',
-  clubPassEntry:
-    'Bắt đầu miễn phí hoặc mở không gian bằng khóa chủ sở hữu để mua vé 7 ngày, 30 ngày hoặc một năm. Không cần tạo câu lạc bộ.',
+  clubPassEntry: 'Tăng giới hạn thành viên',
+  clubPassCapacity: 'Có phí · Tối đa {members} người mỗi câu lạc bộ, tối đa {clubs} câu lạc bộ',
+  clubPassExtend: 'Gia hạn thẻ',
   clubPassRemaining: 'Còn {duration}',
   clubPassEstimate: 'Sau khi mua, dự kiến còn {duration}, đến {date}.',
   clubPassLater: 'Bạn có thể mua thêm vé khi còn tối đa 12 tháng.',

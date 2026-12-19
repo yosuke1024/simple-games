@@ -190,13 +190,23 @@ function rootFor(connections: readonly ClubConnection[], online = false): Screen
   return [{ kind: 'all' }];
 }
 
+// Web can resume a saved owner space but cannot set one up or recover it via a store.
+function canOpenOwnerSpace(owner: ManagedClubOwner | null) {
+  return (
+    import.meta.env.MODE !== 'web' ||
+    (owner !== null && owner.origin === MANAGED_CLUB_ORIGIN && !owner.pendingTrial)
+  );
+}
+
 /** The same destinations on both entry screens, in the same order. */
 function ClubChoices({
+  showOwner,
   joinedPublic,
   invite,
   pending,
   push,
 }: {
+  showOwner: boolean;
   joinedPublic: boolean;
   invite: boolean;
   pending: boolean;
@@ -222,7 +232,7 @@ function ClubChoices({
       {MANAGED_CLUB_ORIGIN ? (
         <>
           {link(t('clubFindClubs'), IconSearch, { kind: 'directory' })}
-          {link(t('clubOwnerSpace'), IconGear, { kind: 'managed' })}
+          {showOwner ? link(t('clubOwnerSpace'), IconGear, { kind: 'managed' }) : null}
         </>
       ) : null}
       {pending ? link(t('clubJoinRequests'), IconHistory, { kind: 'pending' }) : null}
@@ -287,6 +297,7 @@ function ClubPages({
   const firstScreens = (
     loaded: ClubConnection[],
     requests: PendingClubJoin[],
+    owner: ManagedClubOwner | null,
     lastClubEndpoint?: string,
   ): Screen[] => {
     // The settings row edits a membership. Never mount records underneath it.
@@ -317,7 +328,8 @@ function ClubPages({
         return [...root, { kind: 'club', endpoint: selected.endpoint, panel: 'none', tab: 'play' }];
     }
     // Only a configured Managed service may resume its explicit owner screen.
-    if (entry === 'managed' && MANAGED_CLUB_ORIGIN) return [...root, { kind: 'managed' }];
+    if (entry === 'managed' && MANAGED_CLUB_ORIGIN && canOpenOwnerSpace(owner))
+      return [...root, { kind: 'managed' }];
     // The home's "Join a new Club House": the ways in, over the Clubs already joined.
     if (entry === 'join' && loaded.length > 0) return [...root, { kind: 'discover' }];
     // An invite link is acted on only while Private Clubs are on (club.md §14, decision 44).
@@ -410,7 +422,7 @@ function ClubPages({
         setConnections(loaded);
         setPending(requests);
         if (ownerRead === ownerReads.current) setOwnerCopy(owner);
-        const first = firstScreens(loaded, requests, lastClub);
+        const first = firstScreens(loaded, requests, owner, lastClub);
         setStack(first);
         // Editing a membership should not check pending joins or navigate away
         // from the editor if a different Club admits the player.
@@ -787,6 +799,7 @@ function ClubPages({
             {t(PRIVATE_CLUBS_ENABLED ? 'clubDiscoverBody' : 'clubDiscoverBodyPublic')}
           </p>
           <ClubChoices
+            showOwner={canOpenOwnerSpace(ownerCopy)}
             joinedPublic={joinedPublic}
             invite
             pending={pending.length > 0}
@@ -863,6 +876,7 @@ function ClubPages({
             </div>
           ))}
           <ClubChoices
+            showOwner={canOpenOwnerSpace(ownerCopy)}
             joinedPublic={joinedPublic}
             invite={connections.length === 0}
             pending={pending.length > 0}

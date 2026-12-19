@@ -599,7 +599,8 @@ describe('reading the device copy again (onOwnerSaved)', () => {
     renderRoot();
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: endsOn(END) }));
-    await screen.findByLabelText('Owner key');
+    await screen.findByRole('alert');
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     await waitFor(async () => expect((await loadManagedOwner())?.adRemoval).toBeUndefined());
     await user.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('heading', { name: 'Play together' });

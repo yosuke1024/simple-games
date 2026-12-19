@@ -2,10 +2,9 @@ import type { ClubMessages } from './en';
 
 export const id: ClubMessages = {
   clubTrialPlan: 'Gratis',
-  clubTrialStart: 'Mulai gratis',
+  clubTrialStart: 'Buat Klub gratis',
   clubTrialHelp: 'Gratis tanpa batas waktu. Buat 1 Klub untuk maksimal 10 anggota, termasuk Anda.',
   clubTrialNoExpiry: 'Tanpa batas waktu',
-  clubTrialRetry: 'Lanjutkan penyiapan',
   clubOwnerAdRemovalTitle: 'Manfaat bebas iklan untuk pemilik',
   clubOwnerMemberProgress: '{n} / {required} anggota',
   clubOwnerAdRemovalActive: 'Iklan disembunyikan di perangkat ini.',
@@ -15,11 +14,12 @@ export const id: ClubMessages = {
   clubOwnerMemberCountHelp:
     'Anggota dari semua Klub Anda dijumlahkan, termasuk Anda di setiap Klub. Anggota yang ada di beberapa Klub dihitung di masing-masing Klub. Permintaan yang menunggu persetujuan tidak dihitung.',
   clubOwnerSpace: 'Ruang pemilik',
-  clubOwnerKey: 'Kunci pemilik',
-  clubOwnerConnect: 'Buka ruang pemilik',
-  clubOwnerKeyHelp: 'Rahasiakan kunci ini. Kunci ini membuka ruang pemilik Anda di perangkat ini.',
   clubOwnerUsage: '{used} dari {max} Klub · {members} anggota per Klub',
   clubCreate: 'Buat Klub',
+  clubAddAnother: 'Buat Klub ke-{n}',
+  clubOpenJoinNotice:
+    'Siapa saja dapat menemukan Klub ini di daftar, bergabung, dan melihat catatannya.',
+  clubCreatedRetry: 'Klub sudah dibuat. Coba lagi untuk menyelesaikan pengaturan dan membuka Klub.',
   clubName: 'Nama Klub',
   clubFilterClubs: 'Filter nama klub',
   clubNoClubMatch: 'Tidak ada yang cocok di antara klub yang sudah dimuat.',
@@ -81,8 +81,9 @@ export const id: ClubMessages = {
     'Akses hosting telah kedaluwarsa. Catatan yang ada masih dapat dilihat atau dihapus.',
   clubOwnerLimit: 'Batas Klub pada paket Anda telah tercapai.',
   clubOwnerKeyInvalid: 'Kunci pemilik ini tidak valid.',
-  clubPassEntry:
-    'Mulai gratis atau buka ruang Anda dengan kunci pemilik untuk membeli pas 7 hari, 30 hari, atau setahun. Tidak perlu membuat Klub.',
+  clubPassEntry: 'Tambah batas anggota',
+  clubPassCapacity: 'Berbayar · Hingga {members} anggota per Klub, maksimal {clubs} Klub',
+  clubPassExtend: 'Perpanjang masa berlaku pas',
   clubPassRemaining: 'Tersisa {duration}',
   clubPassEstimate: 'Perkiraan sisa waktu setelah pembelian adalah {duration}, hingga {date}.',
   clubPassLater: 'Anda dapat membeli pas tambahan saat sisa waktu 12 bulan atau kurang.',

@@ -2,10 +2,9 @@ import type { ClubMessages } from './en';
 
 export const tr: ClubMessages = {
   clubTrialPlan: 'Ücretsiz',
-  clubTrialStart: 'Ücretsiz başla',
+  clubTrialStart: 'Ücretsiz kulüp oluştur',
   clubTrialHelp: 'Süre sınırı olmadan ücretsiz. Siz dahil en fazla 10 üye için 1 Kulüp oluşturun.',
   clubTrialNoExpiry: 'Süre sınırı yok',
-  clubTrialRetry: 'Kuruluma devam et',
   clubOwnerAdRemovalTitle: 'Kulüp sahibine reklamsız kullanım avantajı',
   clubOwnerMemberProgress: '{n} / {required} üye',
   clubOwnerAdRemovalActive: 'Bu cihazda reklamlar gizleniyor.',
@@ -15,11 +14,11 @@ export const tr: ClubMessages = {
   clubOwnerMemberCountHelp:
     'Tüm Kulüplerinizin üyeleri toplanır; siz de her Kulüpte sayılırsınız. Birden fazla Kulüpte olan bir üye her Kulüpte ayrı sayılır. Bekleyen istekler dahil edilmez.',
   clubOwnerSpace: 'Sahip alanı',
-  clubOwnerKey: 'Sahip anahtarı',
-  clubOwnerConnect: 'Sahip alanını aç',
-  clubOwnerKeyHelp: 'Bu anahtarı gizli tutun. Bu cihazda sahip alanınızı açar.',
   clubOwnerUsage: '{max} Kulüpten {used} · Kulüp başına {members} üye',
   clubCreate: 'Kulüp oluştur',
+  clubAddAnother: '{n}. kulübü oluştur',
+  clubOpenJoinNotice: 'Herkes bu kulübü listede bulabilir, katılabilir ve kayıtları görebilir.',
+  clubCreatedRetry: 'Kulüp oluşturuldu. Kurulumu tamamlamak ve kulübü açmak için tekrar dene.',
   clubName: 'Kulüp adı',
   clubFilterClubs: 'Kulüp adına göre süz',
   clubNoClubMatch: 'Yüklenen kulüplerde eşleşme yok.',
@@ -81,8 +80,10 @@ export const tr: ClubMessages = {
     'Barındırma erişiminin süresi doldu. Mevcut kayıtlar hâlâ görüntülenebilir veya silinebilir.',
   clubOwnerLimit: 'Planınızın Kulüp sınırına ulaşıldı.',
   clubOwnerKeyInvalid: 'Bu sahip anahtarı geçerli değil.',
-  clubPassEntry:
-    '7 günlük, 30 günlük veya yıllık geçiş satın almak için ücretsiz başlayın ya da sahip anahtarıyla alanınızı açın. Kulüp oluşturmanız gerekmez.',
+  clubPassEntry: 'Üye sınırını artır',
+  clubPassCapacity:
+    'Ücretli · Kulüp başına en fazla {members} üye, toplamda en fazla {clubs} kulüp',
+  clubPassExtend: 'Kullanım süresini uzat',
   clubPassRemaining: 'Kalan süre {duration}',
   clubPassEstimate: 'Satın aldıktan sonra {date} tarihine kadar yaklaşık {duration} kalır.',
   clubPassLater: 'Kalan süre 12 ay veya daha az olduğunda ek geçiş satın alabilirsiniz.',

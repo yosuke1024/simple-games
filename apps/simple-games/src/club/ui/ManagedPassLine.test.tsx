@@ -38,14 +38,9 @@ vi.mock('@capacitor/core', async (original) => {
     },
   };
 });
-/**
- * Makes the copy's clear fail, as a storage write can; `holdSave` holds the plain
- * save of the copy until the test releases it, `holdVerified` the verified save an
- * owner answer makes.
- */
+// Delay verified writes or fail a clear to exercise late replies and storage errors.
 const storage = vi.hoisted(() => ({
   failClear: false,
-  holdSave: null as null | { reached: boolean; release: Promise<void> },
   holdVerified: null as null | { reached: boolean; release: Promise<void> },
   /** Holds the screen's read of the stored key when it opens. */
   holdLoad: null as null | { reached: boolean; release: Promise<void> },
@@ -74,14 +69,6 @@ vi.mock('../storage/connections', async (original) => {
       }
       if (storage.failClear) throw new Error('storage write failed');
       return actual.clearManagedOwnerAdRemoval(...args);
-    },
-    saveManagedOwner: async (...args: Parameters<typeof actual.saveManagedOwner>) => {
-      const hold = storage.holdSave;
-      if (hold) {
-        hold.reached = true;
-        await hold.release;
-      }
-      return actual.saveManagedOwner(...args);
     },
     saveVerifiedManagedOwner: async (
       ...args: Parameters<typeof actual.saveVerifiedManagedOwner>
@@ -164,6 +151,15 @@ vi.mock('react', async (original) => {
   };
 });
 
+const PICKER = /^(Increase the member limit|Extend your pass)/;
+const ANNUAL = '12-month pass $9.99';
+async function fillDraft() {
+  const field = await screen.findByRole('textbox', { name: 'Club name' });
+  await waitFor(() => expect(field).toBeEnabled());
+  fireEvent.change(field, { target: { value: 'Family' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), { target: { value: 'Ken' } });
+  return screen.getByRole('button', { name: 'Create a free Club' });
+}
 const ORIGIN = 'https://managed.example.com';
 const API = `${ORIGIN}/api/v1`;
 const KEY = 'owner-token-is-secret';
@@ -451,7 +447,6 @@ beforeEach(() => {
   updates.log = [];
   platform.native = true;
   storage.failClear = false;
-  storage.holdSave = null;
   storage.holdVerified = null;
   storage.holdLoad = null;
   storage.holdClear = null;
@@ -541,9 +536,7 @@ describe('an app preview without a native store', () => {
     const check = () => screen.queryByRole('button', { name: catalogs.en.clubPassCheck });
     const fetcher = stubFetch({});
     const keyLess = renderOwner();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Club name' })).toBeEnabled());
     await settle();
     expect(check()).toBeNull();
     expect(screen.queryByText(catalogs.en.clubPassRestoreNote)).toBeNull();
@@ -573,7 +566,7 @@ describe('the native app build', () => {
     native.fake.getPassPrice.mockResolvedValue('$9.99');
     await open(TRIAL, () => reply(passesBody(TRIAL)));
     expect(lines()).toEqual({ web: false, ended: false });
-    expect(await screen.findByRole('button', { name: 'Buy for $9.99' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: PICKER })).toBeEnabled();
   });
   it('tells that sales ended', async () => {
     await open(TRIAL, () => reply(passesBody(TRIAL, { sales: 'ended', purchasable: false })));
@@ -691,7 +684,7 @@ describe('a pass read that fails in the app build', () => {
 describe('the app build applies what a send answers', () => {
   beforeEach(asNative);
 
-  it('a refused key while a purchase was applied: the key form, with the purchase kept', async () => {
+  it('a refused key while a purchase was applied: the refusal is shown with the purchase kept', async () => {
     native.fake.getPassPrice.mockResolvedValue('$9.99');
     let flight: { id: number; kind: 'purchase'; phase: string; outcomeUnknown: boolean } | null =
       null;
@@ -709,7 +702,8 @@ describe('the app build applies what a send answers', () => {
     });
     const { fetcher, onOwnerSaved } = await open(TRIAL, () => reply(passesBody(TRIAL)));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Buy for $9.99' }));
+    await user.click(await screen.findByRole('button', { name: PICKER }));
+    await user.click(screen.getByRole('button', { name: ANNUAL }));
     await user.click(await screen.findByRole('button', { name: 'Buy for $9.99' }));
     expect(native.fake.prepareAndBuy).toHaveBeenCalledOnce();
     // The purchase's status line takes the card's place.
@@ -729,7 +723,7 @@ describe('the app build applies what a send answers', () => {
     });
     expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
     expect(screen.getByText(catalogs.en.clubPassSaved)).toBeInTheDocument();
-    expect(screen.getByLabelText('Owner key')).toHaveValue('');
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     await waitFor(async () => expect((await loadManagedOwner())?.adRemoval).toBeUndefined());
     expect(onOwnerSaved).toHaveBeenCalledTimes(told + 1);
     await settle();
@@ -764,7 +758,7 @@ describe('the app build applies what a send answers', () => {
   });
 });
 
-describe('the purchase-kept note above the key form', () => {
+describe('the purchase-kept note after a refusal', () => {
   beforeEach(asNative);
 
   /** Opens with a priced pass, buys, and has the purchase's send refuse the key. */
@@ -789,7 +783,8 @@ describe('the purchase-kept note above the key form', () => {
     renderOwner();
     await card();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Buy for $9.99' }));
+    await user.click(await screen.findByRole('button', { name: PICKER }));
+    await user.click(screen.getByRole('button', { name: ANNUAL }));
     await user.click(await screen.findByRole('button', { name: 'Buy for $9.99' }));
     act(() => {
       flight = null;
@@ -803,7 +798,7 @@ describe('the purchase-kept note above the key form', () => {
       native.listeners.forEach((l) => l());
     });
     expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
-    expect(screen.getByLabelText('Owner key')).toHaveValue('');
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     /** One more refusal of the same purchase's key, as a later send can bring. */
     const refuseAgain = (keptNow: boolean) =>
       act(() => {
@@ -834,15 +829,15 @@ describe('the purchase-kept note above the key form', () => {
     expect(screen.queryByText(catalogs.en.clubPassSaved)).toBeNull();
   });
 
-  it('goes away once the owner tries another key', async () => {
-    const { user } = await refusedWhileBuying(true, (init) =>
+  it('is not carried over to a different restored space', async () => {
+    await refusedWhileBuying(true, (init) =>
       auth(init) === `Bearer ${NEW_KEY}` ? failure('unauthorized', 401) : reply(TRIAL),
     );
     expect(screen.getByText(catalogs.en.clubPassSaved)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Owner key'), { target: { value: NEW_KEY } });
-    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
-    await settle();
-    expect(screen.getByLabelText('Owner key')).toBeInTheDocument();
+    cleanup();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    renderOwner();
+    expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
     expect(screen.queryByText(catalogs.en.clubPassSaved)).toBeNull();
   });
 });
@@ -852,26 +847,28 @@ describe('the Buy row follows the plan', () => {
 
   const fill = (text: string) => text.replace('{months}', '12');
   // [case, owner, the pass title shown, the 'adds' line shown]
-  it.each<[string, () => OwnerSpace, boolean, boolean]>([
-    ['a Trial sees the pass title', () => TRIAL, true, false],
+  it.each<[string, () => OwnerSpace, boolean]>([
+    ['a Trial sees the pass title after selecting it', () => TRIAL, false],
     [
       'an active Basic is told the pass adds 12 months',
       () => ownerSpace('basic', at(300 * DAY), 'active', 1),
-      false,
       true,
     ],
     [
       'a lapsed Basic is not told the pass adds 12 months',
       () => ownerSpace('basic', at(-100 * DAY), 'expired', 1),
       false,
-      false,
     ],
-  ])('%s', async (_case, space, title, adds) => {
+  ])('%s', async (_case, space, adds) => {
     native.fake.getPassPrice.mockResolvedValue('$9.99');
     const owner = space();
     await open(owner, () => reply(passesBody(owner)));
-    expect(await screen.findByRole('button', { name: 'Buy for $9.99' })).toBeEnabled();
-    expect(screen.queryByText(fill(catalogs.en.clubPassTitle)) !== null).toBe(title);
+    const toggle = await screen.findByRole('button', { name: PICKER });
+    expect(toggle).toHaveTextContent(adds ? catalogs.en.clubPassExtend : catalogs.en.clubPassEntry);
+    expect(screen.queryByText(fill(catalogs.en.clubPassTitle))).toBeNull();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: ANNUAL }));
+    expect(screen.getByText(fill(catalogs.en.clubPassTitle))).toBeVisible();
     expect(screen.queryByText(fill(catalogs.en.clubPassAdds)) !== null).toBe(adds);
   });
 });
@@ -1064,10 +1061,10 @@ describe('a 401 from the pass read', () => {
       const before = view.onOwnerSaved.mock.calls.length;
       passes.answer(failure('unauthorized', 401));
       expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
-      expect(screen.getByLabelText('Owner key')).toHaveValue('');
+      expect(screen.queryByLabelText('Owner key')).toBeNull();
       expect(screen.queryByText('No time limit')).toBeNull();
       await waitFor(async () => expect((await loadManagedOwner())?.adRemoval).toBeUndefined());
-      // The key stays for the key form to replace, as after a refused owner read.
+      // A refusal must not erase the stored credential.
       expect((await loadManagedOwner())?.ownerToken).toBe(KEY);
       expect(view.onOwnerSaved).toHaveBeenCalledTimes(before + 1);
       // The owner read was accepted first; the refusal came from the pass read, which is
@@ -1077,7 +1074,7 @@ describe('a 401 from the pass read', () => {
     },
   );
 
-  it('still offers the key form when clearing the copy fails', async () => {
+  it('reports the refusal even if clearing the copy fails', async () => {
     asPreview();
     await saveCopy(TRIAL);
     storage.failClear = true;
@@ -1087,7 +1084,7 @@ describe('a 401 from the pass read', () => {
     });
     const view = renderOwner();
     expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
-    expect(screen.getByLabelText('Owner key')).toHaveValue('');
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     expect(screen.queryByText('No time limit')).toBeNull();
     await settle();
     // Nothing was written, so ClubRoot is told only of the owner read's save.
@@ -1157,33 +1154,35 @@ describe('when the pass state is read', () => {
     ]);
   });
 
-  it('once after entering the owner key', async () => {
+  it('once after a backup has restored the owner key', async () => {
     const fetcher = stubFetch({
       owner: () => reply(TRIAL),
       passes: () => reply(passesBody(TRIAL)),
     });
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
     renderOwner();
-    const user = userEvent.setup();
-    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: KEY } });
-    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
     await screen.findByText(WEB_NOTE);
     expect(paths(fetcher)).toEqual([`GET ${API}/managed/owner`, `GET ${API}/managed/passes`]);
     expect(auth(passesCalls(fetcher)[0]![1] as RequestInit)).toBe(`Bearer ${KEY}`);
   });
 
-  it('once after starting the free Trial', async () => {
+  it('once after signup if the first Club could not be created', async () => {
     const fetcher = stubFetch({
       trial: () => reply(TRIAL, 201),
+      clubs: () => failure('internal_error', 500),
       passes: () => reply(passesBody(TRIAL)),
     });
     renderOwner();
     const user = userEvent.setup();
-    const start = await screen.findByRole('button', { name: 'Get started for free' });
-    await waitFor(() => expect(start).not.toBeDisabled());
-    await user.click(start);
+    await user.click(await fillDraft());
     await screen.findByText(WEB_NOTE);
-    expect(paths(fetcher)).toEqual([`POST ${API}/managed/trial`, `GET ${API}/managed/passes`]);
-    const [trialCall, passesCall] = fetcher.mock.calls;
+    expect(paths(fetcher)).toEqual([
+      `POST ${API}/managed/trial`,
+      `POST ${API}/managed/clubs`,
+      `GET ${API}/managed/passes`,
+    ]);
+    expect(screen.getByRole('textbox', { name: 'Club name' })).toHaveValue('Family');
+    const [trialCall, , passesCall] = fetcher.mock.calls;
     expect(auth(passesCall![1] as RequestInit)).toBe(auth(trialCall![1] as RequestInit));
   });
 
@@ -1240,16 +1239,12 @@ describe('when the pass state is read', () => {
   it('never without a key, nor while a Trial signup is unfinished', async () => {
     const fetcher = stubFetch({});
     const first = renderOwner();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Club name' })).toBeEnabled());
     await settle();
     first.unmount();
     await saveManagedOwner({ origin: ORIGIN, ownerToken: 'b'.repeat(64), pendingTrial: true });
     renderOwner();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Continue setup' })).not.toBeDisabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Club name' })).toBeEnabled());
     await settle();
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -1273,13 +1268,15 @@ describe('an answer that is no longer the current one is dropped', () => {
       passes: (init) =>
         auth(init) === `Bearer ${NEW_KEY}` ? failure('not_found', 404) : oldPasses.route(),
     });
-    const view = renderOwner();
+    const oldView = renderOwner();
     const user = userEvent.setup();
     await card();
     await waitFor(() => expect(oldPasses.count).toBe(1));
     await user.click(screen.getByRole('button', { name: 'Reload' }));
-    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: NEW_KEY } });
-    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    await screen.findByRole('alert');
+    oldView.unmount();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    const view = renderOwner();
     await screen.findByText('1 of 3 Clubs · 50 members per Club');
     await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(2));
     await settle();
@@ -1305,8 +1302,10 @@ describe('an answer that is no longer the current one is dropped', () => {
     const user = userEvent.setup();
     await screen.findByText(SALES_ENDED);
     await user.click(screen.getByRole('button', { name: 'Reload' }));
-    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: NEW_KEY } });
-    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    await screen.findByRole('alert');
+    cleanup();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    renderOwner();
     await screen.findByText('1 of 3 Clubs · 50 members per Club');
     await waitFor(() => expect(newPasses.count).toBe(1));
     // The new key's read has not answered: its space shows no line, not the old key's.
@@ -1426,7 +1425,7 @@ describe('an answer that is no longer the current one is dropped', () => {
 describe('a new key or a new Trial is not disturbed by the old key', () => {
   beforeEach(asPreview);
 
-  it('an old key’s late 401 while a new key is being connected shows no refusal', async () => {
+  it('an old key’s late 401 while a restored space is opening shows no refusal', async () => {
     const owned = ownerSpace('trial', null, 'active', 1);
     const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
     const oldPasses = held();
@@ -1444,8 +1443,10 @@ describe('a new key or a new Trial is not disturbed by the old key', () => {
     await card();
     await waitFor(() => expect(oldPasses.count).toBe(1));
     await user.click(screen.getByRole('button', { name: /^Club 0/ }));
-    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: NEW_KEY } });
-    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    await screen.findByRole('alert');
+    cleanup();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
+    renderOwner();
     await waitFor(() => expect(newOwner.count).toBe(1));
     oldPasses.answer(failure('unauthorized', 401));
     await settle();
@@ -1459,7 +1460,7 @@ describe('a new key or a new Trial is not disturbed by the old key', () => {
     expect((await loadManagedOwner())?.ownerToken).toBe(NEW_KEY);
   });
 
-  it('ClubRoot is told once the entered key is saved, even when the screen has gone meanwhile', async () => {
+  it('ClubRoot is told once the restored owner state is saved, even when the screen has gone meanwhile', async () => {
     stubFetch({ owner: () => reply(TRIAL) });
     let release!: () => void;
     const hold = {
@@ -1468,11 +1469,9 @@ describe('a new key or a new Trial is not disturbed by the old key', () => {
         release = resolve;
       }),
     };
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
+    storage.holdVerified = hold;
     const view = renderOwner();
-    const user = userEvent.setup();
-    fireEvent.change(await screen.findByLabelText('Owner key'), { target: { value: KEY } });
-    storage.holdSave = hold;
-    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
     await waitFor(() => expect(hold.reached).toBe(true));
     view.unmount();
     release();
@@ -1485,9 +1484,7 @@ describe('a new key or a new Trial is not disturbed by the old key', () => {
     stubFetch({ trial: () => Promise.reject(new TypeError('offline')) });
     const view = renderOwner();
     const user = userEvent.setup();
-    const start = await screen.findByRole('button', { name: 'Get started for free' });
-    await waitFor(() => expect(start).not.toBeDisabled());
-    await user.click(start);
+    await user.click(await fillDraft());
     await screen.findByRole('alert');
     await settle();
     expect((await loadManagedOwner())?.pendingTrial).toBe(true);
@@ -1534,7 +1531,7 @@ describe('a development build', () => {
 describe('an owner answer from a send and the pass reads around it', () => {
   beforeEach(asNative);
 
-  const BUY = { name: 'Buy for $9.99' };
+  const BUY = { name: PICKER };
   const basic = () => ownerSpace('basic', at(300 * DAY), 'active', 1);
   /** Holds every verified save of the copy until `release` is called. */
   function holdVerified() {
@@ -1594,7 +1591,8 @@ describe('an owner answer from a send and the pass reads around it', () => {
       return new Promise(() => undefined);
     });
     await user.click(screen.getByRole('button', BUY));
-    await user.click(screen.getByRole('button', BUY));
+    await user.click(screen.getByRole('button', { name: ANNUAL }));
+    await user.click(screen.getByRole('button', { name: 'Buy for $9.99' }));
     expect(native.fake.prepareAndBuy).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Reload' }));
     await waitFor(() => expect(owner.count).toBe(1));
@@ -1726,8 +1724,7 @@ describe('the earlier purchase check on the owner screen', () => {
   const en = catalogs.en;
   const CHECK = { name: en.clubPassCheck };
   const ISSUE = { name: en.clubPassRestoreAction };
-  const SAVE = { name: 'Open owner space' };
-  const TRIAL_START = { name: 'Get started for free' };
+  const TRIAL_START = { name: en.clubTrialStart };
   /** Every line and button on the screen, in order. */
   const drawn = (container: HTMLElement) =>
     Array.from(container.querySelectorAll('p, button, h2')).map((e) =>
@@ -1740,7 +1737,7 @@ describe('the earlier purchase check on the owner screen', () => {
   async function keyLess() {
     const fetcher = stubFetch({});
     const view = renderOwner();
-    await waitFor(() => expect(screen.getByRole('button', TRIAL_START)).not.toBeDisabled());
+    await fillDraft();
     await settle();
     return { ...view, fetcher };
   }
@@ -1750,24 +1747,21 @@ describe('the earlier purchase check on the owner screen', () => {
     await user.click(screen.getByRole('button', ISSUE));
   }
 
-  it('a key-less screen: Trial card, key form, then RestoreNote and Check', async () => {
+  it('a key-less screen: form, collapsed options and Check', async () => {
     const mark = recovers();
     const { container, fetcher } = await keyLess();
     const check = await screen.findByRole('button', CHECK);
     expect(check).toBeEnabled();
     const shown = drawn(container);
-    const at = (text: string) => shown.indexOf(text);
-    expect(at(en.clubTrialPlan)).toBeGreaterThanOrEqual(0);
-    expect(at(en.clubTrialPlan)).toBeLessThan(at('[Get started for free]'));
-    expect(at('[Get started for free]')).toBeLessThan(at('[Open owner space]'));
-    // The note and Check come last, right under the key form.
-    expect(shown.slice(-4)).toEqual([
-      en.clubOwnerKeyHelp,
-      '[Open owner space]',
-      en.clubPassRestoreNote,
-      `[${en.clubPassCheck}]`,
-    ]);
-    expect(before(screen.getByLabelText('Owner key'), check)).toBe(true);
+    expect(shown).toContain(en.clubCreate);
+    expect(shown).toContain(en.clubTrialHelp);
+    expect(shown.at(-1)).toBe(`[${en.clubPassCheck}]`);
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByText(en.clubPassRestoreNote)).toBeNull();
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    expect(
+      before(screen.getByRole('button', TRIAL_START), screen.getByRole('button', { name: PICKER })),
+    ).toBe(true);
     // Nothing is read or sent until the action is pressed.
     expect(mark.recoverFromStore).not.toHaveBeenCalled();
     expect(fetcher).not.toHaveBeenCalled();
@@ -1797,9 +1791,7 @@ describe('the earlier purchase check on the owner screen', () => {
     const fetcher = stubFetch({});
     await saveManagedOwner({ origin: ORIGIN, ownerToken: 'b'.repeat(64), pendingTrial: true });
     renderOwner();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Continue setup' })).not.toBeDisabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Club name' })).toBeEnabled());
     await settle();
     expect(screen.queryByRole('button', CHECK)).toBeNull();
     expect(screen.queryByText(en.clubPassRestoreNote)).toBeNull();
@@ -1807,19 +1799,15 @@ describe('the earlier purchase check on the owner screen', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it('a key-less screen while recovering: clubLoading below the key form; Trial and Save are disabled', async () => {
+  it('a key-less screen while recovering: clubLoading below the disabled Trial button', async () => {
     const mark = recovers();
     await keyLess();
-    // A key long enough to save: only the recover keeps Save waiting.
-    fireEvent.change(screen.getByLabelText('Owner key'), { target: { value: NEW_KEY } });
-    expect(screen.getByRole('button', SAVE)).toBeEnabled();
     await press();
     expect(mark.recoverFromStore).toHaveBeenCalledOnce();
     const loading = screen.getByRole('status');
     expect(loading).toHaveTextContent(en.clubLoading);
-    expect(before(screen.getByRole('button', SAVE), loading)).toBe(true);
+    expect(before(screen.getByRole('button', TRIAL_START), loading)).toBe(true);
     expect(screen.getByRole('button', TRIAL_START)).toBeDisabled();
-    expect(screen.getByRole('button', SAVE)).toBeDisabled();
     expect(screen.queryByRole('button', CHECK)).toBeNull();
     expect(screen.queryByRole('button', ISSUE)).toBeNull();
   });
@@ -1828,7 +1816,7 @@ describe('the earlier purchase check on the owner screen', () => {
     native.fake.getPassPrice.mockResolvedValue('$9.99');
     const mark = recovers();
     const first = await open(TRIAL, () => reply(passesBody(TRIAL)));
-    await screen.findByRole('button', { name: 'Buy for $9.99' });
+    await screen.findByRole('button', { name: PICKER });
     fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
       target: { value: 'Family' },
     });
@@ -1859,13 +1847,7 @@ describe('the earlier purchase check on the owner screen', () => {
     expect(screen.getByRole('button', { name: /^Club 0/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Record book' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeDisabled();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
-      target: { value: 'Family' },
-    });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), {
-      target: { value: 'Ken' },
-    });
-    expect(screen.getByRole('button', { name: 'Create a Club' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create Club 2' })).toBeDisabled();
     expect(mark.recoverFromStore).toHaveBeenCalledOnce();
   });
 
@@ -1881,7 +1863,7 @@ describe('the earlier purchase check on the owner screen', () => {
       `[${en.clubPassCheck}]`,
     ]);
     expect(screen.queryByRole('button', { name: en.clubPassRetry })).toBeNull();
-    expect(screen.getByRole('button', SAVE)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     expect(screen.getByRole('button', TRIAL_START)).toBeEnabled();
     // Pressing it again takes the line away and opens the confirmation.
     await user.click(screen.getByRole('button', CHECK));
@@ -1900,7 +1882,7 @@ describe('the earlier purchase check on the owner screen', () => {
       passes: () => reply(passesBody(TRIAL)),
     });
     const view = renderOwner();
-    await waitFor(() => expect(screen.getByRole('button', TRIAL_START)).not.toBeDisabled());
+    await fillDraft();
     await settle();
     await press();
     // The recover saved the new key before it ended.
@@ -1939,7 +1921,7 @@ describe('the earlier purchase check on the owner screen', () => {
     expect(mark.recoverFromStore).toHaveBeenCalledOnce();
   });
 
-  it('recovered on a screen whose stored key was refused: the key form goes at once, and Reload is offered for the new key when its first read fails', async () => {
+  it('recovered on a screen whose stored key was refused: the alert clears and Reload is offered for the new key when its first read fails', async () => {
     const mark = recovers();
     await saveCopy(TRIAL);
     const newOwner = held();
@@ -1950,12 +1932,12 @@ describe('the earlier purchase check on the owner screen', () => {
     });
     renderOwner();
     expect(await screen.findByRole('alert')).toHaveTextContent(KEY_INVALID);
-    expect(screen.getByLabelText('Owner key')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     await press();
     await saveManagedOwner({ origin: ORIGIN, ownerToken: NEW_KEY });
     mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
     await waitFor(() => expect(newOwner.count).toBe(1));
-    // The refusal was the older key's: the new key is not offered the key form.
+    // The refusal was for the previous credential.
     expect(screen.queryByLabelText('Owner key')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     newOwner.answer(Promise.reject(new TypeError('offline')));
@@ -2303,23 +2285,21 @@ describe('the earlier purchase check on the owner screen', () => {
     mark.end({ kind: 'recovered', ownerToken: NEW_KEY });
   }
 
-  it('Connect with a typed key in flight when the switch lands, its owner read then answering 200: the recovered key stays stored and shown, no alert', async () => {
+  it('Opening a previously saved space when the switch lands, its owner read then answering 200: the recovered key stays stored and shown, no alert', async () => {
     const mark = recovers();
     const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
-    const typedOwner = held();
+    const previousOwner = held();
     const fetcher = stubFetch({
-      owner: (init) => (auth(init) === `Bearer ${NEW_KEY}` ? reply(newSpace) : typedOwner.route()),
+      owner: (init) =>
+        auth(init) === `Bearer ${NEW_KEY}` ? reply(newSpace) : previousOwner.route(),
       passes: (init) =>
         auth(init) === `Bearer ${NEW_KEY}`
           ? reply(passesBody(newSpace))
-          : Promise.reject(new Error('the typed key’s pass state is never read')),
+          : Promise.reject(new Error('the previous key’s pass state is never read')),
     });
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
     const view = renderOwner();
-    await waitFor(() => expect(screen.getByRole('button', TRIAL_START)).not.toBeDisabled());
-    await settle();
-    fireEvent.change(screen.getByLabelText('Owner key'), { target: { value: KEY } });
-    await userEvent.setup().click(screen.getByRole('button', SAVE));
-    await waitFor(() => expect(typedOwner.count).toBe(1));
+    await waitFor(() => expect(previousOwner.count).toBe(1));
     await switchLands(mark);
     await screen.findByText('1 of 3 Clubs · 50 members per Club');
     await waitFor(() => expect(passesCalls(fetcher)).toHaveLength(1));
@@ -2327,15 +2307,15 @@ describe('the earlier purchase check on the owner screen', () => {
     const saved = await loadManagedOwner();
     expect(saved?.ownerToken).toBe(NEW_KEY);
     const told = view.onOwnerSaved.mock.calls.length;
-    // The typed key's read answers now: it belongs to the key the screen no longer holds.
-    typedOwner.answer(reply(TRIAL));
+    // The previous key's read answers now: it belongs to the key the screen no longer holds.
+    previousOwner.answer(reply(TRIAL));
     await settle();
     await settle();
     expect(screen.getByText('1 of 3 Clubs · 50 members per Club')).toBeInTheDocument();
     expect(screen.queryByText('No time limit')).toBeNull();
     expect(screen.queryByLabelText('Owner key')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    // Nothing of the typed key is saved: the recovered key, which the server hands out
+    // Nothing of the previous key is saved: the recovered key, which the server hands out
     // only once, is still the stored one, and ClubRoot is told nothing.
     expect(await loadManagedOwner()).toEqual(saved);
     expect(view.onOwnerSaved).toHaveBeenCalledTimes(told);
@@ -2343,7 +2323,7 @@ describe('the earlier purchase check on the owner screen', () => {
     expect(passesCalls(fetcher)).toHaveLength(1);
   });
 
-  it('Get started for free in flight when the switch lands, its signup then answering: the recovered key stays stored and shown, no alert', async () => {
+  it('First Club signup in flight when the switch lands, its signup then answering: the recovered key stays stored and shown, no alert', async () => {
     const mark = recovers();
     const newSpace = ownerSpace('basic', at(300 * DAY), 'active', 1);
     const trial = held();
@@ -2359,8 +2339,7 @@ describe('the earlier purchase check on the owner screen', () => {
           : Promise.reject(new Error('the Trial key’s pass state is never read')),
     });
     const view = renderOwner();
-    const start = await screen.findByRole('button', TRIAL_START);
-    await waitFor(() => expect(start).not.toBeDisabled());
+    const start = await fillDraft();
     await settle();
     await userEvent.setup().click(start);
     await waitFor(() => expect(trial.count).toBe(1));

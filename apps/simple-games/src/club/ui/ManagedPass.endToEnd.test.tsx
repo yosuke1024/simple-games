@@ -89,6 +89,8 @@ type Reply = { status: number; body: unknown };
 type Kind = 'owner' | 'passes' | 'activate' | 'recover';
 
 const PRICE = '$9.99';
+const PICKER = /^(Increase the member limit|Extend your pass)/;
+const ANNUAL = '12-month pass $9.99';
 const BUY = `Buy for ${PRICE}`;
 const END2 = '2028-09-09T09:00:00.000Z';
 const en = catalogs.en;
@@ -229,7 +231,9 @@ function completeSheet(tx: Record<string, unknown>, index = sheets.length - 1) {
 const wire = () => log.filter((e) => !e.startsWith('UI ') && !e.startsWith('press '));
 const count = (entry: string) => log.filter((e) => e === entry).length;
 const enabledBuy = () =>
-  screen.queryAllByRole('button', { name: BUY }).filter((b) => !(b as HTMLButtonElement).disabled);
+  screen
+    .queryAllByRole('button', { name: PICKER })
+    .filter((b) => !(b as HTMLButtonElement).disabled);
 /** Lets replies, storage writes and the store queue land. */
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
@@ -272,21 +276,24 @@ function renderOwner() {
     </SettingsProvider>,
   );
 }
+async function showOptions() {
+  const trigger = await screen.findByRole('button', { name: PICKER }, { timeout: 5000 });
+  if (trigger.getAttribute('aria-expanded') === 'false') fireEvent.click(trigger);
+}
 
-/** Opens the owner screen with the saved key and waits for the ready Buy button. */
+/** Opens an existing owner's options and waits for the pass rows. */
 async function openReady() {
   await saveCopy();
   const view = renderOwner();
-  // A wait, not an expectation: on a busy machine the open's reads take longer than 1 s.
-  await screen.findByRole('button', { name: BUY }, { timeout: 5_000 });
+  await showOptions();
   await settle();
   return view;
 }
 
-/** Buy, then the confirmation's Buy. */
 async function pressBuy() {
+  await showOptions();
   log.push('press buy');
-  fireEvent.click(screen.getByRole('button', { name: BUY }));
+  fireEvent.click(screen.getByRole('button', { name: ANNUAL }));
   await screen.findByRole('heading', { name: en.clubPassTitle.replace('{months}', '12') });
   log.push('press confirm');
   fireEvent.click(screen.getByRole('button', { name: BUY }));
@@ -314,7 +321,11 @@ function expectNoBuySinceConfirm() {
 function expectStoreLine() {
   expect(screen.getByText(en.clubPassStoreUnavailable)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: en.clubPassRetry })).toBeEnabled();
-  expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
+  expect(
+    screen.queryAllByRole('button', {
+      name: /^(Buy for |Increase the member limit|Extend your pass)/,
+    }),
+  ).toHaveLength(0);
 }
 
 function pressRetry() {
@@ -434,17 +445,72 @@ afterEach(() => {
 
 // ---- scenarios -----------------------------------------------------------
 
-it('iOS explains the free step and shows purchases without creating a Club', async () => {
+it('iOS shows prices without an owner, then checks a chosen term before offering payment', async () => {
   device.platform = 'ios';
-  renderOwner();
-  expect(await screen.findByText(en.clubPassEntry)).toBeVisible();
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: en.clubTrialStart })).toBeEnabled(),
-  );
+  await openKeyless();
+  const field = screen.getByRole('textbox', { name: 'Club name' });
+  fireEvent.change(field, { target: { value: 'Family' } });
+  expect(screen.queryByRole('button', { name: ANNUAL })).toBeNull();
   expect(plugin.getProduct).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: en.clubTrialStart }));
+  await showOptions();
+  const annual = await screen.findByRole('button', { name: ANNUAL });
+  expect(wire()).toEqual(['store getProduct', 'store getProduct', 'store getProduct']);
+  expect(await loadManagedOwner()).toBeNull();
+  expect(screen.queryByRole('button', { name: BUY })).toBeNull();
+  fireEvent.click(annual);
   expect(await screen.findByRole('button', { name: BUY })).toBeEnabled();
-  expect(wire()).toEqual(['POST trial', 'GET passes', 'store getPurchases', 'store getProduct']);
+  expect(wire().slice(3)).toEqual([
+    'POST trial',
+    'GET passes',
+    'store getPurchases',
+    'store getProduct',
+  ]);
+  expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  expect(screen.queryByRole('textbox', { name: 'Club name' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByRole('textbox', { name: 'Club name' })).toHaveValue('Family');
+  expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+});
+
+it('Android can retry a failed preview, then shows the current store price at confirmation', async () => {
+  device.platform = 'android';
+  let price: string | null = null;
+  plugin.getProduct.mockImplementation(
+    async ({ productIdentifier: id }: { productIdentifier: string }) => ({
+      product: { identifier: id, priceString: price },
+    }),
+  );
+  await openKeyless();
+  await showOptions();
+  expect(await screen.findByText(en.clubPassStoreUnavailable)).toBeVisible();
+  price = '$9.99';
+  fireEvent.click(screen.getByRole('button', { name: en.clubPassRetry }));
+  const annual = await screen.findByRole('button', { name: ANNUAL });
+  expect(await loadManagedOwner()).toBeNull();
+  expect(plugin.getPurchases).not.toHaveBeenCalled();
+  price = '¥1,500';
+  fireEvent.click(annual);
+  expect(await screen.findByRole('button', { name: 'Buy for ¥1,500' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: BUY })).toBeNull();
+  expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+});
+it.each([
+  ['disabled', passesDisabled],
+  ['unavailable to this owner', { ...passesOpenTrial, purchasable: false }],
+] as const)('never offers payment when the product is %s after browsing', async (_reason, view) => {
+  device.platform = 'ios';
+  server.view = view;
+  await openKeyless();
+  await showOptions();
+  fireEvent.click(await screen.findByRole('button', { name: ANNUAL }));
+  expect(await screen.findByText(en.clubPassStoreUnavailable)).toBeVisible();
+  expect(screen.queryByRole('button', { name: BUY })).toBeNull();
+  expect(screen.getByRole('textbox', { name: 'Club name' })).toBeEnabled();
+  server.view = passesOpenTrial;
+  fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+  await screen.findByRole('button', { name: PICKER });
+  await settle();
+  expect(screen.queryByRole('button', { name: BUY })).toBeNull();
   expect(plugin.purchaseProduct).not.toHaveBeenCalled();
 });
 
@@ -488,7 +554,7 @@ it('keeps available terms and can retry an incomplete store price list without p
   expect(await screen.findByText(en.clubPassMissingPrice)).toBeVisible();
   missing = false;
   fireEvent.click(screen.getByRole('button', { name: en.clubPassRetry }));
-  expect(await screen.findByRole('button', { name: 'Buy for ¥150' })).toBeEnabled();
+  expect(await screen.findByRole('button', { name: '7-day pass ¥150' })).toBeEnabled();
   expect(screen.queryByText(en.clubPassMissingPrice)).toBeNull();
   expect(plugin.purchaseProduct).not.toHaveBeenCalled();
 });
@@ -523,7 +589,8 @@ it('shows 37 days in the preview and after a weekly top-up of a 30-day pass, inc
   );
   await openReady();
   expect(screen.getByText('30 days left')).toBeVisible();
-  const clickWeek = () => fireEvent.click(screen.getByRole('button', { name: 'Buy for ¥150' }));
+  const clickWeek = () =>
+    fireEvent.click(screen.getByRole('button', { name: /^(7-day pass|Buy for) ¥150$/ }));
   clickWeek();
   expect(await screen.findByText(/Estimated time left after purchase is 37 days/)).toBeVisible();
   expect(screen.getByText(en.clubGraceInfo.replace('{days}', '7'))).toBeVisible();
@@ -583,7 +650,9 @@ describe.each(['weekly', 'monthly'] as const)(
         );
         await openReady();
         const shortButton = () =>
-          screen.getByRole('button', { name: weekly ? 'Buy for ¥160' : 'Buy for ¥320' });
+          screen.getByRole('button', {
+            name: weekly ? /^(7-day pass|Buy for) ¥160$/ : /^(30-day pass|Buy for) ¥320$/,
+          });
         fireEvent.click(shortButton());
         await screen.findByRole('heading', { name: weekly ? en.clubWeekTitle : en.clubShortTitle });
         expect(
@@ -619,9 +688,9 @@ describe('iOS', () => {
     await waitFor(() => expect(sheets).toHaveLength(1));
     expect(plugin.purchaseProduct).toHaveBeenCalledWith(iosArgs);
     expect(enabledBuy()).toHaveLength(0);
-    // While the sheet is open the spec's purchasing row (c5-spec §5.1) keeps the price
-    // on a disabled Buy button: visible, never pressable.
-    expect(screen.getByRole('button', { name: BUY })).toBeDisabled();
+    // No second purchase action while the sheet is open.
+    expect(screen.queryByRole('button', { name: BUY })).toBeNull();
+    expect(screen.queryByRole('button', { name: PICKER })).toBeNull();
 
     const releaseActivate = holdNext('activate');
     const releaseRead = holdNext('passes');
@@ -634,7 +703,7 @@ describe('iOS', () => {
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
     expect(enabledBuy()).toHaveLength(0);
     releaseRead();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
 
     expect(wire()).toEqual([
@@ -659,7 +728,7 @@ describe('iOS', () => {
     await pressBuy();
     await waitFor(() => expect(sheets).toHaveLength(1));
     await act(async () => sheets[0]!.reject(new Error('Purchase cancelled')));
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText(en.clubPassSaved)).toBeNull();
@@ -669,7 +738,7 @@ describe('iOS', () => {
     await pressBuy();
     await waitFor(() => expect(sheets).toHaveLength(2));
     await act(async () => sheets[1]!.reject(new Error('Purchase cancelled')));
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(wire()).toEqual([
       'GET owner',
@@ -710,7 +779,7 @@ describe('iOS', () => {
     log.push('press retry');
     fireEvent.click(retry);
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText(en.clubPassSaved)).toBeNull();
@@ -732,7 +801,7 @@ describe('iOS', () => {
 
   it('7. a double press on Buy and on the confirmation opens one sheet', async () => {
     await openReady();
-    const first = screen.getByRole('button', { name: BUY });
+    const first = screen.getByRole('button', { name: ANNUAL });
     act(() => {
       first.click();
       first.click();
@@ -750,7 +819,7 @@ describe('iOS', () => {
     expect(plugin.purchaseProduct).toHaveBeenCalledOnce();
     await act(async () => completeSheet(iosTx('new')));
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(plugin.purchaseProduct).toHaveBeenCalledOnce();
     expect(wire()).toEqual([
@@ -770,7 +839,7 @@ describe('iOS', () => {
     await saveCopy();
     const first = renderOwner();
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(wire()).toEqual([
       'GET owner',
@@ -786,7 +855,7 @@ describe('iOS', () => {
     log.push('press reopen');
     renderOwner();
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(wire().slice(6)).toEqual([
       'GET owner',
@@ -797,7 +866,7 @@ describe('iOS', () => {
     expect(count('POST activate ios:aaaa.bbbb.old')).toBe(1);
   });
 
-  it('9. activate 401 during a purchase: the key form, with the purchase kept', async () => {
+  it('9. activate 401 during a purchase: the refusal is shown and the purchase is kept', async () => {
     server.activate = () => ({ status: 401, body: errorBody('unauthorized') });
     await openReady();
     await pressBuy();
@@ -805,7 +874,7 @@ describe('iOS', () => {
     await act(async () => completeSheet(iosTx('new')));
     expect(await screen.findByRole('alert')).toHaveTextContent(en.clubOwnerKeyInvalid);
     expect(screen.getByText(en.clubPassSaved)).toBeInTheDocument();
-    expect(screen.getByLabelText(en.clubOwnerKey)).toHaveValue('');
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     await settle();
     expect(enabledBuy()).toHaveLength(0);
     expect(wire()).toEqual([
@@ -830,7 +899,7 @@ describe('iOS', () => {
 
     listFails = false;
     pressRetry();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(enabledBuy()).toHaveLength(1);
     expect(screen.queryByText(en.clubPassStoreUnavailable)).toBeNull();
@@ -922,7 +991,7 @@ describe('iOS', () => {
 
     log.push('press release owner');
     releaseOwner();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.getByText(endLine(PASS_END))).toBeInTheDocument();
     expect(screen.queryByText(en.clubTrialNoExpiry)).toBeNull();
@@ -952,7 +1021,7 @@ describe('iOS', () => {
 
     await pressBuy();
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
     expect(sheets).toHaveLength(0);
@@ -974,7 +1043,7 @@ describe('iOS', () => {
     await pressBuy();
     await waitFor(() => expect(sheets).toHaveLength(1));
     await act(async () => sheets[0]!.reject(new Error('Purchase cancelled')));
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(wire().slice(7)).toEqual([
       'store getPurchases',
@@ -1003,7 +1072,11 @@ describe('iOS', () => {
     // Answered as the open send's answer is: on iOS a purchase this launch did not just
     // buy is not said to be kept.
     expect(screen.queryByText(en.clubPassSaved)).toBeNull();
-    expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
+    expect(
+      screen.queryAllByRole('button', {
+        name: /^(Buy for |Increase the member limit|Extend your pass)/,
+      }),
+    ).toHaveLength(0);
     expectNoBuySinceConfirm();
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
     expect(sheets).toHaveLength(0);
@@ -1018,7 +1091,7 @@ describe('iOS', () => {
 
     pressRetry();
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
@@ -1059,7 +1132,7 @@ describe('iOS', () => {
     server.view = passesOpenTrial;
     pressRetry();
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.queryByText(en.clubPassStoreUnavailable)).toBeNull();
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
@@ -1092,7 +1165,7 @@ describe('iOS', () => {
 
     await pressBuy();
     await waitFor(() => expect(count('GET owner')).toBe(2));
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
     expect(sheets).toHaveLength(0);
@@ -1143,7 +1216,7 @@ describe('Android', () => {
     expect(enabledBuy()).toHaveLength(0);
     await act(async () => acks[0]!.resolve(undefined));
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(wire()).toEqual([
       'GET owner',
@@ -1184,7 +1257,7 @@ describe('Android', () => {
     expect(plugin.purchaseProduct).toHaveBeenCalledWith(androidArgs);
     await act(async () => completeSheet(androidTx('tok-new', false)));
     expect(await screen.findByText(endLine(END2))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(wire()).toEqual([
       'GET owner',
@@ -1221,7 +1294,7 @@ describe('Android', () => {
     expect(enabledBuy()).toHaveLength(0);
     const choiceRow = screen.getByRole('button', { name: en.clubPassBuyHere }).parentElement!;
     fireEvent.click(within(choiceRow).getByRole('button', { name: 'Cancel' }));
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.queryByText(en.clubPassElsewhere)).toBeNull();
     expect(plugin.consumePurchase).not.toHaveBeenCalled();
@@ -1234,7 +1307,7 @@ describe('Android', () => {
     await waitFor(() => expect(sheets).toHaveLength(1));
     expect(plugin.purchaseProduct).toHaveBeenCalledWith(androidArgs);
     await act(async () => sheets[0]!.reject(new Error('cancelled')));
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     // An answer "applied elsewhere" owes a re-read of the owner and the pass state: when
     // the choice shows, and again when the run that went on from the choice ends.
@@ -1274,7 +1347,7 @@ describe('Android', () => {
     log.push('press remount');
     renderOwner();
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(wire()).toEqual([
       'GET owner',
@@ -1311,7 +1384,7 @@ describe('Android', () => {
 
     listFails = false;
     pressRetry();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(enabledBuy()).toHaveLength(1);
     expect(screen.queryByText(en.clubPassStoreUnavailable)).toBeNull();
@@ -1336,7 +1409,11 @@ describe('Android', () => {
     expect(await screen.findByText(en.clubPassNotApplied)).toBeInTheDocument();
     await settle();
     expect(screen.getByRole('button', { name: en.clubPassRetry })).toBeEnabled();
-    expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
+    expect(
+      screen.queryAllByRole('button', {
+        name: /^(Buy for |Increase the member limit|Extend your pass)/,
+      }),
+    ).toHaveLength(0);
     expect(wire()).toEqual([
       'GET owner',
       'GET passes',
@@ -1349,7 +1426,11 @@ describe('Android', () => {
     expect(await screen.findByText(en.clubPassNotApplied)).toBeInTheDocument();
     await settle();
     expect(screen.getByRole('button', { name: en.clubPassRetry })).toBeEnabled();
-    expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
+    expect(
+      screen.queryAllByRole('button', {
+        name: /^(Buy for |Increase the member limit|Extend your pass)/,
+      }),
+    ).toHaveLength(0);
     expect(log).not.toContain('UI buy+');
     expect(wire()).toEqual([
       'GET owner',
@@ -1418,7 +1499,7 @@ describe('Android', () => {
     expect(screen.getByText(endLine(PASS_END))).toBeInTheDocument();
     await pressBuy();
     expect(await screen.findByText(endLine(END2))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(plugin.consumePurchase).not.toHaveBeenCalled();
     expect(plugin.purchaseProduct).not.toHaveBeenCalled();
@@ -1451,7 +1532,7 @@ describe('Android', () => {
     listQueryFailed = false;
     pressRetry();
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.queryByText(en.clubPassStoreUnavailable)).toBeNull();
     expect(wire()).toEqual([
@@ -1496,7 +1577,7 @@ describe('Android', () => {
     await waitFor(() => expect(count('store acknowledge tok-bad failed')).toBe(1));
     // The 200 applied it: the new end date and Buy, with no not-applied row.
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.queryByText(en.clubPassNotApplied)).toBeNull();
     expect(wire()).toEqual([
@@ -1518,7 +1599,7 @@ describe('Android', () => {
     renderOwner();
     await waitFor(() => expect(count('store acknowledge tok-bad')).toBe(1));
     expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.queryByText(en.clubPassNotApplied)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -1551,7 +1632,8 @@ describe('Android', () => {
       await pressBuy();
       await waitFor(() => expect(sheets).toHaveLength(1));
       await settle();
-      expect(screen.getByRole('button', { name: BUY })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: BUY })).toBeNull();
+      expect(screen.queryByRole('button', { name: PICKER })).toBeNull();
       return view;
     }
 
@@ -1564,17 +1646,22 @@ describe('Android', () => {
       await act(async () => {
         vi.advanceTimersByTime(STORE_BACKSTOP_MS.interactive - margin);
       });
-      // Before the mark: still the disabled Buy, no row.
+      // Before the mark: still no Buy, no row.
       expect(screen.queryByText(en.clubPassPendingStore)).toBeNull();
       expect(screen.queryByRole('button', { name: en.clubPassRetry })).toBeNull();
-      expect(screen.getByRole('button', { name: BUY })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: BUY })).toBeNull();
+      expect(screen.queryByRole('button', { name: PICKER })).toBeNull();
 
       await act(async () => {
         vi.advanceTimersByTime(margin + 200);
       });
       expect(screen.getByText(en.clubPassPendingStore)).toHaveAttribute('role', 'status');
       expect(screen.getByRole('button', { name: en.clubPassRetry })).toBeEnabled();
-      expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
+      expect(
+        screen.queryAllByRole('button', {
+          name: /^(Buy for |Increase the member limit|Extend your pass)/,
+        }),
+      ).toHaveLength(0);
       // The timer redrew the screen and did nothing else.
       expect(log.slice(log.indexOf('press wait') + 1)).toEqual([]);
       expect(wire()).toEqual([
@@ -1613,7 +1700,11 @@ describe('Android', () => {
       });
       expect(screen.getByText(en.clubPassPendingStore)).toHaveAttribute('role', 'status');
       expect(screen.getByRole('button', { name: en.clubPassRetry })).toBeEnabled();
-      expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
+      expect(
+        screen.queryAllByRole('button', {
+          name: /^(Buy for |Increase the member limit|Extend your pass)/,
+        }),
+      ).toHaveLength(0);
       // The clock redrew the screen; it read and sent nothing.
       expect(log.slice(log.indexOf('press wait') + 1)).toEqual([]);
 
@@ -1621,7 +1712,7 @@ describe('Android', () => {
       list.push(androidTx('tok-new', false));
       pressRetry();
       expect(await screen.findByText(endLine(PASS_END))).toBeInTheDocument();
-      await screen.findByRole('button', { name: BUY });
+      await screen.findByRole('button', { name: PICKER });
       await settle();
       expect(log.slice(log.indexOf('press retry') + 1).filter((e) => !e.startsWith('UI '))).toEqual(
         [
@@ -1686,7 +1777,7 @@ describe('Android', () => {
     expect(enabledBuy()).toHaveLength(0);
     await act(async () => sheets[0]!.reject(new Error('cancelled')));
     expect(await screen.findByText(en.clubTrialNoExpiry)).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(screen.queryByText(endLine(PASS_END))).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -1720,7 +1811,10 @@ const androidTxFor = (token: string, acknowledged: boolean, binding: string) => 
   appAccountToken: binding,
 });
 const checkButton = () => screen.queryByRole('button', { name: en.clubPassCheck });
-const anyBuy = () => screen.queryAllByRole('button', { name: /^Buy for / });
+const anyBuy = () =>
+  screen.queryAllByRole('button', {
+    name: /^(Buy for |Increase the member limit|Extend your pass)/,
+  });
 /** The requests and plugin calls after the last time the test logged `mark`. */
 const since = (mark: string) =>
   log
@@ -1821,8 +1915,8 @@ describe('Check earlier purchases', () => {
     recoverTo(basicSpace, passesAfterPurchase);
     server.activate = () => ({ status: 200, body: appliedBody(basicSpace, 'already-applied') });
     await openKeyless();
-    expect(screen.getByLabelText(en.clubOwnerKey)).toBeInTheDocument();
-    expect(screen.getByText(en.clubPassRestoreNote)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByText(en.clubPassRestoreNote)).toBeNull();
     // Nothing is read or sent before the owner presses.
     expect(wire()).toEqual([]);
 
@@ -1833,7 +1927,7 @@ describe('Check earlier purchases', () => {
 
     pressIssue();
     expect(await screen.findByText(endLine(PASS_END), {}, { timeout: 5_000 })).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(wire()).toEqual([
       'store getPurchases',
@@ -1851,7 +1945,7 @@ describe('Check earlier purchases', () => {
     expect(auths).toEqual([`Bearer ${RECOVERED_TOKEN}`]);
     expect(await loadManagedOwner()).toMatchObject({ origin: ORIGIN, ownerToken: RECOVERED_TOKEN });
     expect(plugin.restorePurchases).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText(en.clubOwnerKey)).toBeNull();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -1863,7 +1957,7 @@ describe('Check earlier purchases', () => {
     await pressCheck();
     pressIssue();
     expect(await screen.findByText(endLine(PASS_END), {}, { timeout: 5_000 })).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(wire()).toEqual([
       'store getPurchases',
@@ -1890,7 +1984,7 @@ describe('Check earlier purchases', () => {
     holdRestore = true;
     await openReady();
     // A space with no club: the general entry under Buy.
-    expect(screen.getByText(en.clubPassRestoreNote)).toBeInTheDocument();
+    expect(screen.queryByText(en.clubPassRestoreNote)).toBeNull();
     await pressCheck();
     expect(screen.getByText(en.clubPassRestoreReplace)).toBeInTheDocument();
     pressIssue();
@@ -1987,7 +2081,7 @@ describe('Check earlier purchases', () => {
 
     pressIssue();
     expect(await screen.findByText(endLine(PASS_END), {}, { timeout: 5_000 })).toBeInTheDocument();
-    await screen.findByRole('button', { name: BUY });
+    await screen.findByRole('button', { name: PICKER });
     await settle();
     expect(since('press issue')).toEqual([
       'store getPurchases',
@@ -2103,7 +2197,7 @@ describe('Check earlier purchases', () => {
     }
   });
 
-  it('a key saved from outside this screen during the request (its own Connect waits): the recovered key is dropped and nothing is shown', async () => {
+  it('a key saved from outside this screen during the request: the recovered key is dropped and nothing is shown', async () => {
     const typed = { origin: ORIGIN, ownerToken: 'c'.repeat(64) };
     list = [iosTx('old')];
     recoverTo(basicSpace, passesAfterPurchase);
@@ -2112,12 +2206,8 @@ describe('Check earlier purchases', () => {
     const release = holdNext('recover');
     pressIssue();
     await waitFor(() => expect(count('POST recover ios:aaaa.bbbb.old')).toBe(1));
-    // This screen's key form waits while the check runs; the key is saved by another
-    // screen of the app meanwhile.
-    fireEvent.change(screen.getByLabelText(en.clubOwnerKey), {
-      target: { value: typed.ownerToken },
-    });
-    expect(screen.getByRole('button', { name: en.clubOwnerConnect })).toBeDisabled();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.getByRole('button', { name: en.clubTrialStart })).toBeDisabled();
     log.push('press save');
     await act(() => saveManagedOwner(typed));
     const writes = watchWrites();
@@ -2177,7 +2267,11 @@ describe('Web', () => {
     expect(screen.queryByText(en.clubPassWebNote)).toBeNull();
     await settle();
     expect(wire()).toEqual(['GET owner']);
-    expect(screen.queryAllByRole('button', { name: /^Buy for / })).toHaveLength(0);
+    expect(
+      screen.queryAllByRole('button', {
+        name: /^(Buy for |Increase the member limit|Extend your pass)/,
+      }),
+    ).toHaveLength(0);
     for (const fn of Object.values(plugin)) expect(fn).not.toHaveBeenCalled();
   });
 
@@ -2186,7 +2280,7 @@ describe('Web', () => {
     device.platform = 'ios';
     // A key-less screen: the place the check is offered first in the app.
     const keyless = renderOwner();
-    await screen.findByLabelText(en.clubOwnerKey);
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     await settle();
     await settle();
     expect(checkButton()).toBeNull();

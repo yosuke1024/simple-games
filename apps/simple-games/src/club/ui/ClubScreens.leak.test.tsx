@@ -149,9 +149,9 @@ describe('the Club House screens release every timer and listener on unmount', (
       // Both requests answered: the owner read and the pass read after it.
       await screen.findByText(WEB_NOTE);
       await settle();
-      // The tracker saw the card's end-date timer (about 10 days, so nine digits of ms):
-      // the release below is of something that was there.
-      expect(() => tracker.assertReleased()).toThrow(/setTimeout \d{9,}ms/);
+      // The remaining-days label refreshes at the next day boundary.
+      // With 10 whole days at setup, the first refresh is just under 86,400,000 ms away.
+      expect(() => tracker.assertReleased()).toThrow(/setTimeout 8\d{7}ms/);
       view.unmount();
       await settle();
       tracker.assertReleased();

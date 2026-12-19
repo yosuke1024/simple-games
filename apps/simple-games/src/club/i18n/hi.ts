@@ -2,10 +2,9 @@ import type { ClubMessages } from './en';
 
 export const hi: ClubMessages = {
   clubTrialPlan: 'मुफ़्त',
-  clubTrialStart: 'मुफ़्त शुरू करें',
+  clubTrialStart: 'मुफ़्त क्लब बनाएँ',
   clubTrialHelp: 'बिना समय सीमा के मुफ़्त। अपने सहित अधिकतम 10 सदस्यों के लिए 1 क्लब बनाएँ।',
   clubTrialNoExpiry: 'कोई समय सीमा नहीं',
-  clubTrialRetry: 'सेटअप जारी रखें',
   clubOwnerAdRemovalTitle: 'मालिक के लिए विज्ञापन-मुक्त सुविधा',
   clubOwnerMemberProgress: '{n} / {required} सदस्य',
   clubOwnerAdRemovalActive: 'इस डिवाइस पर विज्ञापन छिपे हैं।',
@@ -15,11 +14,12 @@ export const hi: ClubMessages = {
   clubOwnerMemberCountHelp:
     'आपके सभी क्लबों के सदस्यों को जोड़ा जाता है, हर क्लब में आप भी गिने जाते हैं। एक से अधिक क्लबों में शामिल सदस्य हर क्लब में गिना जाता है। लंबित अनुरोध नहीं गिने जाते।',
   clubOwnerSpace: 'मालिक का स्थान',
-  clubOwnerKey: 'मालिक की कुंजी',
-  clubOwnerConnect: 'मालिक का स्थान खोलें',
-  clubOwnerKeyHelp: 'इस कुंजी को निजी रखें। इससे इस डिवाइस पर आपका मालिक स्थान खुलता है।',
   clubOwnerUsage: '{max} में से {used} क्लब · हर क्लब में {members} सदस्य',
   clubCreate: 'क्लब बनाएँ',
+  clubAddAnother: 'क्लब नंबर {n} बनाएँ',
+  clubOpenJoinNotice:
+    'कोई भी इस क्लब को सूची में ढूँढ सकता है, इसमें शामिल हो सकता है और इसके रिकॉर्ड देख सकता है।',
+  clubCreatedRetry: 'क्लब बन गया है। सेटअप पूरा करने और क्लब खोलने के लिए फिर से कोशिश करें।',
   clubName: 'क्लब का नाम',
   clubFilterClubs: 'क्लब के नाम से फ़िल्टर करें',
   clubNoClubMatch: 'अभी तक लोड हुए क्लबों में कोई मेल नहीं मिला।',
@@ -81,8 +81,9 @@ export const hi: ClubMessages = {
     'होस्टिंग की अवधि समाप्त हो गई है। मौजूदा रिकॉर्ड अब भी देखे या मिटाए जा सकते हैं।',
   clubOwnerLimit: 'आपकी योजना की क्लब सीमा पूरी हो गई है।',
   clubOwnerKeyInvalid: 'यह मालिक कुंजी मान्य नहीं है।',
-  clubPassEntry:
-    '7 दिन, 30 दिन या एक साल का पास खरीदने के लिए मुफ़्त में शुरू करें या मालिक की कुंजी से अपना स्पेस खोलें। क्लब बनाने की ज़रूरत नहीं है।',
+  clubPassEntry: 'सदस्यों की सीमा बढ़ाएँ',
+  clubPassCapacity: 'सशुल्क · हर क्लब में {members} सदस्य तक, कुल {clubs} क्लब तक',
+  clubPassExtend: 'पास की अवधि बढ़ाएँ',
   clubPassRemaining: '{duration} शेष',
   clubPassEstimate: 'खरीदने के बाद लगभग {duration} शेष रहेगा, {date} तक।',
   clubPassLater: '12 महीने या उससे कम समय बचने पर आप और पास खरीद सकते हैं।',

@@ -96,6 +96,21 @@ function withTerm(
   return space;
 }
 
+const createdMember = (id: string) => ({
+  endpoint: `${ORIGIN}/clubs/${id}`,
+  club: { id, name: 'Family', createdAt: DATE },
+  member: { id: 'm_one', nickname: 'Ken', role: 'owner', joinedAt: DATE },
+  memberToken: 'member-secret',
+});
+
+async function fillDraft() {
+  const field = await screen.findByRole('textbox', { name: 'Club name' });
+  await waitFor(() => expect(field).toBeEnabled());
+  fireEvent.change(field, { target: { value: 'Family' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), { target: { value: 'Ken' } });
+  return screen.getByRole('button', { name: 'Create a free Club' });
+}
+
 function renderOwner() {
   const handlers = {
     onBack: vi.fn(),
@@ -124,9 +139,9 @@ describe('free Trial and owner benefit screen', () => {
     const fetcher = queued(() => reply(ownerSpace('trial')));
     vi.stubGlobal('fetch', fetcher);
     const fresh = renderOwner();
-    await screen.findByLabelText('Owner key');
     await settle();
-    expect(screen.queryByRole('button', { name: 'Get started for free' })).toBeNull();
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create a free Club' })).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
     fresh.unmount();
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
@@ -146,10 +161,7 @@ describe('free Trial and owner benefit screen', () => {
     });
     renderOwner();
     const user = userEvent.setup();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
-    );
-    await user.click(screen.getByRole('button', { name: 'Get started for free' }));
+    await user.click(await fillDraft());
     await screen.findByRole('alert');
     expect(write).toHaveBeenCalled();
     expect(fetcher).not.toHaveBeenCalled();
@@ -183,25 +195,18 @@ describe('free Trial and owner benefit screen', () => {
     vi.stubGlobal('fetch', fetcher);
     const view = renderOwner();
     const user = userEvent.setup();
-    const start = await screen.findByRole('button', { name: 'Get started for free' });
-    await waitFor(() => expect(start).not.toBeDisabled());
+    const start = await fillDraft();
     expect(fetcher).not.toHaveBeenCalled();
+    expect(screen.queryByText('Owner ad removal')).toBeNull();
     await user.click(start);
-    await screen.findByText('0 of 1 Clubs · 10 members per Club');
+    await waitFor(() => expect(view.onOpen).toHaveBeenCalledOnce());
     expect(screen.getByText('No time limit')).toBeInTheDocument();
     expect(await loadManagedOwner()).toMatchObject({ ownerToken: bootstrapKey });
     expect((await loadManagedOwner())?.pendingTrial).toBeUndefined();
     // The key travels in the device backup; the screen never shows it (2026-10-25).
     expect(screen.queryByDisplayValue(bootstrapKey)).toBeNull();
     expect(screen.queryByLabelText('Owner key')).toBeNull();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Club name' }), {
-      target: { value: 'Family' },
-    });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Nickname' }), {
-      target: { value: 'Ken' },
-    });
-    await user.click(screen.getByRole('button', { name: 'Create a Club' }));
-    await waitFor(() => expect(view.onOpen).toHaveBeenCalledOnce());
+    expect(callsTo(fetcher, '/managed/passes')).toBe(0);
     expect(view.onOpen.mock.calls[0]?.[0]).toMatchObject({
       role: 'owner',
       memberToken: 'member-secret',
@@ -212,36 +217,178 @@ describe('free Trial and owner benefit screen', () => {
     expect(fetcher.mock.calls.every(([url]) => !String(url).includes(bootstrapKey))).toBe(true);
   });
 
+  it('uses a single member-authenticated update for the second Club, leaving the first untouched', async () => {
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
+    const basic = ownerSpace('basic', [8]);
+    basic.clubs[0]!.visibility = 'public';
+    basic.clubs[0]!.allowedGameIds = ['minesweeper'];
+    const selected = { visibility: 'public', approvalRequired: true, allowedGameIds: ['sudoku'] };
+    const fetcher = queued(
+      () => reply(basic),
+      () => reply(createdMember('c_1'), 201),
+      () => reply(selected),
+      () => reply(ownerSpace('basic', [8, 1])),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const view = renderOwner();
+    const user = userEvent.setup();
+    const add = await screen.findByRole('button', { name: 'Create Club 2' });
+    expect(screen.queryByRole('textbox', { name: 'Club name' })).toBeNull();
+    await user.click(add);
+    expect(screen.getByRole('heading', { name: 'Create Club 2' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Record book' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Private' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'All supported games' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Public' }));
+    expect(screen.getByText(/Anyone can find this Club/)).toBeVisible();
+    await user.click(screen.getByRole('checkbox', { name: 'Approve new members automatically' }));
+    expect(screen.queryByText(/Anyone can find this Club/)).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Selected games' }));
+    const game = screen.getByRole('checkbox', { name: 'Sudoku' });
+    expect(game).not.toBeChecked();
+    await user.click(game);
+    await user.click(screen.getByRole('radio', { name: 'All supported games' }));
+    await user.click(screen.getByRole('radio', { name: 'Selected games' }));
+    expect(screen.getByRole('checkbox', { name: 'Sudoku' })).toBeChecked();
+    await user.type(screen.getByRole('textbox', { name: 'Club name' }), 'Family');
+    await user.type(screen.getByRole('textbox', { name: 'Nickname' }), 'Ken');
+    await user.click(screen.getByRole('button', { name: 'Create a Club' }));
+    await waitFor(() => expect(view.onOpen).toHaveBeenCalledOnce());
+    const updates = fetcher.mock.calls.filter(([, opts]) => opts.method === 'PATCH');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]![0]).toBe(ORIGIN + '/clubs/c_1/api/v1/settings');
+    expect(updates[0]![1].headers.Authorization).toBe('Bearer member-secret');
+    expect(JSON.parse(updates[0]![1].body)).toEqual(selected);
+    expect(callsTo(fetcher, '/managed/trial')).toBe(0);
+    expect(callsTo(fetcher, '/managed/clubs')).toBe(1);
+    expect(view.onOpen.mock.calls[0]?.[0]).toMatchObject({
+      clubId: 'c_1',
+      allowedGameIds: ['sudoku'],
+    });
+  });
+
+  it('cancelling a new Club does not reuse its public setting or start creation', async () => {
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
+    const fetcher = queued(() => reply(ownerSpace('basic', [2])));
+    vi.stubGlobal('fetch', fetcher);
+    renderOwner();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Create Club 2' }));
+    await user.click(screen.getByRole('radio', { name: 'Public' }));
+    await user.type(screen.getByRole('textbox', { name: 'Club name' }), 'Test');
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Create Club 2' }));
+    expect(screen.getByRole('radio', { name: 'Private' })).toBeChecked();
+    expect(screen.getByRole('textbox', { name: 'Club name' })).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Create Club 2' })).toBeEnabled();
+    expect(callsTo(fetcher, '/managed/clubs')).toBe(0);
+  });
+
+  it('keeps the new Club on a lost settings response and retries only unfinished steps', async () => {
+    const fetcher = queued(
+      () => reply(ownerSpace('trial'), 201),
+      () => reply(createdMember('c_0'), 201),
+      () => {
+        throw new TypeError('lost');
+      },
+      () => reply({ visibility: 'private', approvalRequired: true, allowedGameIds: null }),
+      () => {
+        throw new TypeError('lost');
+      },
+      () => reply(ownerSpace('trial', [1])),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const view = renderOwner();
+    const user = userEvent.setup();
+    const createButton = await fillDraft();
+    expect(
+      screen.getByRole('checkbox', { name: 'Approve new members automatically' }),
+    ).toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: 'Approve new members automatically' }));
+    await user.click(createButton);
+    await screen.findByText(/The Club has been created/);
+    expect(view.onOpen).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Create a free Club' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(callsTo(fetcher, '/managed/owner')).toBe(1));
+    expect(view.onOpen).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(view.onOpen).toHaveBeenCalledOnce());
+    expect(callsTo(fetcher, '/managed/trial')).toBe(1);
+    expect(callsTo(fetcher, '/managed/clubs')).toBe(1);
+    expect(callsTo(fetcher, '/managed/owner')).toBe(2);
+    const patches = fetcher.mock.calls
+      .filter(([, opts]) => opts.method === 'PATCH')
+      .map(([, opts]) => JSON.parse(opts.body));
+    expect(patches).toEqual([{ approvalRequired: true }, { approvalRequired: true }]);
+  });
+
+  it('keeps the draft and retries a lost first Club response with the same operation and owner', async () => {
+    const fetcher = queued(
+      () => reply(ownerSpace('trial'), 201),
+      () => {
+        throw new TypeError('lost response');
+      },
+      () =>
+        reply(
+          {
+            endpoint: `${ORIGIN}/clubs/c_0`,
+            club: { id: 'c_0', name: 'Family', createdAt: DATE },
+            member: { id: 'm_one', nickname: 'Ken', role: 'owner', joinedAt: DATE },
+            memberToken: 'member-secret',
+          },
+          201,
+        ),
+      () => reply(ownerSpace('trial', [1])),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const view = renderOwner();
+    const user = userEvent.setup();
+    const button = await fillDraft();
+    await user.click(button);
+    await screen.findByText('Could not reach the Club');
+    expect(screen.getByRole('textbox', { name: 'Club name' })).toHaveValue('Family');
+    expect(screen.getByRole('textbox', { name: 'Nickname' })).toHaveValue('Ken');
+    await user.click(screen.getByRole('button', { name: 'Create a Club' }));
+    await waitFor(() => expect(view.onOpen).toHaveBeenCalledOnce());
+    expect(callsTo(fetcher, '/managed/trial')).toBe(1);
+    const creations = fetcher.mock.calls.filter(([url]) => String(url).endsWith('/managed/clubs'));
+    expect(creations).toHaveLength(2);
+    const [first, second] = creations.map(([, options]) => options);
+    expect(first.body).toEqual(second.body);
+    expect(JSON.parse(first.body).clientId).toBeTruthy();
+    expect(first.headers.Authorization).toBe(second.headers.Authorization);
+  });
+
   it('resumes a lost Trial reply with exactly the saved key, including after reopening the screen', async () => {
     const fetcher = queued(
       () => {
         throw new TypeError('lost response');
       },
       () => reply(ownerSpace('trial')),
+      () => reply({ error: { code: 'internal_error' } }, 500),
     );
     vi.stubGlobal('fetch', fetcher);
     const first = renderOwner();
     const user = userEvent.setup();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
-    );
-    await user.click(screen.getByRole('button', { name: 'Get started for free' }));
+    await user.click(await fillDraft());
     await screen.findByText('Could not reach the Club');
     const pending = await loadManagedOwner();
     expect(pending?.pendingTrial).toBe(true);
     expect(pending?.adRemoval).toBeUndefined();
     first.unmount();
     renderOwner();
-    const resume = await screen.findByRole('button', { name: 'Continue setup' });
-    await waitFor(() => expect(resume).not.toBeDisabled());
+    const resume = await fillDraft();
     expect(fetcher).toHaveBeenCalledOnce();
     await user.click(resume);
     await screen.findByText('0 of 1 Clubs · 10 members per Club');
-    // Two Trial signups with the same key, then the one pass read the accepted answer starts.
+    // Two Trial signups with the same key, then a failed create and one pass read.
     await waitFor(() =>
       expect(fetcher.mock.calls.map(([url]) => String(url).slice(ORIGIN.length))).toEqual([
         '/api/v1/managed/trial',
         '/api/v1/managed/trial',
+        '/api/v1/managed/clubs',
         '/api/v1/managed/passes',
       ]),
     );
@@ -259,10 +406,7 @@ describe('free Trial and owner benefit screen', () => {
     vi.stubGlobal('fetch', fetcher);
     const view = renderOwner();
     const user = userEvent.setup();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Get started for free' })).not.toBeDisabled(),
-    );
-    await user.click(screen.getByRole('button', { name: 'Get started for free' }));
+    await user.click(await fillDraft());
     await waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
     expect((await loadManagedOwner())?.pendingTrial).toBe(true);
     view.unmount();
@@ -285,6 +429,10 @@ describe('free Trial and owner benefit screen', () => {
     vi.stubGlobal('fetch', fetcher);
     renderOwner();
     const user = userEvent.setup();
+    const summary = await screen.findByText('Owner ad removal');
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+    await user.click(summary);
+    expect(summary.closest('details')).toHaveAttribute('open');
     await screen.findByText('49 / 50 members');
     expect(screen.getByText('2 of 3 Clubs · 50 members per Club')).toBeInTheDocument();
     expect(screen.getByText('This benefit is not active.')).toBeInTheDocument();
@@ -389,12 +537,11 @@ describe('free Trial and owner benefit screen', () => {
     await screen.findByText('This owner key is not valid.');
     expect((await loadManagedOwner())?.adRemoval).toBeUndefined();
     expect(screen.queryByText('Ads are hidden on this device.')).toBeNull();
-    // With no Forget button, the refused key is replaced through the key form.
-    expect(screen.getByLabelText('Owner key')).toHaveValue('');
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     expect((await loadManagedOwner())?.ownerToken).toBe(KEY);
   });
 
-  it('replaces a refused key with a reissued one through the key form', async () => {
+  it('uses the restored credential on reopening without ever asking for a key', async () => {
     const reissued = 'c'.repeat(64);
     await saveManagedOwner({ origin: ORIGIN, ownerToken: KEY });
     const fetcher = routed((_url, options) => {
@@ -404,12 +551,13 @@ describe('free Trial and owner benefit screen', () => {
         : reply({ error: { code: 'unauthorized', message: 'rotated' } }, 401);
     });
     vi.stubGlobal('fetch', fetcher);
-    renderOwner();
-    const user = userEvent.setup();
+    const view = renderOwner();
     await screen.findByText('This owner key is not valid.');
     expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Owner key'), { target: { value: reissued } });
-    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    view.unmount();
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: reissued });
+    renderOwner();
     await screen.findByText('1 of 3 Clubs · 50 members per Club');
     expect(screen.queryByLabelText('Owner key')).toBeNull();
     expect((await loadManagedOwner())?.ownerToken).toBe(reissued);
@@ -424,11 +572,11 @@ describe('free Trial and owner benefit screen', () => {
     vi.stubGlobal('fetch', fetcher);
     renderOwner();
     const user = userEvent.setup();
-    const resume = await screen.findByRole('button', { name: 'Continue setup' });
+    const resume = await fillDraft();
     await user.click(resume);
     await screen.findByText('This owner key is not valid.');
     expect((await loadManagedOwner())?.ownerToken).toBe(key);
-    expect(screen.queryByRole('button', { name: 'Get started for free' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create a free Club' })).toBeNull();
     expect(fetcher).toHaveBeenCalledOnce();
   });
 });
@@ -541,8 +689,15 @@ describe('the owner card: plan name, an ended term and the free floor (managed-c
     ['an active Basic below its limit', true, () => ownerSpace('basic', [1, 2])],
     ['an active Basic at its limit', false, () => ownerSpace('basic', [1, 2, 3])],
   ])('for %s, the create form is offered: %s', async (_case, offered, space) => {
-    await showOwner(space());
+    const owner = space();
+    await showOwner(owner);
+    if (offered && owner.clubs.length) {
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: `Create Club ${owner.clubs.length + 1}` }));
+    }
     expect(screen.queryByRole('button', { name: 'Create a Club' }) !== null).toBe(offered);
+    if (!offered) expect(screen.queryByRole('button', { name: /^Create Club [234]/ })).toBeNull();
   });
 
   it('creates the floor Club of an expired Basic through POST /managed/clubs', async () => {

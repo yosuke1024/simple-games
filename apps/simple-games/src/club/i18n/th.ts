@@ -2,10 +2,9 @@ import type { ClubMessages } from './en';
 
 export const th: ClubMessages = {
   clubTrialPlan: 'ฟรี',
-  clubTrialStart: 'เริ่มใช้ฟรี',
+  clubTrialStart: 'สร้างคลับฟรี',
   clubTrialHelp: 'ใช้ฟรีโดยไม่จำกัดเวลา สร้างได้ 1 คลับสำหรับสมาชิกสูงสุด 10 คนรวมคุณด้วย',
   clubTrialNoExpiry: 'ไม่จำกัดเวลา',
-  clubTrialRetry: 'ตั้งค่าต่อ',
   clubOwnerAdRemovalTitle: 'สิทธิ์ซ่อนโฆษณาสำหรับเจ้าของ',
   clubOwnerMemberProgress: 'สมาชิก {n} / {required} คน',
   clubOwnerAdRemovalActive: 'โฆษณาถูกซ่อนบนอุปกรณ์นี้',
@@ -15,11 +14,11 @@ export const th: ClubMessages = {
   clubOwnerMemberCountHelp:
     'รวมจำนวนสมาชิกจากทุกคลับของคุณ โดยนับคุณในแต่ละคลับด้วย สมาชิกที่อยู่หลายคลับจะถูกนับในแต่ละคลับ ไม่นับคำขอที่รออนุมัติ',
   clubOwnerSpace: 'พื้นที่เจ้าของ',
-  clubOwnerKey: 'คีย์เจ้าของ',
-  clubOwnerConnect: 'เปิดพื้นที่เจ้าของ',
-  clubOwnerKeyHelp: 'เก็บคีย์นี้เป็นความลับ คีย์นี้ใช้เปิดพื้นที่เจ้าของบนอุปกรณ์นี้',
   clubOwnerUsage: '{used} จาก {max} คลับ · คลับละ {members} คน',
   clubCreate: 'สร้างคลับ',
+  clubAddAnother: 'สร้างคลับที่ {n}',
+  clubOpenJoinNotice: 'ทุกคนสามารถค้นหาคลับนี้ในรายชื่อ เข้าร่วม และดูสถิติของคลับได้',
+  clubCreatedRetry: 'สร้างคลับแล้ว โปรดลองอีกครั้งเพื่อตั้งค่าให้เสร็จและเปิดคลับ',
   clubName: 'ชื่อคลับ',
   clubFilterClubs: 'กรองตามชื่อคลับ',
   clubNoClubMatch: 'ไม่พบชื่อที่ตรงกันในคลับที่โหลดแล้ว',
@@ -79,8 +78,9 @@ export const th: ClubMessages = {
   clubSubscriptionExpired: 'สิทธิ์โฮสติ้งหมดอายุแล้ว ยังสามารถดูหรือลบบันทึกเดิมได้',
   clubOwnerLimit: 'ถึงจำนวนคลับสูงสุดของแผนแล้ว',
   clubOwnerKeyInvalid: 'คีย์เจ้าของนี้ไม่ถูกต้อง',
-  clubPassEntry:
-    'เริ่มใช้งานฟรีหรือเปิดพื้นที่ด้วยคีย์เจ้าของเพื่อซื้อพาส 7 วัน 30 วัน หรือรายปี โดยไม่ต้องสร้างคลับ',
+  clubPassEntry: 'เพิ่มจำนวนสมาชิกสูงสุด',
+  clubPassCapacity: 'มีค่าใช้จ่าย · สูงสุด {members} คนต่อคลับ รวมไม่เกิน {clubs} คลับ',
+  clubPassExtend: 'ขยายเวลาใช้งานพาส',
   clubPassRemaining: 'เหลือ {duration}',
   clubPassEstimate: 'หลังซื้อคาดว่าจะเหลือ {duration} จนถึง {date}',
   clubPassLater: 'ซื้อพาสเพิ่มได้เมื่อเหลือเวลาไม่เกิน 12 เดือน',

@@ -2,11 +2,10 @@ import type { ClubMessages } from './en';
 
 export const ko: ClubMessages = {
   clubTrialPlan: '무료',
-  clubTrialStart: '무료로 시작',
+  clubTrialStart: '무료로 클럽 만들기',
   clubTrialHelp:
     '기간 제한 없이 무료로 이용할 수 있습니다. 본인을 포함해 최대 10명이 참여하는 클럽 1개를 만들 수 있습니다.',
   clubTrialNoExpiry: '기간 제한 없음',
-  clubTrialRetry: '설정 계속하기',
   clubOwnerAdRemovalTitle: '소유자 광고 숨김 혜택',
   clubOwnerMemberProgress: '총 {n}명 / {required}명',
   clubOwnerAdRemovalActive: '이 기기의 광고가 숨겨져 있습니다.',
@@ -16,11 +15,11 @@ export const ko: ClubMessages = {
   clubOwnerMemberCountHelp:
     '소유한 모든 클럽의 멤버 수를 합산하며, 각 클럽의 소유자도 포함합니다. 여러 클럽에 속한 멤버는 각 클럽에서 따로 셉니다. 승인 대기 중인 요청은 제외합니다.',
   clubOwnerSpace: '오너 공간',
-  clubOwnerKey: '오너 키',
-  clubOwnerConnect: '오너 공간 열기',
-  clubOwnerKeyHelp: '이 키는 이 기기에서 오너 공간을 엽니다. 다른 사람에게 공개하지 마세요.',
   clubOwnerUsage: '클럽 {max}개 중 {used}개 · 클럽당 {members}명',
   clubCreate: '클럽 만들기',
+  clubAddAnother: '{n}번째 클럽 만들기',
+  clubOpenJoinNotice: '목록에서 누구나 이 클럽을 찾아 가입하고 기록을 볼 수 있습니다.',
+  clubCreatedRetry: '클럽이 만들어졌습니다. 다시 시도하여 설정을 마치고 클럽을 여세요.',
   clubName: '클럽 이름',
   clubFilterClubs: '클럽 이름으로 필터',
   clubNoClubMatch: '불러온 클럽 중에 일치하는 이름이 없습니다.',
@@ -81,8 +80,9 @@ export const ko: ClubMessages = {
     '호스팅 이용 기간이 만료되었습니다. 기존 기록은 계속 보거나 삭제할 수 있습니다.',
   clubOwnerLimit: '플랜의 클럽 수 한도에 도달했습니다.',
   clubOwnerKeyInvalid: '유효하지 않은 오너 키입니다.',
-  clubPassEntry:
-    '무료로 시작하거나 소유자 키로 공간을 열면 7일, 30일 또는 연간 패스를 구매할 수 있습니다. 클럽을 만들 필요는 없습니다.',
+  clubPassEntry: '참여 인원 한도 늘리기',
+  clubPassCapacity: '유료 · 클럽당 최대 {members}명, 최대 {clubs}개 클럽',
+  clubPassExtend: '이용 기간 연장하기',
   clubPassRemaining: '남은 기간 {duration}',
   clubPassEstimate: '구매 후 예상 잔여 기간은 {duration}입니다({date}까지).',
   clubPassLater: '남은 기간이 12개월 이하일 때 패스를 추가로 구매할 수 있습니다.',

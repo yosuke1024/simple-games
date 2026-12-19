@@ -2,11 +2,10 @@ import type { ClubMessages } from './en';
 
 export const de: ClubMessages = {
   clubTrialPlan: 'Kostenlos',
-  clubTrialStart: 'Kostenlos starten',
+  clubTrialStart: 'Kostenlos einen Club erstellen',
   clubTrialHelp:
     'Kostenlos und zeitlich unbegrenzt. Erstelle 1 Club für bis zu 10 Mitglieder, dich eingeschlossen.',
   clubTrialNoExpiry: 'Zeitlich unbegrenzt',
-  clubTrialRetry: 'Einrichtung fortsetzen',
   clubOwnerAdRemovalTitle: 'Werbefreiheit für Inhaber',
   clubOwnerMemberProgress: '{n} / {required} Mitglieder',
   clubOwnerAdRemovalActive: 'Werbung ist auf diesem Gerät ausgeblendet.',
@@ -16,12 +15,13 @@ export const de: ClubMessages = {
   clubOwnerMemberCountHelp:
     'Die Mitglieder aller deiner Clubs werden addiert, dich eingeschlossen in jedem Club. Wer in mehreren Clubs ist, zählt in jedem einzeln. Ausstehende Anfragen werden nicht mitgezählt.',
   clubOwnerSpace: 'Besitzerbereich',
-  clubOwnerKey: 'Besitzerschlüssel',
-  clubOwnerConnect: 'Besitzerbereich öffnen',
-  clubOwnerKeyHelp:
-    'Halte diesen Schlüssel geheim. Er öffnet deinen Besitzerbereich auf diesem Gerät.',
   clubOwnerUsage: '{used} von {max} Clubs · {members} Mitglieder pro Club',
   clubCreate: 'Club erstellen',
+  clubAddAnother: 'Club Nr. {n} erstellen',
+  clubOpenJoinNotice:
+    'Alle können diesen Club im Verzeichnis finden, ihm beitreten und seine Ergebnisse ansehen.',
+  clubCreatedRetry:
+    'Der Club wurde erstellt. Versuche es erneut, um die Einrichtung abzuschließen und den Club zu öffnen.',
   clubName: 'Clubname',
   clubFilterClubs: 'Nach Namen filtern',
   clubNoClubMatch: 'Kein Treffer in den bisher geladenen Clubs.',
@@ -83,8 +83,9 @@ export const de: ClubMessages = {
     'Der Hosting-Zugang ist abgelaufen. Vorhandene Aufzeichnungen können weiterhin angesehen oder gelöscht werden.',
   clubOwnerLimit: 'Die Clubgrenze deines Plans ist erreicht.',
   clubOwnerKeyInvalid: 'Dieser Besitzerschlüssel ist ungültig.',
-  clubPassEntry:
-    'Starte kostenlos oder öffne deinen Bereich mit dem Inhaberschlüssel, um einen Pass für 7 Tage, 30 Tage oder ein Jahr zu kaufen. Du musst keinen Club erstellen.',
+  clubPassEntry: 'Mitgliederlimit erhöhen',
+  clubPassCapacity: 'Kostenpflichtig · Bis zu {members} Mitglieder pro Club, maximal {clubs} Clubs',
+  clubPassExtend: 'Pass verlängern',
   clubPassRemaining: 'Noch {duration}',
   clubPassEstimate: 'Nach dem Kauf bleiben voraussichtlich {duration} bis zum {date}.',
   clubPassLater:

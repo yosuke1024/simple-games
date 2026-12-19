@@ -96,6 +96,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('managed Club flows', () => {
@@ -201,6 +202,7 @@ describe('managed Club flows', () => {
   });
 
   it('does not restore an owner key from a delayed reply after leaving the screen and resetting data', async () => {
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: 'owner-token-is-secret' });
     let resolve!: (response: Response) => void;
     const response = new Promise<Response>((done) => {
       resolve = done;
@@ -210,11 +212,7 @@ describe('managed Club flows', () => {
     renderRoot();
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Owner space' }));
-    fireEvent.change(await screen.findByLabelText('Owner key'), {
-      target: { value: 'owner-token-is-secret' },
-    });
-    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
-    expect(fetcher).toHaveBeenCalledOnce();
+    await waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
     await user.click(screen.getByRole('button', { name: 'Back' }));
     await clearLocalData([STORAGE_KEYS.club]);
     await act(async () => {
@@ -526,22 +524,44 @@ describe('managed Club flows', () => {
     expect(fetcher).toHaveBeenCalledTimes(4);
   });
 
-  it('validates an owner key before storing it and never puts it in a URL', async () => {
-    const fetcher = routed(() =>
-      reply({ error: { code: 'unauthorized', message: 'bad key' } }, 401),
-    );
+  it('opens signup without an owner key field or an automatic request', async () => {
+    const fetcher = vi.fn();
     vi.stubGlobal('fetch', fetcher);
     renderRoot();
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Owner space' }));
-    const keyField = await screen.findByLabelText('Owner key');
-    expect(keyField).toHaveAttribute('type', 'password');
-    await user.type(keyField, 'owner-token-not-valid');
-    await user.click(screen.getByRole('button', { name: 'Open owner space' }));
-    await screen.findByText('This owner key is not valid.');
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Owner space' }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Club name' })).toBeEnabled());
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open owner space' })).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
     expect(await loadManagedOwner()).toBeNull();
-    expect(fetcher.mock.calls[0]![0]).not.toContain('owner-token-not-valid');
-    expect(fetcher.mock.calls[0]![1].headers.Authorization).toBe('Bearer owner-token-not-valid');
+  });
+
+  it.each(['home', 'managed'] as const)(
+    'Web %s keeps joining available without an empty owner screen',
+    async (entry) => {
+      vi.stubEnv('MODE', 'web');
+      const fetcher = vi.fn();
+      vi.stubGlobal('fetch', fetcher);
+      renderRoot(entry);
+      await screen.findByRole('button', { name: 'Find a Club' });
+      expect(screen.queryByRole('button', { name: 'Owner space' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Owner space' })).toBeNull();
+      expect(fetcher).not.toHaveBeenCalled();
+    },
+  );
+
+  it('Web still opens an existing space with the saved key, only in the authorization header', async () => {
+    vi.stubEnv('MODE', 'web');
+    await saveManagedOwner({ origin: ORIGIN, ownerToken: 'owner-token-is-secret' });
+    const fetcher = routed(() => reply(owner));
+    vi.stubGlobal('fetch', fetcher);
+    renderRoot();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Owner space' }));
+    await screen.findByText('0 of 3 Clubs · 50 members per Club');
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[0]![0]).not.toContain('owner-token-is-secret');
+    expect(fetcher.mock.calls[0]![1].headers.Authorization).toBe('Bearer owner-token-is-secret');
   });
 
   it('creates a Basic Club with an idempotency key and asks separately for automatic-send consent', async () => {

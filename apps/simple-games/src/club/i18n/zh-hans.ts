@@ -2,10 +2,9 @@ import type { ClubMessages } from './en';
 
 export const zhHans: ClubMessages = {
   clubTrialPlan: '免费',
-  clubTrialStart: '免费开始',
+  clubTrialStart: '免费创建俱乐部',
   clubTrialHelp: '免费使用，无时间限制。可创建1个俱乐部，最多10名成员，包含你自己。',
   clubTrialNoExpiry: '无时间限制',
-  clubTrialRetry: '继续设置',
   clubOwnerAdRemovalTitle: '所有者免广告权益',
   clubOwnerMemberProgress: '共{n}名 / {required}名成员',
   clubOwnerAdRemovalActive: '此设备上的广告已隐藏。',
@@ -15,11 +14,11 @@ export const zhHans: ClubMessages = {
   clubOwnerMemberCountHelp:
     '将你拥有的所有俱乐部的成员数相加，每个俱乐部都包含你自己。加入多个俱乐部的成员会在各俱乐部中分别计数。不包含待批准的申请。',
   clubOwnerSpace: '创建者空间',
-  clubOwnerKey: '创建者密钥',
-  clubOwnerConnect: '打开创建者空间',
-  clubOwnerKeyHelp: '请保密此密钥。它可在此设备上打开你的创建者空间。',
   clubOwnerUsage: '已使用{used}/{max}个俱乐部 · 每个最多{members}人',
   clubCreate: '创建俱乐部',
+  clubAddAnother: '创建第 {n} 个俱乐部',
+  clubOpenJoinNotice: '任何人都可以在列表中找到此俱乐部、加入并查看记录。',
+  clubCreatedRetry: '俱乐部已创建。请重试以完成设置并打开俱乐部。',
   clubName: '俱乐部名称',
   clubFilterClubs: '按俱乐部名称筛选',
   clubNoClubMatch: '已加载的俱乐部中没有匹配的名称。',
@@ -76,8 +75,9 @@ export const zhHans: ClubMessages = {
   clubSubscriptionExpired: '托管服务使用权已到期。仍可查看或删除现有记录。',
   clubOwnerLimit: '已达到套餐的俱乐部数量上限。',
   clubOwnerKeyInvalid: '此创建者密钥无效。',
-  clubPassEntry:
-    '免费开始或使用所有者密钥打开空间后，即可购买7天、30天或年度通行证，无需先创建俱乐部。',
+  clubPassEntry: '提高参与人数上限',
+  clubPassCapacity: '付费 · 每个俱乐部最多 {members} 人，最多 {clubs} 个俱乐部',
+  clubPassExtend: '延长使用期限',
   clubPassRemaining: '剩余{duration}',
   clubPassEstimate: '购买后预计剩余{duration}，可用至{date}。',
   clubPassLater: '剩余时间不超过12个月时可加购通行证。',

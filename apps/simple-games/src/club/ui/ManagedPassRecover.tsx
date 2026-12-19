@@ -3,7 +3,7 @@
  * 「鍵をなくしたとき」): the entry, the confirmation card and the result line. It draws
  * `pass.recover` and nothing else, so a build whose native code cannot recover never
  * shows any of it. The pass section places these parts inside itself; a screen with no
- * owner space shown places them below the key form with ManagedPassRecover.
+ * owner space shown renders them with ManagedPassRecover.
  */
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { ClubApiError } from '../api/errors';
@@ -223,7 +223,9 @@ export function ManagedPassRecover({ pass, t }: { pass: ManagedPass; t: T }) {
   let content: ReactNode = null;
   switch (recover.kind) {
     case 'entry':
-      content = <RecoverEntry pass={pass} t={t} note checkRef={checkButton} onCheck={toCard} />;
+      content = (
+        <RecoverEntry pass={pass} t={t} note={false} checkRef={checkButton} onCheck={toCard} />
+      );
       break;
     case 'confirming':
       content = (

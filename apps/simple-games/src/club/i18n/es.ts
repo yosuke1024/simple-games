@@ -2,10 +2,9 @@ import type { ClubMessages } from './en';
 
 export const es: ClubMessages = {
   clubTrialPlan: 'Gratis',
-  clubTrialStart: 'Empezar gratis',
+  clubTrialStart: 'Crear un club gratis',
   clubTrialHelp: 'Gratis, sin límite de tiempo. Crea 1 Club para hasta 10 miembros, incluyéndote.',
   clubTrialNoExpiry: 'Sin límite de tiempo',
-  clubTrialRetry: 'Continuar la configuración',
   clubOwnerAdRemovalTitle: 'Beneficio sin anuncios para el propietario',
   clubOwnerMemberProgress: '{n} / {required} miembros',
   clubOwnerAdRemovalActive: 'Los anuncios están ocultos en este dispositivo.',
@@ -15,12 +14,13 @@ export const es: ClubMessages = {
   clubOwnerMemberCountHelp:
     'Se suman los miembros de todos tus Clubs, incluyéndote en cada Club. Un miembro que esté en varios Clubs cuenta en cada uno. No se incluyen las solicitudes pendientes.',
   clubOwnerSpace: 'Espacio del propietario',
-  clubOwnerKey: 'Clave del propietario',
-  clubOwnerConnect: 'Abrir espacio del propietario',
-  clubOwnerKeyHelp:
-    'Mantén esta clave en privado. Abre tu espacio de propietario en este dispositivo.',
   clubOwnerUsage: '{used} de {max} Clubes · {members} miembros por Club',
   clubCreate: 'Crear un Club',
+  clubAddAnother: 'Crear el club n.º {n}',
+  clubOpenJoinNotice:
+    'Cualquiera puede encontrar este club en la lista, unirse y ver sus registros.',
+  clubCreatedRetry:
+    'El club ya está creado. Vuelve a intentarlo para completar la configuración y abrir el club.',
   clubName: 'Nombre del Club',
   clubFilterClubs: 'Filtrar por nombre',
   clubNoClubMatch: 'No hay coincidencias entre los clubes cargados.',
@@ -82,8 +82,9 @@ export const es: ClubMessages = {
     'El acceso al alojamiento ha caducado. Los registros existentes aún pueden verse o borrarse.',
   clubOwnerLimit: 'Has alcanzado el límite de Clubes del plan.',
   clubOwnerKeyInvalid: 'Esta clave de propietario no es válida.',
-  clubPassEntry:
-    'Empieza gratis o abre tu espacio con la clave de propietario para comprar un pase de 7 días, 30 días o un año. No hace falta crear un club.',
+  clubPassEntry: 'Aumentar el límite de miembros',
+  clubPassCapacity: 'De pago · Hasta {members} miembros por club y {clubs} clubes en total',
+  clubPassExtend: 'Ampliar la duración del pase',
   clubPassRemaining: 'Tiempo restante de {duration}',
   clubPassEstimate: 'Tras la compra tendrás aproximadamente {duration}, hasta el {date}.',
   clubPassLater: 'Podrás añadir otro pase cuando queden 12 meses o menos.',

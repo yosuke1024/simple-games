@@ -28,6 +28,9 @@ vi.mock('@/ui/openExternal', () => ({ openExternal: vi.fn() }));
 const en = catalogs.en;
 const fill = (text: string, vars: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name]));
+const PICKER = /^(Increase the member limit|Extend your pass)/;
+const ANNUAL = '12-month pass $9.99';
+const CAPACITY = `[${en.clubPassEntry}${fill(en.clubPassCapacity, { members: 50, clubs: 3 })}]`;
 const BUY = fill(en.clubPassBuy, { price: '$9.99' });
 const TITLE = fill(en.clubPassTitle, { months: 12 });
 const ADDS = fill(en.clubPassAdds, { months: 12 });
@@ -41,6 +44,7 @@ function makePass(
   return {
     state,
     busy,
+    previewPrices: vi.fn(),
     openConfirm: vi.fn(),
     cancelConfirm: vi.fn(),
     buy: vi.fn(),
@@ -231,18 +235,27 @@ describe('each state draws its row', () => {
     expect(pass.buyHere).not.toHaveBeenCalled();
   });
 
-  it.each<[string, 'trial' | 'basic', boolean, string[]]>([
-    ['a Trial', 'trial', false, [TITLE, `[${BUY}]`]],
-    ['a stopped Trial', 'trial', true, [TITLE, `[${BUY}]`]],
-    ['an active Basic', 'basic', false, [ADDS, `[${BUY}]`]],
-    ['a lapsed Basic', 'basic', true, [`[${BUY}]`]],
-  ])('ready with a price, for %s', (_case, plan, lapsedBasic, expected) => {
-    const { container } = show(
+  it.each<[string, 'trial' | 'basic', boolean, string]>([
+    ['a Trial', 'trial', false, en.clubPassEntry],
+    ['a stopped Trial', 'trial', true, en.clubPassEntry],
+    ['an active Basic', 'basic', false, en.clubPassExtend],
+    ['a lapsed Basic', 'basic', true, en.clubPassEntry],
+  ])('ready with a price, for %s', async (_case, plan, lapsedBasic, label) => {
+    const { pass } = show(
       { kind: 'ready', salesEnded: false, price: '$9.99' },
       { plan, lapsedBasic },
     );
-    expect(drawn(container)).toEqual(expected);
-    expect(screen.getByRole('button', { name: BUY })).toBeEnabled();
+    const toggle = screen.getByRole('button', { name: PICKER });
+    expect(toggle).toHaveTextContent(label);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: ANNUAL })).toBeNull();
+    const user = userEvent.setup();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('button', { name: BUY })).toBeNull();
+    await user.click(screen.getByRole('button', { name: ANNUAL }));
+    expect(pass.openConfirm).toHaveBeenCalledOnce();
+    expect(pass.buy).not.toHaveBeenCalled();
   });
 
   it('the store line’s Try again calls the hook', async () => {
@@ -251,10 +264,10 @@ describe('each state draws its row', () => {
     expect(pass.retry).toHaveBeenCalledOnce();
   });
 
-  it('purchasing with a price keeps the row with its button disabled', () => {
-    const { container } = show({ kind: 'purchasing', price: '$9.99' });
-    expect(drawn(container)).toEqual([TITLE, `[${BUY}]`]);
-    expect(screen.getByRole('button', { name: BUY })).toBeDisabled();
+  it('purchasing shows progress without another purchase button', () => {
+    show({ kind: 'purchasing', price: '$9.99' });
+    expect(screen.getByRole('status')).toHaveTextContent(en.clubLoading);
+    expect(screen.queryByRole('button', { name: BUY })).toBeNull();
   });
 
   it.each<[string, PassSectionState, string[]]>([
@@ -307,14 +320,10 @@ describe('the confirmation card', () => {
     expect(drawn(selected.container)).not.toContain(en.clubGraceStack);
   });
   it('shows the two store prices, and only seven days of grace on the short card', async () => {
-    const shortBuy = fill(en.clubPassBuy, { price: '€0.99' });
+    const shortBuy = '30-day pass €0.99';
     const choices = show({ kind: 'ready', salesEnded: false, shortPrice: '€0.99', price: '$9.99' });
-    expect(drawn(choices.container)).toEqual([
-      en.clubShortTitle,
-      `[${shortBuy}]`,
-      TITLE,
-      `[${BUY}]`,
-    ]);
+    await userEvent.setup().click(screen.getByRole('button', { name: PICKER }));
+    expect(screen.getByRole('button', { name: ANNUAL })).toBeEnabled();
     await userEvent.setup().click(screen.getByRole('button', { name: shortBuy }));
     expect(choices.pass.openConfirm).toHaveBeenCalledWith('short');
     choices.unmount();
@@ -387,18 +396,19 @@ describe('focus', () => {
     return <ManagedPassSection pass={pass} plan="trial" lapsedBasic={false} t={t} />;
   }
 
-  it('opening moves to the heading, Cancel back to Buy, Buy to the section', async () => {
+  it('opening moves to the heading, Cancel back to the chosen term, Buy to the section', async () => {
     const { container } = render(
       <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
         <Moving />
       </SettingsProvider>,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: BUY }));
+    await user.click(screen.getByRole('button', { name: PICKER }));
+    await user.click(screen.getByRole('button', { name: ANNUAL }));
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: TITLE }));
     await user.click(screen.getByRole('button', { name: core.cancel }));
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: BUY }));
-    await user.click(screen.getByRole('button', { name: BUY }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: ANNUAL }));
+    await user.click(screen.getByRole('button', { name: ANNUAL }));
     await user.click(screen.getByRole('button', { name: BUY }));
     expect(screen.getByRole('status')).toHaveTextContent(en.clubLoading);
     expect(document.activeElement).toBe(container.firstElementChild);
@@ -430,7 +440,8 @@ describe('focus', () => {
       </SettingsProvider>
     );
     const { rerender } = render(tree);
-    await userEvent.setup().click(screen.getByRole('button', { name: BUY }));
+    await userEvent.setup().click(screen.getByRole('button', { name: PICKER }));
+    await userEvent.setup().click(screen.getByRole('button', { name: ANNUAL }));
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: TITLE }));
     const terms = screen.getByRole('button', { name: core.termsOfUse });
     act(() => terms.focus());
@@ -559,12 +570,12 @@ describe('the earlier purchase check is drawn only from pass.recover', () => {
     expect(pass.openRecover).toHaveBeenCalledOnce();
   });
 
-  it('the general entry: RestoreNote and Check after the Buy row', async () => {
+  it('the general entry: Check after the collapsed options', async () => {
     const { container, pass, unmount } = show(
       { kind: 'ready', salesEnded: false, price: '$9.99' },
       { recover: { kind: 'entry' } },
     );
-    expect(drawn(container)).toEqual([TITLE, `[${BUY}]`, en.clubPassRestoreNote, `[${CHECK}]`]);
+    expect(drawn(container)).toEqual([CAPACITY, `[${CHECK}]`]);
     await userEvent.setup().click(screen.getByRole('button', { name: CHECK }));
     expect(pass.openRecover).toHaveBeenCalledOnce();
     expect(pass.openConfirm).not.toHaveBeenCalled();
@@ -574,14 +585,10 @@ describe('the earlier purchase check is drawn only from pass.recover', () => {
       { kind: 'ready', salesEnded: true, price: null },
       { recover: { kind: 'entry' } },
     );
-    expect(drawn(ended.container)).toEqual([
-      en.clubPassSalesEnded,
-      en.clubPassRestoreNote,
-      `[${CHECK}]`,
-    ]);
+    expect(drawn(ended.container)).toEqual([en.clubPassSalesEnded, `[${CHECK}]`]);
     ended.unmount();
     const alone = show({ kind: 'hidden' }, { recover: { kind: 'entry' } });
-    expect(drawn(alone.container)).toEqual([en.clubPassRestoreNote, `[${CHECK}]`]);
+    expect(drawn(alone.container)).toEqual([`[${CHECK}]`]);
   });
 
   /** A section whose recover view follows its own actions, as the hook's does. */
@@ -712,8 +719,7 @@ describe('the earlier purchase check is drawn only from pass.recover', () => {
       en.clubPassNotFound,
       en.clubPassRestoreNote,
       `[${CHECK}]`,
-      TITLE,
-      `[${BUY}]`,
+      CAPACITY,
     ]);
     expect(screen.getAllByRole('button', { name: CHECK })).toHaveLength(1);
     shown.unmount();
@@ -770,7 +776,7 @@ describe('the earlier purchase check is drawn only from pass.recover', () => {
     const entry = show(ready, { recover: { kind: 'entry' }, recoverBusy: true });
     expect(screen.getByRole('button', { name: CHECK })).toBeDisabled();
     // Only the recover's buttons follow recoverBusy.
-    expect(screen.getByRole('button', { name: BUY })).toBeEnabled();
+    expect(screen.getByRole('button', { name: PICKER })).toBeEnabled();
     entry.unmount();
 
     const confirm = show(ready, {

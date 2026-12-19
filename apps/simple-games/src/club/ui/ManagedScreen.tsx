@@ -9,6 +9,9 @@ import {
   type ManagedMembership,
   type OwnerSpace,
 } from '../api/managed';
+import { createClient } from '../api/client';
+import type { ClubSettings } from '../api/managementTypes';
+import { changedSettings, ClubSettingsFields, INITIAL_CLUB_SETTINGS } from './ClubSettingsFields';
 import { ClubApiError } from '../api/errors';
 import {
   clearManagedOwnerAdRemoval,
@@ -25,8 +28,10 @@ import {
   remainingTerm,
 } from '../pass/notice';
 import { fetchPasses } from '../pass/passesApi';
-import { errorText, NICKNAME_MAX, ScreenFrame } from './common';
+import { errorText, NICKNAME_MAX, ScreenFrame, revealClubChoice } from './common';
 import { ManagedPassRecover } from './ManagedPassRecover';
+import { FirstPassOptions, type PassChoice } from './ManagedPassOptions';
+import { passPurchaseInThisBuild } from '../pass/passLine';
 import { ManagedPassSection } from './ManagedPassSection';
 import { useManagedPass, type PassRead } from './useManagedPass';
 
@@ -54,6 +59,13 @@ export function membershipConnection(joined: ManagedMembership): ClubConnection 
   };
 }
 
+// Once POST /clubs succeeds, retries can only finish that same Club.
+type CreatedClub = {
+  connection: ClubConnection;
+  patch: Partial<ClubSettings>;
+  refreshOwner: boolean;
+};
+
 /** New Trial keys persist before signup so a lost reply can be retried with the same credential. */
 export function ManagedScreen({
   origin,
@@ -75,20 +87,24 @@ export function ManagedScreen({
   const { t, locale } = useSettings();
   // Web retains joins and access with an existing owner key, without signup, club creation or store reads.
   const appBuild = import.meta.env.MODE !== 'web';
-  const [key, setKey] = useState('');
+  const [ownerLoaded, setOwnerLoaded] = useState(false);
   const [token, setToken] = useState<string | null>(null);
+  const [firstSelection, setFirstSelection] = useState<PassChoice>();
   const [pendingTrial, setPendingTrial] = useState(false);
   const [space, setSpace] = useState<OwnerSpace | null>(null);
-  // The saved key was refused (reissued by the operator, say): offer the key form again.
+  // Keep a refused credential for recovery. Never silently create another owner.
   const [rejected, setRejected] = useState(false);
   const [, redrawTerm] = useState(0);
   const [name, setName] = useState('');
   const [nickname, setNickname] = useState('');
+  const [settings, setSettings] = useState(INITIAL_CLUB_SETTINGS);
+  const [unfinished, setUnfinished] = useState<CreatedClub | null>(null);
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // The pass state read with this key (chapter 9 「パスの API」); shown only for the key it was read with.
   const [passes, setPasses] = useState<{ token: string; read: PassRead } | null>(null);
-  // A purchase finished in the store when its key was refused: said above the key form.
+  // A purchase finished in the store when its key was refused: keep the purchase notice during recovery.
   const [passSaved, setPassSaved] = useState(false);
   const createId = useRef<string | null>(null);
   // Numbers the pass reads: only the newest one may change the screen.
@@ -158,7 +174,7 @@ export function ManagedScreen({
               ownerSaved();
             }
           } finally {
-            // The key form follows even when the storage write failed.
+            // Offer recovery even when the storage write failed.
             if (current()) {
               setSpace(null);
               setRejected(true);
@@ -259,7 +275,7 @@ export function ManagedScreen({
         if (import.meta.env.MODE === 'web' && saved.pendingTrial) return;
         setToken(saved.ownerToken);
         setPendingTrial(saved.pendingTrial === true);
-        // Resume an unfinished signup only when its owner presses Continue.
+        // Resume an unfinished signup only on an explicit create or term choice.
         if (!saved.pendingTrial) await readOwner(saved.ownerToken);
       })
       .catch((e: unknown) => {
@@ -267,7 +283,10 @@ export function ManagedScreen({
       })
       .finally(() => {
         // After a switch to a recovered key, the read of that key owns the busy flag.
-        if (!cancelled && alive.current && gen === ownerGen.current) setBusy(false);
+        if (!cancelled && alive.current && gen === ownerGen.current) {
+          setOwnerLoaded(true);
+          setBusy(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -328,73 +347,110 @@ export function ManagedScreen({
    * before each save and each change of the screen's key: past a switch it writes nothing.
    */
   const notReplaced = (gen: number) => alive.current && gen === ownerGen.current;
-  const connectOwner = () =>
-    run(async () => {
-      const gen = ownerGen.current;
-      setPassSaved(false);
-      const value = key.trim();
-      dropPasses();
-      const data = await createManagedClient(origin, value).owner();
-      if (!notReplaced(gen)) return;
-      await saveManagedOwner({ origin, ownerToken: value });
+  // Looking at prices creates nothing. Only the first create or term selection
+  // needs a credential. Persist it before the POST so retries use the same owner.
+  const ensureOwner = async (gen: number, selection?: PassChoice) => {
+    if (!appBuild || rejected || !notReplaced(gen)) return null;
+    if (token && !pendingTrial) return space ? token : null;
+    const value = pendingTrial && token ? token : newOwnerKey();
+    dropPasses();
+    if (!pendingTrial) {
+      await saveManagedOwner({ origin, ownerToken: value, pendingTrial: true });
       ownerSaved();
-      if (!notReplaced(gen)) return;
+      if (!notReplaced(gen)) return null;
       setToken(value);
-      if (await acceptOwner(value, data)) setKey('');
-    });
-  const startTrial = () =>
+      setPendingTrial(true);
+    }
+    const data = await ownerRequest(value, () => createManagedClient(origin, value).startTrial());
+    if (!notReplaced(gen)) return null;
+    setFirstSelection(selection);
+    const accepted = await acceptOwner(value, data, !!selection);
+    if (!accepted || !notReplaced(gen)) return null;
+    if (
+      !selection &&
+      (data.owner.status !== 'active' ||
+        data.clubs.length >= data.limits.maxClubs ||
+        (data.owner.validUntil && Date.parse(data.owner.validUntil) <= Date.now()))
+    ) {
+      readPasses(value);
+      return null;
+    }
+    return value;
+  };
+  const selectFirstPass = (term: PassChoice) =>
     run(async () => {
-      const gen = ownerGen.current;
-      const value = pendingTrial && token ? token : newOwnerKey();
-      if (!alive.current) return;
-      // A safeguard only: the Trial card shows only before any pass read has started on
-      // this mount (a read sets the key and ends the pending signup), so none is in flight.
-      dropPasses();
-      if (!pendingTrial) {
-        await saveManagedOwner({ origin, ownerToken: value, pendingTrial: true });
-        ownerSaved();
-        if (!notReplaced(gen)) return;
-        setToken(value);
-        setPendingTrial(true);
+      await ensureOwner(ownerGen.current, term);
+    });
+  const finishCreate = async (created: CreatedClub, credential: string, gen: number) => {
+    let { connection, patch, refreshOwner } = created;
+    try {
+      if (notReplaced(gen) && Object.keys(patch).length) {
+        // A new Club is private until this one owner-only update succeeds.
+        // Approval, games and directory visibility change together.
+        const saved = await createClient(
+          connection.endpoint,
+          connection.memberToken,
+        ).updateSettings(patch);
+        if (!alive.current) return;
+        connection = { ...connection, allowedGameIds: saved.allowedGameIds };
+        patch = {};
       }
-      await ownerRequest(value, async () => {
-        const data = await createManagedClient(origin, value).startTrial();
-        if (!notReplaced(gen)) return;
-        await acceptOwner(value, data);
-      });
-    });
-  const create = () =>
-    run(async () => {
-      if (!token) return;
-      const gen = ownerGen.current;
-      createId.current ??= operationId();
-      const api = createManagedClient(origin, token);
-      const clientId = createId.current;
-      const joined = await ownerRequest(token, () =>
-        api.create(name.trim(), nickname.trim(), clientId),
-      );
-      if (!alive.current) return;
-      createId.current = null;
-      // Past a switch the screen is the recovered key's and its own read is already
-      // running: the form and the re-read below belong to the older key's screen and are
-      // skipped (the re-read would read the older key as the screen's).
-      if (gen === ownerGen.current) {
-        setName('');
-        setNickname('');
-        // No pass read: opening the new Club replaces this screen at once, so nobody
-        // would see its answer.
+      if (refreshOwner && notReplaced(gen)) {
+        // No pass read: the new Club will replace the owner screen.
         try {
-          await readOwner(token, false);
+          await readOwner(credential, false);
         } catch (e) {
-          // A failure with no switch is the owner's to see, and the Club is not opened.
-          // Past a switch the read was the older key's and its failure is not the
-          // screen's: the new Club is opened as when the read answered.
+          // A recovery can replace the owner while the read is in flight.
           if (gen === ownerGen.current) throw e;
         }
+        refreshOwner = false;
       }
-      // The new Club is opened all the same: its member token comes only in this answer,
-      // and opening writes the membership, not the owner.
-      if (alive.current) await onOpen(membershipConnection(joined));
+      if (!alive.current) return;
+      // Opening persists the membership independently of the owner key.
+      await onOpen(connection);
+      if (notReplaced(gen)) {
+        setName('');
+        setNickname('');
+        setSettings(INITIAL_CLUB_SETTINGS);
+        setAdding(false);
+        setUnfinished(null);
+      }
+    } catch (e) {
+      if (notReplaced(gen)) setUnfinished({ connection, patch, refreshOwner });
+      throw e;
+    }
+  };
+  const create = () =>
+    run(async () => {
+      if (!name.trim() || !nickname.trim()) return;
+      const gen = ownerGen.current;
+      const clientId = (createId.current ??= operationId());
+      const credential = await ensureOwner(gen);
+      if (!credential || !notReplaced(gen)) return;
+      const api = createManagedClient(origin, credential);
+      let joined: ManagedMembership;
+      try {
+        joined = await ownerRequest(credential, () =>
+          api.create(name.trim(), nickname.trim(), clientId),
+        );
+      } catch (e) {
+        // A first signup has succeeded but the Club has not opened. Keep
+        // the draft and retry id, and enable the owner's regular pass flow.
+        if (!space && notReplaced(gen) && !(e instanceof ClubApiError && e.code === 'unauthorized'))
+          readPasses(credential);
+        throw e;
+      }
+      if (!alive.current) return;
+      createId.current = null;
+      await finishCreate(
+        {
+          connection: membershipConnection(joined),
+          patch: changedSettings(INITIAL_CLUB_SETTINGS, settings),
+          refreshOwner: true,
+        },
+        credential,
+        gen,
+      );
     });
   const open = (id: string) =>
     run(async () => {
@@ -435,13 +491,13 @@ export function ManagedScreen({
       setRejected(true);
       setError(t('clubOwnerKeyInvalid'));
       // A purchase kept in the store stays said when a later send of the same refused key
-      // kept nothing; trying another key or an accepted owner answer clears it.
+      // kept nothing; recovery or an accepted owner answer clears it.
       setPassSaved((was) => was || purchaseSaved);
     }
   };
   /**
    * "Check earlier purchases" saved a new key (managed-clubs.md §9 「鍵をなくしたとき」):
-   * the screen switches to it and reads the owner once, as when a key is entered. The
+   * the screen switches to it and reads the owner once. The
    * key is set before the read, so Reload uses it when that read fails.
    */
   const recovered = (value: string) => {
@@ -457,14 +513,20 @@ export function ManagedScreen({
     setPendingTrial(false);
     setPassSaved(false);
     setError(null);
-    setKey('');
+    setFirstSelection(undefined);
+    setUnfinished(null);
+    setAdding(false);
+    setSettings(INITIAL_CLUB_SETTINGS);
+    setName('');
+    setNickname('');
+    createId.current = null;
     setToken(value);
     // A run still in flight belongs to the older key and no longer owns the screen, so the
     // new key's read starts now rather than being dropped. The older run's request still
     // gets its answer, but past this point it shows no error, leaves the busy flag alone,
     // starts no save of the owner and changes neither the screen's key nor its space: an
-    // owner read drops its answer and a refusal clears nothing, Connect and Start Trial
-    // stop before their next save or key change, and Create neither clears its form nor
+    // owner read drops its answer and a refusal clears nothing, Start Trial
+    // stops before its next save or key change, and Create neither clears its form nor
     // reads the older key again. A save already started before the switch still finishes.
     // Opening a Club already being joined, or the Club a Create in flight made, still
     // opens it, also when Create's re-read of the older key fails: that writes the
@@ -526,14 +588,58 @@ export function ManagedScreen({
   const canCreate =
     (space?.owner.status === 'active' && !expired && space.clubs.length < space.limits.maxClubs) ||
     floorCreate;
+  const confirming = confirmation !== null || pass.recover.kind === 'confirming';
+  const firstVisit = ownerLoaded && appBuild && !space && !rejected && (!token || pendingTrial);
+
   const benefit = space?.benefits.adRemoval;
   // The note below says the plan stopped whenever the server does, so the date line
   // says "ended" then too, even when the device clock is still before the end date.
   // The rows outside this screen read only the device copy's date, so in that case
   // they still say "ends on" the same date (an accepted difference).
   const noticeLineKey = notice ? (stopped ? 'clubPassEnded' : noticeKey(notice)) : null;
+  const clubCount = space?.clubs.length ?? 0;
+  const showCreate = !confirming && (firstVisit || (appBuild && canCreate));
+  const extraClub = clubCount > 0;
+  const addingAnother = showCreate && extraClub && adding;
+  const cancelAdd = () => {
+    if (locked) return;
+    setAdding(false);
+    setName('');
+    setNickname('');
+    setSettings(INITIAL_CLUB_SETTINGS);
+    setError(null);
+    createId.current = null;
+  };
+  if (unfinished && token && !rejected && appBuild) {
+    return (
+      <ScreenFrame title={t('clubOwnerSpace')} onBack={onBack} t={t}>
+        <section className="club-managed-card">
+          <h2>{unfinished.connection.clubName}</h2>
+          <p>{t('clubCreatedRetry')}</p>
+          {error ? (
+            <p className="club-note club-note-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={locked}
+            onClick={() => void run(() => finishCreate(unfinished, token, ownerGen.current))}
+          >
+            {t(locked ? 'clubLoading' : 'clubPassRetry')}
+          </button>
+        </section>
+      </ScreenFrame>
+    );
+  }
   return (
-    <ScreenFrame title={t('clubOwnerSpace')} onBack={onBack} t={t}>
+    <ScreenFrame
+      title={addingAnother ? t('clubAddAnother', { n: clubCount + 1 }) : t('clubOwnerSpace')}
+      subpage={addingAnother ? 'club-create' : undefined}
+      onBack={addingAnother ? cancelAdd : onBack}
+      t={t}
+    >
       {busy ? (
         <p className="club-quiet" role="status">
           {t('clubLoading')}
@@ -543,21 +649,6 @@ export function ManagedScreen({
         <p className="club-note club-note-error" role="alert">
           {error}
         </p>
-      ) : null}
-      {appBuild && !space && (!token || pendingTrial) ? (
-        <section className="club-managed-card">
-          <h2>{t('clubTrialPlan')}</h2>
-          <p>{t('clubTrialHelp')}</p>
-          <p className="club-quiet">{t('clubPassEntry')}</p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={locked}
-            onClick={() => void startTrial()}
-          >
-            {t(pendingTrial ? 'clubTrialRetry' : 'clubTrialStart')}
-          </button>
-        </section>
       ) : null}
       {!space && token && !pendingTrial && !rejected ? (
         <button
@@ -576,35 +667,9 @@ export function ManagedScreen({
       {!space && (!token || rejected) && passSaved ? (
         <p className="club-note">{t('clubPassSaved')}</p>
       ) : null}
-      {!space && (!token || rejected) ? (
-        <form
-          className="club-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void connectOwner();
-          }}
-        >
-          <label className="club-field">
-            <span>{t('clubOwnerKey')}</span>
-            <input
-              className="club-input"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              autoCapitalize="none"
-              value={key}
-              maxLength={128}
-              onChange={(e) => setKey(e.target.value)}
-            />
-          </label>
-          <p className="club-quiet">{t('clubOwnerKeyHelp')}</p>
-          <button className="btn btn-primary" disabled={locked || key.trim().length < 16}>
-            {t('clubOwnerConnect')}
-          </button>
-        </form>
-      ) : space ? (
+      {space && !addingAnother ? (
         <>
-          <section className="club-managed-card">
+          <section className="club-managed-card club-owner-overview">
             <h2>{space.owner.plan === 'trial' ? t('clubTrialPlan') : t('clubBasicPlan')}</h2>
             {/* The wire still carries 3 × 50 for an ended Basic; the card does not show it,
                 because only the floor works now (chapter 9 「期限が過ぎたあと」). */}
@@ -652,9 +717,125 @@ export function ManagedScreen({
               {t('clubReload')}
             </button>
           </section>
+          {space.clubs.map((club) => (
+            <button
+              key={club.id}
+              type="button"
+              className="settings-row club-line"
+              disabled={locked}
+              onClick={() => void open(club.id)}
+            >
+              <span className="settings-row-label">{club.name}</span>
+              <span className="settings-row-value">
+                {t('clubMembersCount', { n: club.memberCount })}
+              </span>
+            </button>
+          ))}
+          {space.clubs.length > 0 ? (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={locked}
+              onClick={() => {
+                if (token) onRecords(space, token);
+              }}
+            >
+              {t('clubRecordBook')}
+            </button>
+          ) : null}
+        </>
+      ) : null}
+      {showCreate && extraClub && !adding ? (
+        <button
+          type="button"
+          className="club-add-another"
+          disabled={locked}
+          onClick={() => {
+            setFirstSelection(undefined);
+            setError(null);
+            setAdding(true);
+          }}
+        >
+          <span aria-hidden="true">＋</span>
+          {t('clubAddAnother', { n: clubCount + 1 })}
+        </button>
+      ) : null}
+      {showCreate && (!extraClub || adding) ? (
+        <form
+          className="club-form club-managed-card club-owner-create"
+          onFocus={revealClubChoice}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void create();
+          }}
+        >
+          {!extraClub ? (
+            <div>
+              <h2>{t('clubCreate')}</h2>
+              {firstVisit ? <p className="club-quiet">{t('clubTrialHelp')}</p> : null}
+            </div>
+          ) : null}
+          <label className="club-field">
+            <span>{t('clubName')}</span>
+            <input
+              className="club-input"
+              disabled={locked}
+              value={name}
+              maxLength={40}
+              onChange={(e) => {
+                setName(e.target.value);
+                createId.current = null;
+              }}
+            />
+          </label>
+          <label className="club-field">
+            <span>{t('clubNickname')}</span>
+            <input
+              className="club-input"
+              disabled={locked}
+              value={nickname}
+              maxLength={NICKNAME_MAX}
+              onChange={(e) => {
+                setNickname(e.target.value);
+                createId.current = null;
+              }}
+            />
+          </label>
+          <fieldset className="club-edit club-create-settings" disabled={locked}>
+            <legend>{t('clubManageClub')}</legend>
+            <ClubSettingsFields creating settings={settings} onChange={setSettings} />
+          </fieldset>
+          <div className="club-create-actions">
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={locked || !name.trim() || !nickname.trim()}
+            >
+              {t(firstVisit ? 'clubTrialStart' : 'clubCreate')}
+            </button>
+            {extraClub ? (
+              <button type="button" className="btn btn-ghost" disabled={locked} onClick={cancelAdd}>
+                {t('cancel')}
+              </button>
+            ) : null}
+          </div>
+        </form>
+      ) : null}
+
+      {!confirming && firstVisit && passPurchaseInThisBuild() ? (
+        <FirstPassOptions
+          previewPrices={pass.previewPrices}
+          t={t}
+          disabled={locked}
+          onChoose={(term) => void selectFirstPass(term)}
+        />
+      ) : null}
+      {space && !addingAnother ? (
+        <>
           {appBuild ? (
             <ManagedPassSection
               pass={pass}
+              firstSelection={firstSelection}
               preview={preview}
               plan={space.owner.plan}
               lapsedBasic={lapsedBasic}
@@ -664,9 +845,9 @@ export function ManagedScreen({
               t={t}
             />
           ) : null}
-          {benefit ? (
-            <section className="club-managed-card">
-              <h2>{t('clubOwnerAdRemovalTitle')}</h2>
+          {benefit && space.clubs.length > 0 ? (
+            <details className="club-managed-card club-benefit">
+              <summary>{t('clubOwnerAdRemovalTitle')}</summary>
               <p>
                 {t('clubOwnerMemberProgress', {
                   n: benefit.memberCount,
@@ -694,79 +875,13 @@ export function ManagedScreen({
                 {t('clubOwnerAdRemovalHelp', { required: benefit.requiredMembers })}
               </p>
               <p className="club-quiet">{t('clubOwnerMemberCountHelp')}</p>
-            </section>
-          ) : null}
-          {space.clubs.map((club) => (
-            <button
-              key={club.id}
-              type="button"
-              className="settings-row club-line"
-              disabled={locked}
-              onClick={() => void open(club.id)}
-            >
-              <span className="settings-row-label">{club.name}</span>
-              <span className="settings-row-value">
-                {t('clubMembersCount', { n: club.memberCount })}
-              </span>
-            </button>
-          ))}
-          {space.clubs.length > 0 ? (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={locked}
-              onClick={() => {
-                if (token) onRecords(space, token);
-              }}
-            >
-              {t('clubRecordBook')}
-            </button>
-          ) : null}
-          {appBuild && canCreate ? (
-            <form
-              className="club-form club-managed-card"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void create();
-              }}
-            >
-              <h2>{t('clubCreate')}</h2>
-              <label className="club-field">
-                <span>{t('clubName')}</span>
-                <input
-                  className="club-input"
-                  value={name}
-                  maxLength={40}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    createId.current = null;
-                  }}
-                />
-              </label>
-              <label className="club-field">
-                <span>{t('clubNickname')}</span>
-                <input
-                  className="club-input"
-                  value={nickname}
-                  maxLength={NICKNAME_MAX}
-                  onChange={(e) => {
-                    setNickname(e.target.value);
-                    createId.current = null;
-                  }}
-                />
-              </label>
-              <button
-                className="btn btn-primary"
-                disabled={locked || !name.trim() || !nickname.trim()}
-              >
-                {t('clubCreate')}
-              </button>
-            </form>
+            </details>
           ) : null}
         </>
       ) : null}
-      {/* With no space shown, "Check earlier purchases" sits below the key form. */}
-      {appBuild && !space && (!token || rejected) ? <ManagedPassRecover pass={pass} t={t} /> : null}
+      {ownerLoaded && appBuild && !space && (!token || rejected) ? (
+        <ManagedPassRecover pass={pass} t={t} />
+      ) : null}
     </ScreenFrame>
   );
 }

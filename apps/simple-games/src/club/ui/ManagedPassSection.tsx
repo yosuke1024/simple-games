@@ -1,10 +1,11 @@
 /**
- * The owner screen's pass section, between the owner card and the benefit card
+ * Pass selection and confirmation on the owner screen
  * (docs/architecture/managed-clubs.md §9 「売るもの」). It draws the state
  * useManagedPass decides and nothing else: no purchased line, no remaining days,
  * no key. The confirmation is a card inside the section, not a dialog.
  */
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ManagedPassOptions, type PassChoice } from './ManagedPassOptions';
 import { TERMS_URL, PRIVACY_URL } from '@simple-games/brand';
 import { openExternal } from '@/ui/openExternal';
 import { ClubApiError } from '../api/errors';
@@ -23,6 +24,7 @@ type Focus = 'heading' | 'buy' | 'root' | 'recoverCard' | 'check' | null;
 export function ManagedPassSection({
   pass,
   preview,
+  firstSelection,
   plan,
   lapsedBasic,
   inGrace = false,
@@ -32,6 +34,7 @@ export function ManagedPassSection({
 }: {
   pass: ManagedPass;
   preview?: string;
+  firstSelection?: PassChoice;
   plan: 'trial' | 'basic';
   lapsedBasic: boolean;
   inGrace?: boolean;
@@ -53,9 +56,35 @@ export function ManagedPassSection({
     const days = Math.max(retainedDays, term === 'week' ? 1 : term === 'short' ? 7 : 30);
     return days === 1 ? t('clubWeekGrace') : t('clubGraceInfo', { days });
   };
-  const shortButton = useRef<HTMLButtonElement>(null);
-  const weekButton = useRef<HTMLButtonElement>(null);
-  const lastTerm = useRef<'week' | 'short' | undefined>(undefined);
+  const [expanded, setExpanded] = useState(!!firstSelection);
+  const [selected, setSelected] = useState<PassChoice | undefined>(firstSelection);
+  const initial = useRef(firstSelection);
+  const openDetails = (term: PassChoice) => {
+    focusNext.current = 'heading';
+    if (term === 'annual') pass.openConfirm();
+    else pass.openConfirm(term);
+  };
+  // A term chosen before signup is a request for details only. Never open a
+  // store sheet here. The owner-specific server view and fresh price decide.
+  useEffect(() => {
+    const term = initial.current;
+    if (
+      !term ||
+      state.kind === 'loading' ||
+      state.kind === 'syncing' ||
+      state.kind === 'refreshing'
+    )
+      return;
+    if (state.kind === 'ready' && !state.salesEnded && !state.topUpLater) {
+      if (!state.price && !state.shortPrice && !state.weekPrice) return;
+      const price =
+        term === 'week' ? state.weekPrice : term === 'short' ? state.shortPrice : state.price;
+      if (price && recover.kind !== 'confirming' && recover.kind !== 'recovering') {
+        openDetails(term);
+      }
+    }
+    initial.current = undefined;
+  });
   // "Check earlier purchases" is drawn in one place only: inside the choice or the
   // notApplied row when one is shown, else under its result line, else after the body
   // (below Buy).
@@ -70,11 +99,7 @@ export function ManagedPassSection({
       pending === 'heading'
         ? heading.current
         : pending === 'buy'
-          ? lastTerm.current === 'week'
-            ? weekButton.current
-            : lastTerm.current === 'short'
-              ? shortButton.current
-              : buyButton.current
+          ? buyButton.current
           : pending === 'root'
             ? root.current
             : pending === 'recoverCard'
@@ -171,41 +196,21 @@ export function ManagedPassSection({
     }
   };
 
-  const buyRow = (price: string, disabled: boolean, term?: 'short' | 'week', both = false) => (
-    <>
-      {term === 'week' ? (
-        <p>{t('clubWeekTitle')}</p>
-      ) : term === 'short' ? (
-        <p>{t('clubShortTitle')}</p>
-      ) : both ? (
-        <p>{t('clubPassTitle', { months: PASS_MONTHS })}</p>
-      ) : plan === 'trial' ? (
-        <p>{t('clubPassTitle', { months: PASS_MONTHS })}</p>
-      ) : activeBasic ? (
-        <p>{t('clubPassAdds', { months: PASS_MONTHS })}</p>
-      ) : null}
-      <button
-        ref={term === 'week' ? weekButton : term === 'short' ? shortButton : buyButton}
-        type="button"
-        className="btn btn-primary"
-        disabled={busy || disabled}
-        onClick={() => {
-          focusNext.current = 'heading';
-          lastTerm.current = term;
-          if (term) pass.openConfirm(term);
-          else pass.openConfirm();
-        }}
-      >
-        {t('clubPassBuy', { price })}
-      </button>
-    </>
-  );
-
   const body = (s: PassSectionState) => {
     switch (s.kind) {
       case 'hidden':
+        // The store may list products that the Club server has disabled.
+        return firstSelection && recover.kind !== 'line' ? (
+          <p className="club-quiet" role="status">
+            {t('clubPassStoreUnavailable')}
+          </p>
+        ) : null;
       case 'loading':
-        return null;
+        return firstSelection ? (
+          <p role="status" className="club-quiet">
+            {t('clubLoading')}
+          </p>
+        ) : null;
       case 'web':
         return s.line ? <p className="club-quiet">{t(s.line)}</p> : null;
       case 'syncing':
@@ -214,18 +219,11 @@ export function ManagedPassSection({
       case 'consuming':
       case 'applying':
       case 'recovering':
+      case 'purchasing':
         return (
           <p className="club-quiet" role="status">
             {t('clubLoading')}
           </p>
-        );
-      case 'purchasing':
-        return s.price === null ? (
-          <p className="club-quiet" role="status">
-            {t('clubLoading')}
-          </p>
-        ) : (
-          buyRow(s.price, true, s.term)
         );
       case 'loadFailed':
         return (
@@ -241,17 +239,21 @@ export function ManagedPassSection({
         if (s.topUpLater) return <p className="club-quiet">{t('clubPassLater')}</p>;
         if (!s.weekPrice && !s.shortPrice && !s.price) return null;
         return (
-          <>
-            {s.weekPrice ? buyRow(s.weekPrice, false, 'week') : null}
-            {s.shortPrice ? buyRow(s.shortPrice, false, 'short') : null}
-            {s.price ? buyRow(s.price, false, undefined, !!(s.shortPrice || s.weekPrice)) : null}
-            {s.partialPrices ? (
-              <>
-                <p className="club-quiet">{t('clubPassMissingPrice')}</p>
-                {retry}
-              </>
-            ) : null}
-          </>
+          <ManagedPassOptions
+            t={t}
+            disabled={busy}
+            prices={s}
+            extending={plan === 'basic' && !lapsedBasic}
+            expanded={expanded}
+            onToggle={() => setExpanded((v) => !v)}
+            onChoose={(term) => {
+              setSelected(term);
+              openDetails(term);
+            }}
+            selection={selected}
+            selectionRef={buyButton}
+            onRetry={() => pass.retry()}
+          />
         );
       case 'purchaseUnknown':
         return lineRow(s.line);
@@ -413,8 +415,14 @@ export function ManagedPassSection({
       ) : null;
     const main = body(state);
     const entry =
-      !inRow && recover.kind === 'entry' ? (
-        <RecoverEntry pass={pass} t={t} note checkRef={checkButton} onCheck={toRecoverCard} />
+      !inRow && state.kind !== 'confirming' && recover.kind === 'entry' ? (
+        <RecoverEntry
+          pass={pass}
+          t={t}
+          note={false}
+          checkRef={checkButton}
+          onCheck={toRecoverCard}
+        />
       ) : null;
     if (line === null && main === null && entry === null) return null;
     content = (

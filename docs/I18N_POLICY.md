@@ -219,6 +219,9 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
 以下は、誤訳の代償が「読みにくい」ではなく「守れない約束を配る」になる文言。
 報告が来たとき最優先で見る場所であり、新しい言語で最初に確認する場所でもある。
 
+クラブ作成時の `clubOpenJoinNotice` も高リスクキーとする。一般公開と自動承認の組み合わせで、
+誰でも参加して記録を閲覧できることを伝える。参加前に記録が見えると読めないかも確認する。
+
 1. **課金**: `removeAdsTitle` / `adSupportBody` / `removeAdsAction` /
    `restorePurchase` / `purchaseThanks` / `backupPurchaseNote` / `adRemovalClubBenefit` /
    `adRemovalConfirm` / `adRemovalBuy` / `adRemovalOwned` / `adRemovalUnavailable` / `adRemovalRestoreFailed`。
@@ -231,7 +234,8 @@ Scopa 65 / Tangram 45)。`src/i18n/unreadCatalogs.test.ts` の一覧にはスキ
    ストアからの復元であり、`restorePurchase` と矛盾しないことまで含めて見る。
    **12 か月パス**(2026-12-03 承認)の購入・復元・期限・期限後の扱いに
    触れる文言も、すべて高リスクキーにする(`highRiskKeys.ts`):
-   `clubPassEntry` / `clubPassRemaining` / `clubPassEstimate` / `clubPassLater` / `clubPassMissingPrice` /
+   `clubTrialStart` / `clubPassEntry` / `clubPassCapacity` / `clubPassExtend` /
+   `clubPassRemaining` / `clubPassEstimate` / `clubPassLater` / `clubPassMissingPrice` /
    `clubOwnerExpires` / `clubOwnerLimit` / `clubSubscriptionExpired` / `clubPassTitle` /
    `clubPassAdds` / `clubPassBuy` / `clubPassWhat` / `clubPassOnce` /
    `clubPassMembers` / `clubPassAfter` / `clubPassTermsNote` / `clubPassEndsSoon` /

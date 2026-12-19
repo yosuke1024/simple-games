@@ -6,10 +6,9 @@
  */
 export const en = {
   clubTrialPlan: 'Free',
-  clubTrialStart: 'Get started for free',
+  clubTrialStart: 'Create a free Club',
   clubTrialHelp: 'Free, with no time limit. Create 1 Club for up to 10 members, including you.',
   clubTrialNoExpiry: 'No time limit',
-  clubTrialRetry: 'Continue setup',
   clubOwnerAdRemovalTitle: 'Owner ad removal',
   clubOwnerMemberProgress: '{n} / {required} members',
   clubOwnerAdRemovalActive: 'Ads are hidden on this device.',
@@ -19,11 +18,11 @@ export const en = {
   clubOwnerMemberCountHelp:
     'Members are added across your Clubs, including you in each Club. A member in more than one Club counts in each. Pending requests are excluded.',
   clubOwnerSpace: 'Owner space',
-  clubOwnerKey: 'Owner key',
-  clubOwnerConnect: 'Open owner space',
-  clubOwnerKeyHelp: 'Keep this key private. It opens your owner space on this device.',
   clubOwnerUsage: '{used} of {max} Clubs · {members} members per Club',
   clubCreate: 'Create a Club',
+  clubAddAnother: 'Create Club {n}',
+  clubOpenJoinNotice: 'Anyone can find this Club in the directory, join and view its records.',
+  clubCreatedRetry: 'The Club has been created. Try again to finish setting it up and open it.',
   clubName: 'Club name',
   clubFilterClubs: 'Filter by club name',
   clubNoClubMatch: 'No matches in the clubs loaded so far.',
@@ -85,8 +84,9 @@ export const en = {
     'Hosting access has expired. Existing records can still be viewed or deleted.',
   clubOwnerLimit: 'Your plan’s Club limit has been reached.',
   clubOwnerKeyInvalid: 'This owner key is not valid.',
-  clubPassEntry:
-    'Start for free or open your space with an owner key to buy a 7-day, 30-day or annual pass. No Club is required.',
+  clubPassEntry: 'Increase the member limit',
+  clubPassCapacity: 'Paid · Up to {members} members per Club, {clubs} Clubs total',
+  clubPassExtend: 'Extend your pass',
   clubPassRemaining: '{duration} left',
   clubPassEstimate: 'Estimated time left after purchase is {duration}, until {date}.',
   clubPassLater: 'You can add a pass when 12 months or less remain.',
