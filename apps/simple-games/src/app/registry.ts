@@ -483,17 +483,10 @@ function settingsSection<K extends string>(
   };
 }
 
-// Settings and the peer board use the same lazy, game-owned entry point.
-// Reading its boolean doesn't mount the controls or import a solo root.
-function boardSettings<K extends string>(
-  name: K,
-  load: () => Promise<Record<K, ComponentType> & { loadBoardHints: () => Promise<boolean> }>,
-) {
-  return {
-    loadSettingsSection: settingsSection(name, load),
-    loadBoardHints: async () => (await load()).loadBoardHints(),
-  };
-}
+// The two views share one localized entry per game. Keep each property
+// explicit in GAMES so the share-page registry reader can verify the list.
+const goSettings = () => import('../games/go-9x9/ui/Go9x9SettingsSection');
+const koiSettings = () => import('../games/koi-koi/ui/KoiKoiSettingsSection');
 
 export const GAMES: readonly GameDefinition[] = [
   {
@@ -1942,10 +1935,8 @@ export const GAMES: readonly GameDefinition[] = [
     storageKeys: Object.values(G9_STORAGE_KEYS),
     loadRoot: () => import('../games/go-9x9/ui/Go9x9Root').then((m) => ({ default: m.Go9x9Root })),
     loadStorageSchemas: () => import('../games/go-9x9/storage/schemas'),
-    ...boardSettings(
-      'Go9x9SettingsSection',
-      () => import('../games/go-9x9/ui/Go9x9SettingsSection'),
-    ),
+    loadSettingsSection: settingsSection('Go9x9SettingsSection', goSettings),
+    loadBoardHints: async () => (await goSettings()).loadBoardHints(),
   },
   {
     id: 'shogi',
@@ -1968,9 +1959,7 @@ export const GAMES: readonly GameDefinition[] = [
     loadRoot: () =>
       import('../games/koi-koi/ui/KoiKoiRoot').then((m) => ({ default: m.KoiKoiRoot })),
     loadStorageSchemas: () => import('../games/koi-koi/storage/schemas'),
-    ...boardSettings(
-      'KoiKoiSettingsSection',
-      () => import('../games/koi-koi/ui/KoiKoiSettingsSection'),
-    ),
+    loadSettingsSection: settingsSection('KoiKoiSettingsSection', koiSettings),
+    loadBoardHints: async () => (await koiSettings()).loadBoardHints(),
   },
 ];
