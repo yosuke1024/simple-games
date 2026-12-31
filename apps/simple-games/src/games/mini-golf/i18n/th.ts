@@ -1,8 +1,8 @@
 import type { MiniGolfMessages } from './en';
 export const th: MiniGolfMessages = {
   miniGolfName: 'มินิกอล์ฟ',
-  miniGolfStep1Title: 'ดึงแล้วปล่อย',
-  miniGolfStep1Body: 'ลากตรงไหนก็ได้บนสนามแล้วปล่อยให้ลูกกลิ้งไปทางตรงข้าม',
+  miniGolfStep1Title: 'กดค้างแล้วปล่อย',
+  miniGolfStep1Body: 'แตะสนามเพื่อเล็ง กดปุ่มค้างไว้แล้วปล่อยเมื่อได้แรงที่ต้องการ',
   miniGolfStep2Title: 'ใช้กำแพงช่วย',
   miniGolfStep2Body: 'ลูกจะเด้งเมื่อชนกำแพง ช้าลงบนทราย และไหลลงตามลูกศร',
   miniGolfStep3Title: 'เล็งธง',
@@ -10,12 +10,13 @@ export const th: MiniGolfMessages = {
   miniGolfHole: 'หลุม {n}',
   miniGolfPar: 'พาร์ {n}',
   miniGolfShots: '{n} สโตรก',
-  miniGolfHit: 'ตี',
+  miniGolfHit: 'กดค้างไว้',
+  miniGolfRelease: 'ปล่อยเพื่อตี',
   miniGolfWater: 'ตกน้ำ · +1',
   miniGolfFinish: 'ลงหลุมแล้ว!',
   miniGolfAce: 'โฮลอินวัน!',
   miniGolfBest: 'ดีที่สุด',
   miniGolfAim: 'ทิศทาง',
-  miniGolfAdjust: 'แตะเพื่อเล็งหรือดึงแล้วปล่อยเพื่อตี',
+  miniGolfAdjust: 'แตะเพื่อเล็ง ปล่อยเพื่อตี',
   miniGolfPower: 'แรง',
 };

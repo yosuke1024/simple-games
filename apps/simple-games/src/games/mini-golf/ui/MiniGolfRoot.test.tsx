@@ -6,13 +6,23 @@ import { createMemoryKV } from '@/storage/kv';
 import { saveRecord } from '@/storage/repo';
 import { flagsSchema } from '../storage/schemas';
 import { saveGame, loadSavedGames } from '../storage/gamePersistence';
-import { start, type Session } from '../game';
+import { shoot, start, type Session } from '../game';
+import { sounds } from '@/services/sound';
+import { playbackTime } from './components/GolfBall';
 import { MiniGolfRoot } from './MiniGolfRoot';
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
-async function launch(session: Session) {
+async function launch(session: Session, motion = false) {
+  if (motion)
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
   const kv = createMemoryKV();
   await saveRecord(flagsSchema, { schemaVersion: 1, tutorialCompleted: true }, kv);
   await saveGame(session, kv);
@@ -22,7 +32,7 @@ async function launch(session: Session) {
       initialSettings={{
         ...settingsSchema.defaultValue(),
         language: 'en',
-        reducedMotion: true,
+        reducedMotion: !motion,
         sound: false,
         vibration: false,
       }}
@@ -32,7 +42,9 @@ async function launch(session: Session) {
   );
   await act(async () => undefined);
   expect(view.container.querySelector('.game-screen')).toBeInTheDocument();
-  return { view, kv };
+  const button = puttButton(view.container);
+  const meter = view.getByRole('meter');
+  return { view, kv, button, meter };
 }
 
 it('takes the shortcut straight into play without losing or double-booking time', async () => {
@@ -46,20 +58,146 @@ it('takes the shortcut straight into play without losing or double-booking time'
   expect(after?.elapsedSeconds).toBe(49);
 });
 
-it('leaves distance to the player, restarts cleanly and unlocks the next hole on sinking a putt', async () => {
-  const { view, kv } = await launch(start(1));
-  const swing = () => fireEvent.click(view.container.querySelector('.mg-controls .btn')!);
-  swing();
+function puttButton(container: HTMLElement) {
+  const button = container.querySelector<HTMLButtonElement>('.mg-hit')!;
+  Object.defineProperty(button, 'setPointerCapture', { value: vi.fn(), configurable: true });
+  return button;
+}
+
+const pointer = { button: 0, pointerId: 5, pointerType: 'touch' };
+function wait(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+function hold(button: HTMLButtonElement, ms: number) {
+  fireEvent.pointerDown(button, pointer);
+  wait(ms);
+  fireEvent.pointerUp(button, pointer);
+  fireEvent.click(button, { detail: 1 });
+}
+
+it('aims without firing and commits exactly one timed putt on release', async () => {
+  const { view, kv, button, meter } = await launch(start(1));
+  expect(view.queryByRole('slider')).not.toBeInTheDocument();
+  const green = view.container.querySelector('.mg-course')!;
+  vi.spyOn(green, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 400));
+  fireEvent.pointerDown(green, { ...pointer, clientX: 140, clientY: 320 });
+  fireEvent.pointerUp(green, { ...pointer, clientX: 240, clientY: 355 });
+  expect(view.container.querySelector('.mg-rotate b')).toHaveTextContent('90°');
+  fireEvent.pointerDown(button, pointer);
+  wait(900);
+  expect(Number(meter.getAttribute('aria-valuenow'))).toBeCloseTo(50, 0);
+  expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(0);
+  fireEvent.pointerUp(button, { ...pointer, pointerId: 6 });
+  expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(0);
+  fireEvent.pointerUp(button, pointer);
+  fireEvent.click(button, { detail: 1 });
   const after = (await loadSavedGames(kv)).sessions.level;
   expect(after?.strokes).toBe(1);
-  expect(after?.ball).not.toEqual(start(1).ball);
+  expect(after?.ball).toEqual(shoot(start(1), { angle: 0, power: 50 }).session.ball);
+  expect(meter).toHaveAttribute('aria-valuenow', '50');
+});
+
+it('restarts cleanly and unlocks the next hole after a winning timed shot', async () => {
+  const { view, kv, button } = await launch(start(1));
+  hold(button, 900);
   fireEvent.click(view.container.querySelector('.game-topbar button:last-child')!);
   fireEvent.click(view.container.querySelector('.dialog .btn-primary')!);
   expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(0);
-  fireEvent.change(view.getByRole('slider'), { target: { value: '81' } });
-  swing();
+  hold(puttButton(view.container), 1458);
   expect(view.getByRole('alertdialog')).toBeInTheDocument();
   expect((await loadSavedGames(kv)).sessions.level).toBeNull();
   fireEvent.click(view.container.querySelector('[data-result-focus]')!);
   expect((await loadSavedGames(kv)).sessions.level?.level).toBe(2);
+});
+
+it('cancels a charge on loss of focus, interrupted pointers and Escape', async () => {
+  const { kv, button, meter } = await launch(start(1));
+  for (const stop of [
+    () => fireEvent.pointerCancel(button, pointer),
+    () => fireEvent.lostPointerCapture(button, pointer),
+    () => fireEvent.blur(window),
+    () => fireEvent.keyDown(window, { key: 'Escape' }),
+    () => fireEvent.blur(button),
+  ]) {
+    fireEvent.pointerDown(button, pointer);
+    wait(448);
+    expect(meter).toHaveAttribute('aria-valuenow', '25');
+    stop();
+    fireEvent.pointerUp(button, pointer);
+    expect(meter).toHaveAttribute('aria-valuenow', '0');
+    expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(0);
+  }
+});
+
+it('supports holding Space, ignores repeats and admits click-only assistive devices', async () => {
+  const { button, kv, meter } = await launch(start(1));
+  fireEvent.keyDown(button, { key: ' ' });
+  wait(1800);
+  fireEvent.keyDown(button, { key: ' ', repeat: true });
+  expect(meter).toHaveAttribute('aria-valuenow', '100');
+  wait(1040);
+  fireEvent.keyUp(button, { key: ' ' });
+  expect(meter).toHaveAttribute('aria-valuenow', '50');
+  expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(1);
+  fireEvent.click(button);
+  wait(180);
+  fireEvent.click(button);
+  expect(meter).toHaveAttribute('aria-valuenow', '10');
+  expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(2);
+});
+
+it('starts the roll on release even on an old course, queues the cup sound and result after it', async () => {
+  const { view, button, kv } = await launch(start(1), true);
+  const cue = vi.spyOn(sounds, 'clear');
+  wait(5000);
+  hold(button, 1458);
+  const duration = playbackTime(shoot(start(1), { angle: -90, power: 81 }).shot);
+  const position = () => view.container.querySelector('.mg-ball')?.getAttribute('transform');
+  const origin = position();
+  expect(origin).toContain('150 355');
+  expect(button).toBeDisabled();
+  expect((await loadSavedGames(kv)).sessions.level).toBeNull();
+  expect(view.queryByRole('alertdialog')).toBeNull();
+  wait(320);
+  const middle = position();
+  expect(middle).not.toBe(origin);
+  wait(320);
+  expect(position()).not.toBe(middle);
+  expect(cue).not.toHaveBeenCalled();
+  wait(duration - 640);
+  expect(cue).toHaveBeenCalledTimes(1);
+  expect(view.queryByRole('alertdialog')).toBeNull();
+  wait(910);
+  expect(view.getByRole('alertdialog')).toBeInTheDocument();
+});
+
+it('books water once, finishes a roll in the background, and drops a held shot on hide', async () => {
+  const { button, kv, meter, view } = await launch(start(5), true);
+  const hide = vi.spyOn(document, 'hidden', 'get');
+  const state = vi.spyOn(document, 'visibilityState', 'get');
+  const setHidden = (hidden: boolean) => {
+    hide.mockReturnValue(hidden);
+    state.mockReturnValue(hidden ? 'hidden' : 'visible');
+    fireEvent(document, new Event('visibilitychange'));
+  };
+  fireEvent.pointerDown(button, pointer);
+  wait(360);
+  setHidden(true);
+  expect(meter).toHaveAttribute('aria-valuenow', '0');
+  setHidden(false);
+  fireEvent.pointerUp(button, pointer);
+  expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(0);
+  hold(button, 1440);
+  expect(button).toBeDisabled();
+  fireEvent.pointerDown(button, pointer);
+  fireEvent.pointerUp(button, pointer);
+  const saved = (await loadSavedGames(kv)).sessions.level;
+  expect(saved?.strokes).toBe(2);
+  expect(saved?.ball).toEqual(start(5).ball);
+  setHidden(true);
+  setHidden(false);
+  expect(button).toBeEnabled();
+  expect(view.container.querySelector('.mg-water')).toBeInTheDocument();
 });

@@ -1,8 +1,8 @@
 import type { MiniGolfMessages } from './en';
 export const ja: MiniGolfMessages = {
   miniGolfName: 'ミニゴルフ',
-  miniGolfStep1Title: '引いて、離す',
-  miniGolfStep1Body: 'コースのどこからでも、引いて離すと反対方向に球が転がります。',
+  miniGolfStep1Title: 'ためて、離す',
+  miniGolfStep1Body: 'コースをタップして狙い、「打つ」を長押しして、好きな強さで離します。',
   miniGolfStep2Title: '壁を味方に',
   miniGolfStep2Body: '壁では跳ね返り、砂地では減速し、矢印の方向に傾いています。',
   miniGolfStep3Title: '旗を狙おう',
@@ -10,12 +10,13 @@ export const ja: MiniGolfMessages = {
   miniGolfHole: '第{n}ホール',
   miniGolfPar: 'パー{n}',
   miniGolfShots: '{n}打',
-  miniGolfHit: '打つ',
+  miniGolfHit: '打つ（長押し）',
+  miniGolfRelease: '離して打つ',
   miniGolfWater: '池ポチャ・1罰打',
   miniGolfFinish: 'カップイン！',
   miniGolfAce: 'ホールインワン！',
   miniGolfBest: 'ベスト',
   miniGolfAim: '方向',
-  miniGolfAdjust: 'タップで狙うか、引いて離す',
+  miniGolfAdjust: 'タップで狙い、強さを見て離す',
   miniGolfPower: '強さ',
 };

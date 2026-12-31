@@ -1,8 +1,8 @@
 import type { MiniGolfMessages } from './en';
 export const ko: MiniGolfMessages = {
   miniGolfName: '미니 골프',
-  miniGolfStep1Title: '당겼다 놓기',
-  miniGolfStep1Body: '코스 어디서든 끌었다 놓으면 공이 반대 방향으로 굴러갑니다.',
+  miniGolfStep1Title: '길게 누르고 놓기',
+  miniGolfStep1Body: '코스를 탭해 방향을 잡고 버튼을 길게 누른 뒤 원하는 세기에서 손을 떼세요.',
   miniGolfStep2Title: '벽 이용하기',
   miniGolfStep2Body: '공은 벽에 튕기고 모래에서 느려지며 화살표 방향으로 기웁니다.',
   miniGolfStep3Title: '깃발을 노리세요',
@@ -10,12 +10,13 @@ export const ko: MiniGolfMessages = {
   miniGolfHole: '{n}번 홀',
   miniGolfPar: '파 {n}',
   miniGolfShots: '{n}타',
-  miniGolfHit: '치기',
+  miniGolfHit: '길게 누르기',
+  miniGolfRelease: '놓아서 치기',
   miniGolfWater: '물 · 1벌타',
   miniGolfFinish: '홀인!',
   miniGolfAce: '홀인원!',
   miniGolfBest: '최고 기록',
   miniGolfAim: '방향',
-  miniGolfAdjust: '탭해서 조준하거나 당겼다 놓으세요',
+  miniGolfAdjust: '탭으로 조준하고 원하는 세기에서 놓으세요',
   miniGolfPower: '위력',
 };

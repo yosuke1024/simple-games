@@ -1,8 +1,8 @@
 import type { MiniGolfMessages } from './en';
 export const hi: MiniGolfMessages = {
   miniGolfName: 'मिनी गोल्फ़',
-  miniGolfStep1Title: 'खींचें और छोड़ें',
-  miniGolfStep1Body: 'मैदान पर कहीं भी खींचकर छोड़ें तो गेंद उलटी दिशा में चलेगी।',
+  miniGolfStep1Title: 'दबाए रखें और छोड़ें',
+  miniGolfStep1Body: 'निशाना लगाने के लिए मैदान पर टैप करें, बटन दबाए रखें और सही ताकत पर छोड़ें।',
   miniGolfStep2Title: 'दीवार का लाभ लें',
   miniGolfStep2Body: 'गेंद दीवार से टकराकर लौटती है, रेत पर धीमी होती है और तीर ढलान दिखाते हैं।',
   miniGolfStep3Title: 'झंडे पर निशाना लगाएँ',
@@ -11,12 +11,13 @@ export const hi: MiniGolfMessages = {
   miniGolfHole: 'होल {n}',
   miniGolfPar: 'पार {n}',
   miniGolfShots: 'शॉट · {n}',
-  miniGolfHit: 'मारें',
+  miniGolfHit: 'दबाए रखें',
+  miniGolfRelease: 'अब छोड़ें',
   miniGolfWater: 'पानी · +1',
   miniGolfFinish: 'होल में!',
   miniGolfAce: 'एक ही शॉट में!',
   miniGolfBest: 'सर्वश्रेष्ठ',
   miniGolfAim: 'दिशा',
-  miniGolfAdjust: 'निशाने के लिए टैप करें या शॉट के लिए खींचें',
+  miniGolfAdjust: 'टैप करके निशाना लगाएँ, मारने के लिए छोड़ें',
   miniGolfPower: 'शक्ति',
 };
