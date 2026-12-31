@@ -8,7 +8,6 @@
  * rather than about which plugins happen to answer.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { INTERNAL_BUILD } from './internalGames';
 
 const { capacitorMock, appMock } = vi.hoisted(() => ({
   capacitorMock: { platform: 'android' },
@@ -54,13 +53,13 @@ describe('the address a shortcut carries', () => {
     }
   });
 
-  it('resolves shortcuts for the five internal games but never for unfinished games', () => {
-    const early = GAMES.filter((game) => game.channel === 'web-beta');
+  it('resolves shortcuts for the five promoted games but never for unfinished games', () => {
+    const early = GAMES.filter((game) =>
+      ['mini-golf', 'shisen-sho', 'go-9x9', 'shogi', 'koi-koi'].includes(game.id),
+    );
     expect(early).toHaveLength(5);
     for (const game of early) {
-      expect(gameIdFromShortcutUrl(shortcutUrlFor(game.id)), game.id).toBe(
-        INTERNAL_BUILD ? game.id : null,
-      );
+      expect(gameIdFromShortcutUrl(shortcutUrlFor(game.id)), game.id).toBe(game.id);
     }
     const offTheApp = GAMES.filter((game) => game.channel === 'in-development');
     expect(offTheApp.length).toBeGreaterThan(0);

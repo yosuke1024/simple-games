@@ -22,10 +22,10 @@ import { GAMES, type GameDefinition } from './registry';
 
 /**
  * The titles in early release today (docs/WEB_VERSION.md「先行公開」), in
- * registry order. The five games added after v2.0.0 are in the browser
- * and the owner-approved internal build. Promotion changes this list.
+ * registry order. The five additions in v2.0.5 now ship on every platform.
  */
-const WEB_BETA_IDS: string[] = ['mini-golf', 'shisen-sho', 'go-9x9', 'shogi', 'koi-koi'];
+const WEB_BETA_IDS: string[] = [];
+const PROMOTED_IDS = ['mini-golf', 'shisen-sho', 'go-9x9', 'shogi', 'koi-koi'];
 
 /**
  * The titles in development today, in registry order: Falling Blocks (No. 63),
@@ -142,17 +142,17 @@ function expectClosed(build: Awaited<ReturnType<typeof loadOn>>, id: string, tit
 
 describe('the channels', () => {
   it.each(['ios', 'android'] as const)(
-    'opens only the five selected previews on internal %s',
+    'opens the five promoted titles on internal %s',
     async (platform) => {
       const app = await loadOn(platform, SYNTHETIC_CHANNELS, true);
       expect(app.availableGames()).toHaveLength(platform === 'ios' ? 83 : 85);
-      for (const id of WEB_BETA_IDS) {
+      for (const id of PROMOTED_IDS) {
         expect(app.isAvailableGameId(id)).toBe(true);
         expect(app.getLazyRoot(id as never)).not.toBeNull();
         expect(app.searchGames('')).toContainEqual(expect.objectContaining({ id }));
       }
       for (const game of SYNTHETIC_CHANNELS) expectClosed(app, game.id, game.title);
-      for (const id of WEB_BETA_IDS) expect(app.nearbyAvailable(id)).toBe(id !== 'shisen-sho');
+      for (const id of PROMOTED_IDS) expect(app.nearbyAvailable(id)).toBe(id !== 'shisen-sho');
       if (platform === 'ios') {
         for (const id of NOT_ON_IOS) expect(app.isAvailableGameId(id)).toBe(false);
       }
@@ -160,10 +160,14 @@ describe('the channels', () => {
   );
 
   it.each(['ios', 'android'] as const)(
-    'keeps preview tables closed on public %s',
+    'opens the promoted games on public %s',
     async (platform) => {
       const app = await loadOn(platform);
-      for (const id of WEB_BETA_IDS) expect(app.nearbyAvailable(id)).toBe(false);
+      expect(app.availableGames()).toHaveLength(platform === 'ios' ? 83 : 85);
+      for (const id of PROMOTED_IDS) {
+        expect(app.isAvailableGameId(id)).toBe(true);
+        expect(app.nearbyAvailable(id)).toBe(id !== 'shisen-sho');
+      }
       expect(app.nearbyAvailable('chess')).toBe(true);
     },
   );
@@ -171,8 +175,8 @@ describe('the channels', () => {
   it('hold exactly the titles this file says they do', () => {
     const beta = GAMES.filter((game) => game.channel === 'web-beta').map((game) => game.id);
     expect(beta).toEqual(WEB_BETA_IDS);
-    expect(beta).toHaveLength(5);
-    expect(GAMES.filter((game) => game.channel === undefined)).toHaveLength(80);
+    expect(beta).toHaveLength(0);
+    expect(GAMES.filter((game) => game.channel === undefined)).toHaveLength(85);
     const building = GAMES.filter((game) => game.channel === 'in-development').map(
       (game) => game.id,
     );
@@ -306,7 +310,7 @@ describe('the titles the iOS app leaves out', () => {
   it('are off every door of the iOS app, which offers the other released titles in registry order', async () => {
     const ios = await loadOn('ios');
     expect(ios.availableGames().map((game) => game.id)).toEqual(onIos.map((game) => game.id));
-    expect(ios.availableGames()).toHaveLength(78);
+    expect(ios.availableGames()).toHaveLength(83);
     for (const game of onIos) {
       expect(ios.isAvailableGameId(game.id), game.id).toBe(true);
       expect(ios.findAvailableGame(game.id)?.id, game.id).toBe(game.id);

@@ -1,5 +1,13 @@
 # Simple Games — Project Context / Source of Truth
 
+## 2.0.5（20007）正式収録
+
+内部版 20006 の動作確認を経て、5 本を正式収録。Android 85 本（近隣対戦 32 本）、iOS 83 本（近隣対戦 30 本）。両ストアとも承認後に自動公開する。
+
+花札・こいこい、将棋、囲碁・九路盤、四川省・二角取り、ミニゴルフを追加しました。ミニゴルフは各 18 ホールの 3 コース。初級から順にクリアして、パーを基準に自己ベストを目指しましょう。
+
+## 過去の記録
+
 2026-12-31 オーナー指定の 5 本を [Web 先行公開](WEB_VERSION.md#先行公開ベータ)の対象にした。
 [花札・こいこい](KOI_KOI_RULES.md)、[将棋](SHOGI_RULES.md)、[ミニゴルフ](MINI_GOLF_RULES.md)、
 [囲碁・九路盤](GO_9X9_RULES.md)、[四川省・二角取り](SHISEN_SHO_RULES.md)。
@@ -193,7 +201,7 @@ document全体でスクロールし、長押し取消も維持する。オーナ
 
 2026-11-14: オーナー判断(issue #280)で、Nearby Playの対象ゲーム(Androidアプリ28本・iOSアプリ26本)を招待リンクでインターネット越しに遊ぶ**遠隔対戦**を、Coreの任意モードとして採る方針にした。端末どうしがWebRTC DataChannelで直接つながり、PixAppsは対戦サーバー・シグナリングサーバー・アカウントを持たない(STUNはCloudflareの1社だけ、TURNは使わない。シグナリングの中継は#280のPhase 2で比べる候補として残す)。Android / iOSアプリだけで、Web版には置かない。**方針の採用であり、実装・実機検証・出荷はしていない。** §4の「遠隔対戦を作らない」はこの判断で改めた(フレンドは引き続き作らない)。概要は§3「遠隔対戦 — 採用した方向」、規則は`PRODUCT_PRINCIPLES.md`「遠隔対戦」、技術の契約は`architecture/nearby-multiplayer.md`冒頭の2026-11-14節。
 
-2026-11-11: App Storeの審査が2026-11-10にiOS 1.8.4をリジェクト(Guideline 2.3.6: 模擬ギャンブルのアプリは組織アカウントからだけ受け付け、このアプリは個人アカウント)。オーナー判断で**iOSアプリだけがBlackjack / Texas Hold'emを出さない**(registryの`unavailableOn: 'ios'`と実行時ガードで全扉を閉じ、コードと保存キーは残す。Android版とWeb版は変えない)。iOSアプリは78本・Nearby 26本(4席8本)、Android版は80本・Nearby 28本、Web版は80本のまま。iOSは1.8.5で再提出し、Androidは1.8.4のまま。規則は`PRODUCT_PRINCIPLES.md`「iOS で出さないタイトル」、手順は`RELEASE_CHECKLIST.md`の2026-11-11の節。
+2026-11-11: App Storeの審査が2026-11-10にiOS 1.8.4をリジェクト(Guideline 2.3.6: 模擬ギャンブルのアプリは組織アカウントからだけ受け付け、このアプリは個人アカウント)。オーナー判断で**iOSアプリだけがBlackjack / Texas Hold'emを出さない**(registryの`unavailableOn: 'ios'`と実行時ガードで全扉を閉じ、コードと保存キーは残す。Android版とWeb版は変えない)。iOSアプリは83本・Nearby 30本(4席8本)、Android版は80本・Nearby 28本、Web版は80本のまま。iOSは1.8.5で再提出し、Androidは1.8.4のまま。規則は`PRODUCT_PRINCIPLES.md`「iOS で出さないタイトル」、手順は`RELEASE_CHECKLIST.md`の2026-11-11の節。
 
 2026-11-07: オーナーの指示でWeb先行の残り2本(Frost Route / River Cargo)を正式収録へ変更。コード上は正式80本・Web先行0本・収録見送り2本の全82エントリ。Nearbyは28本のまま。配布は1.8.1の内部テスト/TestFlightから。以下の古い日付の対象数より本行を優先する。
 
@@ -381,7 +389,7 @@ Design philosophy:
 - Android と iOS で収録が分かれるのは1点だけ: iOS アプリは模擬ギャンブルのタイトル(いまは
   Blackjack / Texas Hold'em)を出さない(App Store のアカウントが個人である間。2026-11-11、
   `PRODUCT_PRINCIPLES.md`「iOS で出さないタイトル」)。iOS アプリは78本・Nearby 26本(4席8本)、
-  Android アプリは80本・Nearby 28本(4席10本)。Web は先行公開を含め85本。
+  Android アプリは85本・Nearby 32本(4席10本)。Web は85本。
   2.0.1 (20005) 内部版は Android 85本・Nearby 32本、iOS 83本・Nearby 30本。
 - platform 差分の正は `docs/WEB_VERSION.md` と platform code / config。
 

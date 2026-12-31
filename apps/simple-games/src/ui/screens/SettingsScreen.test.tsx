@@ -752,7 +752,7 @@ describe('favorites', () => {
         !game.channel ||
         (game.channel === 'web-beta' && INTERNAL_BUILD && PREVIEW_GAMES.includes(game.id)),
     );
-    expect(nativeTitles).toHaveLength(INTERNAL_BUILD ? 85 : 80);
+    expect(nativeTitles).toHaveLength(85);
 
     capacitorMock.platform = 'ios';
     const ios = renderSettings();
