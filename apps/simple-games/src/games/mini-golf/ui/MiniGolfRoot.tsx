@@ -1,3 +1,4 @@
+import type { PlayTogetherProps } from '@/ui/components/PlayTogetherButton';
 import '../i18n';
 import { preferencesKV, type KVStore } from '../../../storage/kv';
 import { loadRecord } from '../../../storage/repo';
@@ -27,12 +28,18 @@ async function load(kv: KVStore) {
   ]);
   return { stats, flags, ...saved };
 }
-interface RootProps {
+interface RootProps extends PlayTogetherProps {
   onExit: () => void;
   entry?: 'collection' | 'shortcut';
   kv?: KVStore;
 }
-export function MiniGolfRoot({ onExit, entry, kv = preferencesKV }: RootProps) {
+export function MiniGolfRoot({
+  onExit,
+  entry,
+  kv = preferencesKV,
+  onPlayTogether,
+  playTogetherActive,
+}: RootProps) {
   const data = useLoadedRecords(kv, load, defaults);
   if (!data) return null;
   return (
@@ -45,15 +52,15 @@ export function MiniGolfRoot({ onExit, entry, kv = preferencesKV }: RootProps) {
       entry={entry}
       kv={kv}
     >
-      <Screens />
+      <Screens onPlayTogether={onPlayTogether} playTogetherActive={playTogetherActive} />
     </MiniGolfProvider>
   );
 }
-function Screens() {
+function Screens(props: PlayTogetherProps) {
   const { screen, run } = useMiniGolf();
   if (screen === 'tutorial') return <TutorialScreen />;
   if (screen === 'game') return <GameScreen key={run} />;
   if (screen === 'stats') return <StatsScreen />;
   if (screen === 'levels') return <LevelsScreen />;
-  return <HomeScreen />;
+  return <HomeScreen {...props} />;
 }

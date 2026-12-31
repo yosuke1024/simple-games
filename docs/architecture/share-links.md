@@ -14,13 +14,14 @@ Web-only share destination, not the browser version or its ordinary links.
   the game's name or artwork. An id that never had a page gets the same
   collection landing as `share/404.html` (HTTP 404). The landing repository's
   `docs/current/simple-games-share.md` owns those rules (pixapps-landing#239).
-- A Web-only game (registry `channel: 'web-beta'`) is not in the app, and only
-  the browser version can share it. Its share keeps the browser address
+- A preview game (registry `channel: 'web-beta'`) is absent from the publicly
+  distributed app. The browser and any internal build that includes the preview
+  both share the browser address
   `https://pixapps.ai/simple-games/play/?game=<game-id>` and the browser
   invitation (`shareInviteBrowser` / `shareChallengeBrowser`, the wording every
   share used until 1.8.3). The app's address would open an install landing for
-  a game the app does not have. When the game graduates to the app, its shares
-  switch to the share URL in the same build that offers it in the app.
+  a game the public app does not have. When the game graduates, its shares
+  switch to the share URL in the first public native build that offers it.
 - Otherwise: pixapps-landing serves a static install landing. Game names come
   from the registry, illustrations from the app's existing collection artwork,
   and one template generates the HTML and QR codes. The initial language is

@@ -251,6 +251,10 @@ const nearbyIds = new Set([
   'nested-tic-tac-toe',
   'scopa',
   'nim',
+  'mini-golf',
+  'go-9x9',
+  'shogi',
+  'koi-koi',
 ]);
 const nearbyGameOf = (file: string): string | null => {
   const match = /^nearby\/games\/([^/]+?)(?:View)?\.(?:ts|tsx)$/.exec(rel(file));

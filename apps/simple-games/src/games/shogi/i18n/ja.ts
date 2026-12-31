@@ -1,6 +1,10 @@
 import type { ShogiMessages } from './en';
 export const ja: ShogiMessages = {
   shogiName: '将棋',
+  shogiGuide: '駒の動き',
+  shogiGuideHint: '点は移動先。矢印は他の駒にぶつかるまで進めます。',
+  shogiCheck: '王手',
+  shogiBlocked: '動けるマスがありません',
   shogiFirst: '先手',
   shogiSecond: '後手',
   shogiPromote: '成る',

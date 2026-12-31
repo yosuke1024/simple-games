@@ -1,12 +1,22 @@
 import type { Go9x9Messages } from './en';
 export const de: Go9x9Messages = {
   go9x9Name: 'Go 9×9',
+  go9x9ShowTerritory: 'Gebiet während der Partie anzeigen',
+  go9x9ShowTerritoryNote:
+    'Kleine Quadrate markieren freie Punkte, die nur von Steinen einer Farbe umschlossen sind. Die Schätzung kann sich mit jedem Zug ändern.',
+  go9x9Estimate: 'Geschätztes Gebiet',
   go9x9Step2Title: 'Eine Gruppe umzingeln',
   go9x9Step2Body:
     'Besetze die letzte Freiheit einer Gruppe, die dann mit Ringen markiert ist, um sie zu schlagen.',
   go9x9Step3Title: 'Passen und zählen',
   go9x9Step3Body:
     'Nach zweimal Passen tote Gruppen markieren und Steine plus Gebiet zählen, mit 7,5 für Weiß.',
+  go9x9Liberties: 'Freiheiten · {n}',
+  go9x9Atari: 'Atari',
+  go9x9Propose: 'Zählung senden',
+  go9x9Agree: 'Zustimmen und beenden',
+  go9x9Waiting: 'Warte auf das Gegenüber',
+  go9x9Inspect: 'Tippe auf eine Gruppe, um ihre Freiheiten zu sehen.',
   go9x9Pass: 'Passen',
   go9x9CpuPass: 'CPU passt',
   go9x9Count: 'Auszählen',
@@ -40,7 +50,7 @@ export const de: Go9x9Messages = {
   go9x9Second: 'Weiß · danach',
   go9x9PointEmpty: 'Reihe {row}, Spalte {col}: leer',
   go9x9PointMine: 'Reihe {row}, Spalte {col}: dein Stein',
-  go9x9PointTheirs: 'Reihe {row}, Spalte {col}: Stein der CPU',
+  go9x9PointTheirs: 'Reihe {row}, Spalte {col}, gegnerischer Stein',
   go9x9PointPending: 'Reihe {row}, Spalte {col}: noch einmal tippen zum Setzen',
   go9x9ConfirmPrompt: 'Tippe denselben Punkt noch einmal an, um deinen Stein zu setzen.',
   go9x9SideWhite: 'Weiß',

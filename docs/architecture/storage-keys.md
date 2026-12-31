@@ -223,9 +223,9 @@ Draw 1/3 の `so.prefs` を持ち、Memory Match はレベル進行も個別設�
 | --- | --- | --- |
 | Mini Golf | `mg.` | `saveGame` は通常ホール、`saveDaily` は今日のホール。球の停止位置、打数と罰打を保持 |
 | Shisen-Sho | `sz.` | `saveGame` と `saveDaily`。問題から削除順を再現し、経路とヒント数を検証 |
-| Go 9×9 | `g9.` | `saveGame` は着手、パス、終局確認、死に石。`prefs` は黒白と CPU の強さ |
+| Go 9×9 | `g9.` | `saveGame` は着手、パス、終局確認、死に石。`prefs` は黒白・CPU の強さ・対局中の地の目安（`showTerritory`） |
 | Shogi | `sh.` | `saveGame` は初形からの手順。`prefs` は先後と CPU の強さ |
-| Hanafuda Koi-Koi | `ko.` | `saveGame` は配札を決めるシード、選択と進行。`prefs` は 3、6、12 局の選択 |
+| Hanafuda Koi-Koi | `ko.` | `saveGame` は配札を決めるシード、選択と進行。`prefs` は 3、6、12 局の選択・札の月の数字（`showMonthNumbers`） |
 
 5 本とも `stats` に戦績またはクリア記録とプレイ時間、`flags` に初回説明の完了を持つ。
 全 20 キーが `schemaVersion: 1`。既存のキーに変更はない。BETA として保存内容の変更を

@@ -136,6 +136,40 @@ describe('Shogi match', () => {
     expect(undo(cpuTurn(human, () => 0.5))).toEqual(first);
     expect(positionKey(current(s))).toBe(positionKey(initialPosition()));
   });
+  it.each(['normal', 'hard'] as const)(
+    '%s avoids an immediate gold-drop mate even when it could capture a rook',
+    (difficulty) => {
+      const p = setup();
+      p.board[57] = -GOLD;
+      p.hands[-1][GOLD] = 1;
+      p.board[34] = SILVER;
+      p.board[24] = -ROOK;
+      const greedy = movePiece(p, move(34, 24, true));
+      const drop = move(-GOLD, 67);
+      expect(legal(greedy, drop)).toBe(true);
+      expect(hasMove(movePiece(greedy, drop))).toBe(false);
+      // Moving the king opens the only escape. Material cannot compensate for mate.
+      expect(choose(p, difficulty, () => 0.5)).toEqual(move(76, 68));
+
+      const reversed = setup(76, 4, -1);
+      reversed.board = [...p.board].reverse().map((piece) => -piece);
+      reversed.hands[1][GOLD] = 1;
+      expect(choose(reversed, difficulty, () => 0.5)).toEqual(move(4, 12));
+
+      // With a wide selection of drops, a countercheck is also a defence.
+      p.hands[1][SILVER] = 1;
+      const defended = movePiece(
+        p,
+        choose(p, difficulty, () => 0.5)!,
+      );
+      expect(
+        legalMoves(defended).some((reply) => {
+          const after = movePiece(defended, reply);
+          return inCheck(after) && !hasMove(after);
+        }),
+      ).toBe(false);
+    },
+  );
   it.each(['easy', 'normal', 'hard'] as const)(
     '%s takes mate in one and cannot play out of turn',
     (difficulty) => {

@@ -1,16 +1,10 @@
 import type { SchemaDef } from '../../../storage/schemas';
 import { isRecord, asInt } from '../../../storage/validate';
-import {
-  play,
-  type Config,
-  mark,
-  scoring,
-  resumePlay,
-  MAX_PLIES,
-  start,
-  type Session,
-} from '../game';
+import { play, mark, scoring, resumePlay, MAX_PLIES, start, type Session } from '../game';
 import { G9_STORAGE_KEYS as keys } from './keys';
+import { configFrom } from './prefs';
+export { defaultConfig, type Prefs, prefsSchema } from './prefs';
+
 export interface Flags {
   schemaVersion: 1;
   tutorialCompleted: boolean;
@@ -23,31 +17,6 @@ export const flagsSchema: SchemaDef<Flags> = {
     isRecord(raw) && raw.schemaVersion === 1 && typeof raw.tutorialCompleted === 'boolean'
       ? { schemaVersion: 1, tutorialCompleted: raw.tutorialCompleted }
       : null,
-};
-export const defaultConfig: Config = { side: 1, difficulty: 'normal' };
-function configFrom(v: unknown): Config | null {
-  if (!isRecord(v)) return null;
-  const { side, difficulty } = v;
-  if (
-    (side !== 1 && side !== -1) ||
-    (difficulty !== 'easy' && difficulty !== 'normal' && difficulty !== 'hard')
-  )
-    return null;
-  return { side, difficulty };
-}
-export interface Prefs {
-  schemaVersion: 1;
-  config: Config;
-}
-export const prefsSchema: SchemaDef<Prefs> = {
-  key: keys.prefs,
-  version: 1,
-  defaultValue: () => ({ schemaVersion: 1, config: defaultConfig }),
-  validate: (raw) => {
-    if (!isRecord(raw) || raw.schemaVersion !== 1) return null;
-    const config = configFrom(raw.config);
-    return config ? { schemaVersion: 1, config } : null;
-  },
 };
 export interface Stats {
   schemaVersion: 1;

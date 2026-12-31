@@ -1,11 +1,21 @@
 import type { Go9x9Messages } from './en';
 export const th: Go9x9Messages = {
   go9x9Name: 'โกะ 9×9',
+  go9x9ShowTerritory: 'แสดงพื้นที่โดยประมาณระหว่างเล่น',
+  go9x9ShowTerritoryNote:
+    'สี่เหลี่ยมเล็ก ๆ แสดงจุดว่างที่ล้อมด้วยหมากสีเดียว พื้นที่โดยประมาณอาจเปลี่ยนไปทุกตา',
+  go9x9Estimate: 'พื้นที่โดยประมาณ',
   go9x9Step2Title: 'ล้อมกลุ่มหมาก',
   go9x9Step2Body: 'ปิดจุดว่างสุดท้ายที่ติดกับกลุ่มที่มีวงแหวนเพื่อจับหมาก',
   go9x9Step3Title: 'ผ่านเพื่อนับแต้ม',
   go9x9Step3Body:
     'เมื่อผ่านติดกันสองครั้ง ให้เลือกกลุ่มตายแล้วรวมหมากกับพื้นที่ โดยขาวได้เพิ่ม 7.5 แต้ม',
+  go9x9Liberties: 'จุดหายใจ {n} จุด',
+  go9x9Atari: 'อาตาริ',
+  go9x9Propose: 'ส่งผลนับแต้ม',
+  go9x9Agree: 'ยอมรับและจบเกม',
+  go9x9Waiting: 'รออีกฝ่ายยืนยัน',
+  go9x9Inspect: 'แตะกลุ่มหมากเพื่อดูจุดหายใจ',
   go9x9Pass: 'ผ่าน',
   go9x9CpuPass: 'CPU ผ่าน',
   go9x9Count: 'นับแต้ม',
@@ -39,7 +49,7 @@ export const th: Go9x9Messages = {
   go9x9Second: 'ขาว · หลัง',
   go9x9PointEmpty: 'แถว {row} คอลัมน์ {col}: ว่าง',
   go9x9PointMine: 'แถว {row} คอลัมน์ {col}: หมากของคุณ',
-  go9x9PointTheirs: 'แถว {row} คอลัมน์ {col}: หมากของ CPU',
+  go9x9PointTheirs: 'แถว {row} คอลัมน์ {col} หมากของคู่แข่ง',
   go9x9PointPending: 'แถว {row} คอลัมน์ {col}: แตะอีกครั้งเพื่อวาง',
   go9x9ConfirmPrompt: 'แตะจุดเดิมอีกครั้งเพื่อวางหมาก',
   go9x9SideWhite: 'ขาว',

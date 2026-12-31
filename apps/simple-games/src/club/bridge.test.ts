@@ -99,6 +99,80 @@ async function setup(
 }
 
 describe('sendResult: routing', () => {
+  it('groups the daily puzzle and the daily hole by their initial boards only', async () => {
+    for (const daily of [
+      { gameId: 'mini-golf', params: {}, facts: { score: 5 }, boardDigest: 'mg1:abca4bbe' },
+      {
+        gameId: 'shisen-sho',
+        params: { size: '8x8' },
+        facts: { elapsedSeconds: 84, hints: 1 },
+        boardDigest: 'sz1:09c48987',
+      },
+    ] as const) {
+      const f = vi
+        .fn()
+        .mockImplementation(() => Promise.resolve(ok(201, { ...challengeJson, ...daily })));
+      const { bridge } = await setup(f);
+      await bridge.sendResult({
+        ...daily,
+        seed: daily.gameId + '-daily-2026-12-31',
+        daily: '2026-12-31',
+        outcome: 'completed',
+      });
+      expect(paths(f)).toEqual(['/challenges']);
+      expect(bodyOf(f)).toMatchObject({
+        gameId: daily.gameId,
+        params: daily.params,
+        daily: '2026-12-31',
+        boardDigest: daily.boardDigest,
+        result: { outcome: 'completed', facts: daily.facts },
+      });
+    }
+  });
+
+  it('separates game modes, omits private data and respects club selections and consent', async () => {
+    const f = vi.fn().mockImplementation(() => Promise.resolve(ok(200, rankingJson)));
+    const { bridge } = await setup(f, [
+      { ...FAMILY, allowedGameIds: ['koi-koi', 'shisen-sho'] },
+      unconsented(F, 'Work'),
+    ]);
+    for (const rounds of [3, 6, 12]) {
+      await bridge.sendResult({
+        gameId: 'koi-koi',
+        params: { rounds },
+        facts: { score: 3, cpuScore: 5, hand: [1, 2], actions: [19] },
+        boardDigest: null,
+        seed: '77',
+        outcome: 'completed',
+      });
+    }
+    await bridge.sendResult({
+      gameId: 'shisen-sho',
+      params: { size: '4x5' },
+      facts: { elapsedSeconds: 84, hints: 1 },
+      boardDigest: null,
+      seed: 'level-7',
+      outcome: 'completed',
+    });
+    await bridge.sendResult({
+      gameId: 'mini-golf',
+      params: {},
+      facts: { score: 2 },
+      boardDigest: 'mg1:abca4bbe',
+      seed: 'mini-golf-daily-2026-12-31',
+      daily: '2026-12-31',
+      outcome: 'completed',
+    });
+    expect(paths(f)).toEqual(Array(4).fill('/rankings/results'));
+    expect(f.mock.calls.map((_, i) => bodyOf(f, i).paramsKey)).toEqual([
+      'rounds-3',
+      'rounds-6',
+      'rounds-12',
+      '4x5',
+    ]);
+    expect(bodyOf(f).facts).toEqual({ score: 3, cpuScore: 5 });
+    expect(bodyOf(f, 3).facts).toEqual({ elapsedSeconds: 84, hints: 1 });
+  });
   it('a daily with a digest creates the day challenge with a null title', async () => {
     const f = vi.fn().mockImplementation(() => Promise.resolve(ok(201, challengeJson)));
     const { bridge } = await setup(f);

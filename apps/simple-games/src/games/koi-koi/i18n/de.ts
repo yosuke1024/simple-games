@@ -1,8 +1,13 @@
 import type { KoiKoiMessages } from './en';
 export const de: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Monatszahl auf den Karten anzeigen',
+  koiKoiShowMonthNumbersNote: 'Die Zahl oben links hilft dir, Karten desselben Monats zu finden.',
+  koiKoiStep1Flowers:
+    'Zeigen eine Handkarte und eine Tischkarte dieselbe Pflanze, kannst du beide nehmen. Diese Kirschblüten stehen für März.',
   koiKoiStep1Title: 'Gleicher Monat',
-  koiKoiStep1Body: 'Spiele eine Karte desselben Monats wie eine Tischkarte, um beide zu nehmen.',
+  koiKoiStep1Body:
+    'Die Zahl oben links zeigt den Monat. Spiele eine 3 zur 3 auf dem Tisch, um beide Karten zu nehmen.',
   koiKoiStep2Title: 'Eine Karte aufdecken',
   koiKoiStep2Body: 'Ziehe eine Karte und wähle bei zwei passenden Tischkarten eine davon.',
   koiKoiStep3Title: 'Aufhören oder Koi-Koi',
@@ -33,7 +38,7 @@ export const de: KoiKoiMessages = {
   koiKoiSeed: 'Tier',
   koiKoiRibbon: 'Band',
   koiKoiPlain: 'Einfach',
-  koiKoiCalled: 'CPU sagt Koi-Koi',
+  koiKoiCalled: '{name} sagt Koi-Koi',
   koiKoiY_five: 'Fünf Lichter',
   koiKoiY_four: 'Vier Lichter',
   koiKoiY_rain: 'Vier mit Regen',
@@ -53,9 +58,9 @@ export const de: KoiKoiMessages = {
   koiKoiDraws: 'Remis',
   koiKoiLosses: 'Niederlagen',
   koiKoiYourTurn: 'Du bist am Zug',
-  koiKoiCpuTurn: 'Die CPU ist am Zug',
+  koiKoiOtherTurn: '{name} ist am Zug',
   koiKoiHandLabel: 'Dein Blatt',
-  koiKoiCpuHandLabel: 'Karten auf der Hand der CPU: {n}',
+  koiKoiOtherHand: 'Karten auf der Hand von {name}: {n}',
   koiKoiLineYourTurn: 'Du bist dran: spiel eine Karte',
   koiKoiNextDeal: 'Nächste Runde',
   koiKoiDealPoints: 'Diese Runde',

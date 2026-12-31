@@ -85,3 +85,16 @@ describe('Shisen-Sho deal', () => {
     expect(complete(next).status).toBe('won');
   });
 });
+
+it('prioritizes either end of a playable pair, falling back if the selected tile is blocked', () => {
+  const s = start(100);
+  const fallback = hint(s);
+  const seen = new Set<boolean>();
+  s.tiles.forEach((face, i) => {
+    const mate = s.tiles.findIndex((f, j) => f === face && j !== i);
+    const legal = !!pathFor(s, i, mate);
+    seen.add(legal);
+    expect(hint(s, i)).toEqual(legal ? [i, mate] : fallback);
+  });
+  expect(seen.size).toBe(2);
+});

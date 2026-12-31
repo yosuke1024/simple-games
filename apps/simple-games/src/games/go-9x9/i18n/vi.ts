@@ -1,11 +1,21 @@
 import type { Go9x9Messages } from './en';
 export const vi: Go9x9Messages = {
   go9x9Name: 'Cờ vây 9×9',
+  go9x9ShowTerritory: 'Hiện đất ước tính khi chơi',
+  go9x9ShowTerritoryNote:
+    'Ô vuông nhỏ đánh dấu các điểm trống chỉ do quân đen hoặc quân trắng bao quanh. Ước tính có thể thay đổi sau mỗi nước đi.',
+  go9x9Estimate: 'Đất ước tính',
   go9x9Step2Title: 'Vây một nhóm',
   go9x9Step2Body: 'Lấp khí cuối cùng của nhóm có dấu vòng tròn để bắt quân.',
   go9x9Step3Title: 'Bỏ lượt để đếm',
   go9x9Step3Body:
     'Sau hai lần bỏ lượt, đánh dấu nhóm chết rồi cộng quân và đất, bên trắng được thêm 7,5 điểm.',
+  go9x9Liberties: 'Số khí · {n}',
+  go9x9Atari: 'Đang bị bắt',
+  go9x9Propose: 'Gửi điểm',
+  go9x9Agree: 'Đồng ý và kết thúc',
+  go9x9Waiting: 'Chờ đối thủ xác nhận',
+  go9x9Inspect: 'Chạm vào nhóm quân để xem các khí.',
   go9x9Pass: 'Bỏ lượt',
   go9x9CpuPass: 'Máy bỏ lượt',
   go9x9Count: 'Đếm điểm',
@@ -38,7 +48,7 @@ export const vi: Go9x9Messages = {
   go9x9Second: 'Trắng · đi sau',
   go9x9PointEmpty: 'Hàng {row}, cột {col}: trống',
   go9x9PointMine: 'Hàng {row}, cột {col}: quân của bạn',
-  go9x9PointTheirs: 'Hàng {row}, cột {col}: quân CPU',
+  go9x9PointTheirs: 'Hàng {row}, cột {col}, quân đối thủ',
   go9x9PointPending: 'Hàng {row}, cột {col}: chạm lần nữa để đặt',
   go9x9ConfirmPrompt: 'Chạm lại đúng điểm đó để đặt quân.',
   go9x9SideWhite: 'Trắng',

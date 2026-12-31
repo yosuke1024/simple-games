@@ -6,6 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
+import { INTERNAL_BUILD } from './internalGames';
 import { GAME_TAGS, hasGameTag } from './gameTags';
 import { isNearbyGameId } from './nearbyGameIds';
 import { GAMES, GAME_CATEGORIES } from './registry';
@@ -201,9 +202,21 @@ describe('filtering the collection by multiple tags', () => {
   });
 
   it.each([
-    ['web', 85, 28, ['blackjack', 'connect-four', 'nim']],
-    ['android', 80, 28, ['blackjack', 'connect-four', 'nim']],
-    ['ios', 78, 26, ['connect-four', 'nim']],
+    ['web', 85, 32, ['blackjack', 'connect-four', 'mini-golf', 'nim']],
+    [
+      'android',
+      INTERNAL_BUILD ? 85 : 80,
+      INTERNAL_BUILD ? 32 : 28,
+      INTERNAL_BUILD
+        ? ['blackjack', 'connect-four', 'mini-golf', 'nim']
+        : ['blackjack', 'connect-four', 'nim'],
+    ],
+    [
+      'ios',
+      INTERNAL_BUILD ? 83 : 78,
+      INTERNAL_BUILD ? 30 : 26,
+      INTERNAL_BUILD ? ['connect-four', 'mini-golf', 'nim'] : ['connect-four', 'nim'],
+    ],
   ] as const)(
     'intersects every tag combination within the %s catalogue',
     (platform, all, paired, ids) => {
@@ -232,9 +245,9 @@ describe('filtering the collection by multiple tags', () => {
     const guard = vi.spyOn(Object, 'hasOwn').mockImplementation(() => {
       throw new Error('Object.hasOwn is unavailable');
     });
-    const checks = ['chess', 'shogi', 'constructor', '__proto__'].map(isNearbyGameId);
+    const checks = ['chess', 'shogi', 'shisen-sho', 'constructor', '__proto__'].map(isNearbyGameId);
     guard.mockRestore();
-    expect(checks).toEqual([true, false, false, false]);
+    expect(checks).toEqual([true, true, false, false, false]);
   });
 
   it('uses nearby support for two players and includes individual-only dailies', () => {
@@ -260,14 +273,14 @@ describe('early access games', () => {
     ['将棋', 'shogi'],
     ['花札', 'koi-koi'],
     ['こいこい', 'koi-koi'],
-  ] as const)('searches %s only on the web', (name, id) => {
+  ] as const)('searches %s on the web and the internal app', (name, id) => {
     vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
     vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('web');
     expect(searchGames(name, [], 'ja').map((game) => game.id)).toEqual([id]);
     expect(searchGames(name, [id === 'mini-golf' ? 'daily' : 'thinking'], 'ja')).toHaveLength(1);
-    expect(searchGames(name, ['twoPlayers'], 'ja')).toEqual([]);
+    expect(searchGames(name, ['twoPlayers'], 'ja')).toHaveLength(id === 'shisen-sho' ? 0 : 1);
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     vi.mocked(Capacitor.getPlatform).mockReturnValue('android');
-    expect(searchGames(name, [], 'ja')).toEqual([]);
+    expect(searchGames(name, [], 'ja').map((g) => g.id)).toEqual(INTERNAL_BUILD ? [id] : []);
   });
 });

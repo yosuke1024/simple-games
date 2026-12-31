@@ -1,12 +1,22 @@
 import type { Go9x9Messages } from './en';
 export const fr: Go9x9Messages = {
   go9x9Name: 'Go 9×9',
+  go9x9ShowTerritory: 'Afficher le territoire en cours de partie',
+  go9x9ShowTerritoryNote:
+    'Les petits carrés indiquent les points vides entourés de pierres d’une seule couleur. L’estimation peut changer à chaque coup.',
+  go9x9Estimate: 'Territoire estimé',
   go9x9Step2Title: 'Encerclez un groupe',
   go9x9Step2Body:
     'Bouchez la dernière liberté d’un groupe signalé par des cercles pour le capturer.',
   go9x9Step3Title: 'Passez pour compter',
   go9x9Step3Body:
     'Après deux passes, marquez les groupes morts et comptez pierres et territoire, avec 7,5 pour les blancs.',
+  go9x9Liberties: 'Libertés · {n}',
+  go9x9Atari: 'Atari',
+  go9x9Propose: 'Proposer le score',
+  go9x9Agree: 'Accepter et finir',
+  go9x9Waiting: 'En attente de l’autre joueur',
+  go9x9Inspect: 'Touchez un groupe pour voir ses libertés.',
   go9x9Pass: 'Passer',
   go9x9CpuPass: 'L’ordinateur passe',
   go9x9Count: 'Décompte',
@@ -40,7 +50,7 @@ export const fr: Go9x9Messages = {
   go9x9Second: 'Blancs · en second',
   go9x9PointEmpty: 'Ligne {row}, colonne {col} : vide',
   go9x9PointMine: 'Ligne {row}, colonne {col} : ta pierre',
-  go9x9PointTheirs: 'Ligne {row}, colonne {col} : pierre du CPU',
+  go9x9PointTheirs: 'Ligne {row}, colonne {col}, pierre adverse',
   go9x9PointPending: 'Ligne {row}, colonne {col} : touche à nouveau pour poser',
   go9x9ConfirmPrompt: 'Touche à nouveau le même point pour poser ta pierre.',
   go9x9SideWhite: 'Blancs',

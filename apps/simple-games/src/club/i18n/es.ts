@@ -283,6 +283,7 @@ export const es: ClubMessages = {
   clubTier_chainEasy: 'Fácil',
   clubTier_chainNormal: 'Normal',
   clubTier_chainHard: 'Difícil',
+  clubTier_koiRounds: '{n} rondas',
   clubTier_levels: 'Niveles {from}–{to}',
   clubTier_ascending: 'Ascendente',
   clubTier_descending: 'Descendente',

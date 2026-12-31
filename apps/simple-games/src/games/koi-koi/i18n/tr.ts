@@ -1,8 +1,13 @@
 import type { KoiKoiMessages } from './en';
 export const tr: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Kartlarda ay numarasını göster',
+  koiKoiShowMonthNumbersNote: 'Sol üstteki sayı, aynı aya ait kartları bulmanıza yardımcı olur.',
+  koiKoiStep1Flowers:
+    'Elinizdeki kartı masada aynı bitkiyi gösteren kartla eşleştirip ikisini de alın. Bu iki kiraz çiçeği kartı mart ayına aittir.',
   koiKoiStep1Title: 'Aynı ayı eşleştir',
-  koiKoiStep1Body: 'Masadaki kartla aynı aydan bir kart oyna ve ikisini de al.',
+  koiKoiStep1Body:
+    'Sol üstteki sayı ayı gösterir. Elindeki 3 ile masadaki 3’ü eşleştirip iki kartı da al.',
   koiKoiStep2Title: 'Bir kart aç',
   koiKoiStep2Body: 'Desteden kart çek ve aynı aydan iki kart varsa birini seç.',
   koiKoiStep3Title: 'Dur veya Koi-Koi',
@@ -32,7 +37,7 @@ export const tr: KoiKoiMessages = {
   koiKoiSeed: 'Hayvan',
   koiKoiRibbon: 'Kurdele',
   koiKoiPlain: 'Sade',
-  koiKoiCalled: 'CPU Koi-Koi dedi',
+  koiKoiCalled: '{name} Koi-Koi dedi',
   koiKoiY_five: 'Beş ışık',
   koiKoiY_four: 'Dört ışık',
   koiKoiY_rain: 'Yağmurlu dört ışık',
@@ -52,9 +57,9 @@ export const tr: KoiKoiMessages = {
   koiKoiDraws: 'Beraberlik',
   koiKoiLosses: 'Yenilgi',
   koiKoiYourTurn: 'Sıra sende',
-  koiKoiCpuTurn: 'Sıra CPU’da',
+  koiKoiOtherTurn: 'Sıradaki: {name}',
   koiKoiHandLabel: 'Elindeki kartlar',
-  koiKoiCpuHandLabel: 'CPU’nun elindeki kartlar: {n}',
+  koiKoiOtherHand: '{name} · Eldeki kartlar: {n}',
   koiKoiLineYourTurn: 'Sıra sende: bir kart oyna',
   koiKoiNextDeal: 'Sonraki tur',
   koiKoiDealPoints: 'Bu tur',

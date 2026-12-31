@@ -149,6 +149,9 @@ import { PIPE_LINK_CHALLENGE } from '../games/pipe-link/challenge/contract';
 import { QUICK_MATH_CHALLENGE } from '../games/quick-math/challenge/contract';
 import { REVERSI_CHALLENGE } from '../games/reversi/challenge/contract';
 import { SCHULTE_TABLE_CHALLENGE } from '../games/schulte-table/challenge/contract';
+import { SHISEN_SHO_CHALLENGE } from '../games/shisen-sho/challenge/contract';
+import { MINI_GOLF_CHALLENGE } from '../games/mini-golf/challenge/contract';
+import { KOI_KOI_CHALLENGE } from '../games/koi-koi/challenge/contract';
 import { SCOPA_CHALLENGE } from '../games/scopa/challenge/contract';
 import { SHAPE_REGIONS_CHALLENGE } from '../games/shape-regions/challenge/contract';
 import { SKY_FIGHTER_CHALLENGE } from '../games/sky-fighter/challenge/contract';
@@ -373,8 +376,9 @@ export interface GameDefinition {
   /**
    * Where this title ships. Absent means everywhere: the app on both stores
    * and the browser version alike. `'web-beta'` is the early-release channel
-   * of docs/WEB_VERSION.md「先行公開(ベータ)」: the game is in the browser
-   * version only, wearing a BETA mark, while its schema may still change.
+   * of docs/WEB_VERSION.md「先行公開(ベータ)」: the game wears a BETA mark,
+   * and may also be selected for an internal native test. The public
+   * app keeps it hidden while its schema may still change.
    * `'in-development'` ships nowhere yet: the entry is in the registry — its
    * keys, schemas, folder and catalogs exist, so every gate that reads the
    * registry already covers it — but no build offers it on any door, because
@@ -384,7 +388,7 @@ export interface GameDefinition {
    * the landing's sync lists it as beta (WEB_VERSION.md「landing 側のガード」).
    * The code ships in every bundle regardless (one build, no forks —
    * 「実装上の約束」); the shell's runtime guard (app/gameChannel.ts) is what
-   * keeps a beta title off the app's home, out of its search, and out of any
+   * keeps a beta title off the public app's home, out of its search, and out of any
    * shortcut address it could be opened from, and an in-development title off
    * the browser's doors too. `storageKeys` are listed from day one, so "Reset
    * Local Data" tells the truth in the browser too.
@@ -439,6 +443,8 @@ export interface GameDefinition {
    * the settings screen, never on the home.
    */
   loadSettingsSection?: (retry?: boolean) => Promise<{ default: ComponentType }>;
+  /** Read only the local display choice for a peer board. No game state crosses this boundary. */
+  loadBoardHints?: () => Promise<boolean>;
   /**
    * Optional: this game can be a Club House challenge (club.md §6). The
    * contract is a zero-import leaf like `storageKeys`, so the Club layer can
@@ -476,6 +482,11 @@ function settingsSection<K extends string>(
     }
   };
 }
+
+// The two views share one localized entry per game. Keep each property
+// explicit in GAMES so the share-page registry reader can verify the list.
+const goSettings = () => import('../games/go-9x9/ui/Go9x9SettingsSection');
+const koiSettings = () => import('../games/koi-koi/ui/KoiKoiSettingsSection');
 
 export const GAMES: readonly GameDefinition[] = [
   {
@@ -1891,13 +1902,14 @@ export const GAMES: readonly GameDefinition[] = [
     loadStorageSchemas: () => import('../games/indian-rummy/storage/schemas'),
   },
   {
-    // Web early access after v2.0.0. The five native entries stay gated until promotion.
+    // Web early access after v2.0.0. The five native entries are internal-only until promotion.
     id: 'mini-golf',
     title: 'Mini Golf',
     category: 'arcade',
     glyph: '⚑',
     channel: 'web-beta',
     storageKeys: Object.values(MG_STORAGE_KEYS),
+    challenge: MINI_GOLF_CHALLENGE,
     loadRoot: () =>
       import('../games/mini-golf/ui/MiniGolfRoot').then((m) => ({ default: m.MiniGolfRoot })),
     loadStorageSchemas: () => import('../games/mini-golf/storage/schemas'),
@@ -1909,6 +1921,7 @@ export const GAMES: readonly GameDefinition[] = [
     glyph: '二',
     channel: 'web-beta',
     storageKeys: Object.values(SZ_STORAGE_KEYS),
+    challenge: SHISEN_SHO_CHALLENGE,
     loadRoot: () =>
       import('../games/shisen-sho/ui/ShisenShoRoot').then((m) => ({ default: m.ShisenShoRoot })),
     loadStorageSchemas: () => import('../games/shisen-sho/storage/schemas'),
@@ -1922,6 +1935,8 @@ export const GAMES: readonly GameDefinition[] = [
     storageKeys: Object.values(G9_STORAGE_KEYS),
     loadRoot: () => import('../games/go-9x9/ui/Go9x9Root').then((m) => ({ default: m.Go9x9Root })),
     loadStorageSchemas: () => import('../games/go-9x9/storage/schemas'),
+    loadSettingsSection: settingsSection('Go9x9SettingsSection', goSettings),
+    loadBoardHints: async () => (await goSettings()).loadBoardHints(),
   },
   {
     id: 'shogi',
@@ -1940,8 +1955,11 @@ export const GAMES: readonly GameDefinition[] = [
     glyph: '花',
     channel: 'web-beta',
     storageKeys: Object.values(KO_STORAGE_KEYS),
+    challenge: KOI_KOI_CHALLENGE,
     loadRoot: () =>
       import('../games/koi-koi/ui/KoiKoiRoot').then((m) => ({ default: m.KoiKoiRoot })),
     loadStorageSchemas: () => import('../games/koi-koi/storage/schemas'),
+    loadSettingsSection: settingsSection('KoiKoiSettingsSection', koiSettings),
+    loadBoardHints: async () => (await koiSettings()).loadBoardHints(),
   },
 ];

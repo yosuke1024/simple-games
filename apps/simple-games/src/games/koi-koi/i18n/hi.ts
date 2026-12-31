@@ -1,8 +1,14 @@
 import type { KoiKoiMessages } from './en';
 export const hi: KoiKoiMessages = {
   koiKoiName: 'हनाफ़ुदा कोई-कोई',
+  koiKoiShowMonthNumbers: 'पत्तों पर महीने का अंक दिखाएँ',
+  koiKoiShowMonthNumbersNote:
+    'ऊपर बाईं ओर का अंक आपको एक ही महीने के पत्ते ढूँढने में मदद करता है।',
+  koiKoiStep1Flowers:
+    'हाथ और मेज़ के पत्तों पर एक ही पौधा हो तो दोनों को मिलाकर ले लें। इन दोनों पर मार्च के चेरी के फूल हैं।',
   koiKoiStep1Title: 'महीना मिलाएँ',
-  koiKoiStep1Body: 'मेज़ पर रखे पत्ते के महीने वाला पत्ता खेलकर दोनों लें।',
+  koiKoiStep1Body:
+    'ऊपर बाईं ओर की संख्या महीना बताती है। मेज़ पर रखे 3 के साथ अपने हाथ का 3 मिलाकर दोनों पत्ते लें।',
   koiKoiStep2Title: 'पत्ता पलटें',
   koiKoiStep2Body: 'गड्डी से एक पत्ता पलटें और उसी महीने के दो पत्ते होने पर एक चुनें।',
   koiKoiStep3Title: 'रुकें या कोई-कोई',
@@ -32,7 +38,7 @@ export const hi: KoiKoiMessages = {
   koiKoiSeed: 'पशु',
   koiKoiRibbon: 'पट्टी',
   koiKoiPlain: 'सादा',
-  koiKoiCalled: 'CPU ने कोई-कोई कहा',
+  koiKoiCalled: '{name} ने कोई-कोई कहा',
   koiKoiY_five: 'पाँच प्रकाश',
   koiKoiY_four: 'चार प्रकाश',
   koiKoiY_rain: 'बारिश सहित चार',
@@ -52,9 +58,9 @@ export const hi: KoiKoiMessages = {
   koiKoiDraws: 'ड्रॉ',
   koiKoiLosses: 'हार',
   koiKoiYourTurn: 'आपकी बारी',
-  koiKoiCpuTurn: 'CPU की बारी',
+  koiKoiOtherTurn: '{name} की बारी',
   koiKoiHandLabel: 'आपके पत्ते',
-  koiKoiCpuHandLabel: 'CPU के हाथ में पत्ते: {n}',
+  koiKoiOtherHand: '{name} के हाथ में पत्ते: {n}',
   koiKoiLineYourTurn: 'आपकी बारी: एक पत्ता चलें',
   koiKoiNextDeal: 'अगला दौर',
   koiKoiDealPoints: 'यह दौर',

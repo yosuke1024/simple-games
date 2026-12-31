@@ -1,11 +1,21 @@
 export const en = {
   go9x9Name: 'Go 9×9',
+  go9x9ShowTerritory: 'Show territory during play',
+  go9x9ShowTerritoryNote:
+    'Small squares mark empty points enclosed by Black or White. The estimate can change with each move.',
+  go9x9Estimate: 'Estimated territory',
   go9x9Step2Title: 'Surround a group',
   go9x9Step2Body:
     'Take a connected group by filling its last adjacent empty point, marked by a ring on the stones in danger.',
   go9x9Step3Title: 'Pass to count',
   go9x9Step3Body:
     'After two passes, mark dead groups and count stones plus territory, with 7.5 for White.',
+  go9x9Liberties: 'Liberties · {n}',
+  go9x9Atari: 'Atari',
+  go9x9Propose: 'Send count',
+  go9x9Agree: 'Agree and finish',
+  go9x9Waiting: 'Waiting for the other player',
+  go9x9Inspect: 'Tap a group to see its liberties.',
   go9x9Pass: 'Pass',
   go9x9CpuPass: 'CPU passed',
   go9x9Count: 'Count the board',
@@ -39,7 +49,7 @@ export const en = {
   go9x9Second: 'White · second',
   go9x9PointEmpty: 'Row {row}, column {col}: empty',
   go9x9PointMine: 'Row {row}, column {col}: your stone',
-  go9x9PointTheirs: 'Row {row}, column {col}: CPU stone',
+  go9x9PointTheirs: 'Row {row}, column {col}: opposing stone',
   go9x9PointPending: 'Row {row}, column {col}: tap again to place',
   go9x9ConfirmPrompt: 'Tap the same point again to place your stone.',
   go9x9SideWhite: 'White',

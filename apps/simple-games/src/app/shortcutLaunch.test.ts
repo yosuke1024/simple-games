@@ -8,6 +8,7 @@
  * rather than about which plugins happen to answer.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { INTERNAL_BUILD } from './internalGames';
 
 const { capacitorMock, appMock } = vi.hoisted(() => ({
   capacitorMock: { platform: 'android' },
@@ -53,20 +54,15 @@ describe('the address a shortcut carries', () => {
     }
   });
 
-  // A title in the browser's early release (docs/WEB_VERSION.md「先行公開」)
-  // is not on the app, so its address — which a browser bookmark or a pinned
-  // shortcut from a future release could still carry — lands on the
-  // collection, exactly as a retired id does (app/gameChannel.ts). The five of
-  // docs/plans/2026-10-17-unblock-snake-loop-bridges-peg.md, the five of
-  // docs/plans/2026-10-19-chess-gem-swap-pipe-link-bounce-up-echo-pads.md and
-  // the five of docs/plans/2026-10-20-overtake-make-the-target-nested-tic-tac-
-  // toe-scopa-tangram.md are on the channel today. A title still in
-  // development (`channel: 'in-development'`, a scaffold of
-  // scripts/new-game.mjs; none in the registry since Nos. 47–51 became
-  // playable on 2026-10-22) is offered nowhere, so its address would be the
-  // collection too.
-  it('means the collection for every web-beta or in-development title in the registry today', () => {
-    const offTheApp = GAMES.filter((game) => game.channel);
+  it('resolves shortcuts for the five internal games but never for unfinished games', () => {
+    const early = GAMES.filter((game) => game.channel === 'web-beta');
+    expect(early).toHaveLength(5);
+    for (const game of early) {
+      expect(gameIdFromShortcutUrl(shortcutUrlFor(game.id)), game.id).toBe(
+        INTERNAL_BUILD ? game.id : null,
+      );
+    }
+    const offTheApp = GAMES.filter((game) => game.channel === 'in-development');
     expect(offTheApp.length).toBeGreaterThan(0);
     for (const game of offTheApp) {
       expect(gameIdFromShortcutUrl(shortcutUrlFor(game.id)), game.id).toBeNull();

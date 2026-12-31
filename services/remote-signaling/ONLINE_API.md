@@ -168,6 +168,16 @@ also binds the club and member. No anonymous v2 calls are allowed. Creation/sear
 all derive the club from the verified session, not a client-supplied club ID.
 
 Search accepts `game:null` to find up to three supported-game rooms within that one club.
+Only this v2 all-game search accepts the optional `supportedGames` array. Each item is
+a unique game ID matching `^[a-z][a-z0-9-]{1,40}$` (at most 96 items). A client lists the
+games available on its platform and release channel. An empty list matches no rooms.
+The server intersects this list with the games it supports and the club's allowed games
+before retaining candidates or applying the three-room limit. Unknown well-formed IDs
+match nothing. With no list, restrict results to the 28 pre-preview games supported in
+2.0.0. This keeps a single new room from invalidating an older client's entire response.
+Deploy the directory before the new clients. Older servers reject the new field.
+The two-player additions are `mini-golf`, `go-9x9`, `shogi` and `koi-koi`. The game
+protocol stays at 7. Specific-game searches and the v1 API keep their existing shapes.
 Optional `retainIds` revalidates at most three current candidates before filling vacancies.
 Online searches exclude the caller's own hosted rooms; no client-supplied club ID can widen scope.
 Directories are club-scoped; individual rooms and game-specific searches stay game-scoped.

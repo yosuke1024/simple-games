@@ -397,9 +397,13 @@ ADS_POLICY.md 側の項目 3 にも 実施済み の印は付いていない。*
 | 84 | [Shisen-Sho](https://pixapps.ai/simple-games/play/?game=shisen-sho) | 100 面と日替わり。ヒントと取り消しが使える | [四川省・二角取り](SHISEN_SHO_RULES.md) |
 | 85 | [Go 9×9](https://pixapps.ai/simple-games/play/?game=go-9x9) | 交点を 2 回選んで着手。連続パス後に死に石を確認し面積法で集計 | [囲碁・九路盤](GO_9X9_RULES.md) |
 | 86 | [Shogi](https://pixapps.ai/simple-games/play/?game=shogi) | 平手の CPU 戦。成り・持ち駒・千日手と入玉に対応 | [将棋](SHOGI_RULES.md) |
-| 87 | [Hanafuda Koi-Koi](https://pixapps.ai/simple-games/play/?game=koi-koi) | 3、6、12 局の CPU 戦。成立役と取り札を表示し、対局中も 12 役の条件と配点を確認できる | [花札・こいこい](KOI_KOI_RULES.md) |
+| 87 | [Hanafuda Koi-Koi](https://pixapps.ai/simple-games/play/?game=koi-koi) | 3、6、12 局の CPU 戦。両者の役と点数を表示し、対局中に取り札と 12 役の条件・配点を確認できる | [花札・こいこい](KOI_KOI_RULES.md) |
 
 5 本とも日本語名とタグで探せる。将棋と囲碁では終局直後に対局を振り返れる。
+同日の追加判断で、Android 内部テストと TestFlight に限りこの 5 本を開く。
+`internal-release.json` が内部版を指定し、`app/internalGames.ts` が対象 ID を限定する。
+Web 版の先行公開表示と正式収録本数は変えない。四川省を除く 4 本の対戦はアプリ専用。
+通常のアプリ向けビルドでは、引き続き先行公開タイトルを表示しない。
 公開は `pixapps-landing` の `WEB_BETA_GAME_IDS` と同じ 5 本を、対象のソースのコミットを指定して同期する。
 正式収録の判断には、公開後の安定稼働と滞在時間の確認が必要。花札のアプリ収録を検討する場合は
 [模擬ギャンブルに関する方針](PRODUCT_PRINCIPLES.md#ios-で出さないタイトル)も確認する。
@@ -687,7 +691,7 @@ registry から 11 本の `channel: 'web-beta'` を外し、アプリのホー�
   Web 版にも閉じる。遊べるようになる変更で `'web-beta'` にする(2026-10-22 に 47〜51 を切り替えたので、
   いまこの値のエントリは無い)。
   「実装上の約束」どおりビルドは分岐させず、native バンドルにもコードは入る
-  (公開ソースで元々見える)。アプリではコレクションホームの棚と節・検索・
+  (公開ソースで元々見える)。一般配布アプリではコレクションホームの棚と節・検索・
   お気に入りピッカー・お気に入り棚と最近の行(レコードに id が残っていても)・
   `?game=` の住所(ショートカットと同じパーサ)・lazy root・Club のチャレンジの Play
   (`findAvailableGame`)のどこからも到達しない。

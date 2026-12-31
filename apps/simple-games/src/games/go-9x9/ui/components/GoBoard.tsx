@@ -1,6 +1,6 @@
 import { useSettings } from '@/state/SettingsContext';
 import { useCellKeys } from '@/ui/boards/useCellKeys';
-import { chains, type Frame, type Score, type Side } from '../../game';
+import { chains, type Board, type Chain, type Score, type Side } from '../../game/board';
 
 export function GoBoard({
   position,
@@ -9,14 +9,20 @@ export function GoBoard({
   pending,
   onPick,
   area,
+  estimate,
   dead = [],
+  inspect,
+  taking = [],
 }: {
-  position: Frame;
+  position: { board: Board };
+  inspect?: Chain;
+  taking?: number[];
   side: Side;
   last?: number;
   pending?: number | null;
   onPick?: (i: number) => void;
   area?: Score;
+  estimate?: Board;
   dead?: number[];
 }) {
   const { t } = useSettings();
@@ -58,8 +64,9 @@ export function GoBoard({
         const preview = pending === i && !stone && !area;
         const color = preview ? side : stone;
         const removing = dead.includes(i);
-        const owner = area?.territory[i];
-        const label = t(
+        const liberty = inspect?.liberties.includes(i);
+        const owner = color || liberty ? 0 : (area?.territory ?? estimate)?.[i];
+        const pointLabel = t(
           preview
             ? 'go9x9PointPending'
             : stone === 0
@@ -69,6 +76,13 @@ export function GoBoard({
                 : 'go9x9PointTheirs',
           { row: Math.floor(i / 9) + 1, col: (i % 9) + 1 },
         );
+        const label = owner
+          ? [
+              pointLabel,
+              t(area ? 'go9x9Territory' : 'go9x9Estimate'),
+              t(owner === 1 ? 'go9x9SideBlack' : 'go9x9SideWhite'),
+            ].join(' · ')
+          : pointLabel;
         const body = (
           <>
             {color ? (
@@ -77,14 +91,22 @@ export function GoBoard({
                   'g9-stone ' +
                   (color === 1 ? 'g9-black' : 'g9-white') +
                   (preview ? ' g9-ghost' : '') +
-                  (removing ? ' g9-dead' : '')
+                  (removing ? ' g9-dead' : '') +
+                  (inspect?.stones.includes(i) ? ' g9-selected' : '') +
+                  (taking.includes(i) ? ' g9-taking' : '')
                 }
               >
                 {atari.has(i) ? <i className="g9-atari" /> : null}
                 {last === i && !area ? <i className="g9-last" /> : null}
               </span>
+            ) : liberty ? (
+              <i className="g9-liberty" />
             ) : owner ? (
-              <i className={'g9-owner ' + (owner === 1 ? 'g9-black' : 'g9-white')} />
+              <i
+                className={
+                  'g9-owner ' + (area ? '' : 'g9-live ') + (owner === 1 ? 'g9-black' : 'g9-white')
+                }
+              />
             ) : null}
           </>
         );
@@ -95,7 +117,7 @@ export function GoBoard({
             className="g9-point"
             tabIndex={i === (pending ?? 40) ? 0 : -1}
             aria-label={label}
-            aria-pressed={area ? removing : preview}
+            aria-pressed={area ? removing : preview || !!inspect?.stones.includes(i)}
             onClick={() => onPick(i)}
           >
             {body}

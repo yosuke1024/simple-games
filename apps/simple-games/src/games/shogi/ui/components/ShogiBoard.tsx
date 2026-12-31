@@ -1,6 +1,7 @@
 import { useSettings } from '@/state/SettingsContext';
 import { useCellKeys } from '@/ui/boards/useCellKeys';
-import { HAND, KING, PIECES, base, other, type Side, type Frame, type Move } from '../../game';
+import { HAND, KING, PIECES, base, other, type Side, type Move } from '../../game/position';
+import type { Frame } from '../../game/session';
 
 const letters = ['', 'P', 'L', 'N', 'S', 'G', 'B', 'R', 'K'];
 const labels = [
@@ -14,8 +15,11 @@ const labels = [
   'shogiKing',
 ] as const;
 export function usePieceName() {
-  const { t } = useSettings();
+  const { t, locale } = useSettings();
   return (p: number) => {
+    if (locale === 'ja' && Math.abs(p) > 8) {
+      return (['と金', '成香', '成桂', '成銀', '', '馬', '龍王'] as const)[Math.abs(p) - 9]!;
+    }
     const piece = t(labels[base(p) - 1]!);
     return Math.abs(p) > 8 ? t('shogiPromoted', { piece }) : piece;
   };
@@ -73,6 +77,7 @@ export function ShogiBoard({
   selected = null,
   choices = [],
   onPick,
+  opponent,
 }: {
   frame: Frame;
   side: Side;
@@ -80,16 +85,18 @@ export function ShogiBoard({
   selected?: number | null;
   choices?: Move[];
   onPick?: (from: number) => void;
+  opponent?: string;
 }) {
   const { t } = useSettings();
   const { board, hands, turn } = frame.position;
   const name = usePieceName();
+  const rival = opponent ?? t('matchReviewCpu');
   const keys = useCellKeys(9);
   const toIndex = (i: number) => (side === 1 ? i : 80 - i);
   const rack = (owner: Side) => {
     const own = owner === side;
     const pieces = HAND.filter((k) => hands[owner][k]);
-    const label = (own ? t('matchReviewYou') : t('matchReviewCpu')) + ' · ' + t('shogiHand');
+    const label = (own ? t('matchReviewYou') : rival) + ' · ' + t('shogiHand');
     return (
       <div className="sh-rack" role="group" aria-label={label}>
         {pieces.length ? (
@@ -138,7 +145,7 @@ export function ShogiBoard({
           const check = frame.check && piece === KING * turn;
           const cls =
             'sh-cell' +
-            (last?.to === i || last?.from === i ? ' sh-last' : '') +
+            (last?.to === i ? ' sh-last' : last?.from === i ? ' sh-origin' : '') +
             (target ? ' sh-target' : '') +
             (check ? ' sh-check' : '') +
             (selectedHere ? ' sh-picked' : '');
@@ -151,10 +158,7 @@ export function ShogiBoard({
                     : 'shogiSquarePiece',
                 {
                   square,
-                  piece:
-                    (piece * side > 0 ? t('matchReviewYou') : t('matchReviewCpu')) +
-                    ' ' +
-                    name(piece),
+                  piece: (piece * side > 0 ? t('matchReviewYou') : rival) + ' ' + name(piece),
                 },
               )
             : t(target ? 'shogiSquareMoveHere' : 'shogiSquareEmpty', { square });

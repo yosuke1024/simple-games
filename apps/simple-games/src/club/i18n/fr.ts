@@ -287,6 +287,7 @@ export const fr: ClubMessages = {
   clubTier_chainEasy: 'Facile',
   clubTier_chainNormal: 'Normal',
   clubTier_chainHard: 'Difficile',
+  clubTier_koiRounds: '{n} manches',
   clubTier_levels: 'Niveaux {from}–{to}',
   clubTier_ascending: 'Croissant',
   clubTier_descending: 'Décroissant',

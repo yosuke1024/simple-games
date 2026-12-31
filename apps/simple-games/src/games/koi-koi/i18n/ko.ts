@@ -1,8 +1,13 @@
 import type { KoiKoiMessages } from './en';
 export const ko: KoiKoiMessages = {
   koiKoiName: '하나후다 코이코이',
+  koiKoiShowMonthNumbers: '카드 왼쪽 위에 월 표시',
+  koiKoiShowMonthNumbersNote: '숫자를 보고 같은 달의 카드를 찾을 수 있습니다.',
+  koiKoiStep1Flowers:
+    '손에 든 카드와 바닥에 놓인 카드의 식물이 같으면 두 장을 모두 가져갑니다. 이 두 장은 3월의 벚꽃입니다.',
   koiKoiStep1Title: '같은 달 맞추기',
-  koiKoiStep1Body: '바닥에 있는 패와 같은 달의 패를 내면 둘 다 가져옵니다.',
+  koiKoiStep1Body:
+    '왼쪽 위 숫자는 월을 뜻합니다. 바닥의 3월 패에 손에 든 3월 패를 내면 두 장 모두 가져옵니다.',
   koiKoiStep2Title: '한 장 뒤집기',
   koiKoiStep2Body: '더미에서 한 장을 뒤집고 같은 달이 두 장이면 하나를 고르세요.',
   koiKoiStep3Title: '멈출지 계속할지',
@@ -33,7 +38,7 @@ export const ko: KoiKoiMessages = {
   koiKoiSeed: '열끗',
   koiKoiRibbon: '띠',
   koiKoiPlain: '피',
-  koiKoiCalled: 'CPU 코이코이',
+  koiKoiCalled: '{name} · 코이코이',
   koiKoiY_five: '오광',
   koiKoiY_four: '사광',
   koiKoiY_rain: '비사광',
@@ -53,9 +58,9 @@ export const ko: KoiKoiMessages = {
   koiKoiDraws: '무승부',
   koiKoiLosses: '패배',
   koiKoiYourTurn: '내 차례',
-  koiKoiCpuTurn: 'CPU 차례',
+  koiKoiOtherTurn: '{name} 차례',
   koiKoiHandLabel: '내 패',
-  koiKoiCpuHandLabel: 'CPU의 패: {n}장',
+  koiKoiOtherHand: '{name}의 패: {n}장',
   koiKoiLineYourTurn: '내 차례: 카드 한 장을 냅니다',
   koiKoiNextDeal: '다음 판',
   koiKoiDealPoints: '이번 판',

@@ -1,12 +1,18 @@
 import { fileURLToPath } from 'node:url';
 import { isAbsolute, relative } from 'node:path';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type ResolveModulePreloadDependenciesFn } from 'vite';
 import { configDefaults } from 'vitest/config';
 import { compactCatalogs } from './scripts/compactCatalogs.ts';
 
+// Only the checked-in internal release manifest can opt a native catalogue
+// into the selected preview. The version checker also pins it to the tag.
+const releaseManifest = new URL('./internal-release.json', import.meta.url);
+const internalRelease =
+  existsSync(releaseManifest) &&
+  JSON.parse(readFileSync(releaseManifest, 'utf8')).channel === 'internal';
 const APP_ROOT = fileURLToPath(new URL('.', import.meta.url));
 const nearbyGames = new Set(
   readdirSync(new URL('./src/nearby/games', import.meta.url))
@@ -39,7 +45,9 @@ function shellGroup(id: string, web: boolean) {
   if (
     // This tiny platform check is also used by Nearby. Keep it beside
     // Capacitor so sharing it on native does not cost another request.
-    (!web && path.endsWith('/src/app/iosWithheldGames.ts')) ||
+    (!web &&
+      (path.endsWith('/src/app/iosWithheldGames.ts') ||
+        path.endsWith('/src/app/internalGames.ts'))) ||
     // Web always calls both plugins before first render. Fetch their
     // implementations with the shell, without that round trip on startup.
     (web &&
@@ -225,7 +233,10 @@ export default defineConfig(({ mode }) => ({
       },
     },
   ],
-  define: { __SG_AD_FRAMES__: JSON.stringify(adFrameSurfaces(mode)) },
+  define: {
+    __SG_INTERNAL_BUILD__: JSON.stringify(internalRelease),
+    __SG_AD_FRAMES__: JSON.stringify(adFrameSurfaces(mode)),
+  },
   resolve: {
     // '@/' is the app root. Games sit three or four folders deep, so shared
     // imports would otherwise be long chains of '../'.

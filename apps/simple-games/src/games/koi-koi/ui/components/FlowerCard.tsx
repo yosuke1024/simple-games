@@ -1,7 +1,8 @@
 /** Original miniature prints. Repeating the plant across each month makes
  * the suit visible without colour alone. The number is a second cue at 36px. */
-import { memo } from 'react';
-import { kind, month } from '../../game';
+import { memo, useContext } from 'react';
+import { BoardHints } from '@/ui/BoardHints';
+import { kind, month } from '../../game/cards';
 
 const ink = '#252432',
   red = '#c03736',
@@ -465,6 +466,7 @@ function Special({ card }: { card: number }) {
 }
 
 export const FlowerCard = memo(function FlowerCard({ card }: { card: number }) {
+  const showMonthNumbers = useContext(BoardHints);
   const m = month(card),
     type = kind(card);
   const ribbon = type === 'ribbon',
@@ -495,10 +497,14 @@ export const FlowerCard = memo(function FlowerCard({ card }: { card: number }) {
           <Special card={card} />
         )}
       </svg>
-      <rect x="2" y="2" width="24" height="23" rx="3" fill={ink} />
-      <text x="14" y="20" fontWeight="800" fontSize="18" fill="white" textAnchor="middle">
-        {m}
-      </text>
+      {showMonthNumbers && (
+        <g className="ko-month">
+          <rect x="2" y="2" width="24" height="23" rx="3" fill={ink} />
+          <text x="14" y="20" fontWeight="800" fontSize="18" fill="white" textAnchor="middle">
+            {m}
+          </text>
+        </g>
+      )}
       {type !== 'plain' ? (
         <g transform="translate(51 85)">
           <circle r="10" fill={ink} stroke={paper} strokeWidth="1.6" />

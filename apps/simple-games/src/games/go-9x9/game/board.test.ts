@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chains, emptyBoard, group, keyOf, place, score, type Board } from './board';
+import { chains, emptyBoard, group, keyOf, place, score, liveTerritory, type Board } from './board';
 import {
   canUndo,
   confirm,
@@ -54,6 +54,40 @@ describe('Nine-line Go', () => {
     expect(play(resumePlay(s), -1).moves).toHaveLength(5);
     expect(scoring(play(resumePlay(s), -1))).toBe(false);
   });
+  it('leaves the open board unmarked, even after the last opposing stone is captured', () => {
+    for (const moves of [[], [40], [40, -1, 0]]) {
+      expect(liveTerritory(current(sequence(...moves)).board)).toEqual({
+        territory: emptyBoard(),
+        black: 0,
+        white: 0,
+      });
+    }
+    const b = current(sequence(9, 0, 1)).board;
+    const corner = emptyBoard();
+    corner[0] = 1;
+    expect(liveTerritory(b)).toEqual({ territory: corner, black: 1, white: 0 });
+    // A final count still follows the exact area rules.
+    expect(score(b).black.points).toBe(81);
+  });
+
+  it('marks enclosed corners and edge strips but never a shared region or a stone', () => {
+    const b = emptyBoard();
+    for (let row = 0; row < 9; row++) {
+      b[row * 9 + 1] = 1;
+      b[row * 9 + 7] = -1;
+    }
+    const before = b.slice();
+    const estimate = liveTerritory(b);
+    expect(estimate.black).toBe(9);
+    expect(estimate.white).toBe(9);
+    expect(estimate.territory).toEqual(Array(9).fill([1, 0, 0, 0, 0, 0, 0, 0, -1]).flat());
+    expect(b).toEqual(before);
+    // One gap connects the entire left strip to the neutral centre.
+    b[37] = 0;
+    expect(liveTerritory(b)).toMatchObject({ black: 0, white: 9 });
+    expect(liveTerritory(b).territory[0]).toBe(0);
+  });
+
   it('scores a shared neutral region, komi and toggled dead groups separately', () => {
     const s = sequence(1, 79, 9, 71, 10, 70, -1, -1);
     const b = current(s).board;

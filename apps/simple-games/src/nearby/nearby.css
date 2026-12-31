@@ -1179,3 +1179,80 @@
   /* BannerSlot itself owns the safe-area margin when present. */
   padding-bottom: 16px;
 }
+
+/* These views share the solo tabletop's sizing calculations. The room
+   already owns navigation, so there is no game-screen or ad reservation. */
+.nearby-screen.nearby-tabletop {
+  --sg-play-height: calc(
+    var(--sg-viewport) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  max-width: 1060px;
+}
+.nearby-tabletop .screen-header {
+  padding-block: 4px;
+}
+.nearby-tabletop .nearby-playing > .nearby-note {
+  padding-inline: 12px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+/* Ended boards can shrink below the size used for controls during play. */
+.nearby-tabletop[data-tabletop-result] {
+  --nearby-result-height: clamp(320px, calc(var(--sg-play-height) - 108px), 800px);
+  --sg-play-height: calc(
+    var(--sg-viewport) - env(safe-area-inset-top) -
+      var(--sg-app-banner-reserve, env(safe-area-inset-bottom)) - 46px
+  );
+}
+.nearby-tabletop[data-tabletop-result] .nearby-board > .sg-tabletop {
+  height: var(--nearby-result-height);
+}
+.nearby-tabletop-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 auto 4px;
+  max-width: 620px;
+  padding: 6px 12px;
+  background: var(--surface-recessed);
+  border-block: 1px solid var(--line);
+}
+.nearby-tabletop-result .nearby-game-status {
+  display: block;
+  padding: 0;
+  font-weight: 800;
+  font-size: 17px;
+}
+.nearby-tabletop-result .nearby-rating-notice {
+  padding: 2px 0 0;
+  font-size: 13px;
+}
+.nearby-tabletop-result > .btn {
+  flex: none;
+  min-height: 44px;
+  max-width: 48%;
+  padding: 6px 8px;
+  line-height: 1.25;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 359px) {
+  .nearby-tabletop-result > .btn {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 414px) {
+  .nearby-tabletop[data-tabletop-result] {
+    --nearby-result-height: max(162px, calc(var(--sg-play-height) - 80px));
+  }
+  .nearby-tabletop .screen-header {
+    padding-block: 0;
+  }
+  .nearby-tabletop .screen-header h1 {
+    font-size: 17px;
+  }
+  .nearby-tabletop .nearby-board > .nearby-game-status {
+    font-size: 12px;
+  }
+}

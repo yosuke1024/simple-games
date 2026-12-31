@@ -1,9 +1,11 @@
+import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { formatDuration } from '@/ui/format';
+import { boardDigestOf } from '../../game/challenge';
 import { LEVELS, type Session } from '../../game';
 import { useShisenSho } from '../../state/GameContext';
 import { todayKey } from '../../storage/gamePersistence';
@@ -19,12 +21,13 @@ function ResultCard({ s }: { s: Session }) {
   const title = t('shisenShoClearTitle');
   const best = s.dailyDate ? stats.daily[s.dailyDate] : stats.best[s.level];
   const next = s.mode === 'level' && s.level < LEVELS;
+  const elapsedSeconds = Math.max(1, s.elapsedSeconds);
   const details = [
     {
       label: t('levelsTitle'),
       value: s.mode === 'daily' ? t('modeDaily') : t('modeLevel', { n: s.level }),
     },
-    { label: t('timeLabel'), value: formatDuration(Math.max(1, s.elapsedSeconds)) },
+    { label: t('timeLabel'), value: formatDuration(elapsedSeconds) },
     { label: t('shisenShoHintsUsed'), value: String(s.hintsUsed) },
   ];
   return (
@@ -80,6 +83,16 @@ function ResultCard({ s }: { s: Session }) {
             {t('backHome')}
           </button>
         </div>
+        <ClubResultAction
+          gameId="shisen-sho"
+          outcome="completed"
+          details={details}
+          facts={{ elapsedSeconds, hints: s.hintsUsed }}
+          seed={'shisen-sho-' + (s.dailyDate ? 'daily-' + s.dailyDate : 'level-' + s.level)}
+          params={{ size: s.cols + 'x' + s.rows }}
+          boardDigest={s.dailyDate ? boardDigestOf(s) : null}
+          daily={s.dailyDate}
+        />
         <ShareAction gameId="shisen-sho" outcome="completed" details={details} />
       </div>
       <ResultAdSlot />

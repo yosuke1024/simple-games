@@ -281,6 +281,7 @@ export const vi: ClubMessages = {
   clubTier_chainEasy: 'Dễ',
   clubTier_chainNormal: 'Thường',
   clubTier_chainHard: 'Khó',
+  clubTier_koiRounds: '{n} ván',
   clubTier_levels: 'Cấp {from}–{to}',
   clubTier_ascending: 'Tăng dần',
   clubTier_descending: 'Giảm dần',

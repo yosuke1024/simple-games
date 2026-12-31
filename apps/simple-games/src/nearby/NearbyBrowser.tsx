@@ -1,11 +1,10 @@
-import { isGroupGameId, NEARBY_GAME_CODES } from '../app/nearbyGameIds';
+import { isGroupGameId } from '../app/nearbyGameIds';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNearbyBack } from './useNearbyBack';
 import { useWaitingViewport } from './useWaitingViewport';
 import { DiscoveryControls, NearbyListings } from './NearbyListings';
 import { ConductAgreement, ConnectionOptions, NearbyNameField } from './SetupFields';
-import type { DiscoveredPeer } from './discovery';
-import { isWithheldHere } from '../app/iosWithheldGames';
+import { supportedGames, type DiscoveredPeer } from './discovery';
 import { useSettings } from '../state/SettingsContext';
 import { IconBack } from '../ui/components/icons';
 import { NearbyController } from './controller';
@@ -18,10 +17,6 @@ import { readLocalHistory } from './history';
 import { ReportDialog } from './ReportDialog';
 import { listingKey, type ReportTarget } from './report';
 import type { GroupSelection } from './GroupRoot';
-
-/** Asked at render, not at import: the iOS app leaves some titles out (app/iosWithheldGames.ts). */
-const supportedGames = (): NearbyGameId[] =>
-  (Object.keys(NEARBY_GAME_CODES) as NearbyGameId[]).filter((id) => !isWithheldHere(id));
 
 /** Browse all games without loading a board or starting a game handshake. */
 export function NearbyBrowser({

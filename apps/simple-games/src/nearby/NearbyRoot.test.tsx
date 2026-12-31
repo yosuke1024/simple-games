@@ -274,12 +274,15 @@ async function renderNearby(element: ReactElement) {
   await act(async () => {
     view = render(element);
   });
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('button', { name: en.create }) ??
-        screen.queryByRole('button', { name: en.start }) ??
-        screen.queryByRole('button', { name: en.remotePublicStart }),
-    ).toBeTruthy(),
+  // This also waits for the real game's lazy import on its first render.
+  await waitFor(
+    () =>
+      expect(
+        screen.queryByRole('button', { name: en.create }) ??
+          screen.queryByRole('button', { name: en.start }) ??
+          screen.queryByRole('button', { name: en.remotePublicStart }),
+      ).toBeTruthy(),
+    { timeout: 4000 },
   );
   return view;
 }

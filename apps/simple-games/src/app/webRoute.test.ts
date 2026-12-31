@@ -9,6 +9,7 @@
  * How the shell follows these addresses is App.route.test.tsx's subject.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { INTERNAL_BUILD } from './internalGames';
 import { GAMES, type GameDefinition } from './registry';
 import {
   GAME_PARAM,
@@ -155,10 +156,12 @@ describe('a web-beta title in the address', () => {
     for (const game of realBeta) expect(gameIdFromHref(`${PLAY}?game=${game.id}`)).toBe(game.id);
   });
 
-  it('is the collection on the app build for every real beta title, while released titles still resolve', async () => {
+  it('opens each selected beta in the internal app, while released titles still resolve', async () => {
     const native = await loadWithBeta(true);
     for (const game of realBeta) {
-      expect(native.gameIdFromHref(`${PLAY}?game=${game.id}`), game.id).toBeNull();
+      expect(native.gameIdFromHref(`${PLAY}?game=${game.id}`), game.id).toBe(
+        INTERNAL_BUILD ? game.id : null,
+      );
     }
     expect(native.gameIdFromHref(`${PLAY}?game=sudoku`)).toBe('sudoku');
   });

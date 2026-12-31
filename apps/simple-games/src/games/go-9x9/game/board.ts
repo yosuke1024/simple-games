@@ -91,6 +91,30 @@ export interface Score {
 export function score(position: Board, dead: readonly number[] = []): Score {
   const board = position.slice();
   for (const i of dead) board[i] = 0;
+  return countArea(board, false);
+}
+
+/**
+ * Only show enclosed empty points. With one colour in play (including
+ * immediately after a capture) the whole open board can border that colour.
+ * A region still open to all four edges is not a useful live estimate.
+ * Do not adjudicate dead groups, add stones or award komi in the display.
+ */
+export function liveTerritory(board: Board) {
+  const { territory, black, white } = countArea(board, true);
+  return { territory, black: black.territory, white: white.territory };
+}
+
+function touchesAllEdges(region: number[]) {
+  return (
+    region.some((i) => i < 9) &&
+    region.some((i) => i >= 72) &&
+    region.some((i) => i % 9 === 0) &&
+    region.some((i) => i % 9 === 8)
+  );
+}
+
+function countArea(board: Board, live: boolean): Score {
   const territory = emptyBoard(),
     visited = new Uint8Array(81);
   const black = { stones: 0, territory: 0, points: 0 },
@@ -115,7 +139,7 @@ export function score(position: Board, dead: readonly number[] = []): Score {
           visited[n] = 1;
         }
       }
-    if (blackEdge === whiteEdge) continue;
+    if (blackEdge === whiteEdge || (live && touchesAllEdges(region))) continue;
     for (const p of region) territory[p] = blackEdge ? 1 : -1;
     (blackEdge ? black : white).territory += region.length;
   }

@@ -1,11 +1,21 @@
 import type { Go9x9Messages } from './en';
 export const hi: Go9x9Messages = {
   go9x9Name: 'गो 9×9',
+  go9x9ShowTerritory: 'खेल के दौरान अनुमानित क्षेत्र दिखाएँ',
+  go9x9ShowTerritoryNote:
+    'छोटे वर्ग उन खाली बिंदुओं को दिखाते हैं जो एक ही रंग के मोहरों से घिरे हैं। हर चाल के साथ अनुमान बदल सकता है।',
+  go9x9Estimate: 'अनुमानित क्षेत्र',
   go9x9Step2Title: 'समूह को घेरें',
   go9x9Step2Body: 'घेरे से चिह्नित समूह के पास की आखिरी खाली जगह भरकर उसे पकड़ें।',
   go9x9Step3Title: 'पास करें और गिनें',
   go9x9Step3Body:
     'दो बार पास होने पर मृत समूह चुनकर पत्थर और क्षेत्र जोड़ें, सफ़ेद को 7.5 अतिरिक्त मिलते हैं।',
+  go9x9Liberties: 'खाली पड़ोसी बिंदु · {n}',
+  go9x9Atari: 'अतारी',
+  go9x9Propose: 'गिनती भेजें',
+  go9x9Agree: 'सहमति देकर समाप्त करें',
+  go9x9Waiting: 'दूसरे खिलाड़ी की पुष्टि का इंतज़ार',
+  go9x9Inspect: 'खाली पड़ोसी बिंदु देखने के लिए समूह दबाएँ।',
   go9x9Pass: 'पास',
   go9x9CpuPass: 'CPU ने पास किया',
   go9x9Count: 'गिनती',
@@ -39,7 +49,7 @@ export const hi: Go9x9Messages = {
   go9x9Second: 'सफ़ेद · बाद में',
   go9x9PointEmpty: 'पंक्ति {row}, स्तंभ {col}: खाली',
   go9x9PointMine: 'पंक्ति {row}, स्तंभ {col}: आपका पत्थर',
-  go9x9PointTheirs: 'पंक्ति {row}, स्तंभ {col}: CPU का पत्थर',
+  go9x9PointTheirs: 'पंक्ति {row}, स्तंभ {col}, विरोधी का पत्थर',
   go9x9PointPending: 'पंक्ति {row}, स्तंभ {col}: रखने के लिए फिर टैप करें',
   go9x9ConfirmPrompt: 'पत्थर रखने के लिए उसी बिंदु पर फिर टैप करें।',
   go9x9SideWhite: 'सफ़ेद',

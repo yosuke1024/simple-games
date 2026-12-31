@@ -271,6 +271,7 @@ export const ja: ClubMessages = {
   clubTier_chainEasy: 'やさしい',
   clubTier_chainNormal: 'ふつう',
   clubTier_chainHard: 'むずかしい',
+  clubTier_koiRounds: '{n}局',
   clubTier_levels: 'レベル {from}〜{to}',
   clubTier_ascending: '小さい順',
   clubTier_descending: '大きい順',

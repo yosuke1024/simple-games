@@ -22,8 +22,8 @@ import { GAMES, type GameDefinition } from './registry';
 
 /**
  * The titles in early release today (docs/WEB_VERSION.md「先行公開」), in
- * registry order. The five games added after v2.0.0 are available only on
- * the web. Updating the list deliberately is part of any channel change.
+ * registry order. The five games added after v2.0.0 are in the browser
+ * and the owner-approved internal build. Promotion changes this list.
  */
 const WEB_BETA_IDS: string[] = ['mini-golf', 'shisen-sho', 'go-9x9', 'shogi', 'koi-koi'];
 
@@ -87,8 +87,12 @@ const SYNTHETIC_NOT_ON_IOS: GameDefinition = {
 type Platform = 'web' | 'android' | 'ios';
 
 /** The module graph one build sees, with `extra` entries appended to its registry. */
-async function loadOn(platform: Platform, extra: readonly GameDefinition[] = []) {
+async function loadOn(platform: Platform, extra: readonly GameDefinition[] = [], internal = false) {
   vi.resetModules();
+  vi.doMock('./internalGames', async (original) => ({
+    ...(await original<typeof import('./internalGames')>()),
+    INTERNAL_BUILD: internal,
+  }));
   vi.doMock('@capacitor/core', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@capacitor/core')>();
     return {
@@ -112,12 +116,14 @@ async function loadOn(platform: Platform, extra: readonly GameDefinition[] = [])
   const channel = await import('./gameChannel');
   const search = await import('./gameSearch');
   const roots = await import('./lazyRoots');
-  return { ...channel, ...search, ...roots };
+  const nearby = await import('./nearbyGate');
+  return { ...channel, ...search, ...roots, ...nearby };
 }
 
 afterEach(() => {
   vi.doUnmock('@capacitor/core');
   vi.doUnmock('./registry');
+  vi.doUnmock('./internalGames');
   vi.resetModules();
 });
 
@@ -135,6 +141,33 @@ function expectClosed(build: Awaited<ReturnType<typeof loadOn>>, id: string, tit
 }
 
 describe('the channels', () => {
+  it.each(['ios', 'android'] as const)(
+    'opens only the five selected previews on internal %s',
+    async (platform) => {
+      const app = await loadOn(platform, SYNTHETIC_CHANNELS, true);
+      expect(app.availableGames()).toHaveLength(platform === 'ios' ? 83 : 85);
+      for (const id of WEB_BETA_IDS) {
+        expect(app.isAvailableGameId(id)).toBe(true);
+        expect(app.getLazyRoot(id as never)).not.toBeNull();
+        expect(app.searchGames('')).toContainEqual(expect.objectContaining({ id }));
+      }
+      for (const game of SYNTHETIC_CHANNELS) expectClosed(app, game.id, game.title);
+      for (const id of WEB_BETA_IDS) expect(app.nearbyAvailable(id)).toBe(id !== 'shisen-sho');
+      if (platform === 'ios') {
+        for (const id of NOT_ON_IOS) expect(app.isAvailableGameId(id)).toBe(false);
+      }
+    },
+  );
+
+  it.each(['ios', 'android'] as const)(
+    'keeps preview tables closed on public %s',
+    async (platform) => {
+      const app = await loadOn(platform);
+      for (const id of WEB_BETA_IDS) expect(app.nearbyAvailable(id)).toBe(false);
+      expect(app.nearbyAvailable('chess')).toBe(true);
+    },
+  );
+
   it('hold exactly the titles this file says they do', () => {
     const beta = GAMES.filter((game) => game.channel === 'web-beta').map((game) => game.id);
     expect(beta).toEqual(WEB_BETA_IDS);

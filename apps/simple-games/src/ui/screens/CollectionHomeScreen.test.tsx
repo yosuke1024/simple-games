@@ -10,6 +10,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { INTERNAL_BUILD, PREVIEW_GAMES } from '../../app/internalGames';
 import { searchGames } from '../../app/gameSearch';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -238,6 +239,9 @@ describe('collection tagline', () => {
  * sets `capacitorMock.platform`.
  */
 const shown = GAMES.filter((game) => game.channel !== 'in-development');
+const nativeTitles = shown.filter(
+  (game) => !game.channel || (INTERNAL_BUILD && PREVIEW_GAMES.includes(game.id)),
+);
 const cardText = (element: Element) => {
   const copy = element.cloneNode(true) as Element;
   copy.querySelectorAll('[aria-hidden="true"]').forEach((art) => art.remove());
@@ -287,12 +291,12 @@ describe('the game list', () => {
 /**
  * The browser version's early-release channel (docs/WEB_VERSION.md「先行公開
  * (ベータ)」, issue #194). A `channel: 'web-beta'` title is a real door in the
- * browser, marked as beta, and no door at all on the app — not on a shelf, not
- * in a section, not in the search, and not through a record that names it.
- * One build renders both; the platform decides (app/gameChannel.ts).
+ * browser, marked as beta. Only the explicitly selected titles are also
+ * offered by an internal native build. The synthetic beta stays browser-only.
  */
 describe('web-beta titles', () => {
   const beta = GAMES.filter((game) => game.channel === 'web-beta');
+  const browserOnly = beta.filter((game) => !nativeTitles.includes(game));
   const released = GAMES.filter((game) => !game.channel);
 
   it('exist in this registry (a synthetic one, and the real ones when there are any), so the tests below are not vacuous', () => {
@@ -318,27 +322,28 @@ describe('web-beta titles', () => {
     }
   });
 
-  it('are absent from the app build, whose sections hold exactly the released titles', () => {
+  it('are absent from native sections unless selected for internal testing', () => {
     capacitorMock.platform = 'android';
     renderHome();
-    for (const game of beta) {
+    expect(browserOnly).toHaveLength(INTERNAL_BUILD ? 1 : 6);
+    for (const game of browserOnly) {
       expect(screen.queryByRole('button', { name: nameOf(game) })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: game.title })).not.toBeInTheDocument();
     }
     const list = screen.getByRole('navigation', { name: 'Games' });
     expect(cardsIn(list)).toEqual(
       GAME_CATEGORIES.flatMap((category) =>
-        released.filter((game) => game.category === category.id).map(cardFor),
+        nativeTitles.filter((game) => game.category === category.id).map(cardFor),
       ),
     );
   });
 
-  it('do not reach the app through a pinned or recent record either', async () => {
+  it('keep browser-only titles off the app even through pinned or recent records', async () => {
     // A browser backup restored onto a phone, or the same device store read by
     // both builds: the record names the beta title, the app's shelves do not.
     await initFavoriteGames(createMemoryKV());
     await initRecentGames(createMemoryKV());
-    const first = beta[0]!;
+    const first = browserOnly[0]!;
     capacitorMock.platform = 'web';
     toggleFavoriteGame(first.id);
     recordGameOpened(first.id);
@@ -348,8 +353,8 @@ describe('web-beta titles', () => {
     expect(screen.queryByRole('navigation', { name: 'Recently played' })).not.toBeInTheDocument();
   });
 
-  it('are searchable in the browser and not on the app', async () => {
-    const first = beta[0]!;
+  it('finds browser-only titles only in the browser search', async () => {
+    const first = browserOnly[0]!;
     const user = userEvent.setup();
     renderHome();
     await user.click(screen.getByRole('button', { name: 'Search games' }));
@@ -375,8 +380,7 @@ describe('web-beta titles', () => {
  */
 describe('titles the iOS app leaves out', () => {
   const withheld = GAMES.filter((game) => game.unavailableOn === 'ios');
-  const released = GAMES.filter((game) => !game.channel);
-  const cards = released.filter((game) => game.category === 'cards');
+  const cards = nativeTitles.filter((game) => game.category === 'cards');
   const cardsSection = () =>
     screen.getByRole('button', { name: new RegExp(`^${en.categoryCards} \\d+$`) });
   const cardsShelf = () => cardsIn(document.getElementById('category-cards-games')!);
@@ -384,25 +388,23 @@ describe('titles the iOS app leaves out', () => {
   it('are Blackjack and Texas Hold’em, both card games, so the tests below are not vacuous', () => {
     expect(withheld.map((game) => game.id)).toEqual(['texas-holdem', 'blackjack']);
     expect(withheld.every((game) => game.category === 'cards')).toBe(true);
-    expect(cards).toHaveLength(16);
+    expect(cards).toHaveLength(INTERNAL_BUILD ? 17 : 16);
   });
 
-  it('have no card in the iOS app, whose Cards section lists the other fourteen', () => {
+  it('have no card in the iOS app, whose Cards section lists all other native titles', () => {
     capacitorMock.platform = 'ios';
     renderHome();
     for (const game of withheld) {
       expect(screen.queryByRole('button', { name: game.title })).not.toBeInTheDocument();
     }
-    expect(cardsSection()).toHaveAccessibleName(`${en.categoryCards} 14`);
-    expect(cardsShelf()).toEqual(
-      cards.filter((game) => !game.unavailableOn).map((game) => game.title),
-    );
-    expect(cardsShelf()).toHaveLength(14);
-    // Every section holds exactly the released titles less these two.
+    expect(cardsSection()).toHaveAccessibleName(`${en.categoryCards} ${INTERNAL_BUILD ? 15 : 14}`);
+    expect(cardsShelf()).toEqual(cards.filter((game) => !game.unavailableOn).map(cardFor));
+    expect(cardsShelf()).toHaveLength(INTERNAL_BUILD ? 15 : 14);
+    // Every section holds the native titles less these two.
     const list = screen.getByRole('navigation', { name: 'Games' });
     expect(cardsIn(list)).toEqual(
       GAME_CATEGORIES.flatMap((category) =>
-        released
+        nativeTitles
           .filter((game) => game.category === category.id && !game.unavailableOn)
           .map(cardFor),
       ),
@@ -415,15 +417,9 @@ describe('titles the iOS app leaves out', () => {
     for (const game of withheld) {
       expect(screen.getByRole('button', { name: game.title })).toBeInTheDocument();
     }
-    const visible =
-      platform === 'web'
-        ? [
-            ...cards,
-            ...GAMES.filter((game) => game.category === 'cards' && game.channel === 'web-beta'),
-          ]
-        : cards;
+    const visible = platform === 'web' ? shown.filter((game) => game.category === 'cards') : cards;
     expect(cardsSection()).toHaveAccessibleName(
-      `${en.categoryCards} ${platform === 'web' ? 17 : 16}`,
+      `${en.categoryCards} ${platform === 'web' || INTERNAL_BUILD ? 17 : 16}`,
     );
     expect(cardsShelf()).toEqual(visible.map(cardFor));
   });

@@ -29,10 +29,10 @@ enum NearbyPlayListing {
         // Old Android hosts treat a GATT connection itself as admission. Never
         // probe them; only the new fixed game-code range advertises this ability.
         // The upper bound is 0x80 | the highest code in src/app/nearbyGameIds.ts
-        // (Indian Rummy, 0x1C). A game added there must raise it here and in
+        // (Hanafuda Koi-Koi, 0x20). A game added there must raise it here and in
         // DiscoveryLabel.java, or its host is refused at start (src/test/
         // nearbyNativeLabelRange.test.ts holds the three together).
-        return (0x81...0x9c).contains(code)
+        return (0x81...0xa0).contains(code)
     }
 
     /// The one recruitment decision shared by Bonjour and BLE. A hidden or full

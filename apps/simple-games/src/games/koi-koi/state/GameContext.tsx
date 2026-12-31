@@ -142,7 +142,7 @@ export function KoiKoiProvider({
     syncActiveGame();
     const next = start(config, Math.floor(Math.random() * 0x100000000));
     setPreferred(config);
-    void saveRecord(prefsSchema, { schemaVersion: 1, config }, kv);
+    void saveRecord(prefsSchema, { ...initialPrefs, config }, kv);
     put(next);
     open(next);
     void saveGame(next, kv);

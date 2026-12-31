@@ -1,9 +1,13 @@
 import type { KoiKoiMessages } from './en';
 export const id: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Tampilkan angka bulan pada kartu',
+  koiKoiShowMonthNumbersNote: 'Angka di kiri atas membantu mencocokkan kartu dari bulan yang sama.',
+  koiKoiStep1Flowers:
+    'Cocokkan gambar tanaman di kartu tangan dan kartu di meja untuk mengambil keduanya. Kedua kartu bunga sakura ini mewakili bulan Maret.',
   koiKoiStep1Title: 'Cocokkan bulan',
   koiKoiStep1Body:
-    'Mainkan kartu dengan bulan yang sama dengan kartu di meja untuk mengambil keduanya.',
+    'Angka di kiri atas menunjukkan bulan. Pasangkan kartu 3 di tangan dengan 3 di meja untuk mengambil keduanya.',
   koiKoiStep2Title: 'Buka kartu',
   koiKoiStep2Body:
     'Ambil satu kartu lalu pilih pasangannya jika ada dua kartu dengan bulan yang sama.',
@@ -35,7 +39,7 @@ export const id: KoiKoiMessages = {
   koiKoiSeed: 'Hewan',
   koiKoiRibbon: 'Pita',
   koiKoiPlain: 'Biasa',
-  koiKoiCalled: 'CPU memilih Koi-Koi',
+  koiKoiCalled: '{name} memilih Koi-Koi',
   koiKoiY_five: 'Lima cahaya',
   koiKoiY_four: 'Empat cahaya',
   koiKoiY_rain: 'Empat dengan hujan',
@@ -55,9 +59,9 @@ export const id: KoiKoiMessages = {
   koiKoiDraws: 'Remis',
   koiKoiLosses: 'Kalah',
   koiKoiYourTurn: 'Giliranmu',
-  koiKoiCpuTurn: 'Giliran CPU',
+  koiKoiOtherTurn: 'Giliran {name}',
   koiKoiHandLabel: 'Kartu Anda',
-  koiKoiCpuHandLabel: 'Kartu di tangan CPU: {n}',
+  koiKoiOtherHand: 'Kartu di tangan {name}: {n}',
   koiKoiLineYourTurn: 'Giliran Anda: mainkan satu kartu',
   koiKoiNextDeal: 'Ronde berikutnya',
   koiKoiDealPoints: 'Ronde ini',

@@ -252,6 +252,7 @@ export const zhHant: ClubMessages = {
   clubTier_chainEasy: '簡單',
   clubTier_chainNormal: '普通',
   clubTier_chainHard: '困難',
+  clubTier_koiRounds: '{n}局',
   clubTier_levels: '第 {from}–{to} 關',
   clubTier_ascending: '由小到大',
   clubTier_descending: '由大到小',

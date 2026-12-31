@@ -1,12 +1,22 @@
 import type { Go9x9Messages } from './en';
 export const id: Go9x9Messages = {
   go9x9Name: 'Go 9×9',
+  go9x9ShowTerritory: 'Tampilkan perkiraan wilayah saat bermain',
+  go9x9ShowTerritoryNote:
+    'Kotak kecil menandai titik kosong yang dikelilingi batu satu warna. Perkiraan dapat berubah setiap langkah.',
+  go9x9Estimate: 'Perkiraan wilayah',
   go9x9Step2Title: 'Kepung satu kelompok',
   go9x9Step2Body:
     'Isi titik kosong terakhir di samping kelompok bertanda lingkaran untuk menangkapnya.',
   go9x9Step3Title: 'Lewati untuk menghitung',
   go9x9Step3Body:
     'Setelah dua kali lewat, tandai kelompok mati dan hitung batu serta wilayah, ditambah 7,5 untuk putih.',
+  go9x9Liberties: 'Titik bebas · {n}',
+  go9x9Atari: 'Atari',
+  go9x9Propose: 'Kirim hitungan',
+  go9x9Agree: 'Setuju dan akhiri',
+  go9x9Waiting: 'Menunggu konfirmasi lawan',
+  go9x9Inspect: 'Ketuk kelompok batu untuk melihat titik bebas.',
   go9x9Pass: 'Lewati',
   go9x9CpuPass: 'CPU melewati giliran',
   go9x9Count: 'Hitung',
@@ -40,7 +50,7 @@ export const id: Go9x9Messages = {
   go9x9Second: 'Putih · belakangan',
   go9x9PointEmpty: 'Baris {row}, kolom {col}: kosong',
   go9x9PointMine: 'Baris {row}, kolom {col}: batumu',
-  go9x9PointTheirs: 'Baris {row}, kolom {col}: batu CPU',
+  go9x9PointTheirs: 'Baris {row}, kolom {col}, batu lawan',
   go9x9PointPending: 'Baris {row}, kolom {col}: ketuk lagi untuk menaruh',
   go9x9ConfirmPrompt: 'Ketuk titik yang sama sekali lagi untuk menaruh batumu.',
   go9x9SideWhite: 'Putih',

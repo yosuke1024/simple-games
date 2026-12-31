@@ -65,6 +65,10 @@ Node + SQLite と Cloudflare Workers + Durable Object の 2 実装が同じ契�
 50 人ずつ押して足す形にし(判断 53)、名前を押すと名前のシートの代わりに、その人が入っている表の一覧(Member 画面)を
 開く(判断 54。同日に製品オーナーが確認)。§5-3・§9・§10・§14・§16-2・§17-2・§17-3 はこの前提で書き換えた。段取りは
 [../plans/2026-10-22-club-member-view.md](../plans/2026-10-22-club-member-view.md)。
+**2026-12-31 の内部テスト**。§6-1 に記録の契約 3 本を追加した。
+対象は 52 本で、うち同じ日の同じ盤を比較するものは 29 本。配信前にサーバーを schema 9 に更新する。
+対戦に対応する 4 本は [クラブの対人戦](club-online-play.md) に従う。
+
 **2026-11-15 の改定(対応ゲーム 49 本)**: 契約を持つゲームを 35 本から 49 本へ、全員同じ盤面のデイリー
 (`Today`)を 21 本から 27 本へ広げ、数字が出ても飽和する軸は入れないという物差しを足した(判断 57。同日に
 製品オーナーが確認)。§2-2・§6-0・§6-1・§6-3・§6-4・§9・§11・§12・§14・§15-2・§16 はこの前提で書き足した。段取りは
@@ -803,6 +807,30 @@ interface GameChallengeContract<P, F> {
   `club-mode-labels:begin` / `end` の区間がこの規則と `clubTier_*` の ja / en を写して持つ)。別のリポジトリなので
   テストではつながらない: `clubTier_*` の語・この規則・契約の値を変えたら、LP のその区間と `tests/ui.test.js` も直す。
 
+#### 5 本の先行版で加える記録（2026-12-31）
+
+記録の契約を 49 本から 52 本へ、同じ盤面のデイリーを 27 本から 29 本へ広げる。
+API v1 の本文、同意、再送、削除、同値の扱いは共通仕様のまま。一般配布版で
+先行タイトルを開くことはできない。
+
+| ゲーム | `params` | 結果画面の `facts` | 比較軸 | 記録の単位 |
+| --- | --- | --- | --- | --- |
+| `koi-koi` | `{ rounds: 3 / 6 / 12 }` | `{ score, cpuScore }` | `score` 降順 | CPU 戦の全局終了時だけ。`rounds-3`、`rounds-6`、`rounds-12` を各言語の局数で表示 |
+| `shisen-sho` | `{ size }` | `{ elapsedSeconds, hints }` | `elapsedSeconds` 昇順 | 通常は横×縦の大きさ別。デイリーは Today |
+| `mini-golf` | `{}` | `{ score }` | `score` 昇順（罰打込みの打数） | デイリーの Today のみ。`daily` は題に重ねて出さない |
+
+- こいこいは途中の「勝負」、流局や各局の確認では送らない。対局全体の自分と CPU の合計点を
+  結果画面のとおり扱う。勝敗で送信を分けない。札、手順、途中の役は送らない。
+- 四川省の `size` は `4x4`、`4x5`、`4x6`、`5x6`、`6x6`、`6x7`、`6x8`、`7x8`、`8x8`。
+  表示は既存の「4×5」等。所要時間は結果画面と同じく最低 1 秒。ヒント回数は順位に使わない。
+- ミニゴルフは通常のホールをまとめると短いホールの 1 打に値が集中するため、通常の自己ベストは端末に残す。
+  日替わりだけ、同じ日の同じホールで少ない打数を比べる。四川省とともに端末の日付を使い、
+  初期配置（四川省は寸法と行順の牌、ゴルフはティー、カップ、壁、地形、パー）から §6-4 の
+  `sz1:`、`mg1:` を作る。プレイ中の配置や成績からは作らない。
+- 将棋は勝敗を競い、九路盤は終局時の死に石の確認で地が変わる。どちらも対 CPU の順位表を作らない。
+  こいこい、将棋、九路盤、ミニゴルフのクラブ対人戦は
+  [オンライン対戦の契約](club-online-play.md)で扱い、上の個人記録を兼ねない。
+
 ### 6-2. ゲーム側の対応 — レジストリの `challenge` と、シェルが覚える挑戦
 
 対応ゲームが持つのは 1 つだけ。**そのゲームの中**に置き、シェルはレジストリ経由でしか触らない。
@@ -860,6 +888,7 @@ interface GameChallengeContract<P, F> {
   Unblock Puzzle / Loop Puzzle / Bridges / Pipe Link / Make the Target / Tangram。この 6 本はデイリーを `Today` へ、
   フリープレイを難易度別の表へ送る(Crown Grid / Box Regions と同じ)。Tangram のデイリーは Medium の 12 図形の
   1 つでフリープレイでも遊べ、12 日ごとに決まった順で戻るが、その日の盤面は全員同じなので入る(判断 57)。
+  2026-12-31 に四川省とミニゴルフのデイリーを追加し、内部版の対象は 29 本になった。
   各ゲームは `game/challenge.ts` に
   `boardDigest` / `boardDigestOf(session)`(接頭辞 + 契約版 + `:` + 8 桁 hex。§6-4)を持ち、結果画面が
   `daily` と `boardDigest` を渡す。Solitaire(1 枚 / 3 枚めくり)と Spider(1 / 2 / 4 スート)は
@@ -877,7 +906,7 @@ interface GameChallengeContract<P, F> {
   送った人全員が 1 つの挑戦に集まる — それが Public の順位表である
   (PRODUCT_PRINCIPLES「順位表」)。新しいモードも、サーバ側の盤面生成も要らない。Private でも同じ(友人 2 人が同じデイリーを送れば 1 つ)。
 - **`daily` の印**は、結果画面が、その局がデイリーで、かつ**そのゲームのデイリーが全員同じ盤面**のとき
-  だけ付ける(`ClubResultAction` の `daily`、`POST /challenges` の `daily`)。上の 27 本(2026-10-02 は
+  だけ付ける(`ClubResultAction` の `daily`、`POST /challenges` の `daily`)。上の 29 本(2026-10-02 は
   21 本)が付け、Minesweeper と Number Recall は付けない。Club の画面は端末のローカル日付で
   `GET /challenges?daily=` を引き、`Today` に並べる(§9)。
 
@@ -1226,7 +1255,7 @@ Suzuki Family                                  [Invite] [Settings]
 
 Your rankings                                  ← 自分が入っている表だけ(§16-1 `GET /rankings/mine`)。無ければ節ごと出ない
   [▦] Sudoku · Hard      #3 · 24 entries  4:31   0:33 to the next rank
-Today                                          ← その日のデイリー(§6-3、27 本。2026-10-02 は 21 本)。無い日は節ごと出ない
+Today                                          ← その日のデイリー(§6-3、内部版 29 本。2026-10-02 は 21 本)。無い日は節ごと出ない
   Sudoku · Hard · Daily                        12 played
 Rankings                                       ← ゲーム単位の棚(§16。2026-10-10)。ホームと同じカテゴリ見出しとタイル
   Logic
@@ -1241,7 +1270,8 @@ Hosting                                        ← Owner だけ(§8-4。判断 5
 局が Challenge にならなくなったので消えた。`Records` は各表の 1 位として `Rankings` に居る。)
 
 - **Today** はその日(端末のローカル日付)の `daily` の印が付いた挑戦(`GET /challenges?daily=`、
-  §6-3)。順位は Challenge の中にある。そのゲームの契約が `params` を受け付けない挑戦(別の版の盤面)は、
+  §6-3)。順位は Challenge の中にある。この端末で遊べないゲームの挑戦（先行版のみの収録など）と、
+  そのゲームの契約が `params` を受け付けない挑戦(別の版の盤面)は、
   自分の結果がある(`mine`)ときだけ並べ、`Play` は出さない(§6-0、2026-11-07)。
 - **Your rankings**(`clubMyRankings`。2026-10-10、判断 47)は `GET /rankings/mine`: 自分が入っている表だけ、
   1 行 = 1 表(タイル・ゲーム · モード・`{m} 位 · {n} 件`・自分の最良の値・`1 つ上まで {gap}`)。並びは Rankings の
@@ -2102,7 +2132,7 @@ Number Recall のデイリーもここに入る(リードの設計注記。§14 
 entryCount }` — `entry` は入った行、`improved` はこの行がその表での自分の最良か。上限(下)で今入れた行自身が
   落ちたときだけ `entry: null`・`improved: false` で、件数は変わらない。順位は返さない(結果画面は数字を
   **出さない**、§2-2)。
-- サーバは `src/contracts/games.ts` に 49 本(2026-11-15、判断 57。それまでは 35 本)の `{ order, direction }` を
+- サーバは `src/contracts/games.ts` に 52 本(先行版 3 本を含む。2026-11-15、判断 57 で 49 本)の `{ order, direction }` を
   持ち、ここでだけ `facts` を読む(§5-4)。知らないゲーム、形の悪い `paramsKey`、軸の無い `completed` の
   facts は `400`。軸の名前は群ごとに固定: 時間は `elapsedSeconds`、手数は `moves`、
   Hit and Blow は `attempts`、スコアは `score`(2026-11-15 の 14 本は `elapsedSeconds` / `moves` /

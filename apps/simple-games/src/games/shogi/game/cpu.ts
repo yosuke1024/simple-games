@@ -12,6 +12,7 @@ import {
   movePiece,
   PAWN,
   positionKey,
+  someLegalMove,
   type Move,
   type Position,
 } from './position';
@@ -85,6 +86,15 @@ function bestReply(
   }
   return best;
 }
+// Check the actual choice at the root. Extending every leaf to look for
+// mate is expensive, particularly when both players can drop many pieces.
+function allowsMate({ next }: Option): boolean {
+  return someLegalMove(next, (reply) => {
+    const answer = movePiece(next, reply);
+    return inCheck(answer) && !hasMove(answer);
+  });
+}
+
 export function choose(
   pos: Position,
   difficulty: Difficulty,
@@ -118,19 +128,25 @@ export function choose(
       (option.score + evaluate(option.next)) * 0.6;
   }
   shortlist.sort((a, b) => b.score - a.score);
-  if (difficulty === 'normal') return shortlist[0]!.m;
-  let best = shortlist[0]!.m;
-  let bestScore = -Infinity;
-  for (const option of shortlist.slice(0, 12)) {
-    const score = -bestReply(option.next, 2, -Infinity, -bestScore, budget);
-    // A partially searched response cannot outrank a completed one.
-    if (budget.lists === 0) break;
-    if (score > bestScore) {
-      bestScore = score;
-      best = option.m;
+  let best = shortlist[0]!;
+  if (difficulty === 'hard') {
+    let bestScore = -Infinity;
+    for (const option of shortlist.slice(0, 12)) {
+      const score = -bestReply(option.next, 2, -Infinity, -bestScore, budget);
+      // A partially searched response cannot outrank a completed one.
+      if (budget.lists === 0) break;
+      if (score > bestScore) {
+        bestScore = score;
+        best = option;
+      }
     }
   }
-  return best;
+  if (!allowsMate(best)) return best.m;
+  // A material-first shortlist can omit the only king escape amid many drops.
+  const king = pos.board.indexOf(pos.turn * KING);
+  const escapes = options.slice(shortlist.length).filter((o) => o.m.from === king);
+  const safe = [...shortlist, ...escapes].find((o) => o !== best && !allowsMate(o));
+  return (safe ?? best).m;
 }
 export function cpuTurn(
   s: Session,

@@ -1,3 +1,4 @@
+import { PlayTogetherButton, type PlayTogetherProps } from '@/ui/components/PlayTogetherButton';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import type { Config } from '../../game';
@@ -9,7 +10,7 @@ import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
 import { IconChart } from '@/ui/components/icons';
 import { useShogi } from '../../state/GameContext';
 
-export function HomeScreen() {
+export function HomeScreen(props: PlayTogetherProps) {
   const { t } = useSettings();
   const { session, preferred, begin, resumeGame, navigate, exitToCollection } = useShogi();
   const saved = session?.status === 'playing' ? session : null;
@@ -67,6 +68,7 @@ export function HomeScreen() {
           >
             {t('newGame')}
           </button>
+          <PlayTogetherButton {...props} />
           <nav className="home-chips">
             <button type="button" className="home-chip" onClick={() => navigate('stats')}>
               <IconChart className="home-chip-icon" />

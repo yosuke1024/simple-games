@@ -1,8 +1,13 @@
 import type { KoiKoiMessages } from './en';
 export const vi: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Hiện số tháng trên lá bài',
+  koiKoiShowMonthNumbersNote: 'Số ở góc trên bên trái giúp bạn tìm các lá cùng tháng.',
+  koiKoiStep1Flowers:
+    'Ghép lá trên tay với lá trên bàn có cùng loài cây để lấy cả hai. Hai lá hoa anh đào này đều thuộc tháng Ba.',
   koiKoiStep1Title: 'Ghép cùng tháng',
-  koiKoiStep1Body: 'Đánh lá cùng tháng với một lá trên bàn để lấy cả hai.',
+  koiKoiStep1Body:
+    'Số ở góc trên bên trái chỉ tháng. Đánh lá số 3 trên tay để ghép với lá số 3 trên bàn và lấy cả hai.',
   koiKoiStep2Title: 'Lật một lá',
   koiKoiStep2Body: 'Rút một lá và chọn một trong hai lá cùng tháng trên bàn nếu có.',
   koiKoiStep3Title: 'Dừng hay Koi-Koi',
@@ -32,7 +37,7 @@ export const vi: KoiKoiMessages = {
   koiKoiSeed: 'Thú',
   koiKoiRibbon: 'Dải thơ',
   koiKoiPlain: 'Thường',
-  koiKoiCalled: 'Máy gọi Koi-Koi',
+  koiKoiCalled: '{name} gọi Koi-Koi',
   koiKoiY_five: 'Năm ánh sáng',
   koiKoiY_four: 'Bốn ánh sáng',
   koiKoiY_rain: 'Bốn có mưa',
@@ -52,9 +57,9 @@ export const vi: KoiKoiMessages = {
   koiKoiDraws: 'Hòa',
   koiKoiLosses: 'Thua',
   koiKoiYourTurn: 'Lượt của bạn',
-  koiKoiCpuTurn: 'Lượt của CPU',
+  koiKoiOtherTurn: 'Lượt của {name}',
   koiKoiHandLabel: 'Bài trên tay bạn',
-  koiKoiCpuHandLabel: 'Số lá trên tay CPU: {n}',
+  koiKoiOtherHand: 'Số lá trên tay {name}: {n}',
   koiKoiLineYourTurn: 'Lượt của bạn: đánh một lá',
   koiKoiNextDeal: 'Ván tiếp',
   koiKoiDealPoints: 'Ván này',

@@ -1,6 +1,7 @@
 import type { OnlineLaunchContext, OnlineStatusSnapshot } from '../ui/clubOnlineBridge';
 import { OnlinePlayContext } from '../ui/onlinePlayBridge';
 import { OnlineSessionReturn } from './OnlineSessionReturn';
+import { MatchBoardHints } from './MatchBoardHints';
 /**
  * The collection shell: which surface is on screen — the game list, the
  * shared settings, or one game. Games mount exclusively (battery: an
@@ -940,26 +941,28 @@ export function App() {
                     setNearbyNonce((n) => n + 1);
                   }}
                 >
-                  <Suspense
-                    fallback={
-                      <GameLoadingFallback onExit={returnFromNearby} active={nearbyVisible} />
-                    }
-                  >
-                    <NearbyRoot
-                      key={nearbyBrowsing ? 'browser' : nearbyGame}
-                      gameId={nearbyGame}
-                      onlineLaunch={onlineLaunch ?? undefined}
-                      onOnlineStatusChange={noteOnlineStatus}
-                      remoteLink={remoteLink}
-                      onRemoteLinkConsumed={() => setRemoteLink(null)}
-                      onGameSelected={setNearbyGame}
-                      onOpenGame={openGameFromNearby}
-                      visible={nearbyVisible}
-                      onExit={returnFromNearby}
-                      onActiveChange={noteNearbyActive}
-                      onRegisterStop={registerNearbyStop}
-                    />
-                  </Suspense>
+                  <MatchBoardHints gameId={nearbyGame} visible={nearbyVisible}>
+                    <Suspense
+                      fallback={
+                        <GameLoadingFallback onExit={returnFromNearby} active={nearbyVisible} />
+                      }
+                    >
+                      <NearbyRoot
+                        key={nearbyBrowsing ? 'browser' : nearbyGame}
+                        gameId={nearbyGame}
+                        onlineLaunch={onlineLaunch ?? undefined}
+                        onOnlineStatusChange={noteOnlineStatus}
+                        remoteLink={remoteLink}
+                        onRemoteLinkConsumed={() => setRemoteLink(null)}
+                        onGameSelected={setNearbyGame}
+                        onOpenGame={openGameFromNearby}
+                        visible={nearbyVisible}
+                        onExit={returnFromNearby}
+                        onActiveChange={noteNearbyActive}
+                        onRegisterStop={registerNearbyStop}
+                      />
+                    </Suspense>
+                  </MatchBoardHints>
                 </GameErrorBoundary>
               </div>
             )}

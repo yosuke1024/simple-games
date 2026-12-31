@@ -7,14 +7,7 @@ import { MatchReviewAction } from '@/ui/components/MatchReviewAction';
 import type { Session } from '../../game';
 import { useShogi } from '../../state/GameContext';
 import { ShogiBoard, usePieceName } from './ShogiBoard';
-const reasons = {
-  mate: 'shogiMate',
-  resign: 'shogiResigned',
-  repetition: 'shogiRepetition',
-  perpetual: 'shogiPerpetual',
-  enter: 'shogiEnter',
-  limit: 'shogiLimit',
-} as const;
+import { reasons, describeMove } from './notation';
 export function ResultOverlay({ session }: { session: Session }) {
   const revealed = useResultReveal(session.status !== 'playing');
   return revealed ? <ResultCard s={session} /> : null;
@@ -72,11 +65,7 @@ function ResultCard({ s }: { s: Session }) {
               return {
                 board: <ShogiBoard frame={f} side={s.config.side} last={last} />,
                 description: last
-                  ? [
-                      side,
-                      name(f.position.board[last.to]!),
-                      String(9 - (last.to % 9)) + String(1 + Math.floor(last.to / 9)),
-                    ].join(' · ')
+                  ? [side, describeMove(last, f.position, name)].join(' · ')
                   : t('matchReviewStart'),
               };
             }}

@@ -282,6 +282,7 @@ export const id: ClubMessages = {
   clubTier_chainEasy: 'Mudah',
   clubTier_chainNormal: 'Normal',
   clubTier_chainHard: 'Sulit',
+  clubTier_koiRounds: '{n} ronde',
   clubTier_levels: 'Level {from}–{to}',
   clubTier_ascending: 'Menaik',
   clubTier_descending: 'Menurun',

@@ -21,5 +21,6 @@ export const fr: MiniGolfMessages = {
   miniGolfBest: 'Record',
   miniGolfAim: 'Direction',
   miniGolfAdjust: 'Touchez pour viser, relâchez pour tirer',
+  miniGolfMatch: 'Jouez à tour de rôle. Le moins de coups gagne.',
   miniGolfPower: 'Puissance',
 };

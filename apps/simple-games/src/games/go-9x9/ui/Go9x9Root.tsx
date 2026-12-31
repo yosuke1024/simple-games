@@ -1,4 +1,6 @@
+import type { PlayTogetherProps } from '@/ui/components/PlayTogetherButton';
 import '../i18n';
+import { BoardHints } from '@/ui/BoardHints';
 import { preferencesKV, type KVStore } from '../../../storage/kv';
 import { loadRecord } from '../../../storage/repo';
 import { useLoadedRecords } from '../../../ui/useLoadedRecords';
@@ -28,12 +30,18 @@ async function load(kv: KVStore) {
   ]);
   return { stats, flags, prefs, session };
 }
-interface RootProps {
+interface RootProps extends PlayTogetherProps {
   onExit: () => void;
   entry?: 'collection' | 'shortcut';
   kv?: KVStore;
 }
-export function Go9x9Root({ onExit, entry, kv = preferencesKV }: RootProps) {
+export function Go9x9Root({
+  onExit,
+  entry,
+  kv = preferencesKV,
+  onPlayTogether,
+  playTogetherActive,
+}: RootProps) {
   const data = useLoadedRecords(kv, load, defaults);
   if (!data) return null;
   return (
@@ -46,15 +54,17 @@ export function Go9x9Root({ onExit, entry, kv = preferencesKV }: RootProps) {
       entry={entry}
       kv={kv}
     >
-      <Screens />
+      <BoardHints value={data.prefs.showTerritory}>
+        <Screens onPlayTogether={onPlayTogether} playTogetherActive={playTogetherActive} />
+      </BoardHints>
     </Go9x9Provider>
   );
 }
-function Screens() {
+function Screens(props: PlayTogetherProps) {
   const { screen, run } = useGo9x9();
   if (screen === 'tutorial') return <TutorialScreen />;
   if (screen === 'game') return <GameScreen key={run} />;
   if (screen === 'stats') return <StatsScreen />;
 
-  return <HomeScreen />;
+  return <HomeScreen {...props} />;
 }

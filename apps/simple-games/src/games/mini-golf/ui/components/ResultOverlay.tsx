@@ -1,9 +1,11 @@
+import { ClubResultAction } from '@/ui/components/ClubResultAction';
 import { useSettings } from '@/state/SettingsContext';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 
+import { boardDigestOf } from '../../game/challenge';
 import { LEVELS, type Session } from '../../game';
 import { useMiniGolf } from '../../state/GameContext';
 import { todayKey } from '../../storage/gamePersistence';
@@ -74,6 +76,18 @@ function ResultCard({ s }: { s: Session }) {
             {t('backHome')}
           </button>
         </div>
+        {s.dailyDate && (
+          <ClubResultAction
+            gameId="mini-golf"
+            outcome="completed"
+            details={details}
+            facts={{ score: s.strokes }}
+            seed={'mini-golf-daily-' + s.dailyDate}
+            params={{}}
+            boardDigest={boardDigestOf(s)}
+            daily={s.dailyDate}
+          />
+        )}
         <ShareAction gameId="mini-golf" outcome="completed" details={details} />
       </div>
       <ResultAdSlot />

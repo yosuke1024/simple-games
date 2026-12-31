@@ -3,6 +3,10 @@ import { isNearbyGameId, NEARBY_GAME_CODES } from '../app/nearbyGameIds';
 import type { NearbyGameId } from './gameTypes';
 import { isRoomName, PROTOCOL_VERSION } from './session';
 
+/** Use the same on-device catalog when browsing local and Club tables. */
+export const supportedGames = (): NearbyGameId[] =>
+  (Object.keys(NEARBY_GAME_CODES) as NearbyGameId[]).filter((id) => !isWithheldHere(id));
+
 export interface DiscoveryListing {
   v: 2;
   label: string;

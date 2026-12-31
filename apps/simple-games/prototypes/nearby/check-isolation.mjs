@@ -75,7 +75,7 @@ function checkBuiltNearby(directory, native) {
   }
   assert.equal(
     gameIds.length,
-    28,
+    32,
     'Update the selected-game evidence when the supported set changes',
   );
   assert.ok(nearby.length > gameIds.length, 'Nearby entries unexpectedly merged into one chunk');
