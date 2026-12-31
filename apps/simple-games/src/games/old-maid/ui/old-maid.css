@@ -261,7 +261,9 @@
     grid-row: 1 / 6;
     max-height: calc(var(--sg-four-height) - 4px);
   }
-  .sg-four-screen .om-status {
+  /* Outrank four-seats.css even when it loads last. Row one holds the
+     Home and Restart buttons on this table. */
+  .sg-four-screen .om-body .om-status {
     grid-row: 2;
   }
   .sg-four-screen .om-body .sg-four-hand-heading {

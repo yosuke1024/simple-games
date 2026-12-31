@@ -67,6 +67,15 @@ describe('four-seat tables', () => {
     expect(css).toMatch(/\.sg-four-screen \.sg-four-body \{\s*display: contents;/);
     expect(css).toMatch(/\.sg-four-screen \.sg-four-hand \{\s*grid-area: 3 \/ 2;/);
   });
+  it('keeps the Old Maid turn below the landscape controls even when four-seats loads last', () => {
+    const css = readFileSync(ui('old-maid', 'old-maid.css'), 'utf8');
+    const landscape = css
+      .split('@media (min-width: 560px) and (max-height: 540px)')[1]
+      ?.split('@media')[0];
+    expect(landscape).toMatch(/\.sg-four-screen \.game-topbar \{\s*grid-area: 1 \/ 2;/);
+    // A two-class selector ties the shared row-one rule and loses on load order.
+    expect(landscape).toMatch(/\.sg-four-screen \.om-body \.om-status \{\s*grid-row: 2;/);
+  });
   it('loads seats with their games, including the Nearby entrance', () => {
     expect(fourSeatTables).toEqual(expect.arrayContaining(['daifugo', 'old-maid', 'sevens']));
     expect(readFileSync(join(src, 'ui/styles.css'), 'utf8')).not.toContain('four-seats.css');
