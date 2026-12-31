@@ -1,9 +1,5 @@
-/* Budget the board against the play area actually left by the fixed ad slot.
- * In a short landscape window the controls move beside the board. Fallback
- * for old engines is a vertical column that remains scrollable. */
-.sg-tabletop .game-content {
-  container: tabletop / size;
-}
+/* Size the board against the space left by the fixed ad slot and controls.
+ * On wide screens the same controls move alongside the board. */
 .tt-layout {
   --tt-ratio: 1;
   --tt-cap: 520px;
@@ -63,7 +59,8 @@
   grid-area: board;
   /* Let translated captions and the tool row take their intrinsic space.
      Measure the remaining slot, including the effect of the host banner. */
-  container-type: size;
+  contain: size;
+  --tt-room: var(--tt-box-height, calc(var(--sg-play-height) - 160px));
   min-height: 152px;
   display: flex;
   flex-direction: column;
@@ -73,8 +70,7 @@
   gap: 4px;
 }
 .tt-stage > .tt-board {
-  width: min(100%, var(--tt-cap));
-  width: min(100%, var(--tt-cap), (100cqh - 10px) * var(--tt-ratio));
+  width: min(100%, var(--tt-cap), max(110px, (var(--tt-room) - 10px) * var(--tt-ratio)));
 }
 .tt-tools {
   grid-area: tools;
@@ -140,7 +136,8 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-@container tabletop (min-width: 510px) and (min-aspect-ratio: 13 / 10) {
+@media (min-width: 510px) and (max-height: 620px) and (orientation: landscape),
+  (min-width: 900px) and (orientation: landscape) {
   .tt-layout {
     grid-template-columns: minmax(0, 1.45fr) minmax(202px, 1fr);
     grid-template-rows: 1fr 1fr;
@@ -168,7 +165,7 @@
     min-height: 44px;
   }
 }
-@container tabletop (min-width:510px) and (min-aspect-ratio:13/10) and (max-height:520px) {
+@media (min-width: 510px) and (max-height: 620px) and (orientation: landscape) {
   .tt-layout {
     grid-template-rows: auto 1fr;
   }
@@ -176,7 +173,7 @@
     align-self: center;
   }
 }
-@container tabletop (max-height:320px) {
+@media (max-height: 436px) {
   .tt-layout {
     gap: 4px;
   }
@@ -190,4 +187,19 @@
   .tt-caption {
     font-size: 14px;
   }
+}
+
+/* A tiny global transition-duration otherwise creates a transition on every
+ * grid track and flex basis. WebKit can retain the old hand/board dimensions
+ * after a rotation or when the Web banner takes its space. No game here
+ * relies on transitionend; move playback is handled independently. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.sg-tabletop, .ko-screen),
+  :is(.sg-tabletop, .ko-screen) * {
+    transition: none !important;
+  }
+}
+:root[data-reduced-motion='true'] :is(.sg-tabletop, .ko-screen),
+:root[data-reduced-motion='true'] :is(.sg-tabletop, .ko-screen) * {
+  transition: none !important;
 }

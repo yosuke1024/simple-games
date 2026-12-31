@@ -4,6 +4,7 @@ import { haptics } from '@/services/haptics';
 import { sounds } from '@/services/sound';
 import { preventRepeatActivation } from '@/ui/useGameKeys';
 import { IconBack } from '@/ui/components/icons';
+import { measurePlaySpace } from '@/ui/boards/measurePlaySpace';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { useKoiKoi } from '../../state/GameContext';
 import { CALL, STOP, humanTurn, isPicking, matches, points, play } from '../../game';
@@ -35,7 +36,7 @@ export function GameScreen() {
       ? t('koiKoiDraw')
       : s.turn === 1
         ? t('koiKoiCpuTurn')
-        : s.actions.at(-1) === CALL
+        : s.actions[s.actions.length - 1] === CALL
           ? t('koiKoiCalled')
           : t('koiKoiLineYourTurn');
   function choose(action: number) {
@@ -47,7 +48,7 @@ export function GameScreen() {
     else sounds.select();
     void haptics.tap();
   }
-  const previous = s.last.at(-1);
+  const previous = s.last[s.last.length - 1];
   // The reveal is a card awaiting a choice. A resolved card is already on
   // the table or in a captured pile, never show a second copy of it.
   const fieldSize = s.table.length + (s.pending !== null ? 1 : 0);
@@ -79,7 +80,7 @@ export function GameScreen() {
               {t('koiKoiView')}
             </button>
           </header>
-          <section className="ko-felt" aria-label={t('koiKoiTable')}>
+          <section ref={measurePlaySpace} className="ko-felt" aria-label={t('koiKoiTable')}>
             <div className="ko-opponent">
               <span aria-label={t('koiKoiCpuHandLabel', { n: s.hands[1].length })}>
                 {s.hands[1].map((c) => (
@@ -160,7 +161,12 @@ export function GameScreen() {
               </p>
             )}
           </div>
-          <div className="ko-hand" role="group" aria-label={t('koiKoiHandLabel')}>
+          <div
+            ref={measurePlaySpace}
+            className="ko-hand"
+            role="group"
+            aria-label={t('koiKoiHandLabel')}
+          >
             {s.hands[0].map((c) => {
               const canTake = matches(s.table, c).length > 0;
               return (

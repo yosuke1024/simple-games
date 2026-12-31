@@ -4,6 +4,7 @@ import { sounds } from '@/services/sound';
 import { haptics } from '@/services/haptics';
 import { useCellKeys } from '@/ui/boards/useCellKeys';
 import { TileFaceSvg } from '@/ui/cards/TileFaceSvg';
+import { measurePlaySpace } from '@/ui/boards/measurePlaySpace';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconUndo, IconHint } from '@/ui/components/icons';
@@ -156,7 +157,7 @@ export function GameScreen() {
               <IconRetry />
             </button>
           </header>
-          <div className="tt-stage">
+          <div ref={measurePlaySpace} className="tt-stage">
             <div className="tt-board sz-mat" style={{ aspectRatio: ratio }}>
               <div
                 ref={grid}

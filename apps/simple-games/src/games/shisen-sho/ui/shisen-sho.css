@@ -96,3 +96,12 @@
   height: 100%;
   pointer-events: none;
 }
+
+@supports not (aspect-ratio: 1) {
+  .sz-example::after,
+  .sz-mat::after {
+    content: '';
+    display: block;
+    padding-bottom: calc(100% / var(--tt-ratio, 1.8));
+  }
+}

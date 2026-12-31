@@ -61,7 +61,8 @@
   color: var(--accent);
   font-weight: 700;
 }
-@container tabletop (min-width:510px) and (min-aspect-ratio:13/10) {
+@media (min-width: 510px) and (max-height: 620px) and (orientation: landscape),
+  (min-width: 900px) and (orientation: landscape) {
   .mg-screen .tt-layout {
     grid-template-columns: minmax(0, 1.25fr) minmax(222px, 1fr);
   }
@@ -89,7 +90,7 @@
     padding: 0;
   }
 }
-@container tabletop (max-height:460px) and (max-width:509px) {
+@media (max-height: 576px) and (max-width: 509px) {
   .mg-screen .tt-tools {
     gap: 2px;
   }

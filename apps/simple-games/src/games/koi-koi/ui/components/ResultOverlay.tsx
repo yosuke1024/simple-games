@@ -15,7 +15,7 @@ function ResultCard({ s }: { s: Session }) {
   const { commit, begin, goHome } = useKoiKoi();
   const resultCard = useResultFocus(true, goHome);
   const final = s.status !== 'playing',
-    round = s.results.at(-1)!;
+    round = s.results[s.results.length - 1]!;
   const outcome = final
     ? s.status
     : round.winner === null

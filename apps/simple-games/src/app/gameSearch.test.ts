@@ -227,6 +227,16 @@ describe('filtering the collection by multiple tags', () => {
     },
   );
 
+  it('checks two-player tags on Chromium 88 without matching inherited object keys', () => {
+    // Object.hasOwn was only added in Chromium 93.
+    const guard = vi.spyOn(Object, 'hasOwn').mockImplementation(() => {
+      throw new Error('Object.hasOwn is unavailable');
+    });
+    const checks = ['chess', 'shogi', 'constructor', '__proto__'].map(isNearbyGameId);
+    guard.mockRestore();
+    expect(checks).toEqual([true, false, false, false]);
+  });
+
   it('uses nearby support for two players and includes individual-only dailies', () => {
     expect(searchGames('', ['twoPlayers'])).toEqual(
       searchGames('').filter(({ id }) => isNearbyGameId(id)),

@@ -108,7 +108,7 @@ export function choose(s: Session, random: () => number): number {
     // endgame, accept a pass when only small plays remain and no group is
     // in immediate danger. Never pass over a free capture to answer a pass.
     const developed = board.filter(Boolean).length >= 36;
-    const repeated = s.moves.at(-3) === PASS;
+    const repeated = s.moves[s.moves.length - 3] === PASS;
     if (
       !decision.tactics &&
       (decision.value < 6 || (developed && (ahead > 0 || repeated) && decision.value < 14))

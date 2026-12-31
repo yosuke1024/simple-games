@@ -151,7 +151,7 @@ function transition(s: Session, action: number): Session {
     }
     case 'round': {
       if (action !== NEXT || s.round >= s.config.rounds) return s;
-      const starter = s.results.at(-1)!.winner ?? opposite(s.starter);
+      const starter = s.results[s.results.length - 1]!.winner ?? opposite(s.starter);
       const round = s.round + 1;
       return {
         ...s,

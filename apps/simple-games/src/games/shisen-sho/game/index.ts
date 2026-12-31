@@ -136,7 +136,7 @@ export function removePair(s: Session, a: number, b: number): Session {
   return { ...s, tiles, history, status: history.length * 2 === tiles.length ? 'won' : 'playing' };
 }
 export function undo(s: Session): Session {
-  const last = s.history.at(-1);
+  const last = s.history[s.history.length - 1];
   if (!last || s.status !== 'playing') return s;
   const tiles = s.tiles.slice();
   for (const i of last) tiles[i] = s.initial[i]!;

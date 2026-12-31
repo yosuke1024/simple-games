@@ -3,6 +3,7 @@ import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
 import { haptics } from '@/services/haptics';
 import { useBoardDrag } from '@/ui/boards/useBoardDrag';
+import { measurePlaySpace } from '@/ui/boards/measurePlaySpace';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { RestartDialog } from '@/ui/components/RestartDialog';
 import { IconBack, IconRetry, IconChevronLeft, IconChevronRight } from '@/ui/components/icons';
@@ -149,7 +150,7 @@ export function GameScreen() {
               <IconRetry />
             </button>
           </header>
-          <div className="tt-stage">
+          <div ref={measurePlaySpace} className="tt-stage">
             <svg
               className="tt-board mg-course"
               viewBox="0 0 300 400"

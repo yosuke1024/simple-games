@@ -130,7 +130,7 @@
 .g9-score th:last-child {
   width: 30%;
 }
-@container tabletop (max-height:310px) {
+@media (max-height: 426px) {
   .g9-score th,
   .g9-score td {
     padding-block: 1px;
@@ -140,5 +140,15 @@
   }
   .g9-screen .tt-note {
     font-size: 11px;
+  }
+}
+
+/* Early Chromium 88 builds predate the aspect-ratio property. */
+@supports not (aspect-ratio: 1) {
+  .g9-point::before {
+    content: '';
+    display: block;
+    width: 100%;
+    padding-bottom: 100%;
   }
 }

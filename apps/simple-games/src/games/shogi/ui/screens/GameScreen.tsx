@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
 import { haptics } from '@/services/haptics';
+import { measurePlaySpace } from '@/ui/boards/measurePlaySpace';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconUndo } from '@/ui/components/icons';
@@ -87,7 +88,7 @@ export function GameScreen() {
   );
   if (!session) return null;
   const s = session,
-    frame = s.frames.at(-1)!,
+    frame = s.frames[s.frames.length - 1]!,
     position = current(s),
     human = humanTurn(s);
   const moves = selected === null ? [] : legalMoves(position, selected);
@@ -152,11 +153,11 @@ export function GameScreen() {
               {t('shogiResign')}
             </button>
           </header>
-          <div className="tt-stage">
+          <div ref={measurePlaySpace} className="tt-stage">
             <ShogiBoard
               frame={frame}
               side={s.config.side}
-              last={s.moves.at(-1)}
+              last={s.moves[s.moves.length - 1]}
               selected={selected}
               choices={moves}
               onPick={choose}

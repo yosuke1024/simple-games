@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
 import { haptics } from '@/services/haptics';
+import { measurePlaySpace } from '@/ui/boards/measurePlaySpace';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconUndo } from '@/ui/components/icons';
@@ -95,7 +96,7 @@ export function GameScreen() {
     }
   }
   const turn = count ? t('go9x9Count') : human ? t('go9x9YourTurn') : t('go9x9CpuTurn');
-  const last = s.moves.at(-1);
+  const last = s.moves[s.moves.length - 1];
   return (
     <div
       className="screen game-screen sg-tabletop g9-screen"
@@ -120,7 +121,7 @@ export function GameScreen() {
               {t('go9x9Resign')}
             </button>
           </header>
-          <div className="tt-stage">
+          <div ref={measurePlaySpace} className="tt-stage">
             <GoBoard
               position={pos}
               side={s.config.side}
