@@ -2,7 +2,7 @@ import type { KoiKoiMessages } from './en';
 export const th: KoiKoiMessages = {
   koiKoiName: 'ฮานาฟุดะ โคอิโคอิ',
   koiKoiStep1Title: 'จับคู่เดือน',
-  koiKoiStep1Body: 'ลงไพ่เดือนเดียวกับไพ่บนโต๊ะเพื่อเก็บทั้งสองใบ',
+  koiKoiStep1Body: 'เลขมุมซ้ายบนบอกเดือน จับคู่ไพ่เลข 3 ในมือกับไพ่เลข 3 บนโต๊ะเพื่อเก็บทั้งสองใบ',
   koiKoiStep2Title: 'เปิดไพ่',
   koiKoiStep2Body: 'เปิดไพ่จากกองแล้วเลือกคู่หากมีไพ่เดือนเดียวกันบนโต๊ะสองใบ',
   koiKoiStep3Title: 'หยุดหรือโคอิโคอิ',

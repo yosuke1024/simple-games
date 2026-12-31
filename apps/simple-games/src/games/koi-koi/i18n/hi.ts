@@ -2,7 +2,8 @@ import type { KoiKoiMessages } from './en';
 export const hi: KoiKoiMessages = {
   koiKoiName: 'हनाफ़ुदा कोई-कोई',
   koiKoiStep1Title: 'महीना मिलाएँ',
-  koiKoiStep1Body: 'मेज़ पर रखे पत्ते के महीने वाला पत्ता खेलकर दोनों लें।',
+  koiKoiStep1Body:
+    'ऊपर बाईं ओर की संख्या महीना बताती है। मेज़ पर रखे 3 के साथ अपने हाथ का 3 मिलाकर दोनों पत्ते लें।',
   koiKoiStep2Title: 'पत्ता पलटें',
   koiKoiStep2Body: 'गड्डी से एक पत्ता पलटें और उसी महीने के दो पत्ते होने पर एक चुनें।',
   koiKoiStep3Title: 'रुकें या कोई-कोई',

@@ -3,7 +3,7 @@ export const id: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
   koiKoiStep1Title: 'Cocokkan bulan',
   koiKoiStep1Body:
-    'Mainkan kartu dengan bulan yang sama dengan kartu di meja untuk mengambil keduanya.',
+    'Angka di kiri atas menunjukkan bulan. Pasangkan kartu 3 di tangan dengan 3 di meja untuk mengambil keduanya.',
   koiKoiStep2Title: 'Buka kartu',
   koiKoiStep2Body:
     'Ambil satu kartu lalu pilih pasangannya jika ada dua kartu dengan bulan yang sama.',

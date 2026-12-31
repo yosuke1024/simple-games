@@ -2,7 +2,7 @@ import type { KoiKoiMessages } from './en';
 export const ja: KoiKoiMessages = {
   koiKoiName: '花札・こいこい',
   koiKoiStep1Title: '同じ月を合わせる',
-  koiKoiStep1Body: '手札から場と同じ月の札を出すと、両方を取れます。',
+  koiKoiStep1Body: '左上の数字は月を表します。場の「3」に手札の「3」を合わせると、両方取れます。',
   koiKoiStep2Title: '山札をめくる',
   koiKoiStep2Body: '山札からも1枚めくり、同じ月の場札が2枚なら取る方を選びます。',
   koiKoiStep3Title: '勝負か、こいこいか',

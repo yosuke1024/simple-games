@@ -14,12 +14,20 @@ function measureFelt(element: HTMLElement | null) {
   if (!element || typeof ResizeObserver === 'undefined') return;
   const observer = new ResizeObserver(([entry]) => {
     if (!entry) return;
-    const height = entry.contentRect.height;
-    element.style.setProperty('--tt-box-height', height + 'px');
-    element.dataset.density = height < 210 ? 'short' : height < 378 ? 'compact' : 'normal';
+    // Compact mode changes the padding. Measuring the inner height would
+    // switch back and forth on every frame for a 388–391px felt.
+    const height = entry.borderBoxSize?.[0]?.blockSize ?? element.offsetHeight;
+    element.dataset.density = height < 220 ? 'short' : height < 392 ? 'compact' : 'normal';
   });
-  observer.observe(element);
+  observer.observe(element, { box: 'border-box' });
   return () => observer.disconnect();
+}
+
+// Let modern engines size the cards in the same layout pass as the
+// banner or rotation. Older WebViews still need the measured dimensions.
+function measureCards(element: HTMLElement | null) {
+  if (globalThis.CSS?.supports?.('(container-type: size) and (width: 1cqw)')) return;
+  return measurePlaySpace(element);
 }
 
 interface Props {
@@ -109,7 +117,7 @@ export function FlowerTable({ s, opponent, canAct, onBack, onChoose, showBook, r
         </div>
         <Captures cards={rival} opponent={opponent} open={() => showBook(1)} />
         <div
-          ref={measurePlaySpace}
+          ref={measureCards}
           className="ko-field"
           style={
             {
@@ -172,7 +180,7 @@ export function FlowerTable({ s, opponent, canAct, onBack, onChoose, showBook, r
         )}
       </div>
       <div
-        ref={measurePlaySpace}
+        ref={measureCards}
         className={'ko-hand' + (s.hand.length <= 6 ? ' ko-one-row' : '')}
         role="group"
         aria-label={t('koiKoiHandLabel')}

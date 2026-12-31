@@ -2,7 +2,8 @@ import type { KoiKoiMessages } from './en';
 export const vi: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
   koiKoiStep1Title: 'Ghép cùng tháng',
-  koiKoiStep1Body: 'Đánh lá cùng tháng với một lá trên bàn để lấy cả hai.',
+  koiKoiStep1Body:
+    'Số ở góc trên bên trái chỉ tháng. Đánh lá số 3 trên tay để ghép với lá số 3 trên bàn và lấy cả hai.',
   koiKoiStep2Title: 'Lật một lá',
   koiKoiStep2Body: 'Rút một lá và chọn một trong hai lá cùng tháng trên bàn nếu có.',
   koiKoiStep3Title: 'Dừng hay Koi-Koi',

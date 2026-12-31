@@ -15,6 +15,7 @@ import { KoiKoiRoot } from './KoiKoiRoot';
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 async function launch(session: Session) {
@@ -39,6 +40,49 @@ async function launch(session: Session) {
   expect(view.container.querySelector('.game-screen')).toBeInTheDocument();
   return { view, kv };
 }
+
+it('keeps card density stable as changing the padding alters the inner height', async () => {
+  let resize: ((outer: number, inner: number) => void) | undefined;
+  const disconnect = vi.fn();
+  class Observer {
+    constructor(private readonly notify: ResizeObserverCallback) {}
+    observe(target: HTMLElement, options?: ResizeObserverOptions) {
+      if (!target.matches('.ko-felt')) return;
+      expect(options?.box).toBe('border-box');
+      resize = (outer, inner) => {
+        this.notify(
+          [
+            {
+              target,
+              contentRect: new DOMRect(0, 0, 350, inner),
+              borderBoxSize: [{ blockSize: outer, inlineSize: 370 }],
+              contentBoxSize: [],
+              devicePixelContentBoxSize: [],
+            },
+          ],
+          this,
+        );
+      };
+    }
+    unobserve() {}
+    disconnect = disconnect;
+  }
+  vi.stubGlobal('ResizeObserver', Observer);
+  const { view } = await launch(start({ rounds: 3 }, 12));
+  const felt = view.container.querySelector('.ko-felt');
+  for (const [outer, inner, density] of [
+    [219, 209, 'short'],
+    [220, 210, 'compact'],
+    [390, 380, 'compact'],
+    [390, 376, 'compact'],
+    [392, 378, 'normal'],
+  ] as const) {
+    resize!(outer, inner);
+    expect(felt).toHaveAttribute('data-density', density);
+  }
+  view.unmount();
+  expect(disconnect).toHaveBeenCalled();
+});
 
 it('takes the shortcut straight into play without losing or double-booking time', async () => {
   const session = { ...start({ rounds: 3 }, 12), elapsedSeconds: 47 };

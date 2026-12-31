@@ -206,6 +206,16 @@
   flex: 1;
   gap: 6px;
 }
+@supports (container-type: size) and (width: 1cqw) {
+  .ko-field {
+    container-type: size;
+  }
+  .ko-field,
+  .ko-hand {
+    --tt-box-width: 100cqw;
+    --tt-box-height: 100cqh;
+  }
+}
 .ko-field .ko-card,
 .ko-field .ko-reveal {
   flex: 0 0 var(--ko-w);
@@ -605,6 +615,7 @@
   }
   .ko-hand {
     contain: size;
+    container-type: size;
     padding: 9px 2px 1px;
     row-gap: 12px;
     min-height: 64px;

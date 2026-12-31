@@ -2,7 +2,8 @@ import type { KoiKoiMessages } from './en';
 export const tr: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
   koiKoiStep1Title: 'Aynı ayı eşleştir',
-  koiKoiStep1Body: 'Masadaki kartla aynı aydan bir kart oyna ve ikisini de al.',
+  koiKoiStep1Body:
+    'Sol üstteki sayı ayı gösterir. Elindeki 3 ile masadaki 3’ü eşleştirip iki kartı da al.',
   koiKoiStep2Title: 'Bir kart aç',
   koiKoiStep2Body: 'Desteden kart çek ve aynı aydan iki kart varsa birini seç.',
   koiKoiStep3Title: 'Dur veya Koi-Koi',

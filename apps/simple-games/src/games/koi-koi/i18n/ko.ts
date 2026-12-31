@@ -2,7 +2,8 @@ import type { KoiKoiMessages } from './en';
 export const ko: KoiKoiMessages = {
   koiKoiName: '하나후다 코이코이',
   koiKoiStep1Title: '같은 달 맞추기',
-  koiKoiStep1Body: '바닥에 있는 패와 같은 달의 패를 내면 둘 다 가져옵니다.',
+  koiKoiStep1Body:
+    '왼쪽 위 숫자는 월을 뜻합니다. 바닥의 3월 패에 손에 든 3월 패를 내면 두 장 모두 가져옵니다.',
   koiKoiStep2Title: '한 장 뒤집기',
   koiKoiStep2Body: '더미에서 한 장을 뒤집고 같은 달이 두 장이면 하나를 고르세요.',
   koiKoiStep3Title: '멈출지 계속할지',

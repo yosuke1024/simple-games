@@ -2,7 +2,8 @@ import type { KoiKoiMessages } from './en';
 export const ptBR: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
   koiKoiStep1Title: 'Combine os meses',
-  koiKoiStep1Body: 'Jogue uma carta do mesmo mês de uma da mesa para ficar com as duas.',
+  koiKoiStep1Body:
+    'O número no canto superior esquerdo indica o mês. Jogue um 3 sobre o 3 da mesa para pegar as duas cartas.',
   koiKoiStep2Title: 'Vire uma carta',
   koiKoiStep2Body: 'Compre uma carta e escolha o par se houver duas do mesmo mês na mesa.',
   koiKoiStep3Title: 'Parar ou Koi-Koi',

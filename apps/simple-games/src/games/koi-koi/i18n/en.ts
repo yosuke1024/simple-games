@@ -1,7 +1,8 @@
 export const en = {
   koiKoiName: 'Hanafuda Koi-Koi',
   koiKoiStep1Title: 'Match the month',
-  koiKoiStep1Body: 'Play a card matching a month on the table to take both cards.',
+  koiKoiStep1Body:
+    'The number at the top left is the month. Match a card on the table to take both, like these two 3s.',
   koiKoiStep2Title: 'Turn up a card',
   koiKoiStep2Body: 'Draw from the deck and choose a match if two cards share the month.',
   koiKoiStep3Title: 'Stop or call Koi-Koi',
