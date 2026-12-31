@@ -6,7 +6,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
-import { INTERNAL_BUILD } from './internalGames';
 import { GAME_TAGS, hasGameTag } from './gameTags';
 import { isNearbyGameId } from './nearbyGameIds';
 import { GAMES, GAME_CATEGORIES } from './registry';
@@ -203,20 +202,8 @@ describe('filtering the collection by multiple tags', () => {
 
   it.each([
     ['web', 85, 32, ['blackjack', 'connect-four', 'mini-golf', 'nim']],
-    [
-      'android',
-      INTERNAL_BUILD ? 85 : 80,
-      INTERNAL_BUILD ? 32 : 28,
-      INTERNAL_BUILD
-        ? ['blackjack', 'connect-four', 'mini-golf', 'nim']
-        : ['blackjack', 'connect-four', 'nim'],
-    ],
-    [
-      'ios',
-      INTERNAL_BUILD ? 83 : 78,
-      INTERNAL_BUILD ? 30 : 26,
-      INTERNAL_BUILD ? ['connect-four', 'mini-golf', 'nim'] : ['connect-four', 'nim'],
-    ],
+    ['android', 85, 32, ['blackjack', 'connect-four', 'mini-golf', 'nim']],
+    ['ios', 83, 30, ['connect-four', 'mini-golf', 'nim']],
   ] as const)(
     'intersects every tag combination within the %s catalogue',
     (platform, all, paired, ids) => {
@@ -281,6 +268,6 @@ describe('early access games', () => {
     expect(searchGames(name, ['twoPlayers'], 'ja')).toHaveLength(id === 'shisen-sho' ? 0 : 1);
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     vi.mocked(Capacitor.getPlatform).mockReturnValue('android');
-    expect(searchGames(name, [], 'ja').map((g) => g.id)).toEqual(INTERNAL_BUILD ? [id] : []);
+    expect(searchGames(name, [], 'ja').map((g) => g.id)).toEqual([id]);
   });
 });

@@ -8,10 +8,4 @@ export const INTERNAL_BUILD = typeof __SG_INTERNAL_BUILD__ !== 'undefined' && __
 
 // Keep the leaf independent of the registry so discovery can also close the
 // door in a public build. Retire an ID from here when promoting that title.
-export const PREVIEW_GAMES: readonly string[] = [
-  'mini-golf',
-  'shisen-sho',
-  'go-9x9',
-  'shogi',
-  'koi-koi',
-];
+export const PREVIEW_GAMES: readonly string[] = [];

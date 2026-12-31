@@ -1906,7 +1906,6 @@ export const GAMES: readonly GameDefinition[] = [
     title: 'Mini Golf',
     category: 'arcade',
     glyph: '⚑',
-    channel: 'web-beta',
     storageKeys: Object.values(MG_STORAGE_KEYS),
     challenge: MINI_GOLF_CHALLENGE,
     loadRoot: () =>
@@ -1918,7 +1917,6 @@ export const GAMES: readonly GameDefinition[] = [
     title: 'Shisen-Sho',
     category: 'puzzle',
     glyph: '二',
-    channel: 'web-beta',
     storageKeys: Object.values(SZ_STORAGE_KEYS),
     challenge: SHISEN_SHO_CHALLENGE,
     loadRoot: () =>
@@ -1930,7 +1928,6 @@ export const GAMES: readonly GameDefinition[] = [
     title: 'Go 9×9',
     category: 'board',
     glyph: '●',
-    channel: 'web-beta',
     storageKeys: Object.values(G9_STORAGE_KEYS),
     loadRoot: () => import('../games/go-9x9/ui/Go9x9Root').then((m) => ({ default: m.Go9x9Root })),
     loadStorageSchemas: () => import('../games/go-9x9/storage/schemas'),
@@ -1942,7 +1939,6 @@ export const GAMES: readonly GameDefinition[] = [
     title: 'Shogi',
     category: 'board',
     glyph: '王',
-    channel: 'web-beta',
     storageKeys: Object.values(SH_STORAGE_KEYS),
     loadRoot: () => import('../games/shogi/ui/ShogiRoot').then((m) => ({ default: m.ShogiRoot })),
     loadStorageSchemas: () => import('../games/shogi/storage/schemas'),
@@ -1952,7 +1948,6 @@ export const GAMES: readonly GameDefinition[] = [
     title: 'Hanafuda Koi-Koi',
     category: 'cards',
     glyph: '花',
-    channel: 'web-beta',
     storageKeys: Object.values(KO_STORAGE_KEYS),
     challenge: KOI_KOI_CHALLENGE,
     loadRoot: () =>

@@ -297,14 +297,7 @@ describe('web-beta titles', () => {
   const released = GAMES.filter((game) => !game.channel);
 
   it('exist in this registry (a synthetic one, and the real ones when there are any), so the tests below are not vacuous', () => {
-    expect(beta.map((game) => game.id)).toEqual([
-      'mini-golf',
-      'shisen-sho',
-      'go-9x9',
-      'shogi',
-      'koi-koi',
-      'synthetic-beta',
-    ]);
+    expect(beta.map((game) => game.id)).toEqual(['synthetic-beta']);
     expect(released.length).toBeGreaterThan(20);
   });
 
@@ -322,7 +315,7 @@ describe('web-beta titles', () => {
   it('are absent from native sections unless selected for internal testing', () => {
     capacitorMock.platform = 'android';
     renderHome();
-    expect(browserOnly).toHaveLength(INTERNAL_BUILD ? 1 : 6);
+    expect(browserOnly).toHaveLength(1);
     for (const game of browserOnly) {
       expect(screen.queryByRole('button', { name: nameOf(game) })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: game.title })).not.toBeInTheDocument();
@@ -385,7 +378,7 @@ describe('titles the iOS app leaves out', () => {
   it('are Blackjack and Texas Hold’em, both card games, so the tests below are not vacuous', () => {
     expect(withheld.map((game) => game.id)).toEqual(['texas-holdem', 'blackjack']);
     expect(withheld.every((game) => game.category === 'cards')).toBe(true);
-    expect(cards).toHaveLength(INTERNAL_BUILD ? 17 : 16);
+    expect(cards).toHaveLength(17);
   });
 
   it('have no card in the iOS app, whose Cards section lists all other native titles', () => {
@@ -394,9 +387,9 @@ describe('titles the iOS app leaves out', () => {
     for (const game of withheld) {
       expect(screen.queryByRole('button', { name: game.title })).not.toBeInTheDocument();
     }
-    expect(cardsSection()).toHaveAccessibleName(`${en.categoryCards} ${INTERNAL_BUILD ? 15 : 14}`);
+    expect(cardsSection()).toHaveAccessibleName(`${en.categoryCards} 15`);
     expect(cardsShelf()).toEqual(cards.filter((game) => !game.unavailableOn).map(cardFor));
-    expect(cardsShelf()).toHaveLength(INTERNAL_BUILD ? 15 : 14);
+    expect(cardsShelf()).toHaveLength(15);
     // Every section holds the native titles less these two.
     const list = screen.getByRole('navigation', { name: 'Games' });
     expect(cardsIn(list)).toEqual(
@@ -415,9 +408,7 @@ describe('titles the iOS app leaves out', () => {
       expect(screen.getByRole('button', { name: game.title })).toBeInTheDocument();
     }
     const visible = platform === 'web' ? shown.filter((game) => game.category === 'cards') : cards;
-    expect(cardsSection()).toHaveAccessibleName(
-      `${en.categoryCards} ${platform === 'web' || INTERNAL_BUILD ? 17 : 16}`,
-    );
+    expect(cardsSection()).toHaveAccessibleName(`${en.categoryCards} 17`);
     expect(cardsShelf()).toEqual(visible.map(cardFor));
   });
 

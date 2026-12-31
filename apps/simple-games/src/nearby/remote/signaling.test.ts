@@ -1,5 +1,4 @@
 import { Capacitor } from '@capacitor/core';
-import { INTERNAL_BUILD } from '../../app/internalGames';
 import { PROTOCOL_VERSION } from '../session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -243,7 +242,7 @@ describe('public directory boundary', () => {
       expect(bodies[0].supportedGames).toContain('yacht');
       expect(bodies[0].supportedGames).not.toContain('blackjack');
       expect(bodies[0].supportedGames).not.toContain('texas-holdem');
-      expect(bodies[0].supportedGames.includes('go-9x9')).toBe(INTERNAL_BUILD);
+      expect(bodies[0].supportedGames.includes('go-9x9')).toBe(true);
       expect(bodies[1]).not.toHaveProperty('supportedGames');
     } finally {
       native.mockRestore();

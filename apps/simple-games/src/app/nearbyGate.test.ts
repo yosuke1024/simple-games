@@ -52,7 +52,7 @@ describe('Play Together in the iOS app', () => {
         (id) => !WITHHELD_FROM_IOS.includes(id) && (INTERNAL_BUILD || !PREVIEW_GAMES.includes(id)),
       ),
     );
-    expect(offered).toHaveLength(INTERNAL_BUILD ? 30 : 26);
+    expect(offered).toHaveLength(30);
     expect(fourSeat.filter((id) => nearbyAvailable(id))).toHaveLength(8);
   });
 
@@ -71,7 +71,7 @@ describe('Play Together on Android', () => {
   });
 
   it('is offered for supported Nearby games, ten of them four-seat', () => {
-    expect(nearbyIds.filter((id) => nearbyAvailable(id))).toHaveLength(INTERNAL_BUILD ? 32 : 28);
+    expect(nearbyIds.filter((id) => nearbyAvailable(id))).toHaveLength(32);
     expect(fourSeat).toHaveLength(10);
     expect(fourSeat.filter((id) => nearbyAvailable(id))).toHaveLength(10);
   });

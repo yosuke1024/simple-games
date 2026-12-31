@@ -666,7 +666,7 @@ describe('titles the iOS app leaves out', () => {
     render(<Harness />);
     const region = screen.getByRole('region', { name: en.supportedGames });
     const links = within(region).getAllByRole('link');
-    expect(links).toHaveLength(INTERNAL_BUILD ? 30 : 26);
+    expect(links).toHaveLength(30);
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
       offered.map((id) => `?game=${id}`),
     );
@@ -680,7 +680,7 @@ describe('titles the iOS app leaves out', () => {
     render(<Harness />);
     const region = screen.getByRole('region', { name: en.supportedGames });
     const links = within(region).getAllByRole('link');
-    expect(links).toHaveLength(INTERNAL_BUILD ? 32 : 28);
+    expect(links).toHaveLength(32);
     for (const id of withheld) {
       expect(within(region).getByRole('link', { name: GAME_TITLES[id] })).toBeVisible();
     }
