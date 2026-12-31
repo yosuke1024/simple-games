@@ -1,11 +1,10 @@
 import type { ClubMessages } from './en';
 
 export const id: ClubMessages = {
-  clubTrialPlan: 'Uji coba',
-  clubTrialStart: 'Mulai uji coba gratis',
-  clubTrialHelp: 'Gratis tanpa batas waktu. Buat 1 Klub untuk maksimal 5 anggota, termasuk Anda.',
+  clubTrialPlan: 'Gratis',
+  clubTrialStart: 'Buat Klub gratis',
+  clubTrialHelp: 'Gratis tanpa batas waktu. Buat 1 Klub untuk maksimal 10 anggota, termasuk Anda.',
   clubTrialNoExpiry: 'Tanpa batas waktu',
-  clubTrialRetry: 'Lanjutkan penyiapan uji coba',
   clubOwnerAdRemovalTitle: 'Manfaat bebas iklan untuk pemilik',
   clubOwnerMemberProgress: '{n} / {required} anggota',
   clubOwnerAdRemovalActive: 'Iklan disembunyikan di perangkat ini.',
@@ -15,11 +14,12 @@ export const id: ClubMessages = {
   clubOwnerMemberCountHelp:
     'Anggota dari semua Klub Anda dijumlahkan, termasuk Anda di setiap Klub. Anggota yang ada di beberapa Klub dihitung di masing-masing Klub. Permintaan yang menunggu persetujuan tidak dihitung.',
   clubOwnerSpace: 'Ruang pemilik',
-  clubOwnerKey: 'Kunci pemilik',
-  clubOwnerConnect: 'Buka ruang pemilik',
-  clubOwnerKeyHelp: 'Rahasiakan kunci ini. Kunci ini membuka ruang pemilik Anda di perangkat ini.',
   clubOwnerUsage: '{used} dari {max} Klub · {members} anggota per Klub',
   clubCreate: 'Buat Klub',
+  clubAddAnother: 'Buat Klub ke-{n}',
+  clubOpenJoinNotice:
+    'Siapa saja dapat menemukan Klub ini di daftar, bergabung, dan melihat catatannya.',
+  clubCreatedRetry: 'Klub sudah dibuat. Coba lagi untuk menyelesaikan pengaturan dan membuka Klub.',
   clubName: 'Nama Klub',
   clubFilterClubs: 'Filter nama klub',
   clubNoClubMatch: 'Tidak ada yang cocok di antara klub yang sudah dimuat.',
@@ -81,9 +81,32 @@ export const id: ClubMessages = {
     'Akses hosting telah kedaluwarsa. Catatan yang ada masih dapat dilihat atau dihapus.',
   clubOwnerLimit: 'Batas Klub pada paket Anda telah tercapai.',
   clubOwnerKeyInvalid: 'Kunci pemilik ini tidak valid.',
+  clubPassEntry: 'Tambah batas anggota',
+  clubPassCapacity: 'Berbayar · Hingga {members} anggota per Klub, maksimal {clubs} Klub',
+  clubPassExtend: 'Perpanjang masa berlaku pas',
+  clubPassRemaining: 'Tersisa {duration}',
+  clubPassEstimate: 'Perkiraan sisa waktu setelah pembelian adalah {duration}, hingga {date}.',
+  clubPassLater: 'Anda dapat membeli pas tambahan saat sisa waktu 12 bulan atau kurang.',
+  clubPassMissingPrice: 'Beberapa harga pas tidak dapat dimuat.',
   clubOwnerExpires: 'Tanggal berakhir: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Sebelum kedaluwarsa, durasi ditambahkan dan masa tenggang yang lebih panjang tetap berlaku. Setelah kedaluwarsa, masa tenggang pas baru berlaku.',
+  clubLateWeek:
+    'Jika sudah kedaluwarsa setidaknya 7 hari, pas 7 hari dimulai saat pembelian diverifikasi.',
+  clubWeekTitle: 'Pas 7 hari',
+  clubWeekOnce: 'Sekali beli berlaku 7 hari. Tanpa perpanjangan atau tagihan otomatis.',
+  clubWeekAdds: 'Menambah 7 hari dari tanggal berakhir saat ini.',
+  clubWeekGrace:
+    'Anggota lama tetap bisa bermain dan mencatat hasil selama 24 jam setelah masa berlaku habis. Anggota dan Klub baru mengikuti batas gratis. Perpanjangan saat itu dihitung dari tanggal berakhir semula.',
+  clubShortTitle: 'Pas 30 hari',
+  clubShortOnce: 'Sekali beli berlaku 30 hari. Tanpa perpanjangan atau tagihan otomatis.',
+  clubShortAdds: 'Menambah 30 hari dari tanggal berakhir saat ini.',
+  clubGraceInfo:
+    'Anggota lama tetap bisa bermain dan mencatat hasil selama {days} hari setelah masa berlaku habis. Anggota dan Klub baru mengikuti batas gratis. Perpanjangan saat itu dihitung dari tanggal berakhir semula.',
+  clubGraceUntil:
+    'Masa tenggang hingga {date}. Anggota lama bisa bermain dan mencatat hasil. Perpanjangan dihitung dari tanggal berakhir semula.',
   clubPassTitle: 'Pass {months} bulan',
   clubPassAdds: '{months} bulan ditambahkan setelah tanggal berakhir Anda saat ini.',
   clubPassBuy: 'Beli seharga {price}',
@@ -94,7 +117,7 @@ export const id: ClubMessages = {
   clubPassMembers:
     'Anggota tidak memerlukan pass. Bagi anggota, jumlah pertandingan per hari dan iklan tidak bergantung pada pass.',
   clubPassAfter:
-    'Setelah tanggal berakhir, Klub dan catatan Anda tetap ada. Klub tertua Anda tetap berfungsi seperti pada uji coba gratis selama anggotanya {members} orang atau kurang. Tidak ada hal baru yang dapat dimulai di Klub Anda yang lain.',
+    'Klub dan catatan tetap ada setelah masa tenggang. Klub tertua tetap gratis jika anggotanya tidak lebih dari {members}. Pertandingan dan hasil baru di Klub lain dihentikan sementara.',
   clubPassTermsNote: 'Ketentuan Penggunaan menjelaskan pengembalian dana dan pembatalan pembelian.',
   clubPassEndsSoon: 'Jangka waktu paket layanan Anda berakhir pada {date}.',
   clubPassEnded: 'Jangka waktu paket layanan Anda telah berakhir pada {date}.',

@@ -225,6 +225,7 @@ export function createApiRequest(
   ): Promise<unknown> {
     const doFetch = fetchImpl ?? globalThis.fetch.bind(globalThis);
     const headers: Record<string, string> = {};
+    if (path.startsWith('/managed/')) headers.Accept = 'application/json; sg=2';
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (memberToken) headers.Authorization = `Bearer ${memberToken}`;
     let response: Response;

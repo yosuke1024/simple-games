@@ -146,6 +146,12 @@ export const tr: Messages = {
 
   // Ads & support
   removeAdsTitle: 'Satın alma avantajları',
+  adRemovalConfirm: 'Tek seferlik {price} ödeme ile banner reklamlarını kalıcı olarak kaldırın.',
+  adRemovalBuy: '{price} karşılığında satın al',
+  adRemovalOwned:
+    'Bu mağaza hesabıyla banner kaldırma özelliği zaten satın alınmış. Bannerları gizlemek için satın alımı geri yükleyin.',
+  adRemovalUnavailable: 'Mağazadaki satın alma bilgileri doğrulanamadı.',
+  adRemovalRestoreFailed: 'Önceki satın alma geri yüklenemedi. Mağaza hesabınızı kontrol edin.',
   adSupportBody: 'Banner reklamları kalıcı olarak kaldırır.',
   removeAdsAction: 'SimpleGames’i destekle',
   adRemovalClubBenefit: 'Club House içindeki günlük maç sayısı 3’ten 5’e çıkar.',

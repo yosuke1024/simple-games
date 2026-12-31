@@ -145,6 +145,12 @@ export const ja: Messages = {
 
   // Ads & support
   removeAdsTitle: '購入特典',
+  adRemovalConfirm: '{price}でバナー広告を永久に非表示にします。お支払いは今回限りです。',
+  adRemovalBuy: '{price}で購入',
+  adRemovalOwned:
+    'このストアアカウントで購入済みです。購入を復元すると、バナー広告を非表示にできます。',
+  adRemovalUnavailable: 'ストアの購入情報を確認できませんでした。',
+  adRemovalRestoreFailed: '以前の購入を確認できませんでした。ストアのアカウントをご確認ください。',
   adSupportBody: 'バナー広告を永久に非表示にします。',
   removeAdsAction: 'SimpleGamesを応援',
   adRemovalClubBenefit: 'Club Houseで日次対戦可能数が3回から5回になります。',

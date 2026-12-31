@@ -42,7 +42,12 @@ import {
   recordGameOpened,
   resetRecentGamesForTesting,
 } from '../../app/recentGames';
-import { initAdRemoval, resetAdRemovalForTesting } from '../../monetization/adRemoval';
+import {
+  initAdRemoval,
+  setAdRemovalStore,
+  isAdRemovalPurchased,
+  resetAdRemovalForTesting,
+} from '../../monetization/adRemoval';
 import { setOnlineForTesting } from '../../services/network';
 import { setWebAdsConfigForTesting } from '../../services/ads/web/config';
 import { SettingsProvider } from '../../state/SettingsContext';
@@ -269,6 +274,83 @@ it('takes Escape one layer at a time, and releases it on exit', async () => {
 });
 
 describe('ads and support section', () => {
+  async function offerSupport(owned = false) {
+    await initAdRemoval(createMemoryKV());
+    const store = {
+      isAvailable: () => true,
+      ownership: vi.fn(async () => (owned ? ('owned' as const) : ('unowned' as const))),
+      getPrice: vi.fn(async (): Promise<string | null> => '¥650'),
+      purchase: vi.fn(async () => true),
+      restore: vi.fn(async () => owned),
+    };
+    setAdRemovalStore(store);
+    return store;
+  }
+
+  it.each(['ios', 'android'] as const)(
+    'requires an explicit confirmation of the store price on %s',
+    async (platform) => {
+      capacitorMock.platform = platform;
+      const store = await offerSupport();
+      renderSettings();
+      const support = await screen.findByRole('button', { name: 'Support SimpleGames ¥650' });
+      fireEvent.click(support);
+      const modal = screen.getByRole('alertdialog');
+      expect(modal).toHaveTextContent('one-time payment of ¥650');
+      expect(store.purchase).not.toHaveBeenCalled();
+      expect(isAdRemovalPurchased()).toBe(false);
+      fireEvent.click(within(modal).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(store.purchase).not.toHaveBeenCalled();
+      fireEvent.click(support);
+      const buy = within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Buy for ¥650',
+      });
+      fireEvent.click(buy);
+      fireEvent.click(buy);
+      expect(await screen.findByText(/Banner ads are removed/)).toBeVisible();
+      expect(store.purchase).toHaveBeenCalledTimes(1);
+      expect(store.restore).not.toHaveBeenCalled();
+    },
+  );
+
+  it('offers an explicit restore for an existing iOS purchase with a missing local cache', async () => {
+    capacitorMock.platform = 'ios';
+    const store = await offerSupport(true);
+    renderSettings();
+    expect(await screen.findByText(/already owns banner removal/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Support SimpleGames/ })).toBeNull();
+    expect(store.getPrice).not.toHaveBeenCalled();
+    expect(store.restore).not.toHaveBeenCalled();
+    expect(isAdRemovalPurchased()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Purchase' }));
+    expect(await screen.findByText(/Banner ads are removed/)).toBeVisible();
+    expect(store.purchase).not.toHaveBeenCalled();
+    expect(store.restore).toHaveBeenCalledOnce();
+  });
+
+  it('offers retry without a price, and no false success after cancel or failed restore', async () => {
+    capacitorMock.platform = 'ios';
+    const store = await offerSupport();
+    store.getPrice.mockResolvedValueOnce(null);
+    store.purchase.mockResolvedValueOnce(false);
+    renderSettings();
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.queryByRole('button', { name: /Support SimpleGames/ })).toBeNull();
+    fireEvent.click(retry);
+    fireEvent.click(await screen.findByRole('button', { name: 'Support SimpleGames ¥650' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Buy for ¥650' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Restore Purchase' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Purchase' }));
+    expect(await screen.findByText(/Could not restore a previous purchase/)).toBeVisible();
+    expect(isAdRemovalPurchased()).toBe(false);
+    expect(screen.queryByText(/Banner ads are removed/)).toBeNull();
+  });
+
   it('lists the purchase benefits on the app build', () => {
     capacitorMock.platform = 'android';
     renderSettings();

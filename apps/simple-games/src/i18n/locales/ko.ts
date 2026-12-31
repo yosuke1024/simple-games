@@ -144,6 +144,12 @@ export const ko: Messages = {
 
   // Ads & support
   removeAdsTitle: '구매 혜택',
+  adRemovalConfirm: '{price}을 한 번 결제하면 배너 광고가 영구적으로 사라집니다.',
+  adRemovalBuy: '{price}에 구매',
+  adRemovalOwned:
+    '이 스토어 계정으로 이미 구매했습니다. 구매를 복원하면 배너 광고를 숨길 수 있습니다.',
+  adRemovalUnavailable: '스토어의 구매 정보를 확인할 수 없습니다.',
+  adRemovalRestoreFailed: '이전 구매를 복원하지 못했습니다. 스토어 계정을 확인하세요.',
   adSupportBody: '배너 광고를 영구적으로 제거합니다.',
   removeAdsAction: 'SimpleGames 응원하기',
   adRemovalClubBenefit: 'Club House의 일일 대전 가능 횟수가 3회에서 5회로 늘어납니다.',

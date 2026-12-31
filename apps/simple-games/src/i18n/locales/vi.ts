@@ -147,6 +147,13 @@ export const vi: Messages = {
 
   // Ads & support
   removeAdsTitle: 'Quyền lợi khi mua',
+  adRemovalConfirm: 'Trả một lần {price} để xóa vĩnh viễn quảng cáo biểu ngữ.',
+  adRemovalBuy: 'Mua với giá {price}',
+  adRemovalOwned:
+    'Tài khoản cửa hàng này đã mua tính năng xóa quảng cáo biểu ngữ. Hãy khôi phục giao dịch để ẩn biểu ngữ.',
+  adRemovalUnavailable: 'Không thể kiểm tra thông tin mua hàng từ cửa hàng.',
+  adRemovalRestoreFailed:
+    'Không thể khôi phục giao dịch trước đây. Hãy kiểm tra tài khoản cửa hàng.',
   adSupportBody: 'Xóa vĩnh viễn quảng cáo banner.',
   removeAdsAction: 'Ủng hộ SimpleGames',
   adRemovalClubBenefit: 'Số trận có thể chơi mỗi ngày trong Club House tăng từ 3 lên 5.',

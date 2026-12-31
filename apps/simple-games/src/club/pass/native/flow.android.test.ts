@@ -194,6 +194,28 @@ afterEach(() => {
 // ---- purchase ------------------------------------------------------------
 
 describe('the purchase on Android', () => {
+  it('buys and acknowledges a short pass without consuming the annual recovery token', async () => {
+    const productIdentifier = 'club_pass_30d';
+    list = [tx(T1)];
+    const next = prepareAndBuy({
+      credential: X,
+      view: { ...CURRENT, shortProducts: { ios: productIdentifier, android: productIdentifier } },
+      term: 'short',
+    });
+    await sheetOpened();
+    expect(plugin.purchaseProduct).toHaveBeenCalledWith(
+      expect.objectContaining({
+        productIdentifier,
+        autoAcknowledgePurchases: false,
+        appAccountToken: BINDING,
+      }),
+    );
+    sheets[0]!.resolve(tx(T2, { productIdentifier }));
+    await next;
+    expect(ackedTokens()).toEqual([T2]);
+    expect(tokensSent()).toEqual([T2]);
+    expect(consumedTokens()).toEqual([]);
+  });
   it('buys with the binding and no auto-acknowledge, sends it, acknowledges before answering', async () => {
     const ack = deferred<unknown>();
     plugin.acknowledgePurchase.mockReturnValue(ack.promise);
@@ -1186,4 +1208,21 @@ describe('the choice', () => {
     expect(plugin.consumePurchase).not.toHaveBeenCalled();
     expect(plugin.purchaseProduct).toHaveBeenCalledTimes(1);
   });
+});
+
+it('does not open a sheet when sales are closed, the time limit is reached, or the product changed', async () => {
+  await buy({ ...VIEW, sales: 'ended', purchasable: false });
+  await buy({ ...VIEW, purchasable: false });
+  expect(await buy({ ...VIEW, products: { ios: 'other', android: 'other' } })).toBeNull();
+  expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+  expect(plugin.consumePurchase).not.toHaveBeenCalled();
+});
+it('does not confuse another term arriving during cancellation with the selected product', async () => {
+  const p = buy();
+  await sheetOpened();
+  list = [tx('other', { productIdentifier: 'club_pass_7d' })];
+  sheets[0]!.reject(new Error('cancelled'));
+  await p;
+  expect(sent).toEqual([]);
+  expect(plugin.acknowledgePurchase).not.toHaveBeenCalled();
 });

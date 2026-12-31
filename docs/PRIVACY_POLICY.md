@@ -54,11 +54,7 @@
   一致していなければならない。
 - `docs/RELEASE_CHECKLIST.md` — Play Console の「データセーフティ」欄を公開ページと
   一致させる確認(未了: 法的レビュー)。
-- `docs/META_ANDROID_ACQUISITION.md` — Android の獲得計測(Meta)が送るもの・送らない
-  ものの一覧(SDK 18.3.0 のソースから)。公開ページの Android の節は、2026-09-29 の変更
-  (対象地域 — EEA/UK/CH 等を除く — では同意を求めず、広告 ID を含めて自動で一度だけ送る。
-  アプリ内に opt-out は無い)に合わせて書き換え済み(2026-10-02 に pixapps-landing main で
-  確認)。機械判定は `check-principles.sh` §3b / §8 と `check-android-artifact.sh`。
+- Android の Meta 計測は終了。既存の配布版が送信しうる間はその旨を公開ページに残す。
 
 - `docs/architecture/club.md` — Club House の記録送信(§5-5)、Public の運用(§17)と
   LP の読み取り専用ビュー(§18)。2026-10-02 の自動送信への変更は過去の経緯であり、

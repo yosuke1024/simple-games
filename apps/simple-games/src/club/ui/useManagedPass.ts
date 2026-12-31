@@ -34,6 +34,22 @@ export type PassLine =
   | { kind: 'storeUnavailable' }
   | { kind: 'applyFailed'; code: ClubErrorCode; unapplied: boolean }
   | { kind: 'unsupported'; saved: boolean };
+export type PassPrices = {
+  price: string | null;
+  weekPrice?: string | null;
+  shortPrice?: string | null;
+  partialPrices?: boolean;
+};
+
+async function readStorePrices(native: NativePass, hasShort: boolean, hasWeek: boolean) {
+  const [value, short, week] = await Promise.all([
+    native.getPassPrice(),
+    hasShort ? native.getPassPrice('short') : null,
+    hasWeek ? native.getPassPrice('week') : null,
+  ]);
+  return { value, short, week };
+}
+
 export type PassSectionState =
   | { kind: 'hidden' }
   | { kind: 'loading' }
@@ -45,9 +61,13 @@ export type PassSectionState =
   | { kind: 'consuming' }
   | { kind: 'applying' }
   /** `price` null: no Buy button. */
-  | { kind: 'ready'; salesEnded: boolean; price: string | null }
-  | { kind: 'confirming'; price: string }
-  | { kind: 'purchasing'; price: string | null }
+  | (PassPrices & {
+      kind: 'ready';
+      salesEnded: boolean;
+      topUpLater?: boolean;
+    })
+  | { kind: 'confirming'; term?: 'short' | 'week'; price: string }
+  | { kind: 'purchasing'; term?: 'short' | 'week'; price: string | null }
   /** Never a Buy button, never a loading line; with no stop, the pending row. */
   | { kind: 'purchaseUnknown'; line: PassLine }
   | { kind: 'choice'; canBuyHere: boolean }
@@ -109,7 +129,9 @@ export type ManagedPass = {
   recover: RecoverView;
   /** Disables the recover buttons: the section or the screen is running something. */
   recoverBusy: boolean;
-  openConfirm(): void;
+  /** Store display prices only, before an owner exists. */
+  previewPrices(): Promise<PassPrices>;
+  openConfirm(term?: 'short' | 'week'): void;
   cancelConfirm(): void;
   buy(): void;
   buyHere(): void;
@@ -243,8 +265,14 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
   // A 404 from a send: nothing shows until the screen's next pass state.
   const hiddenUntilView = useRef(false);
   const confirmOpen = useRef(false);
+  const selectedTerm = useRef<'short' | 'week' | undefined>(undefined);
   const latestView = useRef<EnabledView | null>(null);
-  const price = useRef<{ value: string | null; forRead: object } | null>(null);
+  const price = useRef<{
+    value: string | null;
+    short?: string | null;
+    week?: string | null;
+    forRead: object;
+  } | null>(null);
   const priceReading = useRef(false);
   const held = useRef<Held[]>([]);
   const seenPasses = useRef<ManagedPassInput['passes']>(null);
@@ -317,7 +345,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       .then((accepted) => {
         if (accepted || !alive.current || !awaitingOwner.current) return;
         // Only for the key whose reload was owed, and only while its space shows: a
-        // refused key gets the key form, not a pass read.
+        // refused key leads to recovery without reading passes.
         if (latest.current.token !== ownerToken || !latest.current.ready) return;
         awaitingOwner.current = false;
         latest.current.onReread();
@@ -336,7 +364,7 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     const { credential, result } = answer;
     const ownKey = credential.origin === now.origin && credential.ownerToken === now.token;
     // A refused key is told at once even while the space is not shown: the screen then
-    // offers the key form, and says whether a purchase was kept.
+    // offers recovery and says whether a purchase was kept.
     const refusedNow = ownKey && result.kind === 'unauthorized' && !bodyOnly;
     if (!now.ready && !refusedNow) {
       // Applied in arrival order once the space shows again.
@@ -638,7 +666,14 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
           : flight.phase === 'consuming'
             ? { kind: 'consuming' }
             : flight.phase === 'purchasing'
-              ? { kind: 'purchasing', price: price.current?.value ?? null }
+              ? {
+                  kind: 'purchasing',
+                  price:
+                    (selectedTerm.current
+                      ? price.current?.[selectedTerm.current]
+                      : price.current?.value) ?? null,
+                  ...(selectedTerm.current ? { term: selectedTerm.current } : {}),
+                }
               : { kind: 'checking' };
     } else if (flight) {
       state = {
@@ -694,13 +729,47 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     } else if (enabled.sales === 'ended') {
       state = { kind: 'ready', salesEnded: true, price: null };
     } else if (!enabled.purchasable) {
-      state = { kind: 'ready', salesEnded: false, price: null };
+      // A blocked offer is final for this read. A price-less ready state
+      // means a price read is pending and can still open the chosen details.
+      state =
+        enabled.owner.plan === 'basic' &&
+        enabled.owner.validUntil &&
+        enabled.owner.status === 'active'
+          ? { kind: 'ready', salesEnded: false, price: null, topUpLater: true }
+          : { kind: 'hidden' };
     } else {
       const known = price.current;
-      if (known !== null && known.value !== null) {
-        state = confirmOpen.current
-          ? { kind: 'confirming', price: known.value }
-          : { kind: 'ready', salesEnded: false, price: known.value };
+      const hasWeek = enabled.weekProducts && native.weekProductMatches(enabled);
+      const hasShort = enabled.shortProducts && native.shortProductMatches(enabled);
+      const weekPrice = hasWeek ? known?.week : null;
+      const shortPrice = hasShort ? known?.short : null;
+      const partial = !known?.value || (hasWeek && !weekPrice) || (hasShort && !shortPrice);
+      if (
+        known &&
+        (known.forRead === passes || !partial) &&
+        (known.value !== null || shortPrice || weekPrice)
+      ) {
+        const selected =
+          selectedTerm.current === 'week'
+            ? weekPrice
+            : selectedTerm.current === 'short'
+              ? shortPrice
+              : known.value;
+        state =
+          confirmOpen.current && selected
+            ? {
+                kind: 'confirming',
+                price: selected,
+                ...(selectedTerm.current ? { term: selectedTerm.current } : {}),
+              }
+            : {
+                kind: 'ready',
+                salesEnded: false,
+                price: known.value,
+                ...(partial ? { partialPrices: true } : {}),
+                ...(shortPrice ? { shortPrice } : {}),
+                ...(weekPrice ? { weekPrice } : {}),
+              };
       } else if (known !== null && known.forRead === passes) {
         // The store gave no price for this pass state: no Buy until the owner's next action
         // (Try again here, or a new pass state).
@@ -855,15 +924,18 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     if (!wantPrice || !native || priceReading.current || !passes) return;
     priceReading.current = true;
     const forRead = passes;
-    native.getPassPrice().then(
-      (value) => {
+    const view = latestView.current;
+    const hasWeek = view?.weekProducts && native.weekProductMatches(view);
+    const hasShort = view?.shortProducts && native.shortProductMatches(view);
+    readStorePrices(native, !!hasShort, !!hasWeek).then(
+      ({ value, short, week }) => {
         priceReading.current = false;
-        if (price.current?.value == null) price.current = { value, forRead };
+        if (latest.current.passes === forRead) price.current = { value, short, week, forRead };
         rerender();
       },
       () => {
         priceReading.current = false;
-        if (price.current?.value == null) price.current = { value: null, forRead };
+        if (latest.current.passes === forRead) price.current = { value: null, forRead };
         rerender();
       },
     );
@@ -911,8 +983,25 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
     busy,
     recover,
     recoverBusy: busy || input.screenBusy,
-    openConfirm() {
-      if (stateRef.current.kind !== 'ready' || stateRef.current.price === null) return;
+    async previewPrices() {
+      if (!nativeBuild) return { price: null };
+      const store = native ?? (await loadPassNative());
+      if (!store) return { price: null };
+      const {
+        value: price,
+        week: weekPrice,
+        short: shortPrice,
+      } = await readStorePrices(store, true, true);
+      return { price, weekPrice, shortPrice, partialPrices: !weekPrice || !shortPrice || !price };
+    },
+    openConfirm(term) {
+      const ready = stateRef.current;
+      if (
+        ready.kind !== 'ready' ||
+        !(term === 'week' ? ready.weekPrice : term === 'short' ? ready.shortPrice : ready.price)
+      )
+        return;
+      selectedTerm.current = term;
       confirmOpen.current = true;
       rerender();
     },
@@ -928,7 +1017,13 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       if (native.currentFlight()) return;
       confirmOpen.current = false;
       // The results come only through the flight's outcome, once per flight.
-      void native.prepareAndBuy({ credential: c, view }).catch(() => undefined);
+      void native
+        .prepareAndBuy({
+          credential: c,
+          view,
+          ...(selectedTerm.current ? { term: selectedTerm.current } : {}),
+        })
+        .catch(() => undefined);
       const started = native.currentFlight();
       if (started) ownFlights.current.add(started.id);
       rerender();
@@ -965,6 +1060,11 @@ export function useManagedPass(input: ManagedPassInput): ManagedPass {
       // A failed price read is forgotten only here, on the owner's Try again; it is never
       // repeated on its own.
       const failedPrice = price.current !== null && price.current.value === null;
+      if (now.kind === 'ready' && now.partialPrices) {
+        price.current = null;
+        rerender();
+        return;
+      }
       if (now.kind === 'storeUnavailable' && stop.current === null) {
         // The store gave no price for this pass state: read the price once more, send nothing.
         if (failedPrice) price.current = null;

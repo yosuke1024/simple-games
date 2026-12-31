@@ -1,12 +1,11 @@
 import type { ClubMessages } from './en';
 
 export const vi: ClubMessages = {
-  clubTrialPlan: 'Dùng thử',
-  clubTrialStart: 'Bắt đầu dùng thử miễn phí',
+  clubTrialPlan: 'Miễn phí',
+  clubTrialStart: 'Tạo câu lạc bộ miễn phí',
   clubTrialHelp:
-    'Miễn phí, không giới hạn thời gian. Tạo 1 Câu lạc bộ cho tối đa 5 thành viên, bao gồm bạn.',
+    'Miễn phí, không giới hạn thời gian. Tạo 1 Câu lạc bộ cho tối đa 10 thành viên, bao gồm bạn.',
   clubTrialNoExpiry: 'Không giới hạn thời gian',
-  clubTrialRetry: 'Tiếp tục thiết lập dùng thử',
   clubOwnerAdRemovalTitle: 'Quyền lợi ẩn quảng cáo cho chủ sở hữu',
   clubOwnerMemberProgress: '{n} / {required} thành viên',
   clubOwnerAdRemovalActive: 'Quảng cáo đã được ẩn trên thiết bị này.',
@@ -16,11 +15,12 @@ export const vi: ClubMessages = {
   clubOwnerMemberCountHelp:
     'Số thành viên được cộng từ tất cả Câu lạc bộ của bạn, bao gồm bạn trong mỗi Câu lạc bộ. Người tham gia nhiều Câu lạc bộ được tính ở từng Câu lạc bộ. Không tính yêu cầu đang chờ duyệt.',
   clubOwnerSpace: 'Không gian chủ câu lạc bộ',
-  clubOwnerKey: 'Khóa chủ câu lạc bộ',
-  clubOwnerConnect: 'Mở không gian chủ câu lạc bộ',
-  clubOwnerKeyHelp: 'Giữ bí mật khóa này. Khóa mở không gian chủ câu lạc bộ trên thiết bị này.',
   clubOwnerUsage: '{used}/{max} câu lạc bộ · {members} thành viên mỗi câu lạc bộ',
   clubCreate: 'Tạo câu lạc bộ',
+  clubAddAnother: 'Tạo câu lạc bộ thứ {n}',
+  clubOpenJoinNotice:
+    'Bất kỳ ai cũng có thể tìm thấy câu lạc bộ này trong danh sách, tham gia và xem thành tích.',
+  clubCreatedRetry: 'Đã tạo câu lạc bộ. Hãy thử lại để hoàn tất thiết lập và mở câu lạc bộ.',
   clubName: 'Tên câu lạc bộ',
   clubFilterClubs: 'Lọc theo tên CLB',
   clubNoClubMatch: 'Không có tên phù hợp trong các CLB đã tải.',
@@ -82,9 +82,31 @@ export const vi: ClubMessages = {
     'Quyền sử dụng dịch vụ hosting đã hết hạn. Vẫn có thể xem hoặc xóa thành tích hiện có.',
   clubOwnerLimit: 'Đã đạt giới hạn câu lạc bộ của gói.',
   clubOwnerKeyInvalid: 'Khóa chủ câu lạc bộ không hợp lệ.',
+  clubPassEntry: 'Tăng giới hạn thành viên',
+  clubPassCapacity: 'Có phí · Tối đa {members} người mỗi câu lạc bộ, tối đa {clubs} câu lạc bộ',
+  clubPassExtend: 'Gia hạn thẻ',
+  clubPassRemaining: 'Còn {duration}',
+  clubPassEstimate: 'Sau khi mua, dự kiến còn {duration}, đến {date}.',
+  clubPassLater: 'Bạn có thể mua thêm vé khi còn tối đa 12 tháng.',
+  clubPassMissingPrice: 'Không tải được giá của một số vé.',
   clubOwnerExpires: 'Ngày kết thúc: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Mua trước khi hết hạn sẽ cộng thêm thời gian và giữ thời gian gia hạn dài hơn. Sau khi hết hạn, thời gian gia hạn của thẻ mới sẽ áp dụng.',
+  clubLateWeek: 'Nếu đã hết hạn ít nhất 7 ngày, thẻ 7 ngày bắt đầu khi giao dịch được xác minh.',
+  clubWeekTitle: 'Thẻ 7 ngày',
+  clubWeekOnce: 'Mua một lần dùng 7 ngày. Không tự động gia hạn hay tính phí.',
+  clubWeekAdds: 'Thêm 7 ngày kể từ ngày hết hạn hiện tại.',
+  clubWeekGrace:
+    'Thành viên hiện tại có thể thi đấu và ghi kết quả thêm 24 giờ sau khi hết hạn. Thành viên và câu lạc bộ mới phải trong hạn mức miễn phí. Gia hạn trong thời gian này tính từ ngày hết hạn ban đầu.',
+  clubShortTitle: 'Thẻ 30 ngày',
+  clubShortOnce: 'Mua một lần dùng 30 ngày. Không tự động gia hạn hay tính phí.',
+  clubShortAdds: 'Thêm 30 ngày kể từ ngày hết hạn hiện tại.',
+  clubGraceInfo:
+    'Thành viên hiện tại có thể thi đấu và ghi kết quả thêm {days} ngày sau khi hết hạn. Thành viên và câu lạc bộ mới phải trong hạn mức miễn phí. Gia hạn trong thời gian này tính từ ngày hết hạn ban đầu.',
+  clubGraceUntil:
+    'Thời gian gia hạn đến {date}. Thành viên hiện tại có thể thi đấu và ghi kết quả. Mua tiếp tính từ ngày hết hạn ban đầu.',
   clubPassTitle: 'Thẻ {months} tháng',
   clubPassAdds: '{months} tháng sẽ được cộng thêm sau ngày kết thúc hiện tại của bạn.',
   clubPassBuy: 'Mua với giá {price}',
@@ -95,7 +117,7 @@ export const vi: ClubMessages = {
   clubPassMembers:
     'Thành viên không cần thẻ. Đối với thành viên, số trận đấu mỗi ngày và quảng cáo không phụ thuộc vào thẻ.',
   clubPassAfter:
-    'Sau ngày kết thúc, các câu lạc bộ và thành tích của bạn vẫn được giữ. Câu lạc bộ cũ nhất của bạn vẫn hoạt động như khi dùng thử miễn phí, miễn là có từ {members} thành viên trở xuống. Không thể bắt đầu điều gì mới trong các câu lạc bộ khác của bạn.',
+    'Sau thời gian ân hạn, câu lạc bộ và kết quả vẫn được giữ. Câu lạc bộ lâu đời nhất vẫn miễn phí nếu có tối đa {members} thành viên. Các câu lạc bộ khác tạm dừng trận mới và ghi kết quả.',
   clubPassTermsNote: 'Điều khoản sử dụng có giải thích về việc hoàn tiền và hủy giao dịch mua.',
   clubPassEndsSoon: 'Thời hạn gói của bạn kết thúc vào {date}.',
   clubPassEnded: 'Thời hạn gói của bạn đã kết thúc vào {date}.',

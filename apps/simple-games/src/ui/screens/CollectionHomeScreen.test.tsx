@@ -2175,7 +2175,7 @@ describe('collapsible categories', () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
-  it('closes the index first on Escape or Android Back, and omits it for a short list or search', async () => {
+  it('closes the index first on Escape or Android Back, and keeps category navigation available after collapsing all', async () => {
     capacitorMock.platform = 'android';
     await initCategoryDisclosure(createMemoryKV());
     renderHome();
@@ -2199,8 +2199,21 @@ describe('collapsible categories', () => {
       'false',
     );
     fireEvent.click(screen.getByRole('button', { name: en.collapseAllCategories }));
-    expect(screen.queryByRole('button', { name: en.openCategory })).toBeNull();
+    const reopened = screen.getByRole('button', { name: en.openCategory });
+    expect(reopened).toBeVisible();
+    expect(reopened.closest('.category-actions')).toBeNull();
     expect(screen.queryByRole('button', { name: en.backToTop })).toBeNull();
+    fireEvent.click(reopened);
+    const index = screen.getByRole('group', { name: en.openCategory });
+    fireEvent.click(within(index).getByRole('button', { name: en.categoryLogic }));
+    expect(screen.getByRole('button', { name: /^Logic [0-9]+$/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /^Cards [0-9]+$/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it('supports keyboard disclosure, keeps counts, and restores choices on remount', async () => {
@@ -2251,20 +2264,20 @@ describe('collapsible categories', () => {
     );
   });
 
-  it('shows only useful bulk actions and keeps keyboard focus on the remaining control', async () => {
+  it('keeps both bulk controls visible and focuses the enabled one', async () => {
     await initCategoryDisclosure(createMemoryKV());
     renderHome();
     const expand = () => screen.queryByRole('button', { name: en.expandAllCategories });
     const collapse = () => screen.queryByRole('button', { name: en.collapseAllCategories });
-    expect(expand()).toBeNull();
+    expect(expand()).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /^Logic \d+$/ }));
     expect(collapse()).toBeVisible();
     expand()!.focus();
     fireEvent.click(expand()!);
-    expect(expand()).toBeNull();
+    expect(expand()).toBeDisabled();
     expect(collapse()).toHaveFocus();
     fireEvent.click(collapse()!);
-    expect(collapse()).toBeNull();
+    expect(collapse()).toBeDisabled();
     expect(expand()).toHaveFocus();
     fireEvent.click(expand()!);
     expect(collapse()).toHaveFocus();

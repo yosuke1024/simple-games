@@ -508,7 +508,7 @@ describe('the rows, in order', () => {
     const t = setup({ passes: read(enabled({ purchasable: false })) });
     await flush();
     await answerSync({ result: result('done') });
-    expect(t.state).toEqual({ kind: 'ready', salesEnded: false, price: null });
+    expect(t.state).toEqual({ kind: 'hidden' });
     t.update({ passes: read(enabled({ sales: 'ended', purchasable: false })) });
     await flush();
     expect(t.state).toEqual({ kind: 'ready', salesEnded: true, price: null });

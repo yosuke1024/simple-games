@@ -174,6 +174,12 @@ export const en = {
 
   // Ads & support (quiet, never a popup)
   removeAdsTitle: 'Purchase benefits',
+  adRemovalConfirm: 'Permanently remove banner ads for a one-time payment of {price}.',
+  adRemovalBuy: 'Buy for {price}',
+  adRemovalOwned:
+    'This store account already owns banner removal. Restore your purchase to hide banners.',
+  adRemovalUnavailable: 'Could not check the purchase details with the store.',
+  adRemovalRestoreFailed: 'Could not restore a previous purchase. Check your store account.',
   adSupportBody: 'Permanently removes banner ads.',
   removeAdsAction: 'Support SimpleGames',
   adRemovalClubBenefit: 'Daily matches in Club House increase from 3 to 5.',

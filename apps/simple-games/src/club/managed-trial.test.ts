@@ -15,7 +15,7 @@ function ownerSpace(plan: 'trial' | 'basic', counts: number[] = []): OwnerSpace 
   const memberCount = counts.reduce((sum, count) => sum + count, 0);
   return {
     owner: { id: 'o_one', plan, validUntil, status: 'active' },
-    limits: { maxClubs: plan === 'trial' ? 1 : 3, maxMembersPerClub: plan === 'trial' ? 5 : 50 },
+    limits: { maxClubs: plan === 'trial' ? 1 : 3, maxMembersPerClub: plan === 'trial' ? 10 : 50 },
     clubs: counts.map((count, index) => ({
       id: `c_${index}`,
       name: `Club ${index}`,
@@ -44,7 +44,7 @@ describe('managed Trial and owner benefit responses', () => {
     expect(random.mock.calls[0]?.[0]?.byteLength).toBe(32);
   });
 
-  it('starts an indefinite 5-member Trial with only the recovery key in Authorization', async () => {
+  it('starts an indefinite 10-member Free with only the recovery key in Authorization', async () => {
     const data = ownerSpace('trial');
     const fetcher = vi.fn().mockResolvedValue(reply(data, 201));
     expect(await createManagedClient(ORIGIN, OWNER_KEY, fetcher).startTrial()).toEqual(data);
@@ -159,7 +159,7 @@ describe('managed Trial and owner benefit responses', () => {
     ],
     [
       'wrong plan capacity',
-      (data: OwnerSpace) => ({ ...data, limits: { maxClubs: 1, maxMembersPerClub: 5 } }),
+      (data: OwnerSpace) => ({ ...data, limits: { maxClubs: 1, maxMembersPerClub: 10 } }),
     ],
   ] as const;
   it.each(invalid)('rejects %s without trusting the benefit', async (_reason, change) => {

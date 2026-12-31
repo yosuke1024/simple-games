@@ -271,7 +271,9 @@ export function CollectionHomeScreen({
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const searchFieldRef = useRef<HTMLInputElement>(null);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
-  const allToggleRef = useRef<HTMLButtonElement>(null);
+  const expandAll = useRef<HTMLButtonElement>(null);
+  const collapseAll = useRef<HTMLButtonElement>(null);
+  const nextBulkFocus = useRef<HTMLButtonElement | null>(null);
 
   const artwork = useTileArtwork();
   const dismissIndex = useCallback(() => {
@@ -491,8 +493,15 @@ export function CollectionHomeScreen({
     (n, item) => n + (item.collapsed ? 0 : item.shelf.length),
     0,
   );
+  useLayoutEffect(() => {
+    nextBulkFocus.current?.focus({ preventScroll: true });
+    nextBulkFocus.current = null;
+  }, [canExpand, canCollapse]);
   function foldAll(collapse: boolean) {
-    setIndexOpen(false);
+    const button = collapse ? collapseAll : expandAll;
+    if (document.activeElement === button.current) {
+      nextBulkFocus.current = collapse ? expandAll.current : collapseAll.current;
+    }
     setAllCategoriesCollapsed(collapse, withClubs);
   }
   const byId = (id: GameId) => findAvailableGame(id);
@@ -846,38 +855,19 @@ export function CollectionHomeScreen({
               Sections come from GAME_CATEGORIES; a game is listed under the one
               category it names in the registry, in registry order. */}
             <nav className="game-sections" aria-label={t('gamesHeading')}>
-              <div className="category-actions">
-                {visibleTitles > 10 && (
-                  <button
-                    type="button"
-                    ref={indexButton}
-                    className="category-index-toggle"
-                    aria-controls="category-index"
-                    aria-expanded={indexOpen}
-                    onClick={() => setIndexOpen(!indexOpen)}
-                  >
-                    {indexOpen ? <IconClose /> : <IconIndex />}
-                    {t(indexOpen ? 'close' : 'openCategory')}
-                  </button>
-                )}
-                {canExpand && canCollapse && (
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      // This button goes away when everything is open.
-                      if (document.activeElement === event.currentTarget) {
-                        allToggleRef.current?.focus({ preventScroll: true });
-                      }
-                      foldAll(false);
-                    }}
-                  >
-                    {t('expandAllCategories')}
-                  </button>
-                )}
-                <button ref={allToggleRef} type="button" onClick={() => foldAll(canCollapse)}>
-                  {t(canCollapse ? 'collapseAllCategories' : 'expandAllCategories')}
+              {shelves.length > 1 && (
+                <button
+                  type="button"
+                  ref={indexButton}
+                  className="category-index-toggle"
+                  aria-controls="category-index"
+                  aria-expanded={indexOpen}
+                  onClick={() => setIndexOpen(!indexOpen)}
+                >
+                  {indexOpen ? <IconClose /> : <IconIndex />}
+                  {t(indexOpen ? 'close' : 'openCategory')}
                 </button>
-              </div>
+              )}
               <div
                 id="category-index"
                 role="group"
@@ -902,6 +892,24 @@ export function CollectionHomeScreen({
                       </button>
                     );
                   })}
+              </div>
+              <div className="category-actions">
+                <button
+                  ref={expandAll}
+                  type="button"
+                  disabled={!canExpand}
+                  onClick={() => foldAll(false)}
+                >
+                  {t('expandAllCategories')}
+                </button>
+                <button
+                  ref={collapseAll}
+                  type="button"
+                  disabled={!canCollapse}
+                  onClick={() => foldAll(true)}
+                >
+                  {t('collapseAllCategories')}
+                </button>
               </div>
               {shelves.map(({ category, shelf, collapsed }) => {
                 const hasNewGames =

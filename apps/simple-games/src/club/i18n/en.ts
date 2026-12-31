@@ -5,11 +5,10 @@
  * collide (src/i18n/i18n.test.ts).
  */
 export const en = {
-  clubTrialPlan: 'Trial',
-  clubTrialStart: 'Start free Trial',
-  clubTrialHelp: 'Free, with no time limit. Create 1 Club for up to 5 members, including you.',
+  clubTrialPlan: 'Free',
+  clubTrialStart: 'Create a free Club',
+  clubTrialHelp: 'Free, with no time limit. Create 1 Club for up to 10 members, including you.',
   clubTrialNoExpiry: 'No time limit',
-  clubTrialRetry: 'Continue Trial setup',
   clubOwnerAdRemovalTitle: 'Owner ad removal',
   clubOwnerMemberProgress: '{n} / {required} members',
   clubOwnerAdRemovalActive: 'Ads are hidden on this device.',
@@ -19,11 +18,11 @@ export const en = {
   clubOwnerMemberCountHelp:
     'Members are added across your Clubs, including you in each Club. A member in more than one Club counts in each. Pending requests are excluded.',
   clubOwnerSpace: 'Owner space',
-  clubOwnerKey: 'Owner key',
-  clubOwnerConnect: 'Open owner space',
-  clubOwnerKeyHelp: 'Keep this key private. It opens your owner space on this device.',
   clubOwnerUsage: '{used} of {max} Clubs · {members} members per Club',
   clubCreate: 'Create a Club',
+  clubAddAnother: 'Create Club {n}',
+  clubOpenJoinNotice: 'Anyone can find this Club in the directory, join and view its records.',
+  clubCreatedRetry: 'The Club has been created. Try again to finish setting it up and open it.',
   clubName: 'Club name',
   clubFilterClubs: 'Filter by club name',
   clubNoClubMatch: 'No matches in the clubs loaded so far.',
@@ -85,9 +84,32 @@ export const en = {
     'Hosting access has expired. Existing records can still be viewed or deleted.',
   clubOwnerLimit: 'Your plan’s Club limit has been reached.',
   clubOwnerKeyInvalid: 'This owner key is not valid.',
+  clubPassEntry: 'Increase the member limit',
+  clubPassCapacity: 'Paid · Up to {members} members per Club, {clubs} Clubs total',
+  clubPassExtend: 'Extend your pass',
+  clubPassRemaining: '{duration} left',
+  clubPassEstimate: 'Estimated time left after purchase is {duration}, until {date}.',
+  clubPassLater: 'You can add a pass when 12 months or less remain.',
+  clubPassMissingPrice: 'Some pass prices could not be loaded.',
   clubOwnerExpires: 'End date: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Before expiry, purchases add time and keep the longer grace period. After expiry, the new pass sets the grace period.',
+  clubLateWeek:
+    'If at least 7 days have passed since expiry, a 7-day pass starts when the purchase is verified.',
+  clubWeekTitle: '7-day pass',
+  clubWeekOnce: 'One purchase covers 7 days. No automatic renewal or recurring charges.',
+  clubWeekAdds: 'Adds 7 days to the current end date.',
+  clubWeekGrace:
+    'Existing members can play and post results for 24 hours after expiry. New members and Clubs must fit the free limits. Renewals during this period start from the original end date.',
+  clubShortTitle: '30-day pass',
+  clubShortOnce: 'One purchase covers 30 days. No automatic renewal or recurring charges.',
+  clubShortAdds: 'Adds 30 days to the current end date.',
+  clubGraceInfo:
+    'Existing members can play and post results for {days} days after expiry. New members and Clubs must fit the free limits. Renewals during this period start from the original end date.',
+  clubGraceUntil:
+    'Grace period until {date}. Existing members can play and post results. Renewal starts from the original end date.',
   clubPassTitle: '{months}-month pass',
   clubPassAdds: 'The {months} months are added after your current end date.',
   clubPassBuy: 'Buy for {price}',
@@ -97,7 +119,7 @@ export const en = {
   clubPassMembers:
     'Members do not need a pass. Their daily number of matches and their ads do not depend on a pass.',
   clubPassAfter:
-    'After the end date, your Clubs and records stay. Your oldest Club keeps working as on a free Trial while it has {members} or fewer members. Nothing new can be started in your other Clubs.',
+    'Clubs and records stay after the grace period. Your oldest Club remains free if it has at most {members} members. New matches and results pause in all other Clubs.',
   clubPassTermsNote: 'The Terms of Use explain refunds and cancelling a purchase.',
   clubPassEndsSoon: 'Your plan’s term ends on {date}.',
   clubPassEnded: 'Your plan’s term ended on {date}.',

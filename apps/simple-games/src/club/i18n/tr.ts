@@ -1,11 +1,10 @@
 import type { ClubMessages } from './en';
 
 export const tr: ClubMessages = {
-  clubTrialPlan: 'Deneme',
-  clubTrialStart: 'Ücretsiz denemeyi başlat',
-  clubTrialHelp: 'Süre sınırı olmadan ücretsiz. Siz dahil en fazla 5 üye için 1 Kulüp oluşturun.',
+  clubTrialPlan: 'Ücretsiz',
+  clubTrialStart: 'Ücretsiz kulüp oluştur',
+  clubTrialHelp: 'Süre sınırı olmadan ücretsiz. Siz dahil en fazla 10 üye için 1 Kulüp oluşturun.',
   clubTrialNoExpiry: 'Süre sınırı yok',
-  clubTrialRetry: 'Deneme kurulumuna devam et',
   clubOwnerAdRemovalTitle: 'Kulüp sahibine reklamsız kullanım avantajı',
   clubOwnerMemberProgress: '{n} / {required} üye',
   clubOwnerAdRemovalActive: 'Bu cihazda reklamlar gizleniyor.',
@@ -15,11 +14,11 @@ export const tr: ClubMessages = {
   clubOwnerMemberCountHelp:
     'Tüm Kulüplerinizin üyeleri toplanır; siz de her Kulüpte sayılırsınız. Birden fazla Kulüpte olan bir üye her Kulüpte ayrı sayılır. Bekleyen istekler dahil edilmez.',
   clubOwnerSpace: 'Sahip alanı',
-  clubOwnerKey: 'Sahip anahtarı',
-  clubOwnerConnect: 'Sahip alanını aç',
-  clubOwnerKeyHelp: 'Bu anahtarı gizli tutun. Bu cihazda sahip alanınızı açar.',
   clubOwnerUsage: '{max} Kulüpten {used} · Kulüp başına {members} üye',
   clubCreate: 'Kulüp oluştur',
+  clubAddAnother: '{n}. kulübü oluştur',
+  clubOpenJoinNotice: 'Herkes bu kulübü listede bulabilir, katılabilir ve kayıtları görebilir.',
+  clubCreatedRetry: 'Kulüp oluşturuldu. Kurulumu tamamlamak ve kulübü açmak için tekrar dene.',
   clubName: 'Kulüp adı',
   clubFilterClubs: 'Kulüp adına göre süz',
   clubNoClubMatch: 'Yüklenen kulüplerde eşleşme yok.',
@@ -81,9 +80,33 @@ export const tr: ClubMessages = {
     'Barındırma erişiminin süresi doldu. Mevcut kayıtlar hâlâ görüntülenebilir veya silinebilir.',
   clubOwnerLimit: 'Planınızın Kulüp sınırına ulaşıldı.',
   clubOwnerKeyInvalid: 'Bu sahip anahtarı geçerli değil.',
+  clubPassEntry: 'Üye sınırını artır',
+  clubPassCapacity:
+    'Ücretli · Kulüp başına en fazla {members} üye, toplamda en fazla {clubs} kulüp',
+  clubPassExtend: 'Kullanım süresini uzat',
+  clubPassRemaining: 'Kalan süre {duration}',
+  clubPassEstimate: 'Satın aldıktan sonra {date} tarihine kadar yaklaşık {duration} kalır.',
+  clubPassLater: 'Kalan süre 12 ay veya daha az olduğunda ek geçiş satın alabilirsiniz.',
+  clubPassMissingPrice: 'Bazı geçiş fiyatları yüklenemedi.',
   clubOwnerExpires: 'Bitiş tarihi: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Süre dolmadan yapılan alımlarda süreler toplanır ve daha uzun ek süre korunur. Süre dolduktan sonra yeni geçişin ek süresi uygulanır.',
+  clubLateWeek:
+    'Süre dolduktan sonra en az 7 gün geçtiyse 7 günlük geçiş satın alma doğrulandığında başlar.',
+  clubWeekTitle: '7 günlük geçiş',
+  clubWeekOnce: 'Tek satın alımla 7 gün kullanılır. Otomatik yenileme veya ücretlendirme yoktur.',
+  clubWeekAdds: 'Mevcut bitiş tarihine 7 gün eklenir.',
+  clubWeekGrace:
+    'Mevcut üyeler süre bitiminden sonra 24 saat daha oynayıp sonuç kaydedebilir. Yeni üyeler ve kulüpler ücretsiz sınırları aşamaz. Bu sürede yenileme eski bitiş tarihinden başlar.',
+  clubShortTitle: '30 günlük geçiş',
+  clubShortOnce: 'Tek satın alımla 30 gün kullanılır. Otomatik yenileme veya ücretlendirme yoktur.',
+  clubShortAdds: 'Mevcut bitiş tarihine 30 gün eklenir.',
+  clubGraceInfo:
+    'Mevcut üyeler süre bitiminden sonra {days} gün daha oynayıp sonuç kaydedebilir. Yeni üyeler ve kulüpler ücretsiz sınırları aşamaz. Bu sürede yenileme eski bitiş tarihinden başlar.',
+  clubGraceUntil:
+    'Ek süre {date} tarihinde biter. Mevcut üyeler oynayıp sonuç kaydedebilir. Yenileme eski bitiş tarihinden başlar.',
   clubPassTitle: '{months} aylık kullanım hakkı',
   clubPassAdds: '{months} ay, mevcut bitiş tarihinizin sonrasına eklenir.',
   clubPassBuy: '{price} karşılığında satın al',
@@ -93,7 +116,7 @@ export const tr: ClubMessages = {
   clubPassMembers:
     'Üyelerin kullanım hakkına ihtiyacı yoktur. Üyelerin günlük maç sayısı ve reklamları, bir kullanım hakkı olup olmamasına bağlı değildir.',
   clubPassAfter:
-    'Bitiş tarihinden sonra Kulüpleriniz ve kayıtlarınız kalır. En eski Kulübünüz, {members} veya daha az üyesi olduğu sürece ücretsiz Denemedeki gibi çalışmaya devam eder. Diğer Kulüplerinizde yeni bir şey başlatılamaz.',
+    'Ek süreden sonra kulüpler ve kayıtlar korunur. En eski kulüp en fazla {members} üyeyle ücretsiz devam eder. Diğerlerinde yeni maçlar ve sonuç kayıtları durur.',
   clubPassTermsNote: 'Satın almanın iptali ve iadeler Kullanım Koşulları’nda açıklanır.',
   clubPassEndsSoon: 'Planınızın süresi {date} tarihinde sona erecek.',
   clubPassEnded: 'Planınızın süresi {date} tarihinde sona erdi.',

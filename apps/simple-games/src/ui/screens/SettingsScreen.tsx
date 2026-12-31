@@ -20,7 +20,8 @@ import { availableGames } from '../../app/gameChannel';
 import type { GameId } from '../../app/registry';
 import { LANGUAGE_NAMES } from '../../i18n';
 import {
-  getAdRemovalPrice,
+  getAdRemovalOffer,
+  type AdRemovalOffer,
   purchaseAdRemoval,
   restoreAdRemoval,
 } from '../../monetization/adRemoval';
@@ -127,7 +128,10 @@ export function SettingsScreen({
    */
   const privacyOptionsRequired = usePrivacyOptionsRequired();
   const online = useSyncExternalStore(subscribeOnline, isOnline);
-  const [price, setPrice] = useState<string | null>(null);
+  const [offer, setOffer] = useState<AdRemovalOffer | null>(null);
+  const [offerAttempt, setOfferAttempt] = useState(0);
+  const [confirmPrice, setConfirmPrice] = useState<string | null>(null);
+  const supportButton = useRef<HTMLButtonElement>(null);
   // On native the installed build's real version (from the release tag, via
   // Capacitor's App.getInfo) is the source of truth — package.json's version
   // field is never bumped and would otherwise show a permanently stale
@@ -135,6 +139,7 @@ export function SettingsScreen({
   const [displayVersion, setDisplayVersion] = useState(packageJson.version);
   const data = useSettingsData({ displayVersion, onResetNearby, onBeforeRestore });
   const { busy, writing, favoriteIds, feedback, question } = data;
+  const confirmingPurchase = purchasable && offer?.kind === 'buy' && confirmPrice === offer.price;
   const pendingRestore = question && question !== 'reset' ? question : null;
   const leave = () => {
     if (!writing && !data.cancelRead()) onBack();
@@ -179,17 +184,17 @@ export function SettingsScreen({
   });
 
   useEffect(() => {
-    if (!purchasable) return;
+    setOffer(null);
+    setConfirmPrice(null);
+    if (!purchasable || !adsExist) return;
     let cancelled = false;
-    void getAdRemovalPrice()
-      .then((value) => {
-        if (!cancelled) setPrice(value);
-      })
-      .catch(() => undefined);
+    void getAdRemovalOffer().then((value) => {
+      if (!cancelled) setOffer(value);
+    });
     return () => {
       cancelled = true;
     };
-  }, [purchasable]);
+  }, [purchasable, adsExist, offerAttempt]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -216,9 +221,9 @@ export function SettingsScreen({
     <>
       <div
         className="screen settings-screen"
-        inert={!!question}
+        inert={!!question || confirmingPurchase}
         onKeyDownCapture={preventRepeatActivation}
-        onKeyDown={question ? undefined : navigateTitles}
+        onKeyDown={question || confirmingPurchase ? undefined : navigateTitles}
       >
         {/* Web build only — the shared PixApps header (docs/WEB_VERSION.md
           「サイトクローム」). Renders nothing on the native app. */}
@@ -440,20 +445,46 @@ export function SettingsScreen({
                 </ul>
                 {purchasable ? (
                   <>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={busy}
-                      onClick={(event) => data.store(event.currentTarget, purchaseAdRemoval)}
-                    >
-                      {t('removeAdsAction')}
-                      {price ? <span className="btn-note">{price}</span> : null}
-                    </button>
+                    {offer?.kind === 'buy' ? (
+                      <button
+                        ref={supportButton}
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={busy}
+                        onClick={() => setConfirmPrice(offer.price)}
+                      >
+                        {t('removeAdsAction')} <span className="btn-note">{offer.price}</span>
+                      </button>
+                    ) : offer?.kind === 'owned' ? (
+                      <p className="settings-note" role="status">
+                        {t('adRemovalOwned')}
+                      </p>
+                    ) : offer?.kind === 'unavailable' ? (
+                      <>
+                        <p className="settings-note" role="status">
+                          {t('adRemovalUnavailable')}
+                        </p>
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          disabled={busy}
+                          onClick={() => setOfferAttempt((n) => n + 1)}
+                        >
+                          {t('gameLoadRetry')}
+                        </button>
+                      </>
+                    ) : (
+                      <p className="settings-note" role="status">
+                        {t('operationPending')}
+                      </p>
+                    )}
                     <button
                       type="button"
                       className="btn btn-ghost"
                       disabled={busy}
-                      onClick={(event) => data.store(event.currentTarget, restoreAdRemoval)}
+                      onClick={(event) =>
+                        data.store(event.currentTarget, restoreAdRemoval, 'adRemovalRestoreFailed')
+                      }
                     >
                       {t('restorePurchase')}
                     </button>
@@ -554,6 +585,22 @@ export function SettingsScreen({
 
         <BrandFooter />
       </div>
+
+      <ConfirmDialog
+        readFromStart
+        open={confirmingPurchase}
+        title={t('removeAdsAction')}
+        body={t('adRemovalConfirm', { price: confirmPrice ?? '' })}
+        cancelLabel={t('cancel')}
+        confirmLabel={t('adRemovalBuy', { price: confirmPrice ?? '' })}
+        onCancel={() => setConfirmPrice(null)}
+        onConfirm={() => {
+          setConfirmPrice(null);
+          if (confirmingPurchase && supportButton.current && !busy) {
+            data.store(supportButton.current, purchaseAdRemoval);
+          }
+        }}
+      />
 
       {/* Asked only about a file that has already been read and validated in
           full, and answered before a single byte of the device's data is

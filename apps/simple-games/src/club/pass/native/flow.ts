@@ -25,6 +25,9 @@ import {
   acknowledgePass,
   buyPass,
   CLUB_PASS_PRODUCT_ID,
+  SHORT_PASS_PRODUCT_ID,
+  WEEK_PASS_PRODUCT_ID,
+  type PassTerm,
   consumePass,
   passPlatform,
   readPassPurchases,
@@ -119,7 +122,7 @@ export type FlowAnswer = {
 };
 /** skipRemembered: true on open, false on Retry. */
 export type OpenInput = { credential: PassCredential; view: EnabledView; skipRemembered: boolean };
-export type BuyInput = { credential: PassCredential; view: EnabledView };
+export type BuyInput = { term?: PassTerm; credential: PassCredential; view: EnabledView };
 
 /**
  * A recorded flight outcome. `seq` grows with every outcome recorded; `late`
@@ -157,6 +160,7 @@ type InFlight = {
 };
 
 type ChoiceState = {
+  term: PassTerm;
   credential: PassCredential;
   binding: string;
   /** Preconsume candidates and the ids applied elsewhere, in the order checked. */
@@ -393,6 +397,22 @@ function iosOrder(items: PassPurchase[], binding: string): PassPurchase[] {
 }
 
 /** Whether the server's product for this platform is the pass this app sells. */
+export function weekProductMatches(view: EnabledView): boolean {
+  const platform = passPlatform();
+  return platform !== null && view.weekProducts?.[platform] === WEEK_PASS_PRODUCT_ID;
+}
+function termMatches(view: EnabledView, term: PassTerm = 'annual') {
+  if (!productMatches(view)) return false;
+  return term === 'week'
+    ? weekProductMatches(view)
+    : term === 'short'
+      ? shortProductMatches(view)
+      : true;
+}
+export function shortProductMatches(view: EnabledView): boolean {
+  const platform = passPlatform();
+  return platform !== null && view.shortProducts?.[platform] === SHORT_PASS_PRODUCT_ID;
+}
 export function productMatches(view: EnabledView): boolean {
   const platform = passPlatform();
   return platform !== null && view.products[platform] === CLUB_PASS_PRODUCT_ID;
@@ -639,7 +659,7 @@ function recordLate(record: FlightRecord, credential: PassCredential, result: Fl
 }
 
 /** One purchase procedure, holding its own flight record. */
-type Procedure = Run & { record: FlightRecord };
+type Procedure = Run & { term: PassTerm; record: FlightRecord };
 
 function setPhase(p: Procedure, phase: FlightPhase): void {
   if (flight !== p.record) return;
@@ -661,7 +681,7 @@ function finish(p: Procedure, stop: FlowStop): FlowAnswer {
 }
 
 /** Step 0: raises the mark synchronously, so a second press finds it. */
-function raise(c: PassCredential, view: EnabledView): Procedure {
+function raise(c: PassCredential, view: EnabledView, term: PassTerm = 'annual'): Procedure {
   const record: FlightRecord = {
     id: ++flightCount,
     phase: 'reading',
@@ -675,7 +695,7 @@ function raise(c: PassCredential, view: EnabledView): Procedure {
   lastPurchaseId = record.id;
   notify();
   checkMemoryOwner(c);
-  return { credential: c, view, inPurchase: true, refresh: false, space: null, record };
+  return { term, credential: c, view, inPurchase: true, refresh: false, space: null, record };
 }
 
 /**
@@ -684,13 +704,18 @@ function raise(c: PassCredential, view: EnabledView): Procedure {
  * unknown.
  */
 async function openSheet(p: Procedure): Promise<BuyResult> {
+  if (!p.view.purchasable || p.view.sales !== 'open') return { kind: 'refused' };
   setPhase(p, 'purchasing');
   p.record.buyPending = true;
   try {
-    return await buyPass(p.view.binding, () => {
-      p.record.startedAt = Date.now();
-      if (flight === p.record) notify();
-    });
+    return await buyPass(
+      p.view.binding,
+      () => {
+        p.record.startedAt = Date.now();
+        if (flight === p.record) notify();
+      },
+      p.term,
+    );
   } finally {
     p.record.buyPending = false;
     // A body from before the sheet is as old as the screen's own view: a
@@ -790,7 +815,11 @@ async function buyIos(p: Procedure): Promise<FlowAnswer> {
   const after = await readPassPurchases();
   if (after.kind !== 'ok')
     return finish(p, { kind: pendingText ? 'pendingStore' : 'storeUnavailable' });
-  const fresh = iosOrder(after.value, binding).filter((i) => !snapshot.has(i.id));
+  // A delayed approval of a different pass is reconciled on the next sync.
+  // It is not the outcome of this sheet.
+  const fresh = iosOrder(after.value, binding).filter(
+    (i) => !snapshot.has(i.id) && (i.term ?? 'annual') === p.term,
+  );
   const sendable = fresh.find((i) => i.proof !== null);
   if (sendable) return sendJustBought(p, sendable);
   // A new purchase of this contract that cannot be sent may have been paid
@@ -811,6 +840,8 @@ async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
   const elsewhere: string[] = [];
   const checked: PassPurchase[] = [];
   for (const item of list.value) {
+    // Play requires consumption only for the SKU being bought again. Preserve the other receipt for recovery.
+    if ((item.term ?? 'annual') !== p.term) continue;
     if (item.state !== 'purchased') continue;
     if (item.proof === null) return finish(p, { kind: 'notApplied' });
     setPhase(p, 'checking');
@@ -873,6 +904,7 @@ async function buyAndroid(p: Procedure): Promise<FlowAnswer> {
   if (elsewhere.length > 0) {
     // A purchase applied to another contract is consumed only by the owner's choice.
     choiceState = {
+      term: p.term,
       credential: c,
       binding: p.view.binding,
       candidates: candidates.concat(elsewhere),
@@ -891,6 +923,8 @@ async function consumeAndBuy(
   snapshot: Set<string>,
 ): Promise<FlowAnswer> {
   const c = p.credential;
+  // Do not spend a saved recovery token if the current view forbids a new purchase.
+  if (!p.view.purchasable || p.view.sales !== 'open') return finish(p, { kind: 'done' });
   if (candidates.length > 0) {
     setPhase(p, 'consuming');
     if (!(await storedMatches(c))) return finish(p, { kind: 'credentialChanged' });
@@ -911,7 +945,7 @@ async function consumeAndBuy(
   if (after.kind !== 'ok') return finish(p, { kind: 'storeUnavailable' });
   // An id listed before the sheet is never new, consumed or not: a stale list
   // must not hide the real new purchase behind a consumed one.
-  const fresh = after.value.filter((i) => !snapshot.has(i.id));
+  const fresh = after.value.filter((i) => !snapshot.has(i.id) && (i.term ?? 'annual') === p.term);
   const purchased = fresh.find((i) => i.state === 'purchased');
   if (purchased) return sendJustBought(p, purchased);
   if (fresh.some((i) => i.state === 'pending')) return finish(p, { kind: 'pendingStore' });
@@ -926,7 +960,8 @@ function flightUp(): boolean {
 /** Null: a purchase or a recover is in progress, nothing started. */
 export function prepareAndBuy(input: BuyInput): Promise<FlowAnswer | null> {
   if (flightUp()) return Promise.resolve(null);
-  const p = raise(input.credential, input.view);
+  if (!termMatches(input.view, input.term)) return Promise.resolve(null);
+  const p = raise(input.credential, input.view, input.term);
   choiceState = null;
   return passPlatform() === 'ios' ? buyIos(p) : buyAndroid(p);
 }
@@ -936,8 +971,13 @@ export function continueAfterChoice(input: BuyInput): Promise<FlowAnswer | null>
   if (flightUp()) return Promise.resolve(null);
   const choice = choiceState;
   choiceState = null;
-  const p = raise(input.credential, input.view);
-  if (choice === null || credKey(choice.credential) !== credKey(input.credential)) {
+  const p = raise(input.credential, input.view, choice?.term);
+  if (
+    choice === null ||
+    !termMatches(input.view, choice.term) ||
+    choice.binding !== input.view.binding ||
+    credKey(choice.credential) !== credKey(input.credential)
+  ) {
     return Promise.resolve(finish(p, { kind: 'credentialChanged' }));
   }
   // The choice's body was applied when the choice was shown: this procedure

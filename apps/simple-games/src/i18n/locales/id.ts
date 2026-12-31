@@ -146,6 +146,12 @@ export const id: Messages = {
 
   // Ads & support
   removeAdsTitle: 'Manfaat pembelian',
+  adRemovalConfirm: 'Hapus iklan banner secara permanen dengan sekali bayar sebesar {price}.',
+  adRemovalBuy: 'Beli seharga {price}',
+  adRemovalOwned:
+    'Akun toko ini sudah membeli penghapusan iklan banner. Pulihkan pembelian untuk menyembunyikan banner.',
+  adRemovalUnavailable: 'Informasi pembelian di toko tidak dapat diperiksa.',
+  adRemovalRestoreFailed: 'Pembelian sebelumnya tidak dapat dipulihkan. Periksa akun toko Anda.',
   adSupportBody: 'Menghapus iklan banner secara permanen.',
   removeAdsAction: 'Dukung SimpleGames',
   adRemovalClubBenefit: 'Jumlah pertandingan harian di Club House bertambah dari 3 menjadi 5.',

@@ -1,27 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ClubConnection } from '@/storage/schemas';
 import { useSettings } from '@/state/SettingsContext';
 import { createClient } from '../api/client';
 import type { ClubSettings, JoinApplication } from '../api/managementTypes';
 import { updateClubGames, updateClubName } from '../storage/connections';
 import { ActionFeedback, dateLabel, errorText, revealClubChoice, ScreenFrame } from './common';
-import { shelfGames } from './standings';
+import { changedSettings, ClubSettingsFields } from './ClubSettingsFields';
 
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
-import { ClubGameOptions } from './ClubGameOptions';
-
-function changedSettings(before: ClubSettings | null, draft: ClubSettings | null) {
-  const result: Partial<ClubSettings> = {};
-  if (!before || !draft) return result;
-  if (draft.visibility !== before.visibility) result.visibility = draft.visibility;
-  if (draft.approvalRequired !== before.approvalRequired)
-    result.approvalRequired = draft.approvalRequired;
-  const a = before.allowedGameIds,
-    b = draft.allowedGameIds;
-  if (a !== b && (!a || !b || a.length !== b.length || b.some((id) => !a.includes(id))))
-    result.allowedGameIds = b;
-  return result;
-}
 
 export function ClubManagementScreen({
   connection,
@@ -50,9 +36,7 @@ export function ClubManagementScreen({
   const alive = useRef(true);
   const submitting = useRef(false);
   const requesting = useRef(false);
-  const previousChoices = useRef<string[] | null>(null);
   const api = () => createClient(connection.endpoint, connection.memberToken);
-  const games = useMemo(() => [...shelfGames().values()].map(({ game }) => game), []);
   const patch = changedSettings(original, settings);
   const changed = Object.keys(patch).length > 0;
   const renamed = name.trim() !== savedName;
@@ -68,7 +52,6 @@ export function ClubManagementScreen({
       if (!alive.current) return;
       setSettings(value);
       setOriginal(value);
-      previousChoices.current = value.allowedGameIds;
     } catch (e) {
       if (alive.current) setError(errorText(e, t));
     } finally {
@@ -169,7 +152,6 @@ export function ClubManagementScreen({
     setError(null);
     setSaved(false);
     setSettings(next);
-    if (next.allowedGameIds !== null) previousChoices.current = next.allowedGameIds;
   }
 
   const busy = saving || requestBusy;
@@ -305,72 +287,7 @@ export function ClubManagementScreen({
                 }}
               />
             </label>
-            <fieldset className="club-managed-fieldset">
-              <legend>{t('clubVisibility')}</legend>
-              <label className="club-choice">
-                <input
-                  type="radio"
-                  name="visibility"
-                  checked={settings.visibility === 'public'}
-                  onChange={() => edit({ ...settings, visibility: 'public' })}
-                />
-                {t('clubVisibilityPublic')}
-              </label>
-              <label className="club-choice">
-                <input
-                  type="radio"
-                  name="visibility"
-                  checked={settings.visibility === 'private'}
-                  onChange={() => edit({ ...settings, visibility: 'private' })}
-                />
-                {t('clubVisibilityPrivate')}
-              </label>
-              <p className="club-quiet">{t('clubVisibilityHelp')}</p>
-            </fieldset>
-            <label className="club-choice">
-              {/* Said as what happens without the owner (2026-10-24): ticked, a request is a
-                member at once; unticked, it waits for the owner. The stored setting is
-                `approvalRequired`, the opposite of the box. */}
-              <input
-                type="checkbox"
-                checked={!settings.approvalRequired}
-                onChange={(e) => edit({ ...settings, approvalRequired: !e.target.checked })}
-              />
-              {t('clubAutoApprove')}
-            </label>
-            <fieldset className="club-managed-fieldset">
-              <legend>{t('clubGames')}</legend>
-              <label className="club-choice">
-                <input
-                  type="radio"
-                  name="games"
-                  checked={settings.allowedGameIds === null}
-                  onChange={() => edit({ ...settings, allowedGameIds: null })}
-                />
-                {t('clubGamesAll')}
-              </label>
-              <label className="club-choice">
-                <input
-                  type="radio"
-                  name="games"
-                  checked={settings.allowedGameIds !== null}
-                  onChange={() =>
-                    edit({
-                      ...settings,
-                      allowedGameIds: previousChoices.current ?? games.map((g) => g.id),
-                    })
-                  }
-                />
-                {t('clubGamesSelected')}
-              </label>
-              {settings.allowedGameIds !== null ? (
-                <ClubGameOptions
-                  games={games}
-                  ids={settings.allowedGameIds}
-                  onChange={(allowedGameIds) => edit({ ...settings, allowedGameIds })}
-                />
-              ) : null}
-            </fieldset>
+            <ClubSettingsFields settings={settings} onChange={edit} />
           </fieldset>
           <div className="club-save" data-edited={dirty || !!error || saved || undefined}>
             {error && (

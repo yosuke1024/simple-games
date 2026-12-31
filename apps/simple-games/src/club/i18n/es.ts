@@ -1,11 +1,10 @@
 import type { ClubMessages } from './en';
 
 export const es: ClubMessages = {
-  clubTrialPlan: 'Prueba',
-  clubTrialStart: 'Empezar la prueba gratuita',
-  clubTrialHelp: 'Gratis, sin límite de tiempo. Crea 1 Club para hasta 5 miembros, incluyéndote.',
+  clubTrialPlan: 'Gratis',
+  clubTrialStart: 'Crear un club gratis',
+  clubTrialHelp: 'Gratis, sin límite de tiempo. Crea 1 Club para hasta 10 miembros, incluyéndote.',
   clubTrialNoExpiry: 'Sin límite de tiempo',
-  clubTrialRetry: 'Continuar la configuración de la prueba',
   clubOwnerAdRemovalTitle: 'Beneficio sin anuncios para el propietario',
   clubOwnerMemberProgress: '{n} / {required} miembros',
   clubOwnerAdRemovalActive: 'Los anuncios están ocultos en este dispositivo.',
@@ -15,12 +14,13 @@ export const es: ClubMessages = {
   clubOwnerMemberCountHelp:
     'Se suman los miembros de todos tus Clubs, incluyéndote en cada Club. Un miembro que esté en varios Clubs cuenta en cada uno. No se incluyen las solicitudes pendientes.',
   clubOwnerSpace: 'Espacio del propietario',
-  clubOwnerKey: 'Clave del propietario',
-  clubOwnerConnect: 'Abrir espacio del propietario',
-  clubOwnerKeyHelp:
-    'Mantén esta clave en privado. Abre tu espacio de propietario en este dispositivo.',
   clubOwnerUsage: '{used} de {max} Clubes · {members} miembros por Club',
   clubCreate: 'Crear un Club',
+  clubAddAnother: 'Crear el club n.º {n}',
+  clubOpenJoinNotice:
+    'Cualquiera puede encontrar este club en la lista, unirse y ver sus registros.',
+  clubCreatedRetry:
+    'El club ya está creado. Vuelve a intentarlo para completar la configuración y abrir el club.',
   clubName: 'Nombre del Club',
   clubFilterClubs: 'Filtrar por nombre',
   clubNoClubMatch: 'No hay coincidencias entre los clubes cargados.',
@@ -82,9 +82,32 @@ export const es: ClubMessages = {
     'El acceso al alojamiento ha caducado. Los registros existentes aún pueden verse o borrarse.',
   clubOwnerLimit: 'Has alcanzado el límite de Clubes del plan.',
   clubOwnerKeyInvalid: 'Esta clave de propietario no es válida.',
+  clubPassEntry: 'Aumentar el límite de miembros',
+  clubPassCapacity: 'De pago · Hasta {members} miembros por club y {clubs} clubes en total',
+  clubPassExtend: 'Ampliar la duración del pase',
+  clubPassRemaining: 'Tiempo restante de {duration}',
+  clubPassEstimate: 'Tras la compra tendrás aproximadamente {duration}, hasta el {date}.',
+  clubPassLater: 'Podrás añadir otro pase cuando queden 12 meses o menos.',
+  clubPassMissingPrice: 'No se pudieron obtener algunos precios de los pases.',
   clubOwnerExpires: 'Fecha de fin: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    'Antes del vencimiento se suma el tiempo y se conserva el plazo de gracia más largo. Tras el vencimiento se aplica el del nuevo pase.',
+  clubLateWeek:
+    'Si han pasado 7 días o más desde el vencimiento, el pase de 7 días comienza al verificarse la compra.',
+  clubWeekTitle: 'Pase de 7 días',
+  clubWeekOnce: 'Una compra cubre 7 días. Sin renovaciones ni cobros automáticos.',
+  clubWeekAdds: 'Añade 7 días a la fecha de vencimiento actual.',
+  clubWeekGrace:
+    'Los miembros actuales pueden jugar y registrar resultados durante 24 horas tras el vencimiento. Los nuevos miembros y clubes se limitan al plan gratuito. Si renuevas entonces, se cuenta desde el vencimiento original.',
+  clubShortTitle: 'Pase de 30 días',
+  clubShortOnce: 'Una compra cubre 30 días. Sin renovaciones ni cobros automáticos.',
+  clubShortAdds: 'Añade 30 días a la fecha de vencimiento actual.',
+  clubGraceInfo:
+    'Los miembros actuales pueden jugar y registrar resultados durante {days} días tras el vencimiento. Los nuevos miembros y clubes se limitan al plan gratuito. Si renuevas entonces, se cuenta desde el vencimiento original.',
+  clubGraceUntil:
+    'Período de gracia hasta el {date}. Los miembros actuales pueden jugar y registrar resultados. La renovación se cuenta desde el vencimiento original.',
   clubPassTitle: 'Pase de {months} meses',
   clubPassAdds: 'Los {months} meses se suman después de tu fecha de fin actual.',
   clubPassBuy: 'Comprar por {price}',
@@ -94,7 +117,7 @@ export const es: ClubMessages = {
   clubPassMembers:
     'Los miembros no necesitan un pase. Para los miembros, ni el número diario de partidas ni los anuncios dependen de un pase.',
   clubPassAfter:
-    'Después de la fecha de fin, tus Clubes y registros se conservan. Tu Club más antiguo sigue funcionando como en una prueba gratuita mientras tenga {members} miembros o menos. En tus otros Clubes no se puede empezar nada nuevo.',
+    'Tras el período de gracia se conservan los clubes y registros. El club más antiguo sigue gratis con hasta {members} miembros. En los demás se pausan las nuevas partidas y resultados.',
   clubPassTermsNote: 'Los Términos de uso explican los reembolsos y la cancelación de una compra.',
   clubPassEndsSoon: 'El periodo de tu plan termina el {date}.',
   clubPassEnded: 'El periodo de tu plan terminó el {date}.',

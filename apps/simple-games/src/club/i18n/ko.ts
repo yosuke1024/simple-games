@@ -1,12 +1,11 @@
 import type { ClubMessages } from './en';
 
 export const ko: ClubMessages = {
-  clubTrialPlan: '체험',
-  clubTrialStart: '무료 체험 시작',
+  clubTrialPlan: '무료',
+  clubTrialStart: '무료로 클럽 만들기',
   clubTrialHelp:
-    '기간 제한 없이 무료로 이용할 수 있습니다. 본인을 포함해 최대 5명이 참여하는 클럽 1개를 만들 수 있습니다.',
+    '기간 제한 없이 무료로 이용할 수 있습니다. 본인을 포함해 최대 10명이 참여하는 클럽 1개를 만들 수 있습니다.',
   clubTrialNoExpiry: '기간 제한 없음',
-  clubTrialRetry: '체험 설정 계속하기',
   clubOwnerAdRemovalTitle: '소유자 광고 숨김 혜택',
   clubOwnerMemberProgress: '총 {n}명 / {required}명',
   clubOwnerAdRemovalActive: '이 기기의 광고가 숨겨져 있습니다.',
@@ -16,11 +15,11 @@ export const ko: ClubMessages = {
   clubOwnerMemberCountHelp:
     '소유한 모든 클럽의 멤버 수를 합산하며, 각 클럽의 소유자도 포함합니다. 여러 클럽에 속한 멤버는 각 클럽에서 따로 셉니다. 승인 대기 중인 요청은 제외합니다.',
   clubOwnerSpace: '오너 공간',
-  clubOwnerKey: '오너 키',
-  clubOwnerConnect: '오너 공간 열기',
-  clubOwnerKeyHelp: '이 키는 이 기기에서 오너 공간을 엽니다. 다른 사람에게 공개하지 마세요.',
   clubOwnerUsage: '클럽 {max}개 중 {used}개 · 클럽당 {members}명',
   clubCreate: '클럽 만들기',
+  clubAddAnother: '{n}번째 클럽 만들기',
+  clubOpenJoinNotice: '목록에서 누구나 이 클럽을 찾아 가입하고 기록을 볼 수 있습니다.',
+  clubCreatedRetry: '클럽이 만들어졌습니다. 다시 시도하여 설정을 마치고 클럽을 여세요.',
   clubName: '클럽 이름',
   clubFilterClubs: '클럽 이름으로 필터',
   clubNoClubMatch: '불러온 클럽 중에 일치하는 이름이 없습니다.',
@@ -81,9 +80,31 @@ export const ko: ClubMessages = {
     '호스팅 이용 기간이 만료되었습니다. 기존 기록은 계속 보거나 삭제할 수 있습니다.',
   clubOwnerLimit: '플랜의 클럽 수 한도에 도달했습니다.',
   clubOwnerKeyInvalid: '유효하지 않은 오너 키입니다.',
+  clubPassEntry: '참여 인원 한도 늘리기',
+  clubPassCapacity: '유료 · 클럽당 최대 {members}명, 최대 {clubs}개 클럽',
+  clubPassExtend: '이용 기간 연장하기',
+  clubPassRemaining: '남은 기간 {duration}',
+  clubPassEstimate: '구매 후 예상 잔여 기간은 {duration}입니다({date}까지).',
+  clubPassLater: '남은 기간이 12개월 이하일 때 패스를 추가로 구매할 수 있습니다.',
+  clubPassMissingPrice: '일부 패스 가격을 불러오지 못했습니다.',
   clubOwnerExpires: '종료일: {date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    '만료 전에 추가 구매하면 이용 기간은 합산되고 더 긴 유예 기간이 유지됩니다. 만료 후에는 새 패스의 유예 기간이 적용됩니다.',
+  clubLateWeek: '만료 후 7일 이상 지났다면 7일 패스는 구매가 확인된 시점부터 시작됩니다.',
+  clubWeekTitle: '7일 패스',
+  clubWeekOnce: '한 번 구매하면 7일간 이용할 수 있습니다. 자동 갱신이나 자동 결제는 없습니다.',
+  clubWeekAdds: '기존 만료일부터 7일 연장됩니다.',
+  clubWeekGrace:
+    '만료 후 24시간 동안 기존 회원은 대전과 기록 등록을 계속할 수 있습니다. 신규 가입과 클럽 개설은 무료 한도 내에서만 가능합니다. 이 기간에 갱신하면 기존 만료일부터 연장됩니다.',
+  clubShortTitle: '30일 패스',
+  clubShortOnce: '한 번 구매하면 30일간 이용할 수 있습니다. 자동 갱신이나 자동 결제는 없습니다.',
+  clubShortAdds: '기존 만료일부터 30일 연장됩니다.',
+  clubGraceInfo:
+    '만료 후 {days}일간 기존 회원은 대전과 기록 등록을 계속할 수 있습니다. 신규 가입과 클럽 개설은 무료 한도 내에서만 가능합니다. 이 기간에 갱신하면 기존 만료일부터 연장됩니다.',
+  clubGraceUntil:
+    '유예 기간은 {date}까지입니다. 기존 회원은 대전과 기록 등록이 가능합니다. 갱신은 기존 만료일부터 적용됩니다.',
   clubPassTitle: '{months}개월 패스',
   clubPassAdds: '{months}개월은 현재 종료일 이후에 더해집니다.',
   clubPassBuy: '{price}에 구매',
@@ -94,7 +115,7 @@ export const ko: ClubMessages = {
   clubPassMembers:
     '멤버에게는 패스가 필요 없습니다. 멤버의 하루 대전 횟수와 광고는 패스와 관계없습니다.',
   clubPassAfter:
-    '종료일이 지나도 클럽과 기록은 남습니다. 가장 오래된 클럽은 멤버가 {members}명 이하인 동안 무료 체험과 같은 조건으로 계속 이용할 수 있습니다. 다른 클럽에서는 새로 아무것도 시작할 수 없습니다.',
+    '유예 기간이 끝나도 클럽과 기록은 남습니다. 가장 오래된 클럽의 인원이 {members}명 이하면 무료로 계속 이용할 수 있습니다. 그 외에는 새 대전과 기록 등록이 중단됩니다.',
   clubPassTermsNote: '구매 취소와 환불에 관한 내용은 이용약관에 나와 있습니다.',
   clubPassEndsSoon: '플랜 기간은 {date}에 끝납니다.',
   clubPassEnded: '플랜 기간은 {date}에 끝났습니다.',

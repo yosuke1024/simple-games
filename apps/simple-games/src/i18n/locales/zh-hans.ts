@@ -141,6 +141,11 @@ export const zhHans: Messages = {
 
   // Ads & support
   removeAdsTitle: '购买福利',
+  adRemovalConfirm: '一次性支付{price}，永久移除横幅广告。',
+  adRemovalBuy: '以{price}购买',
+  adRemovalOwned: '此商店账号已购买去除横幅广告的功能。恢复购买即可隐藏横幅广告。',
+  adRemovalUnavailable: '无法从商店确认购买信息。',
+  adRemovalRestoreFailed: '无法恢复之前的购买。请检查商店账号。',
   adSupportBody: '永久移除横幅广告。',
   removeAdsAction: '支持SimpleGames',
   adRemovalClubBenefit: 'Club House的每日可对战次数从3次增加到5次。',

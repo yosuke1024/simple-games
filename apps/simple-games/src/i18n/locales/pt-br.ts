@@ -147,6 +147,12 @@ export const ptBR: Messages = {
 
   // Ads & support
   removeAdsTitle: 'Benefícios da compra',
+  adRemovalConfirm: 'Remova os anúncios em banner para sempre com um pagamento único de {price}.',
+  adRemovalBuy: 'Comprar por {price}',
+  adRemovalOwned:
+    'Esta conta da loja já adquiriu a remoção dos banners. Restaure a compra para ocultá-los.',
+  adRemovalUnavailable: 'Não foi possível verificar os dados de compra na loja.',
+  adRemovalRestoreFailed: 'Não foi possível restaurar a compra. Confira sua conta da loja.',
   adSupportBody: 'Remove permanentemente os anúncios em banner.',
   removeAdsAction: 'Apoiar o SimpleGames',
   adRemovalClubBenefit: 'As partidas diárias no Club House aumentam de 3 para 5.',

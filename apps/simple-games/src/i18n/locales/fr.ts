@@ -148,6 +148,13 @@ export const fr: Messages = {
 
   // Ads & support
   removeAdsTitle: 'Avantages de l’achat',
+  adRemovalConfirm:
+    'Supprimez définitivement les bannières publicitaires avec un paiement unique de {price}.',
+  adRemovalBuy: 'Acheter pour {price}',
+  adRemovalOwned:
+    'Cet achat est déjà associé à votre compte sur la boutique. Restaurez-le pour masquer les bannières.',
+  adRemovalUnavailable: 'Impossible de vérifier les informations d’achat auprès de la boutique.',
+  adRemovalRestoreFailed: 'Impossible de restaurer l’achat. Vérifiez votre compte sur la boutique.',
   adSupportBody: 'Supprime définitivement les bannières publicitaires.',
   removeAdsAction: 'Soutenir SimpleGames',
   adRemovalClubBenefit: 'Le nombre de parties quotidiennes dans Club House passe de 3 à 5.',

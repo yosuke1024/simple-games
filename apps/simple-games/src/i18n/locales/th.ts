@@ -144,6 +144,11 @@ export const th: Messages = {
 
   // Ads & support
   removeAdsTitle: 'สิทธิประโยชน์จากการซื้อ',
+  adRemovalConfirm: 'จ่ายครั้งเดียว {price} เพื่อลบโฆษณาแบนเนอร์อย่างถาวร',
+  adRemovalBuy: 'ซื้อในราคา {price}',
+  adRemovalOwned: 'บัญชีร้านค้านี้ซื้อการลบแบนเนอร์แล้ว กู้คืนการซื้อเพื่อซ่อนแบนเนอร์',
+  adRemovalUnavailable: 'ตรวจสอบข้อมูลการซื้อจากร้านค้าไม่ได้',
+  adRemovalRestoreFailed: 'กู้คืนการซื้อเดิมไม่ได้ โปรดตรวจสอบบัญชีร้านค้า',
   adSupportBody: 'ลบโฆษณาแบนเนอร์อย่างถาวร',
   removeAdsAction: 'สนับสนุน SimpleGames',
   adRemovalClubBenefit: 'จำนวนแมตช์ที่เล่นได้ต่อวันใน Club House เพิ่มจาก 3 เป็น 5 แมตช์',

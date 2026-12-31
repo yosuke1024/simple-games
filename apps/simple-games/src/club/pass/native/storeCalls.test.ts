@@ -130,7 +130,9 @@ describe('the exact plugin options per platform', () => {
   });
 
   it('the price is asked for the pass as a one-time product', async () => {
-    plugin.getProduct.mockResolvedValue({ product: { priceString: '$9.99' } });
+    plugin.getProduct.mockResolvedValue({
+      product: { identifier: 'club_pass_12m', priceString: '$9.99' },
+    });
     await getPassPrice();
     expect(onlyArgument(plugin.getProduct)).toStrictEqual({
       productIdentifier: PRODUCT,
@@ -577,11 +579,16 @@ describe('acknowledgePass and consumePass', () => {
 
 describe('getPassPrice', () => {
   it('returns the price text', async () => {
-    plugin.getProduct.mockResolvedValue({ product: { priceString: '$9.99' } });
+    plugin.getProduct.mockResolvedValue({
+      product: { identifier: 'club_pass_12m', priceString: '$9.99' },
+    });
     expect(await getPassPrice()).toBe('$9.99');
   });
 
   it.each([
+    ['wrong product', { product: { identifier: 'remove_ads', priceString: '$3.99' } }],
+    ['unidentified price', { product: { priceString: '$9.99' } }],
+    ['whitespace price', { product: { identifier: 'club_pass_12m', priceString: '  ' } }],
     ['an empty price', { product: { priceString: '' } }],
     ['no price', { product: {} }],
     ['a numeric price', { product: { priceString: 9.99 } }],
@@ -695,7 +702,9 @@ describe('restoreStore', () => {
     expect(plugin.restorePurchases).toHaveBeenCalledWith();
     // An interactive item: a read behind it is not let through at the read
     // backstop, only its own 15 s caller limit ends it, uncalled.
-    plugin.getProduct.mockResolvedValue({ product: { priceString: '$9.99' } });
+    plugin.getProduct.mockResolvedValue({
+      product: { identifier: 'club_pass_12m', priceString: '$9.99' },
+    });
     let price: unknown = 'pending';
     void getPassPrice().then((r) => (price = r));
     await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.read);

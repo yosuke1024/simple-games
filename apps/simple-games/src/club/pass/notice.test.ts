@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ManagedClubOwner } from '@/storage/schemas';
 import {
   expiryNotice,
+  estimatedEnd,
+  remainingTerm,
   formatEndDate,
   noticeDateFromCopy,
   noticeKey,
@@ -14,6 +16,20 @@ const DAY = 86_400_000;
 const ORIGIN = 'https://managed.example.com';
 
 describe('the expiry notice window (managed-clubs.md chapter 9 「期限のお知らせ」)', () => {
+  it('limits weekly notices to one day on either side of the end', () => {
+    const until = new Date(END + DAY).toISOString();
+    expect(expiryNotice(END_ISO, END - DAY - 1, until)).toBeNull();
+    expect(expiryNotice(END_ISO, END - DAY, until)?.kind).toBe('endsOn');
+    expect(expiryNotice(END_ISO, END + DAY - 1, until)?.kind).toBe('endedOn');
+    expect(expiryNotice(END_ISO, END + DAY, until)).toBeNull();
+  });
+  it('uses seven days on both sides of a short pass, ending at the grace cutoff', () => {
+    const until = new Date(END + 7 * DAY).toISOString();
+    expect(expiryNotice(END_ISO, END - 7 * DAY - 1, until)).toBeNull();
+    expect(expiryNotice(END_ISO, END - 7 * DAY, until)?.kind).toBe('endsOn');
+    expect(expiryNotice(END_ISO, END + 7 * DAY - 1, until)?.kind).toBe('endedOn');
+    expect(expiryNotice(END_ISO, END + 7 * DAY, until)).toBeNull();
+  });
   it('is 30 days on either side of the end date', () => {
     expect(NOTICE_WINDOW_MS).toBe(30 * DAY);
   });
@@ -82,5 +98,24 @@ describe('the one end-date format', () => {
 
   it('falls back to the plain date when the runtime refuses the locale', () => {
     expect(formatEndDate(END_ISO, 'not a locale!')).toBe(new Date(END_ISO).toDateString());
+  });
+});
+
+describe('owner card and purchase preview', () => {
+  it('counts started units, switches to hours on the final day and excludes grace', () => {
+    expect(remainingTerm(END, END - 402 * DAY, 'ja')).toMatch(/402\s*日/);
+    expect(remainingTerm(END, END - 7 * DAY + 5, 'en')).toBe('7 days');
+    expect(remainingTerm(END, END - DAY, 'en')).toBe('1 day');
+    expect(remainingTerm(END, END - 3600000, 'en')).toBe('1 hour');
+    expect(remainingTerm(END, END - 1, 'en')).toBe('1 minute');
+    expect(remainingTerm(END, END, 'en')).toBeNull();
+    expect(remainingTerm(END, END + 1, 'en')).toBeNull();
+  });
+  it('adds fixed durations and clamps leap days like the server', () => {
+    expect(estimatedEnd('week', estimatedEnd('short', END))).toBe(END + 37 * DAY);
+    const leap = '2028-02-29T13:15:30.125Z';
+    expect(new Date(estimatedEnd(undefined, Date.parse(leap))).toISOString()).toBe(
+      '2029-02-28T13:15:30.125Z',
+    );
   });
 });

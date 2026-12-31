@@ -148,6 +148,12 @@ export const de: Messages = {
 
   // Ads & support
   removeAdsTitle: 'Kaufvorteile',
+  adRemovalConfirm: 'Entferne Bannerwerbung dauerhaft für einmalig {price}.',
+  adRemovalBuy: 'Für {price} kaufen',
+  adRemovalOwned:
+    'Mit diesem Store-Konto wurde die Entfernung der Banner bereits gekauft. Stelle den Kauf wieder her, um Banner auszublenden.',
+  adRemovalUnavailable: 'Die Kaufdaten im Store konnten nicht geprüft werden.',
+  adRemovalRestoreFailed: 'Der Kauf konnte nicht wiederhergestellt werden. Prüfe dein Store-Konto.',
   adSupportBody: 'Entfernt Bannerwerbung dauerhaft.',
   removeAdsAction: 'SimpleGames unterstützen',
   adRemovalClubBenefit: 'Die täglichen Partien im Club House erhöhen sich von 3 auf 5.',

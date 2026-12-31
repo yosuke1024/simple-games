@@ -105,12 +105,28 @@ const iosRules: PlatformRules = {
       return false;
     }
   },
-  isEntitling: (transaction) => transaction.revocationDate === undefined,
+  // The native bridge returns only StoreKit .verified results. Require its
+  // transaction id and signed payload too, including on an explicit restore.
+  isEntitling: (transaction) =>
+    transaction.revocationDate === undefined &&
+    transaction.revocationReason === undefined &&
+    transaction.purchaseState === undefined &&
+    typeof transaction.transactionId === 'string' &&
+    transaction.transactionId.trim().length > 0 &&
+    isStoreKitProof(transaction.jwsRepresentation),
   purchasesQuery: () => ({
     productType: PURCHASE_TYPE.INAPP,
     onlyCurrentEntitlements: true,
   }),
 };
+
+function isStoreKitProof(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= 32768 &&
+    /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value)
+  );
+}
 
 /** Null off a native platform (the web build sells nothing). */
 function platformRules(): PlatformRules | null {
@@ -168,12 +184,7 @@ export async function readAdRemovalPurchaseProof(): Promise<AdRemovalPurchasePro
         continue;
       if (platform === 'ios') {
         const proof = purchase.jwsRepresentation;
-        if (
-          typeof proof === 'string' &&
-          proof.length <= 32768 &&
-          /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(proof)
-        )
-          return { platform: 'ios', signedTransaction: proof };
+        if (isStoreKitProof(proof)) return { platform: 'ios', signedTransaction: proof };
       } else if (platform === 'android') {
         const proof = purchase.purchaseToken;
         if (
@@ -196,6 +207,23 @@ export async function readAdRemovalPurchaseProof(): Promise<AdRemovalPurchasePro
 const nativeStore: AdRemovalStore = {
   isAvailable: () => storeAvailable,
 
+  async ownership() {
+    if (rules !== iosRules) return 'unowned';
+    // Explicit Restore is the only operation allowed to call AppStore.sync().
+    const response = await enqueueStoreCall('read', (plugin) =>
+      plugin.getPurchases(iosRules.purchasesQuery()),
+    );
+    if (!Array.isArray(response?.purchases) || ('queryFailed' in response && response.queryFailed))
+      return 'unknown';
+    let incomplete = false;
+    for (const item of response.purchases) {
+      if (item.productIdentifier !== AD_REMOVAL_PRODUCT_ID) continue;
+      if (iosRules.isEntitling(item)) return 'owned';
+      if (!item.revocationDate && !item.revocationReason) incomplete = true;
+    }
+    return incomplete ? 'unknown' : 'unowned';
+  },
+
   async getPrice() {
     try {
       const { product } = await enqueueStoreCall('read', (plugin) =>
@@ -204,9 +232,13 @@ const nativeStore: AdRemovalStore = {
           productType: PURCHASE_TYPE.INAPP,
         }),
       );
-      return product.priceString ?? null;
+      return product.identifier === AD_REMOVAL_PRODUCT_ID &&
+        typeof product.priceString === 'string' &&
+        product.priceString.trim()
+        ? product.priceString
+        : null;
     } catch {
-      // Product missing or store unreachable: the button renders priceless.
+      // Never open a purchase without the store price for this product.
       return null;
     }
   },

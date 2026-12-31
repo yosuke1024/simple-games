@@ -23,6 +23,7 @@ vi.mock('@capacitor/core', () => ({
 import { createMemoryKV } from '../storage/kv';
 import {
   getAdRemovalPrice,
+  getAdRemovalOffer,
   initAdRemoval,
   isPurchaseAvailable,
   purchaseAdRemoval,
@@ -42,7 +43,9 @@ beforeEach(async () => {
   vi.clearAllMocks();
   capacitorMock.platform = 'android';
   plugin.isBillingSupported.mockResolvedValue({ isBillingSupported: true });
-  plugin.getProduct.mockResolvedValue({ product: { priceString: '¥580' } });
+  plugin.getProduct.mockResolvedValue({
+    product: { identifier: 'remove_ads', priceString: '¥580' },
+  });
   await initAdRemoval(createMemoryKV());
 });
 
@@ -110,7 +113,11 @@ describe('read-only online purchase proof', () => {
           jwsRepresentation: 'revoked.payload.signature',
         },
         { productIdentifier: 'remove_ads', receipt: 'legacy-receipt' },
-        { productIdentifier: 'remove_ads', jwsRepresentation: 'header.payload.signature' },
+        {
+          productIdentifier: 'remove_ads',
+          transactionId: 't1',
+          jwsRepresentation: 'header.payload.signature',
+        },
       ],
     });
     expect(await readAdRemovalPurchaseProof()).toEqual({
@@ -175,7 +182,9 @@ describe('isEntitlingTransaction', () => {
   it('accepts a StoreKit transaction unless it was revoked', async () => {
     capacitorMock.platform = 'ios';
     await initNativeStore();
-    expect(isEntitlingTransaction({ transactionId: 't1' } as never)).toBe(true);
+    expect(
+      isEntitlingTransaction({ transactionId: 't1', jwsRepresentation: 'a.b.c' } as never),
+    ).toBe(true);
     expect(
       isEntitlingTransaction({
         transactionId: 't1',
@@ -288,7 +297,9 @@ describe('restore', () => {
     capacitorMock.platform = 'ios';
     plugin.restorePurchases.mockResolvedValue(undefined);
     plugin.getPurchases.mockResolvedValue({
-      purchases: [{ productIdentifier: 'remove_ads', transactionId: 't1' }],
+      purchases: [
+        { productIdentifier: 'remove_ads', transactionId: 't1', jwsRepresentation: 'a.b.c' },
+      ],
     });
     await initNativeStore();
     expect(await restoreAdRemoval()).toBe(true);
@@ -306,6 +317,7 @@ describe('restore', () => {
         {
           productIdentifier: 'remove_ads',
           transactionId: 't1',
+          jwsRepresentation: 'a.b.c',
           revocationDate: '2026-08-17T00:00:00Z',
         },
       ],
@@ -460,19 +472,22 @@ describe('store queue: no new time limits on the shipped calls', () => {
   it('makes the store available when the iOS product probe answers after more than 15 s', async () => {
     capacitorMock.platform = 'ios';
     vi.useFakeTimers();
-    const probe = gate<{ product: { priceString: string } }>();
+    const probe = gate<{ product: { identifier: string; priceString: string } }>();
     plugin.getProduct.mockImplementationOnce(() => probe.promise);
     const init = initNativeStore();
     await vi.advanceTimersByTimeAsync(STORE_BACKSTOP_MS.read + 5000);
     expect(isPurchaseAvailable()).toBe(false);
-    probe.resolve({ product: { priceString: '¥580' } });
+    probe.resolve({ product: { identifier: 'remove_ads', priceString: '¥580' } });
     await init;
     expect(isPurchaseAvailable()).toBe(true);
   });
 
   it.each([
     { platform: 'android', owned: { productIdentifier: 'remove_ads', purchaseState: '1' } },
-    { platform: 'ios', owned: { productIdentifier: 'remove_ads', transactionId: 't1' } },
+    {
+      platform: 'ios',
+      owned: { productIdentifier: 'remove_ads', transactionId: 't1', jwsRepresentation: 'a.b.c' },
+    },
   ])(
     'grants ad removal for a remove_ads purchase that settles late on $platform',
     async ({ platform, owned }) => {
@@ -492,7 +507,10 @@ describe('store queue: no new time limits on the shipped calls', () => {
 
   it.each([
     { platform: 'android', owned: { productIdentifier: 'remove_ads', purchaseState: '1' } },
-    { platform: 'ios', owned: { productIdentifier: 'remove_ads', transactionId: 't1' } },
+    {
+      platform: 'ios',
+      owned: { productIdentifier: 'remove_ads', transactionId: 't1', jwsRepresentation: 'a.b.c' },
+    },
   ])(
     'restores ad removal for a restore that settles late on $platform',
     async ({ platform, owned }) => {
@@ -642,9 +660,21 @@ describe('store queue: purchase checks the product', () => {
   it.each([
     {
       platform: 'android',
-      stray: { productIdentifier: PASS_PRODUCT_ID, purchaseState: '1', transactionId: 'p1' },
+      stray: {
+        productIdentifier: PASS_PRODUCT_ID,
+        purchaseState: '1',
+        transactionId: 'p1',
+        jwsRepresentation: 'a.b.c',
+      },
     },
-    { platform: 'ios', stray: { productIdentifier: PASS_PRODUCT_ID, transactionId: 'p1' } },
+    {
+      platform: 'ios',
+      stray: {
+        productIdentifier: PASS_PRODUCT_ID,
+        transactionId: 'p1',
+        jwsRepresentation: 'a.b.c',
+      },
+    },
   ])(
     'grants nothing when the purchase call settles with a pass transaction on $platform',
     async ({ platform, stray }) => {
@@ -745,7 +775,7 @@ describe('store queue: pass purchases in the list change nothing', () => {
     plugin.getPurchases.mockResolvedValue({
       purchases: [
         { productIdentifier: PASS_PRODUCT_ID, jwsRepresentation: 'pass.jws.sig' },
-        { productIdentifier: 'remove_ads', jwsRepresentation: 'ads.jws.sig' },
+        { productIdentifier: 'remove_ads', transactionId: 't1', jwsRepresentation: 'ads.jws.sig' },
       ],
     });
     expect(await readAdRemovalPurchaseProof()).toEqual({
@@ -779,7 +809,7 @@ describe('store queue: ordering of the shipped calls', () => {
       });
       plugin.getProduct.mockImplementationOnce(() => {
         log.push('getProduct');
-        return Promise.resolve({ product: { priceString: '¥580' } });
+        return Promise.resolve({ product: { identifier: 'remove_ads', priceString: '¥580' } });
       });
 
       const restored = restoreAdRemoval();
@@ -792,7 +822,14 @@ describe('store queue: ordering of the shipped calls', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(log).toEqual(['restorePurchases', 'getPurchases']);
       listing.resolve({
-        purchases: [{ productIdentifier: 'remove_ads', purchaseState: '1', transactionId: 't1' }],
+        purchases: [
+          {
+            productIdentifier: 'remove_ads',
+            ...(platform === 'android' ? { purchaseState: '1' } : {}),
+            transactionId: 't1',
+            jwsRepresentation: 'a.b.c',
+          },
+        ],
       });
       await flushMicrotasks();
       expect(log).toEqual(['restorePurchases', 'getPurchases', 'getProduct']);
@@ -809,7 +846,11 @@ describe('store queue: ordering of the shipped calls', () => {
     },
     {
       platform: 'ios',
-      owned: { productIdentifier: 'remove_ads', jwsRepresentation: 'tok.jws.sig' },
+      owned: {
+        productIdentifier: 'remove_ads',
+        transactionId: 't1',
+        jwsRepresentation: 'tok.jws.sig',
+      },
       expected: { platform: 'ios', signedTransaction: 'tok.jws.sig' },
     },
   ])(
@@ -819,7 +860,7 @@ describe('store queue: ordering of the shipped calls', () => {
       capacitorMock.platform = platform;
       await initNativeStore();
       plugin.getProduct.mockClear(); // the iOS boot probe is a getProduct too
-      const product = gate<{ product: { priceString: string } }>();
+      const product = gate<{ product: { identifier: string; priceString: string } }>();
       plugin.getProduct.mockImplementationOnce(() => product.promise);
       plugin.getPurchases.mockResolvedValue({ purchases: [owned] });
       const price = getAdRemovalPrice();
@@ -828,7 +869,7 @@ describe('store queue: ordering of the shipped calls', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(plugin.getProduct).toHaveBeenCalledTimes(1);
       expect(plugin.getPurchases).not.toHaveBeenCalled();
-      product.resolve({ product: { priceString: '¥580' } });
+      product.resolve({ product: { identifier: 'remove_ads', priceString: '¥580' } });
       expect(await price).toBe('¥580');
       expect(await proof).toEqual(expected);
       expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
@@ -868,7 +909,11 @@ describe('store queue: ordering of the shipped calls', () => {
       expect(plugin.getPurchases).toHaveBeenCalledTimes(1);
       const owned =
         platform === 'ios'
-          ? { productIdentifier: 'remove_ads', jwsRepresentation: 'late.jws.sig' }
+          ? {
+              productIdentifier: 'remove_ads',
+              transactionId: 't1',
+              jwsRepresentation: 'late.jws.sig',
+            }
           : { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'late' };
       if (settle === 'resolve') late.resolve({ purchases: [owned] });
       else late.reject(new Error('late failure'));
@@ -881,7 +926,11 @@ describe('store queue: ordering of the shipped calls', () => {
       expect(writes).toEqual([]);
       const fresh =
         platform === 'ios'
-          ? { productIdentifier: 'remove_ads', jwsRepresentation: 'fresh.jws.sig' }
+          ? {
+              productIdentifier: 'remove_ads',
+              transactionId: 't1',
+              jwsRepresentation: 'fresh.jws.sig',
+            }
           : { productIdentifier: 'remove_ads', purchaseState: '1', purchaseToken: 'fresh' };
       plugin.getPurchases.mockResolvedValueOnce({ purchases: [fresh] });
       await expect(readAdRemovalPurchaseProof()).resolves.toEqual(
@@ -904,9 +953,9 @@ describe('read-only online purchase proof: the shipped checks on the store answe
         purchases: [
           {
             productIdentifier: 'remove_ads',
-            purchaseState: '1',
-            purchaseToken: 'tok',
-            jwsRepresentation: 'a.b.c',
+            ...(platform === 'ios'
+              ? { transactionId: '42', jwsRepresentation: 'a.b.c' }
+              : { purchaseState: '1', purchaseToken: 'tok' }),
           },
         ],
       });
@@ -922,7 +971,9 @@ describe('read-only online purchase proof: the shipped checks on the store answe
       vi.useFakeTimers();
       capacitorMock.platform = 'ios';
       plugin.getPurchases.mockResolvedValueOnce({
-        purchases: [{ productIdentifier: 'remove_ads', jwsRepresentation: jws }],
+        purchases: [
+          { productIdentifier: 'remove_ads', transactionId: 't1', jwsRepresentation: jws },
+        ],
       });
       expect(await readAdRemovalPurchaseProof()).toBeNull();
     },
@@ -934,14 +985,18 @@ describe('read-only online purchase proof: the shipped checks on the store answe
     const atCap = 'a'.repeat(32768 - 4) + '.b.c';
     expect(atCap).toHaveLength(32768);
     plugin.getPurchases.mockResolvedValueOnce({
-      purchases: [{ productIdentifier: 'remove_ads', jwsRepresentation: atCap }],
+      purchases: [
+        { productIdentifier: 'remove_ads', transactionId: 't1', jwsRepresentation: atCap },
+      ],
     });
     expect(await readAdRemovalPurchaseProof()).toEqual({
       platform: 'ios',
       signedTransaction: atCap,
     });
     plugin.getPurchases.mockResolvedValueOnce({
-      purchases: [{ productIdentifier: 'remove_ads', jwsRepresentation: `${atCap}c` }],
+      purchases: [
+        { productIdentifier: 'remove_ads', transactionId: 't1', jwsRepresentation: `${atCap}c` },
+      ],
     });
     expect(await readAdRemovalPurchaseProof()).toBeNull();
   });
@@ -974,4 +1029,72 @@ describe('read-only online purchase proof: the shipped checks on the store answe
       expect(await readAdRemovalPurchaseProof()).toBeNull();
     },
   );
+});
+
+describe('StoreKit ownership before offering banner removal', () => {
+  const owned = {
+    productIdentifier: 'remove_ads',
+    transactionId: '42',
+    jwsRepresentation: 'a.b.c',
+  };
+  beforeEach(async () => {
+    capacitorMock.platform = 'ios';
+    await initNativeStore();
+  });
+  it('offers only restore for a current verified entitlement and never buys, syncs or writes on its own', async () => {
+    plugin.getPurchases.mockResolvedValue({ purchases: [owned] });
+    expect(await getAdRemovalOffer()).toEqual({ kind: 'owned' });
+    expect(plugin.getPurchases).toHaveBeenCalledWith({
+      productType: 'inapp',
+      onlyCurrentEntitlements: true,
+    });
+    expect(plugin.purchaseProduct).not.toHaveBeenCalled();
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+    expect(isAdRemovalActive()).toBe(false);
+  });
+  it('does not treat passes or refunded purchases as banner removal', async () => {
+    plugin.getPurchases.mockResolvedValue({
+      purchases: [
+        { ...owned, revocationDate: '2026-12-01' },
+        { ...owned, productIdentifier: PASS_PRODUCT_ID },
+      ],
+    });
+    expect(await getAdRemovalOffer()).toEqual({ kind: 'buy', price: '¥580' });
+  });
+  it('withholds the offer on unreadable ownership, wrong SKU or missing price', async () => {
+    plugin.getPurchases
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ purchases: [] });
+    expect(await getAdRemovalOffer()).toEqual({ kind: 'unavailable' });
+    plugin.getProduct
+      .mockResolvedValueOnce({ product: { identifier: PASS_PRODUCT_ID, priceString: '¥150' } })
+      .mockResolvedValueOnce({ product: { identifier: 'remove_ads', priceString: '  ' } });
+    expect(await getAdRemovalOffer()).toEqual({ kind: 'unavailable' });
+    expect(await getAdRemovalOffer()).toEqual({ kind: 'unavailable' });
+  });
+  it.each([
+    { transactionId: '' },
+    { jwsRepresentation: undefined },
+    { jwsRepresentation: 'bad' },
+    { purchaseState: '2' },
+    { revocationReason: 'other' },
+  ])('rejects incomplete or invalid transactions %o on purchase and restore', async (override) => {
+    const invalid = { ...owned, ...override };
+    plugin.purchaseProduct.mockResolvedValue(invalid);
+    plugin.getPurchases.mockResolvedValue({ purchases: [invalid] });
+    expect(await purchaseAdRemoval()).toBe(false);
+    expect(await restoreAdRemoval()).toBe(false);
+    expect(isAdRemovalActive()).toBe(false);
+  });
+  it('never queues another sheet or restore while the first sheet is pending', async () => {
+    const sheet = gate<unknown>();
+    plugin.purchaseProduct.mockImplementationOnce(() => sheet.promise);
+    const first = purchaseAdRemoval();
+    expect(await purchaseAdRemoval()).toBe(false);
+    expect(await restoreAdRemoval()).toBe(false);
+    sheet.resolve(owned);
+    expect(await first).toBe(true);
+    expect(plugin.purchaseProduct).toHaveBeenCalledTimes(1);
+    expect(plugin.restorePurchases).not.toHaveBeenCalled();
+  });
 });

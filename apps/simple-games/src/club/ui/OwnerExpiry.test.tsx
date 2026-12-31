@@ -73,7 +73,7 @@ const DATE = '2026-10-23T00:00:00.000Z';
 const HOSTING_EXPIRED =
   'Hosting access has expired. Existing records can still be viewed or deleted.';
 const PASS_AFTER =
-  'After the end date, your Clubs and records stay. Your oldest Club keeps working as on a free Trial while it has 5 or fewer members. Nothing new can be started in your other Clubs.';
+  'Clubs and records stay after the grace period. Your oldest Club remains free if it has at most 10 members. New matches and results pause in all other Clubs.';
 
 const at = (offset: number) => new Date(Date.now() + offset).toISOString();
 const endsOn = (iso: string) => `Your plan’s term ends on ${formatEndDate(iso, 'en')}.`;
@@ -97,7 +97,7 @@ function space(
 ): OwnerSpace {
   return {
     owner: { id: 'o_one', plan, validUntil, status },
-    limits: { maxClubs: plan === 'trial' ? 1 : 3, maxMembersPerClub: plan === 'trial' ? 5 : 50 },
+    limits: { maxClubs: plan === 'trial' ? 1 : 3, maxMembersPerClub: plan === 'trial' ? 10 : 50 },
     clubs: Array.from({ length: clubs }, (_, index) => ({
       id: `c_${index}`,
       name: `Club ${index}`,
@@ -599,7 +599,8 @@ describe('reading the device copy again (onOwnerSaved)', () => {
     renderRoot();
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: endsOn(END) }));
-    await screen.findByLabelText('Owner key');
+    await screen.findByRole('alert');
+    expect(screen.queryByLabelText('Owner key')).toBeNull();
     await waitFor(async () => expect((await loadManagedOwner())?.adRemoval).toBeUndefined());
     await user.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('heading', { name: 'Play together' });

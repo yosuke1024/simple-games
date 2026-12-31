@@ -1,11 +1,10 @@
 import type { ClubMessages } from './en';
 
 export const ja: ClubMessages = {
-  clubTrialPlan: 'トライアル',
-  clubTrialStart: '無料でトライアルを始める',
-  clubTrialHelp: '期限なしで無料で使えます。オーナーを含む5名までのクラブを1つ作れます。',
+  clubTrialPlan: '無料',
+  clubTrialStart: '無料でクラブを作る',
+  clubTrialHelp: 'オーナーを含む10人までのクラブを1つ、無料で作れます。利用期限はありません。',
   clubTrialNoExpiry: '利用期限なし',
-  clubTrialRetry: 'トライアルの作成を続ける',
   clubOwnerAdRemovalTitle: 'オーナーの広告非表示特典',
   clubOwnerMemberProgress: '合計{n}名 / {required}名',
   clubOwnerAdRemovalActive: 'この端末の広告を非表示にしています。',
@@ -15,11 +14,11 @@ export const ja: ClubMessages = {
   clubOwnerMemberCountHelp:
     '各クラブのオーナーを含め、所有するクラブのメンバー数を合算します。複数のクラブに所属するメンバーは、各クラブで数えます。承認待ちのリクエストは含みません。',
   clubOwnerSpace: 'オーナースペース',
-  clubOwnerKey: 'オーナーキー',
-  clubOwnerConnect: 'オーナースペースを開く',
-  clubOwnerKeyHelp: 'このキーでオーナースペースを開けます。他の人に教えないでください。',
   clubOwnerUsage: '{max}クラブ中{used}クラブ · 各クラブ{members}名まで',
   clubCreate: 'クラブを作る',
+  clubAddAnother: '{n}つ目のクラブを作る',
+  clubOpenJoinNotice: '一覧に表示され、誰でも参加してクラブの記録を閲覧できます。',
+  clubCreatedRetry: 'クラブは作成済みです。もう一度試して、設定を完了しクラブを開いてください。',
   clubName: 'クラブ名',
   clubFilterClubs: 'クラブ名で絞り込む',
   clubNoClubMatch: '読み込み済みのクラブに一致する名前はありません。',
@@ -27,14 +26,14 @@ export const ja: ClubMessages = {
   clubFindClubs: 'クラブを探す',
   clubVisibilityPublic: '一般公開',
   clubVisibilityPrivate: '非公開',
-  clubVisibility: 'クラブの公開範囲',
+  clubVisibility: '公開範囲',
   clubVisibilityHelp:
     '一般公開のクラブは一覧に表示されます。非公開のクラブには招待キーが必要です。記録はクラブのメンバーが閲覧できます。',
   clubApprovalRequired: 'このクラブは、参加にオーナーの承認が必要です。',
   clubAutoApprove: '新メンバーを自動で承認する',
   clubJoinRequestsWaiting: '参加リクエストが {n} 件あります',
-  clubGames: 'クラブ内のゲーム',
-  clubGamesAll: '対応するすべてのゲーム',
+  clubGames: '対象ゲーム',
+  clubGamesAll: 'すべての対応ゲーム',
   clubSelectMatches: '該当分をすべて選択',
   clubLeaveDraft: '変更を保存せずに戻りますか？',
   clubLeaveWithoutSaving: '保存せずに戻る',
@@ -81,9 +80,31 @@ export const ja: ClubMessages = {
     'ホスティングの利用期限が切れています。既存の記録は引き続き閲覧・削除できます。',
   clubOwnerLimit: 'プランのクラブ数の上限に達しています。',
   clubOwnerKeyInvalid: 'このオーナーキーは有効ではありません。',
+  clubPassEntry: '参加者の上限を増やす',
+  clubPassCapacity: '有料・各クラブ{members}人まで、最大{clubs}クラブ',
+  clubPassExtend: '利用期間を延長する',
+  clubPassRemaining: '残り{duration}',
+  clubPassEstimate: '購入後の見込みは残り{duration}（{date}まで）です。',
+  clubPassLater: '残りが12か月以下になると、パスを買い足せます。',
+  clubPassMissingPrice: '一部のパスの価格を取得できませんでした。',
   clubOwnerExpires: '期限：{date}',
   // 12-month pass (managed-clubs.md chapter 9).
   clubBasicPlan: 'Basic',
+  clubGraceStack:
+    '期限内の買い足しは利用期間を足し、長い方の猶予を引き継ぎます。期限が切れたら、新しいパスの猶予に切り替わります。',
+  clubLateWeek: '期限から7日以上経過している場合、7日パスは購入確認時から始まります。',
+  clubWeekTitle: '7日パス',
+  clubWeekOnce: '7日間使えます。自動更新・自動請求はありません。',
+  clubWeekAdds: '今の期限から7日間延長されます。',
+  clubWeekGrace:
+    '期限後も24時間は既存メンバーが対戦・記録できます。無料枠を超える新規参加やクラブ作成はできません。猶予中の購入は元の期限から延長されます。',
+  clubShortTitle: '30日パス',
+  clubShortOnce: '30日間使えます。自動更新・自動請求はありません。',
+  clubShortAdds: '今の期限から30日間延長されます。',
+  clubGraceInfo:
+    '期限後も{days}日間は既存メンバーが対戦・記録できます。無料枠を超える新規参加やクラブ作成はできません。猶予中の購入は元の期限から延長されます。',
+  clubGraceUntil:
+    '{date}まで猶予期間です。既存メンバーは対戦・記録できます。更新は元の期限からです。',
   clubPassTitle: '{months}か月パス',
   clubPassAdds: '{months}か月は、今の期限のあとに足されます。',
   clubPassBuy: '{price}で購入',
@@ -92,7 +113,7 @@ export const ja: ClubMessages = {
   clubPassMembers:
     'メンバーにパスは要りません。メンバーの1日の対戦回数と広告は、パスの有無で変わりません。',
   clubPassAfter:
-    '期限が過ぎても、クラブと記録は残ります。いちばん古いクラブは、メンバーが{members}名以下なら、無料のトライアルと同じように使えます。ほかのクラブでは、新しいことを始められません。',
+    '猶予期間の終了後も、クラブと記録は残ります。最も古いクラブが{members}名以下なら無料で使えます。それ以外のクラブでは新しい対戦や記録が止まります。',
   clubPassTermsNote: '購入の取り消しと返金の条件は、利用規約に書かれています。',
   clubPassEndsSoon: 'プランの期間は {date} に終わります。',
   clubPassEnded: 'プランの期間は {date} に終わりました。',

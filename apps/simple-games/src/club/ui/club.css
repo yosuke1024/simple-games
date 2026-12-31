@@ -1384,3 +1384,185 @@
     outline-color: ButtonText;
   }
 }
+
+/* Owner actions stay above the optional, locally priced pass choices. */
+.club-owner-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+.club-owner-overview > :is(h2, p),
+.club-owner-create :is(h2, p) {
+  margin: 0;
+}
+.club-owner-overview > :is(h2, p) {
+  grid-column: 1 / -1;
+}
+.club-owner-overview > h2 {
+  grid-area: 1 / 1;
+}
+.club-owner-overview > button {
+  grid-area: 1 / 2;
+  font-size: 0.875rem;
+  min-height: 44px;
+  padding: 4px 8px;
+  max-width: 9rem;
+  overflow-wrap: anywhere;
+}
+.club-owner-create .club-quiet {
+  margin-top: 4px;
+}
+.club-pass-options {
+  margin: 4px 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.club-pass-options .club-pass-toggle,
+.club-pass-prices > button {
+  width: 100%;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 10px;
+  font: inherit;
+  border: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  background: transparent;
+  padding: 10px 6px;
+  cursor: pointer;
+}
+.club-pass-toggle > span {
+  display: grid;
+  gap: 3px;
+}
+.club-pass-toggle strong {
+  color: var(--accent);
+}
+.club-pass-toggle::after,
+.club-pass-prices > button::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  flex: none;
+  margin-inline: auto 5px;
+  border-top: 2px solid var(--ink-soft);
+  border-right: 2px solid var(--ink-soft);
+  transform: rotate(45deg);
+}
+.club-pass-toggle[aria-expanded='true']::after {
+  transform: rotate(135deg);
+}
+.club-pass-prices {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  padding-inline: 12px;
+}
+.club-pass-prices > button + button {
+  border-top: 1px solid var(--line);
+}
+.club-pass-prices > button::after {
+  margin-inline-start: 0;
+}
+.club-pass-prices span + span {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.club-pass-options button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.club-pass-options button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.club-benefit {
+  padding-block: 4px;
+}
+.club-benefit > summary {
+  min-height: 44px;
+  cursor: pointer;
+  padding-block: 11px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* The initial Club opens with the form ready. Existing owners opt in to adding another. */
+.club-add-another {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap-size);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--surface);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.club-add-another:disabled {
+  opacity: 0.55;
+}
+.club-add-another > span {
+  font-size: 1.25em;
+}
+.club-create-settings {
+  border-top: 1px solid var(--line);
+  gap: 4px;
+}
+.club-create-settings > legend {
+  padding: 0 10px 0 0;
+  margin-bottom: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.club-create-settings .club-managed-fieldset {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  padding: 0;
+  border: 0;
+}
+.club-create-settings .club-managed-fieldset legend {
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+.club-create-settings .club-choice {
+  font-size: 0.9375rem;
+  min-height: 44px;
+  padding: 6px 0;
+  gap: 7px;
+}
+.club-create-settings .club-managed-fieldset > :is(.club-quiet, .club-picker) {
+  min-width: 0;
+  flex-basis: 100%;
+}
+.club-create-settings > .club-choice {
+  padding-inline: 0;
+  border-block: 1px solid var(--line);
+  margin-block: 0 8px;
+}
+.club-create-settings .club-quiet {
+  margin: 0 0 8px;
+}
+.club-create-settings .club-game-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+}
+.club-create-settings .club-picker-search {
+  background: var(--surface);
+}
+.club-create-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
