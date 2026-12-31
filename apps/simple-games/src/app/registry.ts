@@ -483,6 +483,18 @@ function settingsSection<K extends string>(
   };
 }
 
+// Settings and the peer board use the same lazy, game-owned entry point.
+// Reading its boolean doesn't mount the controls or import a solo root.
+function boardSettings<K extends string>(
+  name: K,
+  load: () => Promise<Record<K, ComponentType> & { loadBoardHints: () => Promise<boolean> }>,
+) {
+  return {
+    loadSettingsSection: settingsSection(name, load),
+    loadBoardHints: async () => (await load()).loadBoardHints(),
+  };
+}
+
 export const GAMES: readonly GameDefinition[] = [
   {
     id: 'sudoku',
@@ -1930,11 +1942,10 @@ export const GAMES: readonly GameDefinition[] = [
     storageKeys: Object.values(G9_STORAGE_KEYS),
     loadRoot: () => import('../games/go-9x9/ui/Go9x9Root').then((m) => ({ default: m.Go9x9Root })),
     loadStorageSchemas: () => import('../games/go-9x9/storage/schemas'),
-    loadSettingsSection: settingsSection(
+    ...boardSettings(
       'Go9x9SettingsSection',
       () => import('../games/go-9x9/ui/Go9x9SettingsSection'),
     ),
-    loadBoardHints: () => import('../games/go-9x9/storage/prefs').then((m) => m.loadBoardHints()),
   },
   {
     id: 'shogi',
@@ -1957,10 +1968,9 @@ export const GAMES: readonly GameDefinition[] = [
     loadRoot: () =>
       import('../games/koi-koi/ui/KoiKoiRoot').then((m) => ({ default: m.KoiKoiRoot })),
     loadStorageSchemas: () => import('../games/koi-koi/storage/schemas'),
-    loadSettingsSection: settingsSection(
+    ...boardSettings(
       'KoiKoiSettingsSection',
       () => import('../games/koi-koi/ui/KoiKoiSettingsSection'),
     ),
-    loadBoardHints: () => import('../games/koi-koi/storage/prefs').then((m) => m.loadBoardHints()),
   },
 ];

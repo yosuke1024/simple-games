@@ -1,4 +1,3 @@
-import { loadRecord } from '@/storage/repo';
 import type { SchemaDef } from '@/storage/schemas';
 import { isRecord } from '@/storage/validate';
 import type { Config } from '../game/session';
@@ -28,7 +27,3 @@ export const prefsSchema: SchemaDef<Prefs> = {
       : null;
   },
 };
-
-export async function loadBoardHints() {
-  return (await loadRecord(prefsSchema)).showMonthNumbers;
-}
