@@ -1,5 +1,9 @@
 export const en = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Show month numbers on cards',
+  koiKoiShowMonthNumbersNote: 'The number at the top left helps you match cards of the same month.',
+  koiKoiStep1Flowers:
+    'Match the plants on your card and a table card to take both. These cherry blossoms are both from March.',
   koiKoiStep1Title: 'Match the month',
   koiKoiStep1Body:
     'The number at the top left is the month. Match a card on the table to take both, like these two 3s.',

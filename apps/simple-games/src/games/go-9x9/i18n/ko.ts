@@ -1,6 +1,10 @@
 import type { Go9x9Messages } from './en';
 export const ko: Go9x9Messages = {
   go9x9Name: '9줄 바둑',
+  go9x9ShowTerritory: '대국 중 예상 집 표시',
+  go9x9ShowTerritoryNote:
+    '흑이나 백 한쪽만 둘러싼 빈 점에 작은 사각형을 표시합니다. 예상 집은 한 수마다 달라질 수 있습니다.',
+  go9x9Estimate: '예상 집',
   go9x9Step2Title: '돌을 포위하세요',
   go9x9Step2Body: '연결된 돌의 활로가 하나 남으면 고리가 표시되고 마지막 활로를 막으면 잡습니다.',
   go9x9Step3Title: '패스하고 계가하기',

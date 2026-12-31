@@ -1,5 +1,6 @@
 import type { PlayTogetherProps } from '@/ui/components/PlayTogetherButton';
 import '../i18n';
+import { BoardHints } from '@/ui/BoardHints';
 import { preferencesKV, type KVStore } from '../../../storage/kv';
 import { loadRecord } from '../../../storage/repo';
 import { useLoadedRecords } from '../../../ui/useLoadedRecords';
@@ -53,7 +54,9 @@ export function KoiKoiRoot({
       entry={entry}
       kv={kv}
     >
-      <Screens onPlayTogether={onPlayTogether} playTogetherActive={playTogetherActive} />
+      <BoardHints value={data.prefs.showMonthNumbers}>
+        <Screens onPlayTogether={onPlayTogether} playTogetherActive={playTogetherActive} />
+      </BoardHints>
     </KoiKoiProvider>
   );
 }

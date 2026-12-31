@@ -1,6 +1,10 @@
 import type { KoiKoiMessages } from './en';
 export const vi: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Hiện số tháng trên lá bài',
+  koiKoiShowMonthNumbersNote: 'Số ở góc trên bên trái giúp bạn tìm các lá cùng tháng.',
+  koiKoiStep1Flowers:
+    'Ghép lá trên tay với lá trên bàn có cùng loài cây để lấy cả hai. Hai lá hoa anh đào này đều thuộc tháng Ba.',
   koiKoiStep1Title: 'Ghép cùng tháng',
   koiKoiStep1Body:
     'Số ở góc trên bên trái chỉ tháng. Đánh lá số 3 trên tay để ghép với lá số 3 trên bàn và lấy cả hai.',

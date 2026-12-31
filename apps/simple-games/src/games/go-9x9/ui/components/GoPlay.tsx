@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { BoardHints } from '@/ui/BoardHints';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
 import { haptics } from '@/services/haptics';
@@ -6,7 +7,7 @@ import { measurePlaySpace } from '@/ui/boards/measurePlaySpace';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
 import { IconBack, IconUndo } from '@/ui/components/icons';
 import { isUndoKey, useGameKeys } from '@/ui/useGameKeys';
-import { group, place, score, PASS, type Side } from '../../game/board';
+import { group, liveTerritory, place, score, PASS, type Side } from '../../game/board';
 import { type Frame, MAX_PLIES } from '../../game/session';
 import { GoBoard, ScoreTable } from './GoBoard';
 
@@ -94,6 +95,8 @@ export function GoPlay({
     visible && !over && !confirmResign,
   );
   const area = count ? score(pos.board, dead) : undefined;
+  const showTerritory = useContext(BoardHints);
+  const estimate = showTerritory && !count && !over ? liveTerritory(pos.board) : undefined;
   const chain =
     reading !== null && pos.board[reading] && !count ? group(pos.board, reading) : undefined;
   const preview = pending === null ? null : place(pos.board, pos.turn, pending, seen);
@@ -203,6 +206,7 @@ export function GoPlay({
             pending={pending}
             onPick={over ? undefined : move}
             area={area}
+            estimate={estimate?.territory}
             dead={dead}
             inspect={chain}
             taking={taking}
@@ -243,6 +247,19 @@ export function GoPlay({
           ) : (
             !over && (
               <>
+                {estimate && (
+                  <div className="g9-estimate">
+                    {t('go9x9Estimate')}
+                    <span>
+                      <i aria-label={t('go9x9SideBlack')} role="img" className="g9-black" />
+                      {estimate.black}
+                    </span>
+                    <span>
+                      <i aria-label={t('go9x9SideWhite')} role="img" className="g9-white" />
+                      {estimate.white}
+                    </span>
+                  </div>
+                )}
                 <p className="tt-note" role="status">
                   {hint}
                   {inDanger || chain?.liberties.length === 1 ? (

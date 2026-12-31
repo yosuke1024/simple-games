@@ -1,6 +1,10 @@
 import type { Go9x9Messages } from './en';
 export const ptBR: Go9x9Messages = {
   go9x9Name: 'Go 9×9',
+  go9x9ShowTerritory: 'Mostrar o território durante a partida',
+  go9x9ShowTerritoryNote:
+    'Pequenos quadrados indicam pontos vazios cercados por pedras de uma só cor. A estimativa pode mudar a cada jogada.',
+  go9x9Estimate: 'Território estimado',
   go9x9Step2Title: 'Cerque um grupo',
   go9x9Step2Body: 'Ocupe a última liberdade de um grupo marcado com círculos para capturá-lo.',
   go9x9Step3Title: 'Passe para contar',

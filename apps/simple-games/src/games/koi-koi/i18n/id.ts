@@ -1,6 +1,10 @@
 import type { KoiKoiMessages } from './en';
 export const id: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Tampilkan angka bulan pada kartu',
+  koiKoiShowMonthNumbersNote: 'Angka di kiri atas membantu mencocokkan kartu dari bulan yang sama.',
+  koiKoiStep1Flowers:
+    'Cocokkan gambar tanaman di kartu tangan dan kartu di meja untuk mengambil keduanya. Kedua kartu bunga sakura ini mewakili bulan Maret.',
   koiKoiStep1Title: 'Cocokkan bulan',
   koiKoiStep1Body:
     'Angka di kiri atas menunjukkan bulan. Pasangkan kartu 3 di tangan dengan 3 di meja untuk mengambil keduanya.',

@@ -1,6 +1,10 @@
 import type { Go9x9Messages } from './en';
 export const ja: Go9x9Messages = {
   go9x9Name: '囲碁・九路盤',
+  go9x9ShowTerritory: '対局中に地の目安を表示',
+  go9x9ShowTerritoryNote:
+    '黒か白の石だけで囲んだ空点に、小さな四角を表示します。一手ごとに更新されます。',
+  go9x9Estimate: '地の目安',
   go9x9Step2Title: '囲んで取る',
   go9x9Step2Body:
     '縦横につながった石は、隣の空きが残り1つで輪が付き、最後の空きをふさぐと取れます。',

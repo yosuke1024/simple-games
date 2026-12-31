@@ -1,5 +1,9 @@
 export const en = {
   go9x9Name: 'Go 9×9',
+  go9x9ShowTerritory: 'Show territory during play',
+  go9x9ShowTerritoryNote:
+    'Small squares mark empty points enclosed by Black or White. The estimate can change with each move.',
+  go9x9Estimate: 'Estimated territory',
   go9x9Step2Title: 'Surround a group',
   go9x9Step2Body:
     'Take a connected group by filling its last adjacent empty point, marked by a ring on the stones in danger.',

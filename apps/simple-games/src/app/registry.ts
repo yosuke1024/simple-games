@@ -443,6 +443,8 @@ export interface GameDefinition {
    * the settings screen, never on the home.
    */
   loadSettingsSection?: (retry?: boolean) => Promise<{ default: ComponentType }>;
+  /** Read only the local display choice for a peer board. No game state crosses this boundary. */
+  loadBoardHints?: () => Promise<boolean>;
   /**
    * Optional: this game can be a Club House challenge (club.md §6). The
    * contract is a zero-import leaf like `storageKeys`, so the Club layer can
@@ -1928,6 +1930,11 @@ export const GAMES: readonly GameDefinition[] = [
     storageKeys: Object.values(G9_STORAGE_KEYS),
     loadRoot: () => import('../games/go-9x9/ui/Go9x9Root').then((m) => ({ default: m.Go9x9Root })),
     loadStorageSchemas: () => import('../games/go-9x9/storage/schemas'),
+    loadSettingsSection: settingsSection(
+      'Go9x9SettingsSection',
+      () => import('../games/go-9x9/ui/Go9x9SettingsSection'),
+    ),
+    loadBoardHints: () => import('../games/go-9x9/storage/prefs').then((m) => m.loadBoardHints()),
   },
   {
     id: 'shogi',
@@ -1950,5 +1957,10 @@ export const GAMES: readonly GameDefinition[] = [
     loadRoot: () =>
       import('../games/koi-koi/ui/KoiKoiRoot').then((m) => ({ default: m.KoiKoiRoot })),
     loadStorageSchemas: () => import('../games/koi-koi/storage/schemas'),
+    loadSettingsSection: settingsSection(
+      'KoiKoiSettingsSection',
+      () => import('../games/koi-koi/ui/KoiKoiSettingsSection'),
+    ),
+    loadBoardHints: () => import('../games/koi-koi/storage/prefs').then((m) => m.loadBoardHints()),
   },
 ];

@@ -881,6 +881,71 @@ describe('favorites during a reset', () => {
   });
 
   describe('contributed game settings', () => {
+    it('persists both board options independently and keeps legacy match settings', async () => {
+      const koi = { schemaVersion: 1, config: { rounds: 12 } };
+      const go = { schemaVersion: 1, config: { side: -1, difficulty: 'hard' } };
+      await preferencesKV.set('ko.prefs', JSON.stringify(koi));
+      await preferencesKV.set('g9.prefs', JSON.stringify(go));
+      const user = userEvent.setup();
+      const view = renderSettings();
+      const open = async () => {
+        await user.click(screen.getByRole('button', { name: 'Game settings' }));
+        return {
+          months: await screen.findByRole('switch', { name: 'Show month numbers on cards' }),
+          territory: await screen.findByRole('switch', { name: 'Show territory during play' }),
+        };
+      };
+      const { months, territory } = await open();
+      expect(months).toBeChecked();
+      expect(territory).toBeChecked();
+      await user.click(months);
+      expect(months).not.toBeChecked();
+      expect(territory).toBeChecked();
+      expect(await GAMES.find(({ id }) => id === 'koi-koi')!.loadBoardHints!()).toBe(false);
+      expect(await GAMES.find(({ id }) => id === 'go-9x9')!.loadBoardHints!()).toBe(true);
+      await user.click(territory);
+      view.unmount();
+      renderSettings();
+      const next = await open();
+      expect(next.months).not.toBeChecked();
+      expect(next.territory).not.toBeChecked();
+      await user.click(next.territory);
+      await waitFor(async () => {
+        expect(JSON.parse((await preferencesKV.get('ko.prefs'))!)).toEqual({
+          ...koi,
+          showMonthNumbers: false,
+        });
+        expect(JSON.parse((await preferencesKV.get('g9.prefs'))!)).toEqual({
+          ...go,
+          showTerritory: true,
+        });
+      });
+      expect(await preferencesKV.get(STORAGE_KEYS.settings)).toBeNull();
+    });
+
+    it('offers a retry for a refused display change without losing the game options', async () => {
+      const stored = { schemaVersion: 1, config: { rounds: 6 } };
+      await preferencesKV.set('ko.prefs', JSON.stringify(stored));
+      const user = userEvent.setup();
+      renderSettings();
+      await user.click(screen.getByRole('button', { name: 'Game settings' }));
+      const section = within(await screen.findByRole('region', { name: 'Hanafuda Koi-Koi' }));
+      const control = section.getByRole('switch');
+      vi.spyOn(preferencesKV, 'set').mockResolvedValueOnce();
+      await user.click(control);
+      expect(await section.findByRole('alert')).toHaveTextContent('Could not confirm');
+      expect(JSON.parse((await preferencesKV.get('ko.prefs'))!)).toEqual(stored);
+      await user.click(section.getByRole('button', { name: 'Try again' }));
+      await waitFor(async () => {
+        expect(JSON.parse((await preferencesKV.get('ko.prefs'))!)).toEqual({
+          ...stored,
+          showMonthNumbers: false,
+        });
+      });
+      expect(section.queryByRole('alert')).toBeNull();
+      expect(control).not.toBeChecked();
+    });
+
     it('loads only on request, isolates failures, and retries the affected section', async () => {
       const contributor = GAMES.find((game) => game.id === 'sudoku')!;
       const load = vi

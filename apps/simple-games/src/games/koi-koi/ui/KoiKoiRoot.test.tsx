@@ -7,8 +7,8 @@ import { sounds } from '@/services/sound';
 import { haptics } from '@/services/haptics';
 import { settingsSchema } from '@/storage/schemas';
 import { createMemoryKV } from '@/storage/kv';
-import { saveRecord } from '@/storage/repo';
-import { flagsSchema } from '../storage/schemas';
+import { loadRecord, saveRecord } from '@/storage/repo';
+import { flagsSchema, prefsSchema } from '../storage/schemas';
 import { saveGame, loadSavedGame } from '../storage/gamePersistence';
 import { start, STOP, type Session, matches, choose, play, CALL, DRAW, YAKU } from '../game';
 import { KoiKoiRoot } from './KoiKoiRoot';
@@ -18,8 +18,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-async function launch(session: Session) {
+async function launch(session: Session, showMonthNumbers?: boolean) {
   const kv = createMemoryKV();
+  if (showMonthNumbers !== undefined)
+    await saveRecord(prefsSchema, { ...prefsSchema.defaultValue(), showMonthNumbers }, kv);
   await saveRecord(flagsSchema, { schemaVersion: 1, tutorialCompleted: true }, kv);
   await saveGame(session, kv);
   vi.useFakeTimers();
@@ -40,6 +42,44 @@ async function launch(session: Session) {
   expect(view.container.querySelector('.game-screen')).toBeInTheDocument();
   return { view, kv };
 }
+
+it('keeps the month badge on by default, including cards in the guide', async () => {
+  const { view } = await launch(start({ rounds: 3 }, 12));
+  fireEvent.click(view.container.querySelector('.ko-open')!);
+  const guide = view.getByRole('dialog');
+  expect(guide.querySelector('.ko-print .ko-month')).toBeInTheDocument();
+  const cards = view.container.querySelectorAll('.ko-print');
+  expect(cards.length).toBeGreaterThan(16);
+  expect(view.container.querySelectorAll('.ko-month text')).toHaveLength(cards.length);
+});
+
+it('uses the illustrations to explain matching when month numbers are off, even on first launch', async () => {
+  const kv = createMemoryKV();
+  const prefs = { schemaVersion: 1, config: { rounds: 6 }, showMonthNumbers: false } as const;
+  await saveRecord(prefsSchema, prefs, kv);
+  const view = render(
+    <SettingsProvider
+      initialSettings={{
+        ...settingsSchema.defaultValue(),
+        language: 'en',
+        sound: false,
+        vibration: false,
+      }}
+    >
+      <KoiKoiRoot onExit={vi.fn()} kv={kv} />
+    </SettingsProvider>,
+  );
+  await act(async () => undefined);
+  expect(view.container.querySelector('.tutorial-body')).toHaveTextContent('cherry blossoms');
+  expect(view.container.querySelectorAll('.ko-example .ko-print')).toHaveLength(2);
+  expect(view.container.querySelector('.ko-month')).toBeNull();
+  fireEvent.click(view.container.querySelector('.tutorial-start')!);
+  expect(view.container.querySelectorAll('.ko-hand .ko-print')).toHaveLength(8);
+  expect(view.container.querySelector('.ko-hand button')).toHaveAccessibleName(/ · /);
+  expect(view.container.querySelector('.ko-month')).toBeNull();
+  expect(await loadRecord(prefsSchema, kv)).toEqual(prefs);
+  expect((await loadSavedGame(kv))?.config).toEqual({ rounds: 6 });
+});
 
 it('keeps card density stable as changing the padding alters the inner height', async () => {
   let resize: ((outer: number, inner: number) => void) | undefined;
@@ -222,7 +262,10 @@ it('also signals a yaku earned by choosing between two matching table cards', as
 
 it('lets the player inspect a CPU yaku without playing the player cue', async () => {
   const cues = feedback();
-  const { view } = await launch(savedDeal(17, [37, DRAW, 0, DRAW, 29, DRAW, 41, DRAW, 1, DRAW, 2]));
+  const { view } = await launch(
+    savedDeal(17, [37, DRAW, 0, DRAW, 29, DRAW, 41, DRAW, 1, DRAW, 2]),
+    false,
+  );
   await act(() => vi.advanceTimersByTimeAsync(500));
   const rival = view.container.querySelector('.ko-rival')!;
   expect(rival).toHaveTextContent('CPU · 7 pts');
@@ -230,6 +273,8 @@ it('lets the player inspect a CPU yaku without playing the player cue', async ()
   expect(rival.querySelector('.ko-print')).toBeNull();
   fireEvent.click(rival);
   expect(view.getByRole('dialog').querySelectorAll('.ko-highlight')).toHaveLength(4);
+  expect(view.getByRole('dialog').querySelector('.ko-collected .ko-print')).toBeInTheDocument();
+  expect(view.container.querySelector('.ko-month')).toBeNull();
   expect(view.getByRole('dialog').querySelector('.ko-breakdown')).toHaveTextContent(
     'Rainy four lights 7 pts',
   );

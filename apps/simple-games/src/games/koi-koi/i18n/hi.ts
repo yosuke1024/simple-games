@@ -1,6 +1,11 @@
 import type { KoiKoiMessages } from './en';
 export const hi: KoiKoiMessages = {
   koiKoiName: 'हनाफ़ुदा कोई-कोई',
+  koiKoiShowMonthNumbers: 'पत्तों पर महीने का अंक दिखाएँ',
+  koiKoiShowMonthNumbersNote:
+    'ऊपर बाईं ओर का अंक आपको एक ही महीने के पत्ते ढूँढने में मदद करता है।',
+  koiKoiStep1Flowers:
+    'हाथ और मेज़ के पत्तों पर एक ही पौधा हो तो दोनों को मिलाकर ले लें। इन दोनों पर मार्च के चेरी के फूल हैं।',
   koiKoiStep1Title: 'महीना मिलाएँ',
   koiKoiStep1Body:
     'ऊपर बाईं ओर की संख्या महीना बताती है। मेज़ पर रखे 3 के साथ अपने हाथ का 3 मिलाकर दोनों पत्ते लें।',

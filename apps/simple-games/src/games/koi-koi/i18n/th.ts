@@ -1,6 +1,10 @@
 import type { KoiKoiMessages } from './en';
 export const th: KoiKoiMessages = {
   koiKoiName: 'ฮานาฟุดะ โคอิโคอิ',
+  koiKoiShowMonthNumbers: 'แสดงเลขเดือนบนไพ่',
+  koiKoiShowMonthNumbersNote: 'เลขมุมซ้ายบนช่วยให้หาไพ่เดือนเดียวกันได้ง่ายขึ้น',
+  koiKoiStep1Flowers:
+    'จับคู่ไพ่ในมือกับไพ่บนโต๊ะที่มีรูปพืชชนิดเดียวกันเพื่อเก็บทั้งสองใบ ไพ่สองใบนี้เป็นดอกซากุระของเดือนมีนาคม',
   koiKoiStep1Title: 'จับคู่เดือน',
   koiKoiStep1Body: 'เลขมุมซ้ายบนบอกเดือน จับคู่ไพ่เลข 3 ในมือกับไพ่เลข 3 บนโต๊ะเพื่อเก็บทั้งสองใบ',
   koiKoiStep2Title: 'เปิดไพ่',

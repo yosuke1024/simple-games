@@ -1,6 +1,10 @@
 import type { Go9x9Messages } from './en';
 export const id: Go9x9Messages = {
   go9x9Name: 'Go 9×9',
+  go9x9ShowTerritory: 'Tampilkan perkiraan wilayah saat bermain',
+  go9x9ShowTerritoryNote:
+    'Kotak kecil menandai titik kosong yang dikelilingi batu satu warna. Perkiraan dapat berubah setiap langkah.',
+  go9x9Estimate: 'Perkiraan wilayah',
   go9x9Step2Title: 'Kepung satu kelompok',
   go9x9Step2Body:
     'Isi titik kosong terakhir di samping kelompok bertanda lingkaran untuk menangkapnya.',

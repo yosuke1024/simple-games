@@ -1,6 +1,10 @@
 import type { Go9x9Messages } from './en';
 export const tr: Go9x9Messages = {
   go9x9Name: 'Go 9×9',
+  go9x9ShowTerritory: 'Oyun sırasında bölgeyi göster',
+  go9x9ShowTerritoryNote:
+    'Küçük kareler, tek renkteki taşların çevrelediği boş noktaları gösterir. Tahmin her hamlede değişebilir.',
+  go9x9Estimate: 'Tahmini bölge',
   go9x9Step2Title: 'Grubu kuşat',
   go9x9Step2Body: 'Halkayla işaretlenen grubun yanındaki son boş noktayı doldurup taşları al.',
   go9x9Step3Title: 'Pas ver ve say',

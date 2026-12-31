@@ -1,6 +1,10 @@
 import type { KoiKoiMessages } from './en';
 export const tr: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Kartlarda ay numarasını göster',
+  koiKoiShowMonthNumbersNote: 'Sol üstteki sayı, aynı aya ait kartları bulmanıza yardımcı olur.',
+  koiKoiStep1Flowers:
+    'Elinizdeki kartı masada aynı bitkiyi gösteren kartla eşleştirip ikisini de alın. Bu iki kiraz çiçeği kartı mart ayına aittir.',
   koiKoiStep1Title: 'Aynı ayı eşleştir',
   koiKoiStep1Body:
     'Sol üstteki sayı ayı gösterir. Elindeki 3 ile masadaki 3’ü eşleştirip iki kartı da al.',

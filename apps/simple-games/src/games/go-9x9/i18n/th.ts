@@ -1,6 +1,10 @@
 import type { Go9x9Messages } from './en';
 export const th: Go9x9Messages = {
   go9x9Name: 'โกะ 9×9',
+  go9x9ShowTerritory: 'แสดงพื้นที่โดยประมาณระหว่างเล่น',
+  go9x9ShowTerritoryNote:
+    'สี่เหลี่ยมเล็ก ๆ แสดงจุดว่างที่ล้อมด้วยหมากสีเดียว พื้นที่โดยประมาณอาจเปลี่ยนไปทุกตา',
+  go9x9Estimate: 'พื้นที่โดยประมาณ',
   go9x9Step2Title: 'ล้อมกลุ่มหมาก',
   go9x9Step2Body: 'ปิดจุดว่างสุดท้ายที่ติดกับกลุ่มที่มีวงแหวนเพื่อจับหมาก',
   go9x9Step3Title: 'ผ่านเพื่อนับแต้ม',

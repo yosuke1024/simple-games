@@ -1,6 +1,9 @@
 import type { Go9x9Messages } from './en';
 export const zhHans: Go9x9Messages = {
   go9x9Name: '九路围棋',
+  go9x9ShowTerritory: '对局中显示预估空地',
+  go9x9ShowTerritoryNote: '小方块标出仅由黑棋或白棋围住的空点。每次落子后，预估空地都可能变化。',
+  go9x9Estimate: '预估空地',
   go9x9Step2Title: '包围提子',
   go9x9Step2Body: '相连的棋子只剩一口气时会出现圆环，堵住最后一口气即可提子。',
   go9x9Step3Title: '停着数子',

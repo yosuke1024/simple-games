@@ -1,6 +1,10 @@
 import type { Go9x9Messages } from './en';
 export const de: Go9x9Messages = {
   go9x9Name: 'Go 9×9',
+  go9x9ShowTerritory: 'Gebiet während der Partie anzeigen',
+  go9x9ShowTerritoryNote:
+    'Kleine Quadrate markieren freie Punkte, die nur von Steinen einer Farbe umschlossen sind. Die Schätzung kann sich mit jedem Zug ändern.',
+  go9x9Estimate: 'Geschätztes Gebiet',
   go9x9Step2Title: 'Eine Gruppe umzingeln',
   go9x9Step2Body:
     'Besetze die letzte Freiheit einer Gruppe, die dann mit Ringen markiert ist, um sie zu schlagen.',

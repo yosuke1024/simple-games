@@ -1,6 +1,10 @@
 import type { Go9x9Messages } from './en';
 export const hi: Go9x9Messages = {
   go9x9Name: 'गो 9×9',
+  go9x9ShowTerritory: 'खेल के दौरान अनुमानित क्षेत्र दिखाएँ',
+  go9x9ShowTerritoryNote:
+    'छोटे वर्ग उन खाली बिंदुओं को दिखाते हैं जो एक ही रंग के मोहरों से घिरे हैं। हर चाल के साथ अनुमान बदल सकता है।',
+  go9x9Estimate: 'अनुमानित क्षेत्र',
   go9x9Step2Title: 'समूह को घेरें',
   go9x9Step2Body: 'घेरे से चिह्नित समूह के पास की आखिरी खाली जगह भरकर उसे पकड़ें।',
   go9x9Step3Title: 'पास करें और गिनें',

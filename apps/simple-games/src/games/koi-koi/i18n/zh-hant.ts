@@ -1,6 +1,9 @@
 import type { KoiKoiMessages } from './en';
 export const zhHant: KoiKoiMessages = {
   koiKoiName: '花札來來',
+  koiKoiShowMonthNumbers: '在牌的左上角顯示月份',
+  koiKoiShowMonthNumbersNote: '數字可以幫你找到同月的牌。',
+  koiKoiStep1Flowers: '手牌和場牌上的植物相同，就能收走這兩張牌。圖中兩張都是三月的櫻花。',
   koiKoiStep1Title: '配對同月牌',
   koiKoiStep1Body: '左上角的數字代表月份。用手中的「3」配場上的「3」，就能收走這兩張牌。',
   koiKoiStep2Title: '翻一張牌',

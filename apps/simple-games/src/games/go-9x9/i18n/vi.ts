@@ -1,6 +1,10 @@
 import type { Go9x9Messages } from './en';
 export const vi: Go9x9Messages = {
   go9x9Name: 'Cờ vây 9×9',
+  go9x9ShowTerritory: 'Hiện đất ước tính khi chơi',
+  go9x9ShowTerritoryNote:
+    'Ô vuông nhỏ đánh dấu các điểm trống chỉ do quân đen hoặc quân trắng bao quanh. Ước tính có thể thay đổi sau mỗi nước đi.',
+  go9x9Estimate: 'Đất ước tính',
   go9x9Step2Title: 'Vây một nhóm',
   go9x9Step2Body: 'Lấp khí cuối cùng của nhóm có dấu vòng tròn để bắt quân.',
   go9x9Step3Title: 'Bỏ lượt để đếm',

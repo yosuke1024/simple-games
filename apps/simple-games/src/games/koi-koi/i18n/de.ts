@@ -1,6 +1,10 @@
 import type { KoiKoiMessages } from './en';
 export const de: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Monatszahl auf den Karten anzeigen',
+  koiKoiShowMonthNumbersNote: 'Die Zahl oben links hilft dir, Karten desselben Monats zu finden.',
+  koiKoiStep1Flowers:
+    'Zeigen eine Handkarte und eine Tischkarte dieselbe Pflanze, kannst du beide nehmen. Diese Kirschblüten stehen für März.',
   koiKoiStep1Title: 'Gleicher Monat',
   koiKoiStep1Body:
     'Die Zahl oben links zeigt den Monat. Spiele eine 3 zur 3 auf dem Tisch, um beide Karten zu nehmen.',

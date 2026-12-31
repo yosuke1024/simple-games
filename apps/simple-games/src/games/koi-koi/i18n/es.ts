@@ -1,6 +1,11 @@
 import type { KoiKoiMessages } from './en';
 export const es: KoiKoiMessages = {
   koiKoiName: 'Hanafuda Koi-Koi',
+  koiKoiShowMonthNumbers: 'Mostrar el número del mes en las cartas',
+  koiKoiShowMonthNumbersNote:
+    'El número de la esquina superior izquierda ayuda a emparejar cartas del mismo mes.',
+  koiKoiStep1Flowers:
+    'Empareja tu carta con una de la mesa que muestre la misma planta para llevarte ambas. Estos cerezos en flor corresponden a marzo.',
   koiKoiStep1Title: 'Empareja el mes',
   koiKoiStep1Body:
     'El número de arriba a la izquierda indica el mes. Juega un 3 sobre el 3 de la mesa para llevarte ambas cartas.',

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { BoardHints } from '@/ui/BoardHints';
 import { useSettings } from '@/state/SettingsContext';
 import { TutorialHeader, TutorialClose, TutorialStart } from '@/ui/components/TutorialHeader';
 import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
@@ -7,9 +8,13 @@ import { TutorialFigure } from '../components/TutorialFigure';
 export function TutorialScreen() {
   const { tutorialCompleted, completeTutorial, startPlaying, goHome } = useKoiKoi();
   const { t } = useSettings();
+  const showMonthNumbers = useContext(BoardHints);
   const [step, setStep] = useState(0);
   const steps = [
-    { title: t('koiKoiStep1Title'), body: t('koiKoiStep1Body') },
+    {
+      title: t('koiKoiStep1Title'),
+      body: t(showMonthNumbers ? 'koiKoiStep1Body' : 'koiKoiStep1Flowers'),
+    },
     { title: t('koiKoiStep2Title'), body: t('koiKoiStep2Body') },
     { title: t('koiKoiStep3Title'), body: t('koiKoiStep3Body') },
   ];
