@@ -3,12 +3,8 @@
  * (issue #122). Match a title substring, regardless of case or of how
  * the keyboard spells the same punctuation and full-width characters.
  *
- * Deliberately no more than that: no fuzzy matching, no romaji/kana folding,
- * no tag or description index, no history, no ranking, and nothing asked of
- * the network. Somebody who types a name they already know should reach it;
- * that is the entire job, and every one of those additions would turn a
- * static filter over short strings into something that has to be kept
- * current — which is exactly what the collection home refuses to be.
+ * Tags are separate, explicit choices. Never interpret a typed title as a tag
+ * or rank by the number of matches. Nothing is persisted or sent off-device.
  *
  * **Language does not enter into it.** Game titles are proper nouns, identical
  * in every locale (registry.ts), so "the localized title" and "the title" are
@@ -19,6 +15,7 @@
  * nouns; the locale-invariant mapping is the correct one for them.
  */
 import { availableGames } from './gameChannel';
+import { hasGameTag, type GameTag } from './gameTags';
 import { searchText } from './searchText';
 import { GAME_CATEGORIES, type GameDefinition } from './registry';
 
@@ -45,11 +42,16 @@ const homeOrder = (): readonly GameDefinition[] => {
 /**
  * The games whose titles contain `query`, in home order. An empty query (or
  * one that is all whitespace) matches everything: the search screen opens on
- * the full list and typing narrows it, so clearing the field goes back to
- * every game rather than to an empty state.
+ * the full list. Clearing just the text preserves the chosen tags.
  */
-export function searchGames(query: string): readonly GameDefinition[] {
-  return filterGames(homeOrder(), query);
+export function searchGames(
+  query: string,
+  tags: readonly GameTag[] = [],
+): readonly GameDefinition[] {
+  const matches = filterGames(homeOrder(), query);
+  return tags.length
+    ? matches.filter(({ id }) => tags.every((tag) => hasGameTag(id, tag)))
+    : matches;
 }
 
 /** Settings shows the same names in registry order, even while filtering. */

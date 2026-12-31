@@ -41,7 +41,7 @@
   :root[data-sg-web-ads] #settings-favorites .favorite-picker:empty {
     display: none;
   }
-  :root[data-sg-web-ads] #game-search-results {
+  :root[data-sg-web-ads] .game-search-list {
     grid-column: 2;
     padding-inline: 6px;
   }
@@ -49,6 +49,11 @@
     grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
     gap: 8px;
   }
+}
+
+/* The title needs to fit above a portrait keyboard as well, even with the
+   tag disclosure present. Preserve each match's full touch target. */
+@media (max-height: 430px) {
   :root[data-sg-web-ads] #game-search-results .game-cell {
     flex-direction: row;
     align-items: center;

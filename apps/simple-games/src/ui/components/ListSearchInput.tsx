@@ -8,6 +8,7 @@ interface Props {
   fieldRef?: RefObject<HTMLInputElement | null>;
   controls: string;
   query: string;
+  tagsActive?: boolean;
   count: number;
   onChange: (query: string) => void;
   onSubmit: () => void;
@@ -20,6 +21,7 @@ export function ListSearchInput({
   fieldRef,
   controls,
   query,
+  tagsActive = false,
   count,
   onChange,
   onSubmit,
@@ -63,7 +65,7 @@ export function ListSearchInput({
         }}
       />
       <span className="visually-hidden" aria-live="polite" aria-atomic="true">
-        {query.trim() && count > 0 ? `${resultLabel} ${count}` : ''}
+        {(query.trim() || tagsActive) && count > 0 ? `${resultLabel} ${count}` : ''}
       </span>
       {query && (
         <button

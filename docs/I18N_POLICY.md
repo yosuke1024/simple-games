@@ -917,3 +917,10 @@ IP開示と公開募集の開示について、独立逆翻訳と作者レビュ
 - 履歴の検索と追加表示に `historyFilter`、`historyNoMatch`、`historyOlder`、`historyEarlierRounds`、`historyEarlierMessages`。
 - 待合画面で自分の席、準備状況、空席を示す `groupYou`、`groupReady`、`groupPreparing`、`groupOpenSlot`。
 - 最新の発言への移動、件数上限、送信失敗に `chatLatest`、`chatFull`、`chatUnsent`。
+
+## 2026-12-30 のゲーム検索
+
+14 言語に次の 11 キーを追加。英語・日本語を含め AI 作成。独立逆翻訳・母語話者による
+確認は未実施。2.0.0 の承認記録には含まれない。高リスクキーとその承認記録に変更はない。
+
+- シェルのゲーム検索に `searchTag` で始まる 11 キー。デイリーには既存の訳を使う。

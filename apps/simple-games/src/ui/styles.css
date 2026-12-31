@@ -2686,6 +2686,129 @@ button:disabled {
   flex: none;
 }
 
+/* The tag controls scroll with the filtered list so they never cover tiles
+   or compete with the sticky text field and the on-screen keyboard. */
+.game-search-list {
+  min-width: 0;
+}
+
+.search-tags {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.search-tags-heading,
+.search-tags-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 10px;
+}
+
+.search-tags button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--tap-size);
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  border-radius: 10px;
+  scroll-margin-top: calc(80px + env(safe-area-inset-top));
+}
+
+.search-tags button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.search-tags button svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.search-tags button[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.search-tags .search-tags-reset {
+  color: var(--accent);
+  padding-inline: 6px;
+}
+
+.search-tag-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.search-tag-options button {
+  text-wrap: balance;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  line-height: 1.35;
+}
+
+.search-tag-options [aria-pressed='true'],
+.search-tags-badge {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.search-tags-badge {
+  padding: 1px 7px;
+  border-radius: 12px;
+}
+
+.search-tags p,
+.search-tags-summary {
+  color: var(--ink-soft);
+  font-size: 13px;
+  margin: 9px 0 0;
+}
+
+.search-tags-summary b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-height: 519px) {
+  .search-tags[data-folded] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 10px;
+    margin-bottom: 6px;
+  }
+
+  .search-tags[data-folded] .search-tags-summary {
+    margin-top: 0;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 285px) {
+  .search-tag-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 285px) {
+  .search-tag-options {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
 .game-search-pane + .web-ad-slot {
   margin-top: 16px;
 }

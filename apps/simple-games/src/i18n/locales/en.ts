@@ -147,6 +147,19 @@ export const en = {
   searchNoResults: 'No games match.',
   // Section headings on the collection home, one per GameCategoryId
   // (app/registry.ts GAME_CATEGORIES)
+  searchTags: 'Filter by tags',
+  searchTagsReset: 'Clear tags',
+  searchTagsAll: 'Matches all selected tags',
+  searchTagQuick: 'About 1 minute',
+  searchTagQuickNote: 'Estimated time for a short round or a starter puzzle.',
+  searchTagThinking: 'Take your time',
+  searchTagOneHand: 'One-handed',
+  searchTagTwo: '2 players',
+  searchTagTwoApp: '2 players (app only)',
+  searchTagTwoNote: 'Each player needs a device with the app. The CPU can fill empty seats.',
+  searchTagIntuitive: 'No rules to learn',
+  // Section headings on the collection home, one per GameCategoryId
+  // (app/registry.ts GAME_CATEGORIES)
   expandAllCategories: 'Expand all',
   openCategory: 'Open a category',
   backToTop: 'Back to top',
