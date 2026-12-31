@@ -8,14 +8,12 @@ afterEach(() => {
 });
 
 it('updates only the board content box after layout changes and disconnects on exit', () => {
-  let resized: ResizeObserverCallback;
-  let observer: ResizeObserver;
+  let resized: (entry: ResizeObserverEntry) => void;
   const observe = vi.fn();
   const disconnect = vi.fn();
   class Observer {
     constructor(callback: ResizeObserverCallback) {
-      resized = callback;
-      observer = this;
+      resized = (entry) => callback([entry], this);
     }
     observe = observe;
     unobserve = vi.fn();
@@ -37,7 +35,7 @@ it('updates only the board content box after layout changes and disconnects on e
       contentBoxSize: [],
       devicePixelContentBoxSize: [],
     };
-    resized!([entry], observer!);
+    resized!(entry);
     expect(slot.style.getPropertyValue('--tt-box-width')).toBe(width + 'px');
     expect(slot.style.getPropertyValue('--tt-box-height')).toBe(height + 'px');
   }
