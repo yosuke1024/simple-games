@@ -57,7 +57,7 @@ interface Props {
 export function MiniGolfProvider({
   initialFlags,
   initialStats,
-  initialSessions,
+  initialSessions: savedSlots,
   latest,
   entry,
   onExit,
@@ -70,10 +70,9 @@ export function MiniGolfProvider({
   const mountedMode = resumeMode ?? INITIAL_MODE;
   const [mode, setMode] = useState<GameMode>(mountedMode);
   const modeRef = useRef(mode);
-  const [sessions, setSessions] = useState({
-    ...initialSessions,
-    practice: null as Session | null,
-  });
+  // Practice is memory-only and always starts empty on mount.
+  const initialSessions: Record<GameMode, Session | null> = { ...savedSlots, practice: null };
+  const [sessions, setSessions] = useState(initialSessions);
   const session = sessions[mode];
   const mountedSeconds = initialSessions[mountedMode]?.elapsedSeconds ?? 0;
   const [screen, setScreen] = useState<Screen>(
