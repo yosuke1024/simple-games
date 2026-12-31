@@ -48,7 +48,7 @@ interface Props {
   initialStats: Stats;
   initialFlags: Flags;
   initialSessions: SavedGames;
-  latest: GameMode | null;
+  latest: keyof SavedGames | null;
   entry?: 'collection' | 'shortcut';
   onExit: () => void;
   kv: KVStore;
@@ -75,7 +75,7 @@ export function MiniGolfProvider({
     practice: null as Session | null,
   });
   const session = sessions[mode];
-  const mountedSeconds = sessions[mountedMode]?.elapsedSeconds ?? 0;
+  const mountedSeconds = initialSessions[mountedMode]?.elapsedSeconds ?? 0;
   const [screen, setScreen] = useState<Screen>(
     resumeMode ? 'game' : initialFlags.tutorialCompleted ? 'home' : 'tutorial',
   );

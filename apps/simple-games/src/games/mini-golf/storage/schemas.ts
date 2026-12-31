@@ -65,7 +65,7 @@ export const statsSchema: SchemaDef<Stats> = {
       }
       if (!Object.keys(courseBest).every((_, i) => courseBest[i] !== undefined)) return null;
     }
-    return { schemaVersion: 1, completed, best, daily, totalPlaySeconds, courseBest };
+    return { schemaVersion: 1, completed, courseBest, best, daily, totalPlaySeconds };
   },
 };
 export function unlocked(stats: Stats) {

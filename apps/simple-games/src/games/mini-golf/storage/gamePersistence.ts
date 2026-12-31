@@ -1,7 +1,7 @@
 import { nextHole } from '../game/round';
 import { preferencesKV, type KVStore } from '../../../storage/kv';
 import { loadRecord, removeRecord, saveRecord } from '../../../storage/repo';
-import type { Session, Mode } from '../game';
+import type { Session } from '../game';
 import { gameSchema, dailyGameSchema, restore, toPersisted } from './schemas';
 
 export interface SavedGames {
@@ -25,7 +25,7 @@ export async function loadSavedGames(kv: KVStore = preferencesKV, today = todayK
     level: restore(level),
     daily: daily?.dailyDate === today ? restore(daily) : null,
   };
-  const latest: Mode | null =
+  const latest: keyof SavedGames | null =
     sessions.daily && (!level || daily!.savedAt > level.savedAt)
       ? 'daily'
       : sessions.level
