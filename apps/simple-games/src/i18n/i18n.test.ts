@@ -156,6 +156,7 @@ describe('catalog consistency', () => {
     const names: Record<string, string> = {};
     for (const { id, title, channel } of GAMES) {
       if (channel === 'in-development') continue;
+      expect(gameModules[`../games/${id}/i18n/index.ts`], id).toBeDefined();
       const { en, ja } = gameModules[`../games/${id}/i18n/index.ts`]!.catalogs;
       const keys = Object.keys(en).filter((key) => key.endsWith('Name') && en[key] === title);
       expect(keys, id).toHaveLength(1);

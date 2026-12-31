@@ -66,6 +66,11 @@ const UNREAD_JA_GAME_IDS = [
   'texas-holdem',
   'blackjack',
   'indian-rummy',
+  'mini-golf',
+  'shisen-sho',
+  'go-9x9',
+  'shogi',
+  'koi-koi',
 ] as const;
 
 const gameModules = import.meta.glob<{ catalogs: Record<Locale, Record<string, string>> }>(

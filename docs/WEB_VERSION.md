@@ -91,7 +91,7 @@ Webでは無効なアプリ専用案内として表示する。
 | 広告       | ディスプレイ広告ほか([ADS_POLICY.md](ADS_POLICY.md)「Web 版」。既定は無効)                                                                                                                                                                                                   | Anchored Adaptive Banner 1 枠のみ                                                                                                                                                                                                                                                                        |
 | 課金       | なし(完全無料。Web では何も販売しない)                                                                                                                                                                                                                                       | $3.99 買い切りで広告永久削除。Club House のオーナー向け 12 か月パス(自動更新なし。承認済み・未販売で、1.10.0 で販売開始の予定)                                                                                                                                                                           |
 | 計測       | サイト共通のページ解析(下の「計測」節。実装済み・既定は無効)                                                                                                                                                                                                                 | なし — Analytics を入れないことがアプリの約束([PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md))                                                                                                                                                                                                            |
-| ゲーム内容 | 正式収録の80本(2026-11-07にFrost Route / River Cargoを収録し先行公開は0本)。registryにはほかに収録見送り2本 — 取り下げたFalling Blocks / Marble Weave。実際の配信版・開始日は下の「先行公開」節とリンク先の公開記録を参照。ソロ / CPU 戦は共通、近隣対戦はアプリ専用表示のみ | 正式収録の80本（registryで`channel`を持たないエントリ）。2026-11-04に7本、2026-11-05にトランプ6本、2026-11-07に2本をオーナーの明示判断で追加。Android は80本、iOS は `unavailableOn: 'ios'` の2本(Texas Hold'em / Blackjack)を除く78本(2026-11-11、iOS 1.8.5 から)。実際のストア配布はリリース記録を参照 |
+| ゲーム内容 | 正式収録 80 本と Web 先行 5 本の計 85 本。registryにはほかに収録見送り2本 — 取り下げたFalling Blocks / Marble Weave。実際の配信版・開始日は下の「先行公開」節とリンク先の公開記録を参照。ソロ / CPU 戦は共通、近隣対戦はアプリ専用表示のみ | 正式収録の80本（registryで`channel`を持たないエントリ）。2026-11-04に7本、2026-11-05にトランプ6本、2026-11-07に2本をオーナーの明示判断で追加。Android は80本、iOS は `unavailableOn: 'ios'` の2本(Texas Hold'em / Blackjack)を除く78本(2026-11-11、iOS 1.8.5 から)。実際のストア配布はリリース記録を参照 |
 
 **Play instantly on the web. Play quietly and offline in the app.**
 
@@ -385,6 +385,26 @@ ADS_POLICY.md 側の項目 3 にも 実施済み の印は付いていない。*
 「native 成果物に不在」へ書き換え済みである。**
 
 ## 先行公開(ベータ)
+
+### 2026-12-31 に追加した 5 本
+
+オーナーが指定した次の 5 本を `web-beta` として登録。各行のリンクは Web 版で開く。
+公式一覧とストアの掲載本数は変えない。Falling Blocks と Marble Weaveも引き続き非公開。
+
+| No. | タイトル | 遊び方 | 仕様 |
+| --- | --- | --- | --- |
+| 83 | [Mini Golf](https://pixapps.ai/simple-games/play/?game=mini-golf) | 100 ホールと今日の 1 ホール。ドラッグまたは方向・強さを指定して打つ | [ミニゴルフ](MINI_GOLF_RULES.md) |
+| 84 | [Shisen-Sho](https://pixapps.ai/simple-games/play/?game=shisen-sho) | 100 面と日替わり。ヒントと取り消しが使える | [四川省・二角取り](SHISEN_SHO_RULES.md) |
+| 85 | [Go 9×9](https://pixapps.ai/simple-games/play/?game=go-9x9) | 交点を 2 回選んで着手。連続パス後に死に石を確認し面積法で集計 | [囲碁・九路盤](GO_9X9_RULES.md) |
+| 86 | [Shogi](https://pixapps.ai/simple-games/play/?game=shogi) | 平手の CPU 戦。成り・持ち駒・千日手と入玉に対応 | [将棋](SHOGI_RULES.md) |
+| 87 | [Hanafuda Koi-Koi](https://pixapps.ai/simple-games/play/?game=koi-koi) | 3、6、12 局の CPU 戦。札を選び、役と取り札を確認して勝負か継続を決める | [花札・こいこい](KOI_KOI_RULES.md) |
+
+5 本とも日本語名とタグで探せる。将棋と囲碁では終局直後に対局を振り返れる。
+公開は `pixapps-landing` の `WEB_BETA_GAME_IDS` と同じ 5 本を、対象のソースのコミットを指定して同期する。
+正式収録の判断には、公開後の安定稼働と滞在時間の確認が必要。花札のアプリ収録を検討する場合は
+[模擬ギャンブルに関する方針](PRODUCT_PRINCIPLES.md#ios-で出さないタイトル)も確認する。
+
+### これまでの経緯
 
 **2026-11-03 — 大富豪・七並べ・ババ抜き(No. 74〜76)をWeb先行公開へ追加。** オーナーが3本を指定し、既存と同等のUXと本番公開まで依頼。正式65本・Web先行公開9本・収録見送り2本の計76エントリ。各ゲームは4人CPU戦、途中再開、14言語、説明・統計・結果画面を持つ。配信検証の記録は [実装記録](plans/2026-11-03-classic-cards-74-76.md)。
 

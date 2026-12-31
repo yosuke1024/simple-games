@@ -33,6 +33,11 @@ export const JAPANESE_GAME_NAMES: Readonly<Partial<Record<GameId, string>>> = {
   blackjack: 'ブラックジャック',
   'indian-rummy': 'インディアンラミー',
   'sliding-puzzle': 'スライドパズル',
+  'mini-golf': 'ミニゴルフ',
+  'shisen-sho': '四川省・二角取り',
+  'go-9x9': '囲碁・九路盤',
+  shogi: '将棋',
+  'koi-koi': '花札・こいこい',
 };
 
 function alternateName(id: GameId, locale: Locale) {

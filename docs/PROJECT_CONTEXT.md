@@ -1,6 +1,11 @@
 # Simple Games — Project Context / Source of Truth
 
-2026-12-30 版 2.0.0 公開後の変更（未配布）。ホームの[ゲーム名とタグによる絞り込み](architecture/collection-home.md)と、
+2026-12-31 オーナー指定の 5 本を [Web 先行公開](WEB_VERSION.md#先行公開ベータ)の対象にした。
+[花札・こいこい](KOI_KOI_RULES.md)、[将棋](SHOGI_RULES.md)、[ミニゴルフ](MINI_GOLF_RULES.md)、
+[囲碁・九路盤](GO_9X9_RULES.md)、[四川省・二角取り](SHISEN_SHO_RULES.md)。
+正式収録・ストア配信・近隣対戦への追加は対象外。公開時には直前の変更も同じ Web ビルドに入る。
+
+2026-12-30 版 2.0.0 公開後の変更。ホームの[ゲーム名とタグによる絞り込み](architecture/collection-home.md)と、
 Connect Four・五目並べ・リバーシ・チェスの[CPU 戦の振り返り](ARCHITECTURE.md#cpu-戦の振り返り)を追加した。
 日本語表示ではゲームを開いたときの見出しでも検索できる。[ババ抜き](OLD_MAID_RULES.md)の
 横画面で、手番表示がホームと再挑戦のボタンを覆う不具合も修正した。
@@ -247,7 +252,7 @@ Design philosophy:
 - 現在の正式収録は **80 games**(`registry.ts` の `GAMES` のうち `channel` を持たないエントリ)。
   iOS アプリはこのうち `unavailableOn: 'ios'` の2本(Texas Hold'em / Blackjack)を出さず **78 games**
   (2026-11-11、`PRODUCT_PRINCIPLES.md`「iOS で出さないタイトル」)。
-  `GAMES` は全82エントリで、収録見送り2本を含む。Web先行公開は0本(2026-11-07にFrost Route / River Cargoを正式収録)。
+  `GAMES` は全 87 エントリ。Web は上記 80 本と先行公開の 5 本、計 85 本を表示する。収録見送り 2 本は非表示。
   2026-11-05、オーナーの「対戦込みで一気に導入」の指示により新トランプ6本をアプリへ収録した。
   2026-11-04、Nearbyの対象拡張とオーナーの明示承認により7本をアプリへ収録した。
   収録見送りは Falling Blocks(2026-10-29に取り下げ)とMarble Weave(No. 72、2026-11-03に取り下げ)。

@@ -1,0 +1,144 @@
+.g9-screen .tt-layout {
+  --tt-cap: 526px;
+}
+.g9-resign {
+  padding-inline: 6px;
+  max-width: 30%;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.g9-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(9, 1fr);
+  aspect-ratio: 1;
+  user-select: none;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(88deg, #b4722510 0 1px, transparent 2px 12px),
+    linear-gradient(105deg, #efcc8a, #f8d999 46%, #ebbf7a);
+  box-shadow:
+    0 3px 0 #b17f45,
+    0 5px 12px #281b1424,
+    inset 0 0 0 1px #935f315e;
+}
+.g9-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.g9-point {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  touch-action: manipulation;
+}
+.g9-stone,
+.g9-owner {
+  display: block;
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  box-shadow:
+    0 2px 2px #44291166,
+    inset 0 0 0 1px #23232a65;
+}
+.g9-white {
+  background: radial-gradient(circle at 35% 25%, white, #f7f7ed 50%, #c6c8bc);
+  color: #18191e;
+}
+.g9-black {
+  background: radial-gradient(circle at 35% 23%, #585956, #212225 43%, #0e1015);
+  color: white;
+}
+.g9-owner {
+  inset: 33%;
+  border-radius: 20%;
+  box-shadow: 0 0 0 1px #493e3180;
+}
+.g9-last,
+.g9-atari {
+  position: absolute;
+  inset: 38%;
+  background: currentColor;
+  border-radius: 50%;
+}
+.g9-atari {
+  inset: 19%;
+  background: none;
+  box-shadow:
+    0 0 0 2px #dc573d,
+    inset 0 0 0 1px currentColor;
+}
+.g9-ghost {
+  opacity: 0.68;
+  outline: 2px dashed #134377;
+  outline-offset: 1px;
+}
+.g9-dead {
+  opacity: 0.75;
+}
+.g9-dead::before,
+.g9-dead::after {
+  content: '';
+  position: absolute;
+  width: 78%;
+  height: 3px;
+  left: 11%;
+  top: 47%;
+  background: #e14d31;
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 1px #221b1b;
+}
+.g9-dead::after {
+  transform: rotate(-45deg);
+}
+.g9-score {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 0 auto;
+  line-height: 1.35;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.g9-score th,
+.g9-score td {
+  padding: 3px 1px;
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.g9-score thead {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.g9-score tr {
+  border-bottom: 1px solid var(--line);
+}
+.g9-score small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.g9-score th:last-child {
+  width: 30%;
+}
+@container tabletop (max-height:310px) {
+  .g9-score th,
+  .g9-score td {
+    padding-block: 1px;
+  }
+  .g9-score {
+    font-size: 12px;
+  }
+  .g9-screen .tt-note {
+    font-size: 11px;
+  }
+}

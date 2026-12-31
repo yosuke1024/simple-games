@@ -11,7 +11,7 @@ import { gameLandingUrl } from '@/ui/landing';
 import { openExternal } from '@/ui/openExternal';
 import type { TileFace } from '../../game';
 import { useMahjong } from '../../state/GameContext';
-import { TileFaceSvg } from '../components/TileFaceSvg';
+import { TileFaceSvg } from '@/ui/cards/TileFaceSvg';
 
 /**
  * A miniature row of tiles. Every figure shows faces the game really deals;

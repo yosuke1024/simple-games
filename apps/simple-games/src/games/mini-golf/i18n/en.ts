@@ -1,0 +1,21 @@
+export const en = {
+  miniGolfName: 'Mini Golf',
+  miniGolfStep1Title: 'Pull back to putt',
+  miniGolfStep1Body: 'Drag anywhere on the green and release to send the ball the other way.',
+  miniGolfStep2Title: 'Use the banks',
+  miniGolfStep2Body: 'Walls bounce the ball, sand slows it down and arrows show the slope.',
+  miniGolfStep3Title: 'Aim for the flag',
+  miniGolfStep3Body: 'A gentle putt drops into the cup, while water costs one extra stroke.',
+  miniGolfHole: 'Hole {n}',
+  miniGolfPar: 'Par {n}',
+  miniGolfShots: 'Strokes {n}',
+  miniGolfHit: 'Putt',
+  miniGolfWater: 'Water · +1',
+  miniGolfFinish: 'In the cup!',
+  miniGolfAce: 'Hole in one!',
+  miniGolfBest: 'Best',
+  miniGolfAim: 'Direction',
+  miniGolfAdjust: 'Tap to aim or pull back to putt',
+  miniGolfPower: 'Power',
+} as const;
+export type MiniGolfMessages = Record<keyof typeof en, string>;

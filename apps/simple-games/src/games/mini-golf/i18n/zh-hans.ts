@@ -1,0 +1,21 @@
+import type { MiniGolfMessages } from './en';
+export const zhHans: MiniGolfMessages = {
+  miniGolfName: '迷你高尔夫',
+  miniGolfStep1Title: '拉动后松开',
+  miniGolfStep1Body: '在球场任意位置拖动后松开，球会向反方向滚动。',
+  miniGolfStep2Title: '利用反弹',
+  miniGolfStep2Body: '墙壁会反弹球，沙地会减速，箭头指向下坡。',
+  miniGolfStep3Title: '瞄准旗子',
+  miniGolfStep3Body: '轻推更易入洞，落水会多算一杆。',
+  miniGolfHole: '第{n}洞',
+  miniGolfPar: '标准杆{n}',
+  miniGolfShots: '{n}杆',
+  miniGolfHit: '推杆',
+  miniGolfWater: '落水·罚1杆',
+  miniGolfFinish: '进洞！',
+  miniGolfAce: '一杆进洞！',
+  miniGolfBest: '最佳',
+  miniGolfAim: '方向',
+  miniGolfAdjust: '点击瞄准或拉动后松开',
+  miniGolfPower: '威力',
+};

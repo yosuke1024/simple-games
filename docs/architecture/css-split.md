@@ -45,7 +45,10 @@ docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約�
   `chain-territory.css` / `marble-weave.css` / `river-cargo.css`(No. 71〜73、2026-11-03)、
   `daifugo.css` / `sevens.css` / `old-maid.css`(No. 74〜76、2026-11-03)、
   `crazy-eights.css` / `durak.css` / `spades.css` / `texas-holdem.css` / `blackjack.css` /
-  `indian-rummy.css`(No. 77〜82、2026-11-05)。
+  `indian-rummy.css`(No. 77〜82、2026-11-05)、
+  `mini-golf.css` / `shisen-sho.css` / `go-9x9.css` / `shogi.css` / `koi-koi.css`
+  (No. 83〜87、v2.0.0 後の Web 先行公開)。
+  この 5 本の盤面配置と操作欄は `ui/boards/tabletop.css` にまとめ、各ゲームのルートから遅延読み込みする。
   アーケード 2 本が共有する実況行(レベル / 残り / ライフ)だけは `ui/styles.css` に
   `.game-status*` として置いてある — 2 本が同じものを必要とした時点で共有クロムに
   なるのであって、`games/A/` の CSS を `games/B/` が読むことはない。

@@ -71,18 +71,8 @@ vi.mock('../../services/homeShortcut/homeShortcut', () => ({
   requestHomeShortcut,
 }));
 
-// Besides the real web-beta titles (today the five of
-// docs/plans/2026-10-17-unblock-snake-loop-bridges-peg.md, the five of
-// docs/plans/2026-10-19-chess-gem-swap-pipe-link-bounce-up-echo-pads.md and
-// the five of
-// docs/plans/2026-10-20-overtake-make-the-target-nested-tic-tac-toe-scopa-tangram.md;
-// no real title is in development today, since Nos. 47–51 became playable on
-// 2026-10-22), the registry this file sees carries one synthetic title on each
-// channel: a released game's shape under an id and title of its own, appended
-// last. They keep the tests below from going vacuous on any day no registry
-// title is on a channel (as from 2026-10-02 until the 2026-10-17 five arrived,
-// and for the in-development channel from 2026-10-22). Every importer here
-// shares the list.
+// Synthetic titles ensure both channels stay under test across promotions.
+// Every importer in this file sees them after the real games in registry order.
 vi.mock('../../app/registry', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../app/registry')>();
   const synthetic = {
@@ -306,9 +296,14 @@ describe('web-beta titles', () => {
   const released = GAMES.filter((game) => !game.channel);
 
   it('exist in this registry (a synthetic one, and the real ones when there are any), so the tests below are not vacuous', () => {
-    // Frost Route and River Cargo, the last real betas, graduated on 2026-11-07.
-    // The synthetic title keeps the beta UI contract independent of that list.
-    expect(beta.map((game) => game.id)).toEqual(['synthetic-beta']);
+    expect(beta.map((game) => game.id)).toEqual([
+      'mini-golf',
+      'shisen-sho',
+      'go-9x9',
+      'shogi',
+      'koi-koi',
+      'synthetic-beta',
+    ]);
     expect(released.length).toBeGreaterThan(20);
   });
 
@@ -420,8 +415,17 @@ describe('titles the iOS app leaves out', () => {
     for (const game of withheld) {
       expect(screen.getByRole('button', { name: game.title })).toBeInTheDocument();
     }
-    expect(cardsSection()).toHaveAccessibleName(`${en.categoryCards} 16`);
-    expect(cardsShelf()).toEqual(cards.map((game) => game.title));
+    const visible =
+      platform === 'web'
+        ? [
+            ...cards,
+            ...GAMES.filter((game) => game.category === 'cards' && game.channel === 'web-beta'),
+          ]
+        : cards;
+    expect(cardsSection()).toHaveAccessibleName(
+      `${en.categoryCards} ${platform === 'web' ? 17 : 16}`,
+    );
+    expect(cardsShelf()).toEqual(visible.map(cardFor));
   });
 
   it('are not found by the iOS app’s search, by any part of their names', async () => {

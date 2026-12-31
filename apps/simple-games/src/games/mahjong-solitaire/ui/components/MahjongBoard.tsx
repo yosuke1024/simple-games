@@ -22,7 +22,7 @@ import {
   type MahjongSession,
   type TileFace,
 } from '../../game';
-import { TileFaceSvg } from './TileFaceSvg';
+import { TileFaceSvg } from '@/ui/cards/TileFaceSvg';
 
 export interface MahjongBoardProps {
   session: MahjongSession;

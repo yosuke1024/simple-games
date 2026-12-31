@@ -22,7 +22,17 @@
  * rather than theme tokens (the Water Sort / Memory Match arrangement).
  * No real manufacturer's face art is imitated: these are original drawings.
  */
-import type { TileFace } from '../../game';
+type Digit = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+type TileFace =
+  | `${'c' | 'o' | 'b'}${Digit}`
+  | 'we'
+  | 'ws'
+  | 'ww'
+  | 'wn'
+  | 'dr'
+  | 'dg'
+  | 'dw'
+  | `${'s' | 'f'}${1 | 2 | 3 | 4}`;
 
 const INK = '#232a33';
 const RED = '#b0483f';
@@ -459,9 +469,15 @@ function FaceBody({ face }: { face: TileFace }) {
 }
 
 /** One face, filling its tile. Decorative: the tile button carries the label. */
-export function TileFaceSvg({ face }: { face: TileFace }) {
+export function TileFaceSvg({
+  face,
+  className = 'mj-face',
+}: {
+  face: TileFace;
+  className?: string;
+}) {
   return (
-    <svg className="mj-face" viewBox="0 0 60 80" aria-hidden="true" focusable="false">
+    <svg className={className} viewBox="0 0 60 80" aria-hidden="true" focusable="false">
       <FaceBody face={face} />
     </svg>
   );
