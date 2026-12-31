@@ -17,6 +17,7 @@ export const hi: KoiKoiMessages = {
   koiKoiRounds: '{n} दौर',
   koiKoiRound: 'दौर {n} / {total}',
   koiKoiTable: 'मेज़',
+  koiKoiConfirmCard: 'खेलने के लिए उसी पत्ते पर फिर टैप करें',
   koiKoiPick: 'उसी महीने का पत्ता चुनें',
   koiKoiDraw: 'पत्ता पलट रहे हैं…',
   koiKoiStop: 'रुकें',

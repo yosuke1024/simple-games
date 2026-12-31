@@ -18,6 +18,7 @@ export const id: KoiKoiMessages = {
   koiKoiRounds: '{n} ronde',
   koiKoiRound: 'Ronde {n} / {total}',
   koiKoiTable: 'Meja',
+  koiKoiConfirmCard: 'Ketuk lagi kartu yang sama untuk memainkannya',
   koiKoiPick: 'Pilih kartu dengan bulan yang sama',
   koiKoiDraw: 'Mengambil kartu…',
   koiKoiStop: 'Berhenti',

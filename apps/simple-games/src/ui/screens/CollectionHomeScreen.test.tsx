@@ -228,7 +228,7 @@ describe('collection tagline', () => {
 });
 
 /**
- * Every card is named by its title and optional beta mark. Decorative board
+ * Every card is named by its title. Decorative board
  * artwork may contain numbers, but must never enter the accessible name.
  */
 /**
@@ -252,11 +252,8 @@ const cardsIn = (region: HTMLElement) =>
     .getAllByRole('button')
     .filter((button) => button.matches('.game-cell, .game-row'))
     .map(cardText);
-const cardFor = (game: (typeof GAMES)[number]) =>
-  `${game.title}${game.channel === 'web-beta' ? ' BETA' : ''}`;
-/** What the card is called: the title, plus the BETA mark a web-beta title wears. */
-const nameOf = (game: (typeof GAMES)[number]) =>
-  game.channel === 'web-beta' ? `${game.title} BETA` : game.title;
+const cardFor = (game: (typeof GAMES)[number]) => game.title;
+const nameOf = cardFor;
 
 /**
  * The list as the categories lay it out: each section's heading, then that
@@ -311,10 +308,10 @@ describe('web-beta titles', () => {
     expect(released.length).toBeGreaterThan(20);
   });
 
-  it('are listed in the browser, wearing the BETA mark, beside the released titles', () => {
+  it('are listed in the browser, without the BETA mark, beside the released titles', () => {
     renderHome();
     for (const game of beta) {
-      const card = screen.getByRole('button', { name: `${game.title} BETA` });
+      const card = screen.getByRole('button', { name: game.title });
       expect(cardText(card)).toBe(cardFor(game));
     }
     for (const game of released) {
@@ -359,7 +356,7 @@ describe('web-beta titles', () => {
     renderHome();
     await user.click(screen.getByRole('button', { name: 'Search games' }));
     await user.type(screen.getByRole('searchbox', { name: 'Search games' }), first.title);
-    expect(screen.getByRole('button', { name: `${first.title} BETA` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: first.title })).toBeInTheDocument();
     cleanup();
 
     capacitorMock.platform = 'android';
@@ -483,8 +480,7 @@ describe('titles the iOS app leaves out', () => {
  * A title still in development (`channel: 'in-development'`): a scaffold with
  * no game behind it, offered on no build at all (app/gameChannel.ts;
  * docs/WEB_VERSION.md「遊べるものだけを出す」). Not on a shelf, not in a section,
- * not a search result — on the browser's home no more than on the app's — and
- * never a BETA tile, which is what it would be on the beta channel.
+ * not a search result on the browser or in the app.
  */
 describe('in-development titles', () => {
   const building = GAMES.filter((game) => game.channel === 'in-development');
@@ -2112,7 +2108,7 @@ describe('the Club House slot', () => {
       fireEvent.click(screen.getByRole('button', { name: club.clubName }));
       expect(onOpenClub).toHaveBeenLastCalledWith('home', club.endpoint, 'records');
       fireEvent.click(
-        screen.getByRole('button', { name: `${en.clubPlayShortcut} BETA · ${club.clubName}` }),
+        screen.getByRole('button', { name: `${en.clubPlayShortcut} · ${club.clubName}` }),
       );
       expect(onOpenClub).toHaveBeenLastCalledWith('home', club.endpoint, 'play');
     }
@@ -2121,9 +2117,7 @@ describe('the Club House slot', () => {
   it('keeps direct club access without offering online play when unavailable', () => {
     renderWith([family, friends]);
     expect(screen.getByRole('button', { name: 'Family' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: `${en.clubPlayShortcut} BETA · Family` }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: `${en.clubPlayShortcut} · Family` })).toBeNull();
   });
 
   it('remembers the fold, removes hidden doors from navigation, and follows expand/collapse all', async () => {

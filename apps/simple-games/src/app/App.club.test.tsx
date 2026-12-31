@@ -386,14 +386,14 @@ describe('a device that has joined', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
     expect(screen.getByRole('button', { name: other.clubName })).toHaveFocus();
     fireEvent.click(
-      screen.getByRole('button', { name: `${en.clubPlayShortcut} BETA · ${connection.clubName}` }),
+      screen.getByRole('button', { name: `${en.clubPlayShortcut} · ${connection.clubName}` }),
     );
     await settle();
     expect(screen.getByTestId('selected-club')).toHaveTextContent(connection.endpoint);
     expect(screen.getByTestId('selected-club-tab')).toHaveTextContent('play');
     fireEvent.click(screen.getByRole('button', { name: 'Leave club' }));
     expect(
-      screen.getByRole('button', { name: `${en.clubPlayShortcut} BETA · ${connection.clubName}` }),
+      screen.getByRole('button', { name: `${en.clubPlayShortcut} · ${connection.clubName}` }),
     ).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: en.clubOverview }));
     await settle();
@@ -415,7 +415,7 @@ describe('a device that has joined', () => {
     expect(screen.getByRole('button', { name: connection.clubName })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', {
-        name: `${en.clubPlayShortcut} BETA · ${connection.clubName}`,
+        name: `${en.clubPlayShortcut} · ${connection.clubName}`,
       }),
     ).toBeNull();
   });

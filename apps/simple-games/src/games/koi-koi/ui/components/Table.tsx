@@ -43,6 +43,7 @@ interface Props {
 export function FlowerTable({ s, opponent, canAct, onBack, onChoose, showBook, result }: Props) {
   const { t } = useSettings();
   const label = useFlowerLabel();
+  const [selected, setSelected] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const seat = s.seat;
   const other = opposite(seat);
@@ -50,19 +51,24 @@ export function FlowerTable({ s, opponent, canAct, onBack, onChoose, showBook, r
   const picking = isPicking(s) && s.turn === seat;
   const myHand = s.turn === seat && s.phase === 'hand';
   const offer = s.phase === 'offer' && s.turn === seat;
-  const target = s.pending ?? (myHand ? hover : null);
+  const preview = myHand && selected !== null && s.hand.includes(selected) ? selected : null;
+  const target = s.pending ?? (myHand ? (preview ?? hover) : null);
   const available = target === null ? [] : matches(s.table, target);
-  const status = picking
-    ? t('koiKoiPick')
-    : s.phase === 'draw'
-      ? t('koiKoiDraw')
-      : s.turn !== seat
-        ? t('koiKoiOtherTurn', { name: opponent })
-        : s.called
-          ? t('koiKoiCalled', { name: opponent })
-          : t('koiKoiLineYourTurn');
+  const status =
+    preview !== null
+      ? t('koiKoiConfirmCard')
+      : picking
+        ? t('koiKoiPick')
+        : s.phase === 'draw'
+          ? t('koiKoiDraw')
+          : s.turn !== seat
+            ? t('koiKoiOtherTurn', { name: opponent })
+            : s.called
+              ? t('koiKoiCalled', { name: opponent })
+              : t('koiKoiLineYourTurn');
   function choose(action: number) {
     if (!canAct || s.turn !== seat) return;
+    setSelected(null);
     onChoose(action);
     setHover(null);
   }
@@ -194,11 +200,12 @@ export function FlowerTable({ s, opponent, canAct, onBack, onChoose, showBook, r
               disabled={!canAct || !myHand}
               className={'ko-card' + (canTake && myHand ? ' ko-ready' : '')}
               aria-label={label(c)}
+              aria-pressed={preview === c}
               onFocus={() => setHover(c)}
               onBlur={() => setHover(null)}
               onMouseEnter={() => setHover(c)}
               onMouseLeave={() => setHover(null)}
-              onClick={() => choose(c)}
+              onClick={() => (preview === c ? choose(c) : setSelected(c))}
             >
               <FlowerCard card={c} />
             </button>

@@ -1,3 +1,4 @@
+import { courses, HOLES } from '../game/round';
 import type { SchemaDef } from '../../../storage/schemas';
 import { isRecord, asInt, asDateString } from '../../../storage/validate';
 import { LEVELS, dailyLevel, type Mode, validBall, start, type Session } from '../game';
@@ -18,6 +19,7 @@ export const flagsSchema: SchemaDef<Flags> = {
 export interface Stats {
   schemaVersion: 1;
   completed: number;
+  courseBest: Record<number, number>;
   best: Record<number, number>;
   daily: Record<string, number>;
   totalPlaySeconds: number;
@@ -28,6 +30,7 @@ export const statsSchema: SchemaDef<Stats> = {
   defaultValue: () => ({
     schemaVersion: 1,
     completed: 0,
+    courseBest: {},
     best: {},
     daily: {},
     totalPlaySeconds: 0,
@@ -51,13 +54,22 @@ export const statsSchema: SchemaDef<Stats> = {
       if (!asDateString(key) || value === null) return null;
       daily[key] = value;
     }
-    return { schemaVersion: 1, completed, best, daily, totalPlaySeconds };
+    const courseBest: Stats['courseBest'] = {};
+    if (raw.courseBest !== undefined) {
+      if (!isRecord(raw.courseBest)) return null;
+      for (const [key, v] of Object.entries(raw.courseBest)) {
+        const index = asInt(Number(key), 0, courses.length - 1);
+        const strokes = asInt(v, HOLES, HOLES * 1e9);
+        if (index === null || String(index) !== key || strokes === null) return null;
+        courseBest[index] = strokes;
+      }
+      if (!Object.keys(courseBest).every((_, i) => courseBest[i] !== undefined)) return null;
+    }
+    return { schemaVersion: 1, completed, courseBest, best, daily, totalPlaySeconds };
   },
 };
 export function unlocked(stats: Stats) {
-  let level = 1;
-  while (level < LEVELS && stats.best[level]) level++;
-  return level;
+  return Math.min(Object.keys(stats.courseBest).length, courses.length - 1);
 }
 export function toPersisted(s: Session, savedAt: number) {
   return {
@@ -65,6 +77,7 @@ export function toPersisted(s: Session, savedAt: number) {
     savedAt,
     elapsedSeconds: s.elapsedSeconds,
     mode: s.mode,
+    ...(s.round ? { round: s.round } : {}),
     level: s.level,
     dailyDate: s.dailyDate,
     ball: s.ball,
@@ -99,6 +112,21 @@ export function restore(raw: unknown): Session | null {
   const strokes = asInt(raw.strokes, 0, 1e9);
   if (strokes === null || (raw.water && strokes < 2)) return null;
   const initial = start(level, date);
+  // V1 saves without round metadata are still resumable single holes.
+  if (raw.round !== undefined) {
+    if (raw.mode !== 'level' || !isRecord(raw.round)) return null;
+    const index = asInt(raw.round.index, 0, courses.length - 1);
+    const scores = raw.round.scores;
+    if (
+      index === null ||
+      !Array.isArray(scores) ||
+      scores.length >= HOLES ||
+      courses[index]!.levels[scores.length] !== level ||
+      !scores.every((n) => asInt(n, 1, 1e9) !== null)
+    )
+      return null;
+    initial.round = { index, scores: [...scores] };
+  }
   const ball = { x: raw.ball.x, y: raw.ball.y };
   if (strokes === 0 && (initial.ball.x !== ball.x || initial.ball.y !== ball.y)) return null;
   const s = { ...initial, strokes, ball, water: raw.water };

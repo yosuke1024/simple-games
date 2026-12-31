@@ -122,8 +122,6 @@ import {
   IconTop,
   IconClose,
 } from '../components/icons';
-import { GameBetaBadge } from '../components/GameBetaBadge';
-import { OnlineBetaMark, ONLINE_BETA_LABEL } from '../components/OnlineBetaMark';
 import { MoreFromPixApps } from '../components/MoreFromPixApps';
 import { WebAdSlot } from '../components/WebAdSlot';
 import { WebAppStoreCard } from '../components/WebAppStoreCard';
@@ -179,7 +177,6 @@ const GameButton = memo(function GameButton({
     >
       <GameTile game={game} draw={ready || !watch} />
       <span className={`${className}-title`}>{game.title}</span>
-      <GameBetaBadge game={game} />
       {className === 'game-row' && (
         <span className="game-row-chevron" aria-hidden="true">
           <IconChevronRight />
@@ -806,11 +803,10 @@ export function CollectionHomeScreen({
                             type="button"
                             className="home-club-play"
                             data-home-door="play"
-                            aria-label={`${t('clubPlayShortcut')} ${ONLINE_BETA_LABEL} · ${club.clubName}`}
+                            aria-label={`${t('clubPlayShortcut')} · ${club.clubName}`}
                             onClick={() => onOpenClub('home', club.endpoint, 'play')}
                           >
                             {t('clubPlayShortcut')}
-                            <OnlineBetaMark />
                           </button>
                         )}
                       </div>

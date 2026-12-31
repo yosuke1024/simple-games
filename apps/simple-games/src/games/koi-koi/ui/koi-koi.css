@@ -297,6 +297,12 @@
     transform: translateY(-5px);
   }
 }
+.ko-hand .ko-card[aria-pressed='true'] {
+  transform: translateY(-5px);
+  box-shadow:
+    0 0 0 3px #ffcd54,
+    0 0 0 4px #4e3524;
+}
 .ko-decision {
   grid-area: decision;
   align-self: center;

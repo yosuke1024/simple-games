@@ -16,6 +16,7 @@ export const vi: KoiKoiMessages = {
   koiKoiRounds: '{n} ván',
   koiKoiRound: 'Ván {n} / {total}',
   koiKoiTable: 'Bàn',
+  koiKoiConfirmCard: 'Chạm lại lá đã chọn để đánh',
   koiKoiPick: 'Chọn lá cùng tháng',
   koiKoiDraw: 'Đang rút bài…',
   koiKoiStop: 'Dừng',

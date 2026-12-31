@@ -14,6 +14,7 @@ export const zhHans: KoiKoiMessages = {
   koiKoiRounds: '{n}局',
   koiKoiRound: '第{n}局 / 共{total}局',
   koiKoiTable: '场牌',
+  koiKoiConfirmCard: '再次点按选中的手牌出牌',
   koiKoiPick: '选择同月的牌',
   koiKoiDraw: '翻牌中…',
   koiKoiStop: '收分',

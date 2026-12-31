@@ -1,3 +1,4 @@
+import { courses, relative, signed, HOLES } from '../../game/round';
 import { useEffect, useRef, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { sounds } from '@/services/sound';
@@ -15,7 +16,7 @@ import { playbackTime } from '../components/GolfBall';
 import { PuttBoard } from '../components/PuttBoard';
 
 export function GameScreen() {
-  const { session, goHome, begin, setPaused, active, commit } = useMiniGolf();
+  const { session, goHome, begin, practice, setPaused, active, commit } = useMiniGolf();
   const { t } = useSettings();
   const [confirmRestart, setConfirmRestart] = useState(false);
   const { playback, busy, start } = useMovePlayback<{
@@ -57,6 +58,11 @@ export function GameScreen() {
   }
 
   if (!s) return null;
+  const round = s.round;
+  const index = round?.index ?? courses.findIndex((c) => c.levels.some((n) => n === s.level));
+  const circuit = courses[index];
+  const hole = round?.scores.length ?? circuit?.levels.findIndex((n) => n === s.level) ?? -1;
+  const practiceMode = s.mode === 'practice';
   return (
     <div
       className="screen game-screen sg-tabletop mg-screen"
@@ -79,21 +85,42 @@ export function GameScreen() {
                 <IconBack />
               </button>
               <div className="tt-caption">
-                {s.mode === 'daily' ? t('dailyChallenge') : t('miniGolfHole', { n: s.level })}
+                {s.mode === 'daily' ? (
+                  t('dailyChallenge')
+                ) : round || practiceMode ? (
+                  <span>
+                    {practiceMode ? t('miniGolfPractice') + ' · ' : null}
+                    {t('miniGolfHole', { n: hole + 1 })} / {HOLES}
+                  </span>
+                ) : (
+                  t('miniGolfHole', { n: s.level })
+                )}
                 <small className="tt-score" role="status">
-                  <span>{t('miniGolfPar', { n: par })}</span>
+                  <span>
+                    {t('miniGolfPar', { n: round || practiceMode ? circuit!.pars[hole]! : par })}
+                  </span>
                   <span>{t('miniGolfShots', { n: s.strokes + (playback ? 1 : 0) })}</span>
+                  {round && (
+                    <strong>
+                      {t('miniGolfTotal')}{' '}
+                      {signed(relative(index, over ? [...round.scores, s.strokes] : round.scores))}
+                    </strong>
+                  )}
                 </small>
               </div>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={t('tryAgain')}
-                disabled={!!playback}
-                onClick={() => setConfirmRestart(true)}
-              >
-                <IconRetry />
-              </button>
+              {round ? (
+                <span className="icon-btn-placeholder" />
+              ) : (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t('tryAgain')}
+                  disabled={!!playback}
+                  onClick={() => setConfirmRestart(true)}
+                >
+                  <IconRetry />
+                </button>
+              )}
             </header>
           )}
         />
@@ -102,7 +129,7 @@ export function GameScreen() {
       <ResultOverlay session={s} />
       <RestartDialog
         open={confirmRestart}
-        onRetry={() => begin(s.level, s.dailyDate)}
+        onRetry={() => (practiceMode ? practice(index, hole) : begin(s.level, s.dailyDate))}
         onClose={() => setConfirmRestart(false)}
       />
     </div>

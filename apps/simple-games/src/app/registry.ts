@@ -376,8 +376,7 @@ export interface GameDefinition {
   /**
    * Where this title ships. Absent means everywhere: the app on both stores
    * and the browser version alike. `'web-beta'` is the early-release channel
-   * of docs/WEB_VERSION.md「先行公開(ベータ)」: the game wears a BETA mark,
-   * and may also be selected for an internal native test. The public
+   * of docs/WEB_VERSION.md「先行公開(ベータ)」: the game may also be selected for an internal native test. The public
    * app keeps it hidden while its schema may still change.
    * `'in-development'` ships nowhere yet: the entry is in the registry — its
    * keys, schemas, folder and catalogs exist, so every gate that reads the

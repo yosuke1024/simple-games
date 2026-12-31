@@ -69,9 +69,6 @@
   :root[data-sg-web-ads] #game-search-results .game-tile {
     display: none;
   }
-  :root[data-sg-web-ads] #game-search-results .beta-badge {
-    position: static;
-  }
 }
 
 /* A keyboard can shrink the whole browser, leaving just one row above

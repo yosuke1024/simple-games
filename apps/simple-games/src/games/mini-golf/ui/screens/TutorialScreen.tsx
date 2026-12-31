@@ -41,7 +41,9 @@ export function TutorialScreen() {
         </div>
         <TutorialFigure step={step} />
         <h2 className="tutorial-title">{current.title}</h2>
-        <p className="tutorial-body">{current.body}</p>
+        <p className="tutorial-body">
+          {current.body} {last && t('miniGolfGoal')}
+        </p>
       </div>
       <div className="tutorial-actions">
         {step ? (

@@ -15,6 +15,7 @@ export const en = {
   koiKoiRounds: '{n} rounds',
   koiKoiRound: 'Round {n} / {total}',
   koiKoiTable: 'Table',
+  koiKoiConfirmCard: 'Tap the same card again to play it',
   koiKoiPick: 'Choose a card of the same month',
   koiKoiDraw: 'Drawing a card…',
   koiKoiStop: 'Stop',

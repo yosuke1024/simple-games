@@ -19,7 +19,6 @@ import { OnlineNotificationChoice, searchOnlineListings } from '@/app/nearbyGate
 import type { ClubConnection } from '@/storage/schemas';
 import { PUBLIC_CLUB_ENDPOINT } from '../public';
 import { IconRetry } from '@/ui/components/icons';
-import { OnlineBetaMark } from '@/ui/components/OnlineBetaMark';
 import { gameTitle } from '../contract/challenge';
 import { ScreenFrame } from '../ui/common';
 import { ClubTabPanel, clubTabKeys } from '../ui/navigation';
@@ -80,7 +79,6 @@ export function OnlineTabs({
                 ? 'clubOnlinePlay'
                 : 'clubOnlineRankings',
           )}
-          {tab !== 'records' && <OnlineBetaMark />}
         </button>
       ))}
     </div>
