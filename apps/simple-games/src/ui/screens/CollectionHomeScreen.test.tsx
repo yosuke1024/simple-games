@@ -127,9 +127,12 @@ import {
   GAME_MENU_SCROLL_PX,
 } from './CollectionHomeScreen';
 
-function renderHome(onOpenGame: (gameId: GameId) => void = () => undefined) {
+function renderHome(
+  onOpenGame: (gameId: GameId) => void = () => undefined,
+  initialSettings = settingsSchema.defaultValue(),
+) {
   return render(
-    <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
+    <SettingsProvider initialSettings={initialSettings}>
       <CollectionHomeScreen
         onOpenGame={onOpenGame}
         onOpenSettings={() => undefined}
@@ -1527,6 +1530,24 @@ const titlesOnScreen = () =>
   });
 
 describe('the search action', () => {
+  it('finds the Japanese heading with a tag and waits for the IME to finish before opening', () => {
+    const onOpen = vi.fn();
+    renderHome(onOpen, { ...settingsSchema.defaultValue(), language: 'ja' });
+    fireEvent.click(screen.getByRole('button', { name: 'ゲームを検索' }));
+    fireEvent.click(screen.getByRole('button', { name: '片手で遊べる' }));
+    const field = screen.getByRole('searchbox');
+    fireEvent.change(field, { target: { value: 'ナンプレ' } });
+    expect(titlesOnScreen()).toEqual([]);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.change(field, { target: { value: 'ババ抜き' } });
+    expect(titlesOnScreen()).toEqual(['Old Maid']);
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 });
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith('old-maid');
+  });
+
   it('lets the keyboard inspect results, return to the field and keep the query without launching', async () => {
     const onOpen = vi.fn();
     const { container } = renderHome(onOpen);

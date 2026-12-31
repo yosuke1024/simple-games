@@ -599,6 +599,18 @@ it('makes the theme control one tab stop and moves selection with the arrow keys
 });
 
 describe('favorites', () => {
+  it('finds a Japanese heading and lets Enter focus the matching title without pinning it', () => {
+    renderSettings({}, { ...settingsSchema.defaultValue(), language: 'ja' });
+    fireEvent.click(screen.getByRole('button', { name: 'お気に入り' }));
+    const field = screen.getByRole('searchbox');
+    fireEvent.change(field, { target: { value: 'ナンプレ' } });
+    const pick = screen.getByRole('button', { name: 'Sudoku' });
+    expect(screen.queryByRole('button', { name: 'Sudoku 6×6' })).toBeNull();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(pick).toHaveFocus();
+    expect(pick).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('shows the filter and the first pin above the keyboard without pulling back a scrolled list', () => {
     const viewport = Object.assign(new EventTarget(), { height: 640, scale: 1, offsetTop: 0 });
     vi.stubGlobal('visualViewport', viewport);

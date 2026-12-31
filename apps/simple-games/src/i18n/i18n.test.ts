@@ -6,6 +6,8 @@
  * never render as an empty string or with a missing variable.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { JAPANESE_GAME_NAMES } from '@/app/gameSearch';
+import { GAMES } from '@/app/registry';
 import { LANGUAGES } from '@/storage/schemas';
 import {
   catalogs,
@@ -149,6 +151,19 @@ describe('catalog consistency', () => {
   ];
   const locales = Object.keys(catalogs) as Locale[];
   const placeholdersOf = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+
+  it('keeps Japanese search names in sync with the headings in the game catalogs', () => {
+    const names: Record<string, string> = {};
+    for (const { id, title, channel } of GAMES) {
+      if (channel === 'in-development') continue;
+      const { en, ja } = gameModules[`../games/${id}/i18n/index.ts`]!.catalogs;
+      const keys = Object.keys(en).filter((key) => key.endsWith('Name') && en[key] === title);
+      expect(keys, id).toHaveLength(1);
+      const heading = ja[keys[0]!]!;
+      if (heading !== title) names[id] = heading;
+    }
+    expect(JAPANESE_GAME_NAMES).toEqual(names);
+  });
 
   it('every locale provides every key as a non-empty string', () => {
     for (const { name, catalogs: set } of sets) {

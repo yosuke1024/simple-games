@@ -9,7 +9,7 @@ import { Capacitor } from '@capacitor/core';
 import { GAME_TAGS, hasGameTag } from './gameTags';
 import { isNearbyGameId } from './nearbyGameIds';
 import { GAMES, GAME_CATEGORIES } from './registry';
-import { searchChoice, searchGames } from './gameSearch';
+import { filterGames, JAPANESE_GAME_NAMES, searchChoice, searchGames } from './gameSearch';
 
 const titles = (query: string) => searchGames(query).map((game) => game.title);
 
@@ -113,6 +113,55 @@ describe('searching the collection by name', () => {
   it('folds case the same way whatever the device language is', () => {
     expect(titles('MINESWEEPER')).toEqual(['Minesweeper']);
     expect(titles('LUDO')).toEqual(['Ludo']);
+  });
+});
+
+describe('searching by the name on the Japanese game home', () => {
+  const matches = (query: string) => searchGames(query, [], 'ja');
+
+  it('opens each game by its Japanese heading and keeps its original tile', () => {
+    for (const [id, name] of Object.entries(JAPANESE_GAME_NAMES)) {
+      const results = matches(name);
+      expect(
+        results.filter((game) => game.id === id),
+        name,
+      ).toHaveLength(1);
+      expect(searchChoice(name, results, 'ja'), name).toBe(offered.find((g) => g.id === id));
+    }
+  });
+
+  it('finds the Japanese heading or part of it and still accepts the title on the tile', () => {
+    expect(matches('　ﾅﾝﾌﾟﾚ　').map((g) => g.id)).toEqual(['sudoku']);
+    expect(matches('ＳＵＤＯＫＵ').map((g) => g.id)).toEqual(['sudoku', 'sudoku-6x6']);
+    expect(matches('富豪').map((g) => g.title)).toEqual(['Daifugo']);
+    expect(matches('ﾊﾞﾊﾞ抜き').map((g) => g.title)).toEqual(['Old Maid']);
+    expect(matches('ド').map((g) => g.title)).toEqual(['Spades', 'Sliding Puzzle']);
+    expect(searchChoice('ド', matches('ド'), 'ja')).toBeUndefined();
+    expect(searchGames('ナンプレ', [], 'en')).toEqual([]);
+    expect(matches('数独')).toEqual([]);
+  });
+
+  it('narrows the supplied list and the selected tags without adding games or changing order', () => {
+    const subset = [...matches('ド')].reverse();
+    expect(filterGames(subset, 'ド', 'ja')).toEqual(subset);
+    expect(filterGames(subset, '七並べ', 'ja')).toEqual([]);
+    expect(searchGames('ババ抜き', ['oneHand', 'twoPlayers'], 'ja').map((g) => g.id)).toEqual([
+      'old-maid',
+    ]);
+    expect(searchGames('ババ抜き', ['daily'], 'ja')).toEqual([]);
+    expect(matches('　')).toEqual(searchGames(''));
+  });
+
+  it('keeps both withheld games out of Japanese searches in the iOS app', () => {
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    try {
+      expect(matches('ブラックジャック')).toEqual([]);
+      expect(matches('ホールデム')).toEqual([]);
+      expect(matches('七並べ').map((g) => g.id)).toEqual(['sevens']);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
 

@@ -232,7 +232,7 @@ export function CollectionHomeScreen({
   clubConnections,
   clubPlayAvailable = false,
 }: CollectionHomeScreenProps) {
-  const { t } = useSettings();
+  const { locale, t } = useSettings();
 
   /**
    * The pinned shelf. State rather than a read per render, because unlike the
@@ -546,7 +546,7 @@ export function CollectionHomeScreen({
    */
   const taglineIsTrue = Capacitor.isNativePlatform();
 
-  const results = query === null ? null : searchGames(query, tags);
+  const results = query === null ? null : searchGames(query, tags, locale);
   // Keep the retry next to the affected tile, even at the end of a long
   // grid. When the tile is hidden or this is a new visit, put it by the shelf.
   const inlineRetry =
@@ -642,7 +642,7 @@ export function CollectionHomeScreen({
                 onChange={setQuery}
                 onSubmit={() => {
                   if (!results.length || menuGame || dismissReviewPrompt) return;
-                  const match = searchChoice(query, results);
+                  const match = searchChoice(query, results, locale);
                   if (match) {
                     if (returnPlace) returnPlace.current = { kind: 'search' };
                     onOpenGame(match.id);

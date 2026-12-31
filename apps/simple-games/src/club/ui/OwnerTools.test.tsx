@@ -8,6 +8,7 @@ import { settingsSchema, type ClubConnection } from '@/storage/schemas';
 import { preferencesKVWithReadStatus } from '@/storage/kv';
 import { addClubConnection, loadClubConnections } from '../storage/connections';
 import { ClubManagementScreen } from './ClubManagementScreen';
+import { ClubSettingsFields, INITIAL_CLUB_SETTINGS } from './ClubSettingsFields';
 import { AlbumsScreen } from './AlbumsScreen';
 import { RecordBookScreen, type RecordBookView } from './RecordBookScreen';
 
@@ -69,9 +70,9 @@ const reply = (body: unknown, status = 200) =>
     status,
     headers: { 'X-Club-Api': '1', 'Content-Type': 'application/json' },
   });
-const renderPanel = (node: ReactNode) =>
+const renderPanel = (node: ReactNode, language: 'en' | 'ja' = 'en') =>
   render(
-    <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+    <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language }}>
       {node}
     </SettingsProvider>,
   );
@@ -403,6 +404,23 @@ describe('owner Club tools', () => {
     await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
     expect(back).toHaveBeenCalledOnce();
     expect(changes).toHaveLength(1);
+  });
+
+  it('matches Japanese headings only inside the supported games and preserves hidden picks', () => {
+    const onChange = vi.fn();
+    const settings = { ...INITIAL_CLUB_SETTINGS, allowedGameIds: ['minesweeper', 'future-game'] };
+    renderPanel(<ClubSettingsFields settings={settings} onChange={onChange} />, 'ja');
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'ババ抜き' } });
+    expect(screen.queryByRole('checkbox', { name: 'Old Maid' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'ナンプレ' } });
+    expect(screen.getByRole('checkbox', { name: 'Sudoku' })).not.toBeChecked();
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: '該当分をすべて選択' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      ...settings,
+      allowedGameIds: ['minesweeper', 'future-game', 'sudoku'],
+    });
   });
 
   it('narrows game choices locally, preserves selections outside the filter and does not submit on Enter', async () => {
