@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@capacitor-community/admob@8.0.0':
+    hash: 944f79ea406edceba52eb7e7f54edadae5ae905360db8effb499092702a326a3
+    path: patches/@capacitor-community__admob@8.0.0.patch
   '@capgo/native-purchases@8.6.4':
     hash: 4b3e894a5b586e7c4d45a05c69646d0466f0f40c2eec03bc323be71f5696193f
     path: patches/@capgo__native-purchases@8.6.4.patch
@@ -24,7 +27,7 @@ importers:
     dependencies:
       '@capacitor-community/admob':
         specifier: ^8.0.0
-        version: 8.0.0
+        version: 8.0.0(patch_hash=944f79ea406edceba52eb7e7f54edadae5ae905360db8effb499092702a326a3)
       '@capacitor-community/in-app-review':
         specifier: ^8.0.0
         version: 8.0.0(@capacitor/core@8.4.2)
@@ -1963,7 +1966,7 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@capacitor-community/admob@8.0.0':
+  '@capacitor-community/admob@8.0.0(patch_hash=944f79ea406edceba52eb7e7f54edadae5ae905360db8effb499092702a326a3)':
     dependencies:
       '@capacitor/core': 8.4.2
       '@rdlabo/capacitor-docgen': 0.4.1

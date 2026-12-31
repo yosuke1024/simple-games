@@ -1,0 +1,202 @@
+diff --git a/android/src/main/java/com/getcapacitor/community/admob/banner/BannerExecutor.java b/android/src/main/java/com/getcapacitor/community/admob/banner/BannerExecutor.java
+--- a/android/src/main/java/com/getcapacitor/community/admob/banner/BannerExecutor.java
++++ b/android/src/main/java/com/getcapacitor/community/admob/banner/BannerExecutor.java
+@@ -18,5 +18,4 @@
+ import com.getcapacitor.community.admob.helpers.AdViewIdHelper;
+ import com.getcapacitor.community.admob.helpers.RequestHelper;
+-import com.getcapacitor.community.admob.models.AdMobPluginError;
+ import com.getcapacitor.community.admob.models.AdOptions;
+ import com.getcapacitor.community.admob.models.Executor;
+@@ -49,4 +48,11 @@
+ 
+     public void showBanner(final PluginCall call) {
++        // A request id belongs to one view. Retire its predecessor on the
++        // same UI queue as callbacks so a late miss cannot remove a new ad.
++        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
++            activitySupplier.get().runOnUiThread(() -> showBanner(call));
++            return;
++        }
++        final String requestId = call.getString("requestId", "");
+         final AdOptions adOptions = AdOptions.getFactory().createBannerOptions(call);
+         float density = contextSupplier.get().getResources().getDisplayMetrics().density;
+@@ -64,6 +70,14 @@
+ 
+         if (mAdView != null) {
+-            updateExistingAdView(adOptions);
+-            return;
++            if (requestId.isEmpty()) {
++                updateExistingAdView(adOptions);
++                call.resolve();
++                return;
++            }
++            final AdView previous = mAdView;
++            mAdView = null;
++            mViewGroup.removeView(mAdViewLayout);
++            mAdViewLayout.removeView(previous);
++            previous.destroy();
+         }
+ 
+@@ -143,5 +157,5 @@
+             }
+ 
+-            createNewAdView(adOptions);
++            createNewAdView(adOptions, requestId);
+ 
+             call.resolve();
+@@ -161,5 +175,7 @@
+                 .get()
+                 .runOnUiThread(() -> {
+-                    if (mAdViewLayout != null) {
++                    if (mAdView == null || mAdViewLayout == null) {
++                        call.resolve();
++                    } else {
+                         mAdViewLayout.setVisibility(View.GONE);
+                         mAdView.pause();
+@@ -200,4 +216,8 @@
+ 
+     public void removeBanner(final PluginCall call) {
++        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
++            activitySupplier.get().runOnUiThread(() -> removeBanner(call));
++            return;
++        }
+         try {
+             if (mAdView != null) {
+@@ -236,5 +256,6 @@
+      * https://developers.google.com/admob/ios/banner?hl=ja
+      */
+-    private void createNewAdView(AdOptions adOptions) {
++    private void createNewAdView(AdOptions adOptions, final String requestId) {
++        final AdView requestedView = mAdView;
+         // Run AdMob In Main UI Thread
+         activitySupplier
+@@ -246,14 +267,15 @@
+                 // Add the AdView to the view hierarchy.
+                 mAdViewLayout.addView(mAdView);
+-                // Start loading the ad.
+-                mAdView.loadAd(adRequest);
+                 mAdView.setAdListener(
+                     new AdListener() {
+                         @Override
+                         public void onAdLoaded() {
++                            if (requestedView != mAdView) return;
+                             final BannerAdSizeInfo sizeInfo = new BannerAdSizeInfo(mAdView);
+ 
+                             notifyListeners(BannerAdPluginEvents.SizeChanged.getWebEventName(), sizeInfo);
+-                            notifyListeners(BannerAdPluginEvents.Loaded.getWebEventName(), emptyObject);
++                            final JSObject loaded = new JSObject();
++                            loaded.put("requestId", requestId);
++                            notifyListeners(BannerAdPluginEvents.Loaded.getWebEventName(), loaded);
+                             super.onAdLoaded();
+                         }
+@@ -261,4 +283,5 @@
+                         @Override
+                         public void onAdFailedToLoad(@NonNull LoadAdError adError) {
++                            if (requestedView != mAdView) return;
+                             if (mAdView != null) {
+                                 mViewGroup.removeView(mAdViewLayout);
+@@ -271,5 +294,10 @@
+                             notifyListeners(BannerAdPluginEvents.SizeChanged.getWebEventName(), sizeInfo);
+ 
+-                            final AdMobPluginError adMobPluginError = new AdMobPluginError(adError);
++                            final JSObject adMobPluginError = new JSObject();
++                            adMobPluginError.put("code", adError.getCode());
++                            adMobPluginError.put("message", "banner_ad_load_failed");
++                            adMobPluginError.put("requestId", requestId);
++                            adMobPluginError.put("noFill", com.google.android.gms.ads.MobileAds.ERROR_DOMAIN.equals(adError.getDomain())
++                                && adError.getCode() == AdRequest.ERROR_CODE_NO_FILL);
+                             notifyListeners(BannerAdPluginEvents.FailedToLoad.getWebEventName(), adMobPluginError);
+ 
+@@ -299,4 +327,5 @@
+                 // Add AdViewLayout top of the WebView
+                 mViewGroup.addView(mAdViewLayout);
++                requestedView.loadAd(adRequest);
+             });
+     }
+diff --git a/ios/Sources/AdMobPlugin/Banner/BannerExecutor.swift b/ios/Sources/AdMobPlugin/Banner/BannerExecutor.swift
+--- a/ios/Sources/AdMobPlugin/Banner/BannerExecutor.swift
++++ b/ios/Sources/AdMobPlugin/Banner/BannerExecutor.swift
+@@ -6,4 +6,5 @@
+     weak var plugin: AdMobPlugin?
+     var bannerView: BannerView!
++    private var requestId = ""
+     var adPosition: String = ""
+     var Margin: Int = 0
+@@ -41,4 +42,6 @@
+             }
+ 
++            self.bannerView?.delegate = nil
++            self.requestId = call.getString("requestId") ?? ""
+             self.bannerView = BannerView(adSize: bannerSize)
+             self.addBannerViewToView(self.bannerView, adPosition, adMargin)
+@@ -47,6 +50,6 @@
+             self.bannerView.rootViewController = plugin?.getRootVC()
+ 
++            self.bannerView.delegate = self
+             self.bannerView.load(request)
+-            self.bannerView.delegate = self
+ 
+             call.resolve([:])
+@@ -56,4 +59,5 @@
+     func hideBanner(_ call: CAPPluginCall) {
+         DispatchQueue.main.async {
++            self.bannerView?.isHidden = true
+             if let rootViewController = self.plugin?.getRootVC() {
+                 if let subView = rootViewController.view.viewWithTag(2743243288699) {
+@@ -75,4 +79,5 @@
+ 
+     func resumeBanner(_ call: CAPPluginCall) {
++        self.bannerView?.isHidden = false
+         if let rootViewController = plugin?.getRootVC() {
+             if let subView = rootViewController.view.viewWithTag(2743243288699) {
+@@ -95,5 +100,8 @@
+ 
+     func removeBanner(_ call: CAPPluginCall) {
++        // Also cancel the delegate of a view that has not loaded yet.
++        self.bannerView?.delegate = nil
+         self.removeBannerViewToView()
++        self.bannerView = nil
+         call.resolve([:])
+     }
+@@ -110,5 +118,5 @@
+         if let rootViewController = plugin?.getRootVC() {
+             if let subView = rootViewController.view.viewWithTag(2743243288699) {
+-                bannerView.delegate = nil
++                (subView as? BannerView)?.delegate = nil
+                 NSLog("AdMob: find subView")
+                 subView.removeFromSuperview()
+@@ -119,5 +127,5 @@
+     /// Tells the delegate an ad request loaded an ad.
+     func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+-        NSLog("bannerViewDidReceiveAd")
++        guard bannerView === self.bannerView else { return }
+         if let rootViewController = plugin?.getRootVC() {
+             rootViewController.view.addSubview(bannerView)
+@@ -142,5 +150,5 @@
+                 "height": bannerView.frame.height
+             ])
+-            self.plugin?.notifyListeners(BannerAdPluginEvents.Loaded.rawValue, data: [:])
++            self.plugin?.notifyListeners(BannerAdPluginEvents.Loaded.rawValue, data: ["requestId": requestId])
+ 
+         }
+@@ -150,6 +158,9 @@
+     func bannerView(_ bannerView: BannerView,
+                     didFailToReceiveAdWithError error: Error) {
+-        NSLog("bannerView:didFailToReceiveAdWithError: \(error.localizedDescription)")
++        guard bannerView === self.bannerView else { return }
++        let noFill = (error as? GoogleMobileAds.RequestError)?.code == .noFill
++        bannerView.delegate = nil
+         self.removeBannerViewToView()
++        self.bannerView = nil
+         self.plugin?.notifyListeners(BannerAdPluginEvents.SizeChanged.rawValue, data: [
+             "width": 0,
+@@ -157,6 +168,8 @@
+         ])
+         self.plugin?.notifyListeners(BannerAdPluginEvents.FailedToLoad.rawValue, data: [
+-            "code": 0,
+-            "message": error.localizedDescription
++            "code": (error as NSError).code,
++            "requestId": requestId,
++            "noFill": noFill,
++            "message": "banner_ad_load_failed"
+         ])
+     }

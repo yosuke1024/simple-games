@@ -1,0 +1,114 @@
+{
+  "ja": {
+    "label": "広告",
+    "cta": "見る",
+    "pixwork": "名刺を撮って連絡先に",
+    "pixtale": "撮った写真が冒険に変わる",
+    "pixmeal": "写真でかんたん食事記録",
+    "nikucue": "猫と一緒に毎日の習慣づくり"
+  },
+  "en": {
+    "label": "Ad",
+    "cta": "View",
+    "pixwork": "Scan cards into contacts",
+    "pixtale": "Turn photos into adventures",
+    "pixmeal": "Log meals with a photo",
+    "nikucue": "Build habits with cats"
+  },
+  "de": {
+    "label": "Werbung",
+    "cta": "Ansehen",
+    "pixwork": "Visitenkarten als Kontakte",
+    "pixtale": "Fotos werden zu Abenteuern",
+    "pixmeal": "Essen per Foto erfassen",
+    "nikucue": "Routinen mit Katzen"
+  },
+  "es": {
+    "label": "Anuncio",
+    "cta": "Ver",
+    "pixwork": "De tarjeta a contacto",
+    "pixtale": "Tus fotos, tus aventuras",
+    "pixmeal": "Anota comidas con fotos",
+    "nikucue": "Crea hábitos con gatos"
+  },
+  "fr": {
+    "label": "Pub",
+    "cta": "Voir",
+    "pixwork": "Des cartes aux contacts",
+    "pixtale": "Tes photos en aventures",
+    "pixmeal": "Tes repas en photo",
+    "nikucue": "Des routines avec des chats"
+  },
+  "hi": {
+    "label": "विज्ञापन",
+    "cta": "देखें",
+    "pixwork": "कार्ड स्कैन करके संपर्क जोड़ें",
+    "pixtale": "तस्वीरों से बनाएँ रोमांचक कहानियाँ",
+    "pixmeal": "फ़ोटो से खाना दर्ज करें",
+    "nikucue": "बिल्लियों के साथ आदतें बनाएँ"
+  },
+  "id": {
+    "label": "Iklan",
+    "cta": "Lihat",
+    "pixwork": "Kartu nama jadi kontak",
+    "pixtale": "Foto jadi petualangan",
+    "pixmeal": "Catat makanan lewat foto",
+    "nikucue": "Rutinitas bersama kucing"
+  },
+  "ko": {
+    "label": "광고",
+    "cta": "보기",
+    "pixwork": "명함을 찍어 연락처로 저장",
+    "pixtale": "사진으로 떠나는 모험",
+    "pixmeal": "사진으로 간편하게 식사 기록",
+    "nikucue": "고양이와 함께 만드는 습관"
+  },
+  "pt": {
+    "label": "Anúncio",
+    "cta": "Ver",
+    "pixwork": "De cartões a contatos",
+    "pixtale": "Suas fotos viram aventuras",
+    "pixmeal": "Registre refeições por foto",
+    "nikucue": "Crie hábitos com gatos"
+  },
+  "th": {
+    "label": "โฆษณา",
+    "cta": "ดู",
+    "pixwork": "สแกนนามบัตรเก็บรายชื่อ",
+    "pixtale": "เปลี่ยนภาพถ่ายเป็นการผจญภัย",
+    "pixmeal": "บันทึกมื้ออาหารด้วยรูปถ่าย",
+    "nikucue": "สร้างนิสัยไปกับเจ้าเหมียว"
+  },
+  "tr": {
+    "label": "Reklam",
+    "cta": "İncele",
+    "pixwork": "Kartvizitten kişilere",
+    "pixtale": "Fotoğraflar maceraya dönüşsün",
+    "pixmeal": "Öğünlerini fotoğrafla kaydet",
+    "nikucue": "Kedilerle alışkanlık edin"
+  },
+  "vi": {
+    "label": "Quảng cáo",
+    "cta": "Xem",
+    "pixwork": "Quét danh thiếp để lưu liên hệ",
+    "pixtale": "Phiêu lưu qua ảnh chụp",
+    "pixmeal": "Ghi bữa ăn bằng ảnh",
+    "nikucue": "Tạo thói quen cùng mèo"
+  },
+  "zh-hans": {
+    "label": "广告",
+    "cta": "查看",
+    "pixwork": "拍名片，存联系人",
+    "pixtale": "把照片变成一场冒险",
+    "pixmeal": "拍照记录每一餐",
+    "nikucue": "和猫咪一起养成好习惯"
+  },
+  "zh-hant": {
+    "label": "廣告",
+    "cta": "查看",
+    "pixwork": "拍名片，儲存聯絡人",
+    "pixtale": "讓照片變成一場冒險",
+    "pixmeal": "拍照記錄每一餐",
+    "nikucue": "和貓咪一起養成好習慣"
+  }
+}

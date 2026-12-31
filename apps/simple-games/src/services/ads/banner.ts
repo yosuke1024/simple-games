@@ -20,8 +20,9 @@ import {
 } from '@capacitor-community/admob';
 import { Capacitor } from '@capacitor/core';
 import { isAdRemovalActive, subscribeAdRemoval } from '../../monetization/adRemoval';
-import { isOnline } from '../network';
-import { canRequestAds } from './consent';
+import { isOnline, subscribeOnline } from '../network';
+import { clearHouseBanner, showHouseBanner } from './houseBanner';
+import { canRequestAds, hasAdConsent, subscribeConsent } from './consent';
 import { ensureAdSdkInitialized } from './sdk';
 
 /**
@@ -74,6 +75,52 @@ export function bannerAdUnitId(): string | null {
   return injected === '' ? null : injected;
 }
 
+let requestSerial = 0;
+let request: { id: string; failed: boolean } | null = null;
+let stopWatching: (() => void) | null = null;
+
+function watchEligibility(): () => void {
+  const changed = () => {
+    if (!isOnline() || document.hidden || !hasAdConsent()) clearHouseBanner();
+  };
+  const offline = subscribeOnline(changed);
+  const consent = subscribeConsent(changed);
+  document.addEventListener('visibilitychange', changed);
+  return () => {
+    offline();
+    consent();
+    document.removeEventListener('visibilitychange', changed);
+  };
+}
+
+function onLoadFailed(event: unknown) {
+  const error = event as { requestId?: unknown; code?: unknown; noFill?: unknown } | undefined;
+  const current = request;
+  if (!current || current.failed) return;
+  if (error?.requestId !== undefined && error.requestId !== current.id) return;
+  // The plugin has destroyed the failed native view. A promise from the
+  // same show call may resolve after this event; it must not revive the view.
+  current.failed = true;
+  bannerCreated = false;
+  bannerShowing = false;
+  bannerCreatedWidth = null;
+  const os = adPlatform();
+  if (
+    !os ||
+    useTestAds ||
+    !bannerWanted ||
+    isAdRemovalActive() ||
+    !hasAdConsent() ||
+    !isOnline() ||
+    document.visibilityState !== 'visible' ||
+    error?.requestId !== current.id ||
+    error.noFill !== true ||
+    error.code !== (os === 'ios' ? 1 : 3)
+  )
+    return;
+  showHouseBanner(os);
+}
+
 let initialized = false;
 let bannerCreated = false;
 let bannerShowing = false;
@@ -110,6 +157,7 @@ export async function initAds(): Promise<void> {
   unsubscribeAdRemoval ??= subscribeAdRemoval(() => {
     if (!isAdRemovalActive()) return;
     bannerWanted = false;
+    clearHouseBanner();
     void applyBannerState();
   });
   try {
@@ -120,15 +168,16 @@ export async function initAds(): Promise<void> {
     // `void` drops the handle, not a rejection, and a plugin that refuses the
     // registration must not escape this function's own try as an unhandled
     // rejection (issue #120).
+    stopWatching ??= watchEligibility();
     void AdMob.addListener(BannerAdPluginEvents.SizeChanged, (size) => {
+      if (size.height > 0) clearHouseBanner();
       for (const listener of bannerSizeListeners) listener(size.height);
     }).catch(() => undefined);
     // A failed load destroys the native ad view; forget it so the next
     // game-screen entry recreates the banner instead of resuming nothing.
-    void AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => {
-      bannerCreated = false;
-      bannerShowing = false;
-      bannerCreatedWidth = null;
+    void AdMob.addListener(BannerAdPluginEvents.FailedToLoad, onLoadFailed).catch(() => undefined);
+    void AdMob.addListener(BannerAdPluginEvents.Loaded, (event?: { requestId?: string }) => {
+      if (!event?.requestId || event.requestId === request?.id) clearHouseBanner();
     }).catch(() => undefined);
     // Ask for consent early so the first game screen does not have to wait,
     // but never wait for it here: the answer is required before an ad
@@ -179,6 +228,7 @@ async function refreshBannerForViewport(): Promise<void> {
   bannerCreated = false;
   bannerShowing = false;
   bannerCreatedWidth = null;
+  request = null;
   try {
     await AdMob.removeBanner();
   } catch {
@@ -207,6 +257,7 @@ export function onBannerSize(listener: (height: number) => void): () => void {
  */
 export async function setBannerVisible(visible: boolean): Promise<void> {
   bannerWanted = visible && !isAdRemovalActive();
+  if (!bannerWanted) clearHouseBanner();
   if (!isNativeAdsPlatform() || !initialized) return;
   await applyBannerState();
 }
@@ -241,15 +292,22 @@ async function applyBannerState(): Promise<void> {
     // let the player leave the game screen first — or the network drop — so
     // both intents are rechecked below rather than assumed.
     if (!(await canRequestAds())) return;
-    if (!bannerWanted || bannerCreated || !isOnline() || isAdRemovalActive()) return;
+    if (!bannerWanted || bannerCreated || !isOnline() || isAdRemovalActive() || !hasAdConsent())
+      return;
     const requestedWidth = window.innerWidth;
-    await AdMob.showBanner({
+    clearHouseBanner();
+    const current = { id: 'banner-' + ++requestSerial, failed: false };
+    request = current;
+    const options = {
+      requestId: current.id,
       adId,
       adSize: BannerAdSize.ADAPTIVE_BANNER,
       position: BannerAdPosition.BOTTOM_CENTER,
       margin: 0,
       isTesting: useTestAds,
-    });
+    };
+    await AdMob.showBanner(options);
+    if (request !== current || current.failed) return;
     bannerCreated = true;
     bannerShowing = true;
     bannerCreatedWidth = requestedWidth;
@@ -258,7 +316,9 @@ async function applyBannerState(): Promise<void> {
     // hiding an SDK-owned ad that can continue issuing requests.
     if (isAdRemovalActive()) await removeSuppressedBanner();
   } catch {
-    // Banner failure: the reserved slot stays quietly empty.
+    // A rejected call is never evidence of missing inventory.
+    if (!bannerCreated) request = null;
+    clearHouseBanner();
   } finally {
     bannerBusy = false;
     // A waiting screen can disappear while show/resume is in flight, or a
@@ -269,6 +329,8 @@ async function applyBannerState(): Promise<void> {
 }
 
 async function removeSuppressedBanner(): Promise<void> {
+  request = null;
+  clearHouseBanner();
   if (!bannerCreated && !bannerShowing) return;
   bannerCreated = false;
   bannerShowing = false;
@@ -278,6 +340,10 @@ async function removeSuppressedBanner(): Promise<void> {
 
 /** Test hook. */
 export function resetBannerForTesting(): void {
+  stopWatching?.();
+  stopWatching = null;
+  request = null;
+  clearHouseBanner();
   unsubscribeAdRemoval?.();
   unsubscribeAdRemoval = null;
   initialized = false;

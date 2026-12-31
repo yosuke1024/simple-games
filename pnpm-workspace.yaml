@@ -9,3 +9,4 @@ onlyBuiltDependencies:
   - esbuild
 patchedDependencies:
   '@capgo/native-purchases@8.6.4': patches/@capgo__native-purchases@8.6.4.patch
+  '@capacitor-community/admob@8.0.0': patches/@capacitor-community__admob@8.0.0.patch

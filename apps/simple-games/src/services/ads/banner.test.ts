@@ -21,7 +21,7 @@ const { capacitorMock, admobMock, networkMock } = vi.hoisted(() => {
       resumeBanner: vi.fn(() => Promise.resolve()),
       removeBanner: vi.fn(() => Promise.resolve()),
     },
-    networkMock: { online: true },
+    networkMock: { online: true, notify: (): void => {} },
   };
 });
 
@@ -44,6 +44,7 @@ vi.mock('@capacitor-community/admob', () => ({
   AdMob: admobMock,
   BannerAdPluginEvents: {
     SizeChanged: 'bannerAdSizeChanged',
+    Loaded: 'bannerAdLoaded',
     FailedToLoad: 'bannerAdFailedToLoad',
   },
   BannerAdPosition: { BOTTOM_CENTER: 'BOTTOM_CENTER' },
@@ -52,14 +53,27 @@ vi.mock('@capacitor-community/admob', () => ({
 
 vi.mock('../network', () => ({
   isOnline: () => networkMock.online,
+  subscribeOnline: (fn: () => void) => {
+    networkMock.notify = fn;
+    return () => {
+      networkMock.notify = () => {};
+    };
+  },
 }));
 
 const { consentMock } = vi.hoisted(() => ({
-  consentMock: { impl: () => Promise.resolve(true) },
+  consentMock: { impl: () => Promise.resolve(true), allowed: true, notify: (): void => {} },
 }));
 
 vi.mock('./consent', () => ({
   canRequestAds: () => consentMock.impl(),
+  hasAdConsent: () => consentMock.allowed,
+  subscribeConsent: (fn: () => void) => {
+    consentMock.notify = fn;
+    return () => {
+      consentMock.notify = () => {};
+    };
+  },
 }));
 
 /**
@@ -715,4 +729,106 @@ describe('onBannerSize (issue #120)', () => {
 
     expect(() => fireSizeChanged(96)).not.toThrow();
   });
+});
+
+describe('native no-fill substitute', () => {
+  const event = (name: string, data: object) => {
+    for (const listen of admobMock.listeners.get(name) ?? []) listen(data);
+  };
+
+  async function start(os: string, test = false) {
+    const banner = await loadBanner(os, { ...BOTH, VITE_ADMOB_USE_TEST_ADS: String(test) });
+    admobMock.listeners.clear();
+    admobMock.showBanner.mockClear();
+    consentMock.impl = () => Promise.resolve(true);
+    networkMock.online = true;
+    const entitlement = await import('../../monetization/adRemoval');
+    const { createMemoryKV } = await import('../../storage/kv');
+    await entitlement.initAdRemoval(createMemoryKV());
+    await banner.initAds();
+    await banner.setBannerVisible(true);
+    const [options] = admobMock.showBanner.mock.calls[0] as unknown as [{ requestId: string }];
+    const house = await import('./houseBanner');
+    return {
+      banner,
+      entitlement,
+      house,
+      miss: { requestId: options.requestId, code: os === 'ios' ? 1 : 3, noFill: true },
+    };
+  }
+
+  it.each(['ios', 'android'])('accepts only the current confirmed %s no-fill', async (os) => {
+    const { banner, house, miss } = await start(os);
+    expect(miss.requestId).toBeTruthy();
+    expect(house.getHouseBanner()).toBeNull();
+    event('bannerAdFailedToLoad', { ...miss, requestId: 'old' });
+    expect(house.getHouseBanner()).toBeNull();
+    event('bannerAdFailedToLoad', miss);
+    const ad = house.getHouseBanner();
+    expect(ad?.url).toContain(
+      os === 'ios' ? 'https://apps.apple.com/' : 'https://play.google.com/',
+    );
+    expect(ad?.name).not.toBe('Simple Games');
+    expect(admobMock.showBanner).toHaveBeenCalledTimes(1);
+    await banner.setBannerVisible(false);
+    expect(house.getHouseBanner()).toBeNull();
+    await banner.setBannerVisible(true);
+    event('bannerAdFailedToLoad', miss);
+    expect(house.getHouseBanner()).toBeNull();
+    expect(admobMock.showBanner).toHaveBeenCalledTimes(2);
+  });
+
+  it('withdraws immediately on purchase and ignores callbacks after removal', async () => {
+    const { entitlement, house, miss } = await start('ios');
+    entitlement.setAdRemovalStore({
+      isAvailable: () => true,
+      getPrice: () => Promise.resolve('$3.99'),
+      purchase: () => Promise.resolve(true),
+      restore: () => Promise.resolve(false),
+    });
+    event('bannerAdFailedToLoad', miss);
+    expect(house.getHouseBanner()).not.toBeNull();
+    expect(await entitlement.purchaseAdRemoval()).toBe(true);
+    expect(house.getHouseBanner()).toBeNull();
+    event('bannerAdFailedToLoad', miss);
+    expect(house.getHouseBanner()).toBeNull();
+  });
+
+  it.each(['consent', 'connection', 'paid'])(
+    'withdraws a visible substitute on %s change',
+    async (reason) => {
+      const { house, miss } = await start('ios');
+      event('bannerAdFailedToLoad', miss);
+      expect(house.getHouseBanner()).not.toBeNull();
+      try {
+        if (reason === 'consent') {
+          consentMock.allowed = false;
+          consentMock.notify();
+        } else if (reason === 'connection') {
+          networkMock.online = false;
+          networkMock.notify();
+        } else {
+          event('bannerAdLoaded', { requestId: miss.requestId });
+        }
+        expect(house.getHouseBanner()).toBeNull();
+        expect(admobMock.showBanner).toHaveBeenCalledTimes(1);
+      } finally {
+        consentMock.allowed = true;
+        networkMock.online = true;
+      }
+    },
+  );
+
+  it.each(['test', 'unconfirmed', 'offline', 'wrong-os', 'no-id'])(
+    'leaves the slot empty for %s',
+    async (reason) => {
+      const { house, miss } = await start('android', reason === 'test');
+      if (reason === 'offline') networkMock.online = false;
+      if (reason === 'unconfirmed') miss.noFill = false;
+      if (reason === 'wrong-os') miss.code = 1;
+      if (reason === 'no-id') miss.requestId = '';
+      event('bannerAdFailedToLoad', miss);
+      expect(house.getHouseBanner()).toBeNull();
+    },
+  );
 });

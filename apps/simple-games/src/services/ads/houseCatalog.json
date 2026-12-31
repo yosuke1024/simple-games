@@ -1,0 +1,24 @@
+{
+  "apps": {
+    "pixwork": {
+      "name": "PixWork",
+      "ios": "https://apps.apple.com/app/id6779703689",
+      "android": "https://play.google.com/store/apps/details?id=com.pixapps.pixwork"
+    },
+    "pixtale": {
+      "name": "PixTale",
+      "ios": "https://apps.apple.com/app/id6778444069",
+      "android": "https://play.google.com/store/apps/details?id=com.pixapps.pixtale"
+    },
+    "pixmeal": {
+      "name": "PixMeal",
+      "ios": "https://apps.apple.com/app/id6766399104",
+      "android": "https://play.google.com/store/apps/details?id=com.miumiu.mealdiary"
+    },
+    "nikucue": {
+      "name": "NikuCue",
+      "ios": "https://apps.apple.com/app/id6848388812",
+      "android": null
+    }
+  }
+}

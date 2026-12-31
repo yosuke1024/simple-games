@@ -24,12 +24,16 @@ vi.mock('@capacitor/core', async (original) => ({
 }));
 vi.mock('@capacitor-community/admob', () => ({
   AdMob: ads,
-  BannerAdPluginEvents: { SizeChanged: 'size', FailedToLoad: 'failed' },
+  BannerAdPluginEvents: { SizeChanged: 'size', FailedToLoad: 'failed', Loaded: 'loaded' },
   BannerAdPosition: { BOTTOM_CENTER: 'bottom' },
   BannerAdSize: { ADAPTIVE_BANNER: 'adaptive' },
 }));
-vi.mock('@/services/ads/consent', () => ({ canRequestAds: consent }));
-vi.mock('@/services/network', () => ({ isOnline: () => true }));
+vi.mock('@/services/ads/consent', () => ({
+  canRequestAds: consent,
+  hasAdConsent: () => true,
+  subscribeConsent: () => () => {},
+}));
+vi.mock('@/services/network', () => ({ isOnline: () => true, subscribeOnline: () => () => {} }));
 
 const owner = { origin: 'https://managed.example', ownerToken: 'owner-key-0123456789' };
 const benefit: ManagedAdRemovalBenefit = {

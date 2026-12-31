@@ -3360,6 +3360,66 @@ button:disabled {
   margin-bottom: env(safe-area-inset-bottom);
 }
 
+.sibling-banner {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(100%, 540px);
+  height: 64px;
+  margin-inline: auto;
+  padding: 6px 12px;
+  border-top: 1px solid var(--ink-soft);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.sibling-banner-copy {
+  min-width: 0;
+  line-height: 1.25;
+  text-align: start;
+}
+
+.sibling-banner-copy > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.sibling-banner-copy span {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+
+.sibling-banner-copy p {
+  margin: 3px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.sibling-banner-link {
+  flex: none;
+  min-width: 54px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  padding-inline: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Keep the game's controls still even if a banner arrives mid-gesture.
    The slot stays anchored at the bottom and takes up its real height.
    A taller-than-expected slot can still grow without overlapping play. */

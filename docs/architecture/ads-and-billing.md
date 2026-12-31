@@ -2,9 +2,14 @@
 
 docs/ARCHITECTURE.md から 2026-09-05 に分割した全文。索引と要約は [../ARCHITECTURE.md](../ARCHITECTURE.md)。
 
-- 広告は `services/ads/` のバナーのみ(Anchored Adaptive Banner)。
+- 自動で表示する広告は `services/ads/` のバナー 1 枠(Anchored Adaptive Banner)。
   AdMob 初期化は起動後の fire-and-forget。UMP 同意はゲーム初期化と切り離す。
   オフライン時・広告削除が有効なときはリクエストしない。仕様は ADS_POLICY.md。
+- `banner.ts` は要求ごとの一時的な ID とプラグインが判定した在庫切れを照合する。
+  iOS は Google Mobile Ads の noFill、Android は同 SDK のエラードメインと ERROR_CODE_NO_FILL が必要。
+  `houseBanner.ts` は `houseCatalog.json` の OS 別のストア URL から候補を選ぶ。
+  `BannerSlot` は通常の広告と同じ表示条件・高さを維持し、14 言語のラベルと
+  `ExternalButton` をその枠にだけ置く。プラグイン差分の更新は [patches の手順](../../patches/README.md)に従う。
 - インターネット対戦の募集・待機画面も`BannerSlot`を再利用する(2026-12-01)。
   画面が見える間だけ枠を置き、候補・操作・チャットのスクロール領域の外へ確保する。
   待機終了や画面移動がSDKの非同期表示中に起きても、完了後に最新の表示希望を反映する。

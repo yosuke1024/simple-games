@@ -129,3 +129,19 @@ Capacitor's bridge logging is a separate mechanism and defaults to debug-only. D
 enable production payload logging or capture unfiltered debug device logs while testing
 real purchases. Release tests should record only status, floor/balance and timing, never
 the purchase token, receipt, JWS or complete provider response.
+
+## Native banner callbacks
+
+The patch for `@capacitor-community/admob@8.0.0` limits its changes to the two banner
+executors. An active view reports its local request ID, the numeric failure code and a
+boolean for the native Google SDK's no-fill error. On iOS the upstream plugin reported
+zero for every failure. Only a matching ID, a positive classification and the expected
+code allow the in-slot ad. Older views cannot retire their successors. The request ID
+stays on the device and never enters the network ad request.
+
+After changing this patch, run `pnpm install`, then `pnpm build` and `pnpm exec cap sync`
+in `apps/simple-games`. Check in the lockfile and both generated dependency paths together.
+Exercise the no-fill, purchase, owner benefit, consent and offline cases in the banner and
+slot tests. `src/test/bannerPluginPatch.test.ts` checks the two native paths, lockfile
+and installed SDK error classification after synchronization. The upstream plugin uses
+the [MIT license](../docs/licenses/capacitor-community-admob.txt).

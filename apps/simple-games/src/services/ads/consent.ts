@@ -128,6 +128,11 @@ async function runConsentFlow(): Promise<boolean> {
   }
 }
 
+/** Synchronous recheck for an in-flight banner. Never starts a consent flow. */
+export function hasAdConsent(): boolean {
+  return adsAllowed === true;
+}
+
 /** Whether UMP requires a way to reopen the privacy options form. */
 export function isPrivacyOptionsRequired(): boolean {
   return privacyOptionsRequired;
