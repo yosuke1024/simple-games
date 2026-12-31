@@ -1,7 +1,7 @@
-# 5 本の内部配布 2.0.1（20004）
+# 5 本の内部配布 2.0.1（20005）
 
 Google Play は内部テスト、TestFlight は既存の内部グループ `Dev Team` のみ。
-両 OS とも同じタグ `v2.0.1-internal.20004` から作る。対象は Android 85 本、iOS 83 本。
+両 OS とも同じタグ `v2.0.1-internal.20005` から作る。対象は Android 85 本、iOS 83 本。
 通常のアプリは 80 本と 78 本。Web は先行公開のまま。配布結果は [リリースチェックリスト](../RELEASE_CHECKLIST.md) で管理する。
 
 | タイトル | 近くの人と対戦・Club House オンライン | Club House の記録 | 検索タグ |
@@ -12,6 +12,10 @@ Google Play は内部テスト、TestFlight は既存の内部グループ `Dev 
 | 囲碁・九路盤 | 連続パス後は両者の合意で確定。対人レート | 対人戦の勝敗を使用 | じっくり考える、2 人 |
 | 四川省・二角取り | 1 人用 | 盤の大きさ別とデイリーのクリア時間・ヒント回数 | 1 分、じっくり考える、デイリー |
 
+20004 の署名済みファイルとタグはそのまま残す。今回の 20005 はこいこいの月の数字と
+九路盤の地の目安を追加。旧版から更新した場合も初期状態では両方オンになる。
+局数、難易度、手番、対局記録は引き継ぐ。どちらも端末ごとに選べる。
+
 ## 1. コミットを固定する
 
 本体と [Club House #23](https://github.com/yosuke1024/simple-games-club/pull/23) の CI を確認。
@@ -20,10 +24,10 @@ Play Console と App Store Connect でビルド番号の重複を確認する。
 手元の作業を保つため、タグから新しい作業ツリーを作る。以下は本体のルートから実行する。
 
 ```sh
-tag=v2.0.1-internal.20004
+tag=v2.0.1-internal.20005
 git fetch origin "refs/tags/$tag:refs/tags/$tag"
-git worktree add --detach ../simple-games-20004 "$tag"
-cd ../simple-games-20004
+git worktree add --detach ../simple-games-20005 "$tag"
+cd ../simple-games-20005
 git rev-parse HEAD
 pnpm install --frozen-lockfile
 pnpm --dir apps/simple-games ios:version check --tag "$tag"
@@ -33,8 +37,8 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://pixapps.ai/simple-games/share/
 
 - Actions のタグの SHA と一致すること。共有用ページの本番 80 件は直接 200、未知の ID は 404。
   先行公開中の 5 本を共有するときは通常の共有ページがまだ無いので、公開済みの Web 版 `play/?game=` に案内する。
-- 通常版に戻す際は `ios:version set` で内部配布用の manifest を外す。20004 を使った後は現行式で
-  2.0.3（20005）以降を使う。次の公開版や正式収録は別の判断。花札の審査とサイトの表記もその時点で確認。
+- 通常版に戻す際は `ios:version set` で内部配布用の manifest を外す。20005 を使った後は現行式で
+  2.0.4（20006）以降を使う。次の公開版や正式収録は別の判断。花札の審査とサイトの表記もその時点で確認。
 
 ## 2. 新しいクライアントより先にサービスを更新する
 
@@ -43,7 +47,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://pixapps.ai/simple-games/share/
    schema 8 のサーバーは追加タイトルの記録を 400 で拒否する。拒否された記録は再送されない。
    移行後に古い Worker へ単純に戻すと、更新済みクラブを開けなくなる。
 2. `simple-games-club` は #23 の変更を含む検証済みのクリーンな版を用意する。
-   同リポジトリで `pnpm install --frozen-lockfile`、`pnpm test`、`pnpm build:web ../simple-games-20004` を実行。
+   同リポジトリで `pnpm install --frozen-lockfile`、`pnpm test`、`pnpm build:web ../simple-games-20005` を実行。
    `node scripts/build-web.mjs --check https://club.pixapps.ai` で対象と本体の SHA を照合する。
    管理者が `pnpm deploy:production` を実行する。club.pixapps.ai の Web 資産も更新される。
 3. 本体の [services/remote-signaling](../../services/remote-signaling/README.md) で
@@ -59,8 +63,8 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://pixapps.ai/simple-games/share/
 
 ### Android
 
-タグの Actions `Android release` で versionName 2.0.1、versionCode 20004、channel internal と
-署名の成功を確認し、成果物 `simple-games-2.0.1-20004-internal` を保存する（Actions 保持 14 日）。
+タグの Actions `Android release` で versionName 2.0.1、versionCode 20005、channel internal と
+署名の成功を確認し、成果物 `simple-games-2.0.1-20005-internal` を保存する（Actions 保持 14 日）。
 AAB と APK のハッシュ、署名、対象のアプリ ID、広告設定を確認する。Play Console には AAB だけを
 内部テストへアップロードする。APK は手元の検査用。Play 経由でインストールし、課金・復元も確認する。
 
@@ -83,7 +87,7 @@ done
 pnpm build:native:check
 pnpm build:native ios --ads=production
 pnpm exec cap sync ios
-pnpm ios:version check --tag v2.0.1-internal.20004
+pnpm ios:version check --tag v2.0.1-internal.20005
 ```
 
 上記と同じ iOS 用アプリ ID を設定した追跡外の xcconfig を使って Archive する。
@@ -92,7 +96,7 @@ pnpm ios:version check --tag v2.0.1-internal.20004
 ```sh
 set -e
 umask 077
-out=$(mktemp -d "$HOME/SimpleGames-20004.XXXXXX")
+out=$(mktemp -d "$HOME/SimpleGames-20005.XXXXXX")
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/App.xcarchive" \
   -xcconfig "${IOS_RELEASE_XCCONFIG:?}" -allowProvisioningUpdates archive >"$out/archive.log" 2>&1
@@ -101,7 +105,7 @@ xcodebuild -exportArchive -archivePath "$out/App.xcarchive" -exportOptionsPlist 
 shasum -a 256 "$out"/export/*.ipa
 ```
 
-書き出しの後で IPA を展開し、署名、`com.pixapps.simplegames`、2.0.1（20004）、iPhone 専用、
+書き出しの後で IPA を展開し、署名、`com.pixapps.simplegames`、2.0.1（20005）、iPhone 専用、
 通知の production 設定、関連ドメイン、iOS 用の広告設定を照合する。Transporter などで
 App Store Connect に送信し、処理完了後に TestFlight の内部グループ `Dev Team` でビルドを確認する。
 配布済みの判定は、両ストアのテスターが対象ビルドをインストールできてから行う。
@@ -110,6 +114,9 @@ App Store Connect に送信し、処理完了後に TestFlight の内部グル�
 
 - 2.0.0 から更新した端末と新規端末で、日本語検索とタグの組み合わせ、保存・中断・復元、
   オフライン起動、縦横回転を確認。iOS には引き続き Blackjack と Texas Hold’em を出さない。
+- 「設定 → ゲームごとの設定」で花札の数字と九路盤の地の目安を片方ずつオフにしてから
+  再起動。花札では絵柄による遊び方、両者の取り札、役一覧を確認。囲碁では地を隠しても
+  終局確認で採点できることを確認。対人戦では端末ごとに違う設定を使い、対戦に戻る操作も試す。
 - 花札は双方の点数と現在の役を盤上に表示。取り札は各リンクで開き、成立役、役一覧、局結果を確認。
   効果音と振動のオン・オフ、他方の手札が見えないこと、次局に進む前の双方の確認を試す。
 - 将棋は先手・後手、持ち駒、成り、投了、駒の図、CPU 戦の振り返り。

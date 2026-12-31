@@ -6,6 +6,7 @@
 同日の追加判断で 5 本を [Android 内部テストと TestFlight](plans/2026-12-31-five-games-internal.md) の対象にした。正式収録は別途判断する。
 こいこいは両者の現在の役と点数を盤に示し、取り札の絵は内訳を開いたときだけ表示する。
 役の配点表、役成立時の効果音と振動も用意した。
+内部版 20005 では「ゲームごとの設定」に、こいこいの月の数字と九路盤の対局中の地の目安を追加した。
 ミニゴルフは「打つ」を長押しして離す操作に変更し、打つたびに球が転がる軌道を表示する。
 内部版では四川省を除く 4 本を[近隣対戦](architecture/nearby-multiplayer.md)と
 [クラブの対人戦](architecture/club-online-play.md)に追加した。
@@ -381,7 +382,7 @@ Design philosophy:
   Blackjack / Texas Hold'em)を出さない(App Store のアカウントが個人である間。2026-11-11、
   `PRODUCT_PRINCIPLES.md`「iOS で出さないタイトル」)。iOS アプリは78本・Nearby 26本(4席8本)、
   Android アプリは80本・Nearby 28本(4席10本)。Web は先行公開を含め85本。
-  2.0.1 (20004) 内部版は Android 85本・Nearby 32本、iOS 83本・Nearby 30本。
+  2.0.1 (20005) 内部版は Android 85本・Nearby 32本、iOS 83本・Nearby 30本。
 - platform 差分の正は `docs/WEB_VERSION.md` と platform code / config。
 
 ### Nearby Play — 製品実装
