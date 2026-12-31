@@ -89,9 +89,12 @@ it('aims without firing and commits exactly one timed putt on release', async ()
   wait(900);
   expect(Number(meter.getAttribute('aria-valuenow'))).toBeCloseTo(50, 0);
   expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(0);
+  fireEvent.pointerCancel(button, { ...pointer, pointerId: 6 });
+  fireEvent.lostPointerCapture(button, { ...pointer, pointerId: 6 });
   fireEvent.pointerUp(button, { ...pointer, pointerId: 6 });
   expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(0);
   fireEvent.pointerUp(button, pointer);
+  fireEvent.lostPointerCapture(button, pointer);
   fireEvent.click(button, { detail: 1 });
   const after = (await loadSavedGames(kv)).sessions.level;
   expect(after?.strokes).toBe(1);
@@ -129,6 +132,26 @@ it('cancels a charge on loss of focus, interrupted pointers and Escape', async (
     expect(meter).toHaveAttribute('aria-valuenow', '0');
     expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(0);
   }
+});
+
+it('cancels a pending shot and blocks the board keys until the restart dialog closes', async () => {
+  const { view, button, kv, meter } = await launch(start(1));
+  const angle = view.container.querySelector('.mg-rotate b')!;
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(angle).toHaveTextContent('1°');
+  fireEvent.pointerDown(button, pointer);
+  wait(448);
+  fireEvent.click(view.container.querySelector('.game-topbar button:last-child')!);
+  expect(button).toBeDisabled();
+  expect(meter).toHaveAttribute('aria-valuenow', '0');
+  fireEvent.pointerUp(button, pointer);
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(angle).toHaveTextContent('1°');
+  expect((await loadSavedGames(kv)).sessions.level?.strokes).toBe(0);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(button).toBeEnabled();
+  fireEvent.keyDown(window, { key: 'ArrowLeft' });
+  expect(angle).toHaveTextContent('0°');
 });
 
 it('supports holding Space, ignores repeats and admits click-only assistive devices', async () => {

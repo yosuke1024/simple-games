@@ -31,7 +31,8 @@ export function GameScreen() {
   );
   const s = playback?.before ?? session;
   const over = s?.status !== 'playing';
-  const disabled = over || !active || confirmRestart || !!playback;
+  const ready = active && !over && !playback;
+  const disabled = !ready || confirmRestart;
   const hole = useMemo(
     () => course(session?.level ?? 1, session?.dailyDate),
     [session?.level, session?.dailyDate],
@@ -78,14 +79,17 @@ export function GameScreen() {
   }
   const drag = useBoardDrag<SVGSVGElement>(() => !disabled && !charging, aim, aim);
   const turn = (delta: number) => setAngle((a) => a + delta);
-  useGameKeys((e) => {
-    if (e.altKey || e.metaKey || e.ctrlKey) return false;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      turn((e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1));
-      return true;
-    }
-    return false;
-  }, !disabled && !charging);
+  useGameKeys(
+    (e) => {
+      if (e.altKey || e.metaKey || e.ctrlKey) return false;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        turn((e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1));
+        return true;
+      }
+      return false;
+    },
+    ready && !confirmRestart && !charging,
+  );
   // A short, constant guide shows the direction, not the final distance.
   const path = useMemo(
     () =>

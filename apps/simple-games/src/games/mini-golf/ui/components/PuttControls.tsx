@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { IconChevronLeft, IconChevronRight } from '@/ui/components/icons';
 import { useGameKeys } from '@/ui/useGameKeys';
@@ -43,6 +43,13 @@ export function PuttControls({ angle, disabled, charging, setCharging, turn, put
     setPower(strength);
     putt(strength);
   };
+  // Only the pointer that started this hold can end it. Capture loss also
+  // follows a normal release, when the hold has already been cleared.
+  function endPointer(e: PointerEvent<HTMLButtonElement>) {
+    if (hold.current?.source !== e.pointerId) return;
+    if (e.type === 'pointerup') release(e.pointerId);
+    else cancel();
+  }
 
   useEffect(() => {
     if (!charging) return;
@@ -73,7 +80,7 @@ export function PuttControls({ angle, disabled, charging, setCharging, turn, put
     if (e.key !== 'Escape' || !hold.current) return false;
     cancel();
     return true;
-  }, charging);
+  }, charging && !disabled);
 
   return (
     <>
@@ -128,13 +135,9 @@ export function PuttControls({ angle, disabled, charging, setCharging, turn, put
               cancel();
             }
           }}
-          onPointerUp={(e) => release(e.pointerId)}
-          onLostPointerCapture={(e) => {
-            if (hold.current?.source === e.pointerId) cancel();
-          }}
-          onPointerCancel={(e) => {
-            if (hold.current?.source === e.pointerId) cancel();
-          }}
+          onPointerUp={endPointer}
+          onLostPointerCapture={endPointer}
+          onPointerCancel={endPointer}
           onContextMenu={(e) => e.preventDefault()}
           onBlur={cancel}
           onKeyDown={(e) => {
