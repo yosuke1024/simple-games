@@ -107,6 +107,11 @@ import { SA_STORAGE_KEYS } from '../games/spades/storage/keys';
 import { TH_STORAGE_KEYS } from '../games/texas-holdem/storage/keys';
 import { BJ_STORAGE_KEYS } from '../games/blackjack/storage/keys';
 import { IR_STORAGE_KEYS } from '../games/indian-rummy/storage/keys';
+import { MG_STORAGE_KEYS } from '../games/mini-golf/storage/keys';
+import { SZ_STORAGE_KEYS } from '../games/shisen-sho/storage/keys';
+import { G9_STORAGE_KEYS } from '../games/go-9x9/storage/keys';
+import { SH_STORAGE_KEYS } from '../games/shogi/storage/keys';
+import { KO_STORAGE_KEYS } from '../games/koi-koi/storage/keys';
 import { SUDOKU_CHALLENGE } from '../games/sudoku/challenge/contract';
 import { MINESWEEPER_CHALLENGE } from '../games/minesweeper/challenge/contract';
 import { WATER_SORT_CHALLENGE } from '../games/water-sort/challenge/contract';
@@ -239,7 +244,12 @@ export type GameId =
   | 'spades'
   | 'texas-holdem'
   | 'blackjack'
-  | 'indian-rummy';
+  | 'indian-rummy'
+  | 'mini-golf'
+  | 'shisen-sho'
+  | 'go-9x9'
+  | 'shogi'
+  | 'koi-koi';
 
 /**
  * The genre shelves the collection home is divided into. An id is styling- and
@@ -1879,5 +1889,59 @@ export const GAMES: readonly GameDefinition[] = [
         default: m.IndianRummyRoot,
       })),
     loadStorageSchemas: () => import('../games/indian-rummy/storage/schemas'),
+  },
+  {
+    // Web early access after v2.0.0. The five native entries stay gated until promotion.
+    id: 'mini-golf',
+    title: 'Mini Golf',
+    category: 'arcade',
+    glyph: '⚑',
+    channel: 'web-beta',
+    storageKeys: Object.values(MG_STORAGE_KEYS),
+    loadRoot: () =>
+      import('../games/mini-golf/ui/MiniGolfRoot').then((m) => ({ default: m.MiniGolfRoot })),
+    loadStorageSchemas: () => import('../games/mini-golf/storage/schemas'),
+  },
+  {
+    id: 'shisen-sho',
+    title: 'Shisen-Sho',
+    category: 'puzzle',
+    glyph: '二',
+    channel: 'web-beta',
+    storageKeys: Object.values(SZ_STORAGE_KEYS),
+    loadRoot: () =>
+      import('../games/shisen-sho/ui/ShisenShoRoot').then((m) => ({ default: m.ShisenShoRoot })),
+    loadStorageSchemas: () => import('../games/shisen-sho/storage/schemas'),
+  },
+  {
+    id: 'go-9x9',
+    title: 'Go 9×9',
+    category: 'board',
+    glyph: '●',
+    channel: 'web-beta',
+    storageKeys: Object.values(G9_STORAGE_KEYS),
+    loadRoot: () => import('../games/go-9x9/ui/Go9x9Root').then((m) => ({ default: m.Go9x9Root })),
+    loadStorageSchemas: () => import('../games/go-9x9/storage/schemas'),
+  },
+  {
+    id: 'shogi',
+    title: 'Shogi',
+    category: 'board',
+    glyph: '王',
+    channel: 'web-beta',
+    storageKeys: Object.values(SH_STORAGE_KEYS),
+    loadRoot: () => import('../games/shogi/ui/ShogiRoot').then((m) => ({ default: m.ShogiRoot })),
+    loadStorageSchemas: () => import('../games/shogi/storage/schemas'),
+  },
+  {
+    id: 'koi-koi',
+    title: 'Hanafuda Koi-Koi',
+    category: 'cards',
+    glyph: '花',
+    channel: 'web-beta',
+    storageKeys: Object.values(KO_STORAGE_KEYS),
+    loadRoot: () =>
+      import('../games/koi-koi/ui/KoiKoiRoot').then((m) => ({ default: m.KoiKoiRoot })),
+    loadStorageSchemas: () => import('../games/koi-koi/storage/schemas'),
   },
 ];

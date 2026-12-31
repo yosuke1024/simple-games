@@ -390,6 +390,123 @@ function Block({
 
 function Motif({ id }: { id: GameId }): ReactNode {
   switch (id) {
+    case 'mini-golf':
+      return (
+        <g stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M14 60 C14 40 48 53 51 33 S97 11 103 33 S84 50 79 64 S13 83 14 60Z"
+            fill="currentColor"
+            fillOpacity=".12"
+          />
+          <ellipse cx="78" cy="36" rx="9" ry="3" fill="currentColor" />
+          <path d="M78 35 V8 L96 14 L78 20" fill="currentColor" />
+          <path d="M37 60 Q56 55 65 42" strokeDasharray="2 5" />
+          <circle cx="33" cy="61" r="8" fill={PAPER} />
+          <path d="M29 63 Q32 67 36 64" strokeWidth="1.4" opacity=".6" />
+        </g>
+      );
+    case 'shisen-sho':
+      return (
+        <g stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M29 33 V14 H91 V33" strokeDasharray="4 4" />
+          {[29, 91].map((x) => (
+            <g key={x}>
+              <rect
+                x={x - 15}
+                y="32"
+                width="30"
+                height="44"
+                rx="5"
+                fill="currentColor"
+                fillOpacity=".24"
+              />
+              <rect x={x - 15} y="28" width="30" height="43" rx="5" fill={PAPER} />
+              {[40, 50, 60].map((y, i) => (
+                <circle key={y} cx={x + 6 * i - 6} cy={y} r="3.3" />
+              ))}
+            </g>
+          ))}
+          <rect x="49" y="35" width="22" height="32" rx="4" fill="currentColor" fillOpacity=".12" />
+          <path d="M55 44V58 M60 44V58 M65 44V58" strokeWidth="2" />
+        </g>
+      );
+    case 'go-9x9':
+      return (
+        <g stroke="currentColor" strokeWidth="2.4">
+          <rect x="25" y="9" width="70" height="70" rx="6" fill="currentColor" fillOpacity=".07" />
+          {[0, 1, 2, 3, 4].map((n) => (
+            <path
+              key={n}
+              d={'M33 ' + (17 + n * 13.5) + 'h54 M' + (33 + n * 13.5) + ' 17v54'}
+              strokeWidth="1.25"
+              opacity=".55"
+            />
+          ))}
+          {[
+            [46.5, 30.5],
+            [60, 44],
+            [73.5, 57.5],
+            [46.5, 44],
+            [60, 57.5],
+            [73.5, 44],
+          ].map(([x, y], i) => (
+            <circle
+              key={i}
+              cx={x}
+              cy={y}
+              r="5.9"
+              fill={i < 3 ? 'currentColor' : PAPER}
+              strokeWidth="1.8"
+            />
+          ))}
+        </g>
+      );
+    case 'shogi':
+      return (
+        <g stroke="currentColor" strokeWidth="2.8" strokeLinejoin="round" strokeLinecap="round">
+          <g transform="rotate(13 79 38)">
+            <path d="M59 17H99L96 57L79 65L62 57Z" fill="currentColor" fillOpacity=".12" />
+            <path d="M71 45H87M79 51V33M68 28H90M72 27L69 35 M86 27L89 35" />
+          </g>
+          <g transform="rotate(-9 46 49)">
+            <path d="M21 75 L26 26 L46 16 L66 26 L71 75Z" fill={PAPER} />
+            <path d="M34 35H58 M35 49H57 M46 35V64 M30 64H62" strokeWidth="4" />
+          </g>
+        </g>
+      );
+    case 'koi-koi':
+      return (
+        <g stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round">
+          <g transform="rotate(-13 43 48)">
+            <rect x="20" y="14" width="44" height="62" rx="4" fill={PAPER} />
+            <circle cx="40" cy="31" r="11" fill="currentColor" />
+            <path d="M21 52 Q41 37 63 53 V74H21Z" fill="currentColor" fillOpacity=".16" />
+            <path d="M21 61 Q40 46 63 62 M21 68 Q40 53 63 69" />
+          </g>
+          <g transform="rotate(10 76 46)">
+            <rect x="53" y="12" width="44" height="63" rx="4" fill={PAPER} />
+            <path d="M57 68Q88 53 80 20 M92 46L81 38 M76 46L65 37" />
+            {[
+              [68, 34],
+              [86, 48],
+              [77, 24],
+              [66, 58],
+            ].map(([x, y], i) => (
+              <g
+                key={i}
+                transform={'translate(' + x + ' ' + y + ')'}
+                fill="currentColor"
+                stroke="none"
+              >
+                {[0, 72, 144, 216, 288].map((a) => (
+                  <ellipse key={a} cy="-4.7" rx="3.7" ry="4.8" transform={'rotate(' + a + ')'} />
+                ))}
+                <circle r="2.5" fill={PAPER} />
+              </g>
+            ))}
+          </g>
+        </g>
+      );
     case 'sudoku':
       return (
         <Grid

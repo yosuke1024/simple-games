@@ -1,0 +1,25 @@
+import type { ShisenShoMessages } from './en';
+export const fr: ShisenShoMessages = {
+  shisenShoName: 'Shisen-Sho',
+  shisenShoStep1Title: 'Trouvez une paire',
+  shisenShoStep1Body: 'Touchez deux tuiles identiques pour les retirer.',
+  shisenShoStep2Title: 'Deux virages maximum',
+  shisenShoStep2Body: 'Reliez-les par les cases vides avec au plus deux virages à angle droit.',
+  shisenShoStep3Title: 'Passez par le bord',
+  shisenShoStep3Body:
+    'Le trajet peut passer hors du plateau et les indices et annulations sont illimités.',
+  shisenShoPairs: 'Paires restantes · {n}',
+  shisenShoBlocked: 'Le chemin est bloqué',
+  shisenShoFaceCharacters: 'Caractères {n}',
+  shisenShoFaceDots: 'Cercles {n}',
+  shisenShoFaceBamboo: 'Bambou {n}',
+  shisenShoFaceEast: "Vent d'Est",
+  shisenShoFaceSouth: 'Vent du Sud',
+  shisenShoFaceWest: "Vent d'Ouest",
+  shisenShoFaceNorth: 'Vent du Nord',
+  shisenShoFaceDragonRed: 'Dragon Rouge',
+  shisenShoFaceDragonGreen: 'Dragon Vert',
+  shisenShoFaceDragonWhite: 'Dragon Blanc',
+  shisenShoClearTitle: 'Terminé !',
+  shisenShoHintsUsed: 'Indices utilisés',
+};

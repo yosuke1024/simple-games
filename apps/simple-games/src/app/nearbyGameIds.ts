@@ -52,8 +52,9 @@ export const NEARBY_CAPACITY: Readonly<Record<NearbyGameId, number>> = Object.fr
       : 2,
   ]),
 ) as Record<NearbyGameId, number>;
+// The web catalog checks every title on boot, including on Chromium 88.
 export const isNearbyGameId = (value: unknown): value is NearbyGameId =>
-  typeof value === 'string' && Object.hasOwn(NEARBY_GAME_CODES, value);
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(NEARBY_GAME_CODES, value);
 
 /** Group lifecycle also serves two-seat Durak: control and capacity are separate. */
 export const NEARBY_GROUP_GAME_IDS = [

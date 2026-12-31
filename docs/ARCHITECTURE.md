@@ -248,13 +248,14 @@ gate を維持することを門にする。技術の正本と実機検証条件
 
 ## CPU 戦の振り返り
 
-Connect Four・五目並べ・リバーシ・チェスの CPU 戦では、結果から `ui/components/MatchReviewAction.tsx`
+Connect Four・五目並べ・リバーシ・チェスと、Web 先行の将棋・囲碁の CPU 戦では、結果から `ui/components/MatchReviewAction.tsx`
 を開ける。開いたときは終局。前後の 1 手、最初と最後、スライダーで任意の局面へ移動できる。
 盤は操作を受け付けず、ゲームの手番・時計・記録に触れない。既存の結果と共有、Club、広告の
 コンポーネントをマウントしたまま隠し、閉じる操作、Esc、Android の戻るで元のボタンに戻す。
 再戦・退出でその対局の振り返りは終わる。対人戦や対局履歴、評価・推奨手は対象外。
 
-チェスは既存の着手列と復元情報を使い、盤面のコピーから指定局面を得る。他の 3 本は
+将棋と囲碁は中断時の手順から対局の全局面を復元する。将棋の持ち駒と囲碁のパスも表示する。
+チェスは既存の着手列と復元情報を使い、盤面のコピーから指定局面を得る。残りの 3 本は
 両側の着手を記録する。Undo は最後の自分の判断から後の手をすべて取り消す。中断中だけ
 既存の schemaVersion 1 の保存に任意の `review.cells` を付ける。以前の保存から再開した
 場合は `review.start` にその盤面と手番を持ち、記録のある範囲だけ表示する。
@@ -270,7 +271,7 @@ Connect Four・五目並べ・リバーシ・チェスの CPU 戦では、結果
 
 ## ゲームレジストリの契約
 
-`app/registry.ts` のエントリは「タイトルカード + そのゲームが持つキー + ゲーム本体のローダー」だけのプラグイン機構ではない薄い契約で、ゲームの追加は keys の import 1 行と配列要素 1 つで済む。ゲーム本体は静的 import せず `codeSplitting` でゲーム単位のチャンクに分かれる——同期参照する import ゼロの葉 `storage/keys.ts` と `challenge/contract.ts` は全ゲーム分を 1 つの `registry-data` に束ね、起動時のファイル数を抑える。ここに import を足すとゲーム全体がホームの初期チャンクへ引き戻される。`storageKeys` は「ローカルデータ削除」とバックアップがゲームのチャンクを読まずに列挙するためのもので、released 済みキーの一覧は `gameKeys.test.ts` のゴールデンとして固定され、**テストを直して通すのは禁止**(プレイヤーのデータに対する削除行為になるため)。`loadStorageSchemas` は**必須**のローダーで、Backup & Restore がそのゲームのレコードを持ち主の `SchemaDef` で検証するための唯一の口 —— 任意にすると、書き出せるのに復元できないゲームが黙って増える(issue #160)。Root が受け取る `GameRootProps` は `onExit` と任意の `entry`(どの扉から入ったか、issue #113)を持つ。Nearby 対応ゲームにはシェル所有の任意の開始／対戦へ戻るcallbackも渡す(nativeの1対1ターン制13本。正確な対象は`app/nearbyGameIds.ts`)。ゲームは接続実装を参照せず、そのcallbackを呼ぶだけとする。通常ゲーム画面の `onExit` やアンマウントをNearbyの明示退出と同一視しない。`SettingsSection` は任意で、ゲーム固有の設定はゲームが所有しシェルは場所だけ貸す。`channel` も任意で、`'web-beta'` なら Web 版だけの先行公開(**いまこの値のエントリは無い** — 2026-10-25 に 4 本、2026-10-29 に残る 20 本をすべて正式収録した(v1.7.0)。以下は当時の記録: 2026-10-17 の計画の 5 本 — Unblock Puzzle / Snake / Loop Puzzle / Bridges / Peg Solitaire、Web 版で 2026-10-19 から公開中 — と、2026-10-20 の計画の 5 本 — Make the Target / Nested Tic-Tac-Toe / Tangram は 2026-10-21 に実装し、Web 版で 2026-10-22 から公開中、Overtake と Scopa は 2026-10-21 に実装し、製品オーナーの指示で 2026-10-22 に切り替え、Web 版で同日(UTC でも 2026-10-22 02:32)から公開中 — と、2026-10-19 の計画の 5 本 — Chess / Gem Swap / Pipe Link / Bounce Up / Echo Pads、2026-10-22 に実装して `'in-development'` から切り替え、Web 版で 2026-10-23(JST、UTC では 2026-10-22 17:33)から公開中 — がこのチャンネルにある。前の 11 本は 2026-10-02 に正式収録した)、`'in-development'`(2026-10-20 から)なら実装中でどのビルドにも出さない(スキャフォールドの段階の値で、遊べるようになる変更で `'web-beta'` にする。2026-10-22 の切り替えで一度空になり、いまは 2026-10-29 に先行公開から取り下げた Falling Blocks の 1 本) —— 出し分けはビルドではなく `app/gameChannel.ts` の実行時ガードで、ホーム・検索・お気に入り・最近・`?game=` の住所・共有リンク・lazy root・Club のチャレンジの Play(`findAvailableGame`)と、シェルがゲームを開く 1 点(`App.tsx` の `enterGame`)がそこに問う([WEB_VERSION.md](WEB_VERSION.md)「先行公開」、issue #194)。`unavailableOn?: 'ios'`(2026-11-11)は `channel` と直交する任意のフィールドで、iOS アプリだけがそのタイトルを出さない(いまは Texas Hold'em / Blackjack。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「iOS で出さないタイトル」)。同じガードが iOS アプリでだけ同じ扉(iOS の Quick Actions を含む)を閉じ、Nearby の扉(対応ゲームの一覧・探索と参加・集まりの履歴)は registry を import できないので葉の `app/iosWithheldGames.ts` に問う。`storageKeys` と `loadStorageSchemas` はどちらのフィールドでも登録したまま。
+`app/registry.ts` のエントリは「タイトルカード + そのゲームが持つキー + ゲーム本体のローダー」だけのプラグイン機構ではない薄い契約で、ゲームの追加は keys の import 1 行と配列要素 1 つで済む。ゲーム本体は静的 import せず `codeSplitting` でゲーム単位のチャンクに分かれる——同期参照する import ゼロの葉 `storage/keys.ts` と `challenge/contract.ts` は全ゲーム分を 1 つの `registry-data` に束ね、起動時のファイル数を抑える。ここに import を足すとゲーム全体がホームの初期チャンクへ引き戻される。`storageKeys` は「ローカルデータ削除」とバックアップがゲームのチャンクを読まずに列挙するためのもので、released 済みキーの一覧は `gameKeys.test.ts` のゴールデンとして固定され、**テストを直して通すのは禁止**(プレイヤーのデータに対する削除行為になるため)。`loadStorageSchemas` は**必須**のローダーで、Backup & Restore がそのゲームのレコードを持ち主の `SchemaDef` で検証するための唯一の口 —— 任意にすると、書き出せるのに復元できないゲームが黙って増える(issue #160)。Root が受け取る `GameRootProps` は `onExit` と任意の `entry`(どの扉から入ったか、issue #113)を持つ。Nearby 対応ゲームにはシェル所有の任意の開始／対戦へ戻るcallbackも渡す(nativeの1対1ターン制13本。正確な対象は`app/nearbyGameIds.ts`)。ゲームは接続実装を参照せず、そのcallbackを呼ぶだけとする。通常ゲーム画面の `onExit` やアンマウントをNearbyの明示退出と同一視しない。`SettingsSection` は任意で、ゲーム固有の設定はゲームが所有しシェルは場所だけ貸す。`channel` も任意で、`'web-beta'` なら Web 版だけの先行公開(現在は [No. 83〜87](WEB_VERSION.md#先行公開ベータ)の 5 本)、`'in-development'` なら全プラットフォームで非公開(Falling Blocks と Marble Weave) —— 出し分けはビルドではなく `app/gameChannel.ts` の実行時ガードで、ホーム・検索・お気に入り・最近・`?game=` の住所・共有リンク・lazy root・Club のチャレンジの Play(`findAvailableGame`)と、シェルがゲームを開く 1 点(`App.tsx` の `enterGame`)がそこに問う([WEB_VERSION.md](WEB_VERSION.md)「先行公開」、issue #194)。`unavailableOn?: 'ios'`(2026-11-11)は `channel` と直交する任意のフィールドで、iOS アプリだけがそのタイトルを出さない(いまは Texas Hold'em / Blackjack。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「iOS で出さないタイトル」)。同じガードが iOS アプリでだけ同じ扉(iOS の Quick Actions を含む)を閉じ、Nearby の扉(対応ゲームの一覧・探索と参加・集まりの履歴)は registry を import できないので葉の `app/iosWithheldGames.ts` に問う。`storageKeys` と `loadStorageSchemas` はどちらのフィールドでも登録したまま。
 
 小見出し: 「ゲーム単位の lazy チャンク(issue #26)」
 

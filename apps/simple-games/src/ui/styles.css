@@ -5592,3 +5592,93 @@ fieldset.settings-list {
 .online-session-return + .online-session-main .screen {
   padding-top: 0;
 }
+
+:root[data-game='mini-golf'],
+.accent-mini-golf {
+  --accent: #146448;
+  --accent-ink: #ffffff;
+  --accent-soft: #d6eee1;
+  --accent-ring: #14644861;
+  --accent-ring-soft: #1464481f;
+}
+
+:root[data-theme='dark'][data-game='mini-golf'],
+[data-theme='dark'] .accent-mini-golf {
+  --accent: #84deba;
+  --accent-ink: #14171c;
+  --accent-soft: #193d34;
+  --accent-ring: #84deba61;
+  --accent-ring-soft: #84deba1f;
+}
+
+:root[data-game='shisen-sho'],
+.accent-shisen-sho {
+  --accent: #21647a;
+  --accent-ink: #ffffff;
+  --accent-soft: #d7eaf1;
+  --accent-ring: #21647a61;
+  --accent-ring-soft: #21647a1f;
+}
+
+:root[data-theme='dark'][data-game='shisen-sho'],
+[data-theme='dark'] .accent-shisen-sho {
+  --accent: #91d8ed;
+  --accent-ink: #14171c;
+  --accent-soft: #193744;
+  --accent-ring: #91d8ed61;
+  --accent-ring-soft: #91d8ed1f;
+}
+
+:root[data-game='go-9x9'],
+.accent-go-9x9 {
+  --accent: #385788;
+  --accent-ink: #ffffff;
+  --accent-soft: #dee7f6;
+  --accent-ring: #38578861;
+  --accent-ring-soft: #3857881f;
+}
+
+:root[data-theme='dark'][data-game='go-9x9'],
+[data-theme='dark'] .accent-go-9x9 {
+  --accent: #a5cbff;
+  --accent-ink: #14171c;
+  --accent-soft: #223451;
+  --accent-ring: #a5cbff61;
+  --accent-ring-soft: #a5cbff1f;
+}
+
+:root[data-game='shogi'],
+.accent-shogi {
+  --accent: #805023;
+  --accent-ink: #ffffff;
+  --accent-soft: #f3e5ce;
+  --accent-ring: #80502361;
+  --accent-ring-soft: #8050231f;
+}
+
+:root[data-theme='dark'][data-game='shogi'],
+[data-theme='dark'] .accent-shogi {
+  --accent: #f5c78d;
+  --accent-ink: #14171c;
+  --accent-soft: #473320;
+  --accent-ring: #f5c78d61;
+  --accent-ring-soft: #f5c78d1f;
+}
+
+:root[data-game='koi-koi'],
+.accent-koi-koi {
+  --accent: #94374a;
+  --accent-ink: #ffffff;
+  --accent-soft: #f8dde0;
+  --accent-ring: #94374a61;
+  --accent-ring-soft: #94374a1f;
+}
+
+:root[data-theme='dark'][data-game='koi-koi'],
+[data-theme='dark'] .accent-koi-koi {
+  --accent: #ffb0bb;
+  --accent-ink: #14171c;
+  --accent-soft: #482735;
+  --accent-ring: #ffb0bb61;
+  --accent-ring-soft: #ffb0bb1f;
+}

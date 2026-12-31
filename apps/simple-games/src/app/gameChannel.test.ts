@@ -22,24 +22,10 @@ import { GAMES, type GameDefinition } from './registry';
 
 /**
  * The titles in early release today (docs/WEB_VERSION.md「先行公開」), in
- * registry order — none since 2026-10-29. That day the product owner
- * graduated all twenty that were on the channel into the app (v1.7.0;
- * docs/RELEASE_CHECKLIST.md §0): the five of
- * docs/plans/2026-10-17-unblock-snake-loop-bridges-peg.md (Nos. 42–46, on the
- * web since 2026-10-19), Gem Swap / Pipe Link / Bounce Up / Echo Pads of
- * docs/plans/2026-10-19-chess-gem-swap-pipe-link-bounce-up-echo-pads.md (on
- * the web since 2026-10-23), Overtake / Make the Target / Tangram of
- * docs/plans/2026-10-20-overtake-make-the-target-nested-tic-tac-toe-scopa-tangram.md
- * (since 2026-10-22), Light Grid / Color Flood / Three Peaks / Knight's Tour
- * (Nos. 57–61) and Invaders / Paddle Rally / Hanoi Towers / Maze Escape
- * (Nos. 62–66), the last eight since 2026-10-23. Chess, Nested Tic-Tac-Toe,
- * Scopa and Nim had graduated on 2026-10-25, and the eleven of issues #194,
- * #197 and #210 on 2026-10-02. The synthetic beta entry below keeps the guard
- * tested while this list is empty. Putting a title on the channel, or
- * promoting one off it, edits this list on purpose. Frost Route and River
- * Cargo, the last two, graduated with the owner's approval on 2026-11-07.
+ * registry order. The five games added after v2.0.0 are available only on
+ * the web. Updating the list deliberately is part of any channel change.
  */
-const WEB_BETA_IDS: string[] = [];
+const WEB_BETA_IDS: string[] = ['mini-golf', 'shisen-sho', 'go-9x9', 'shogi', 'koi-koi'];
 
 /**
  * The titles in development today, in registry order: Falling Blocks (No. 63),
@@ -152,9 +138,7 @@ describe('the channels', () => {
   it('hold exactly the titles this file says they do', () => {
     const beta = GAMES.filter((game) => game.channel === 'web-beta').map((game) => game.id);
     expect(beta).toEqual(WEB_BETA_IDS);
-    // Seven Nearby-capable beta games graduated with the owner's approval on 2026-11-04,
-    // and Frost Route / River Cargo on 2026-11-07.
-    expect(beta).toHaveLength(0);
+    expect(beta).toHaveLength(5);
     expect(GAMES.filter((game) => game.channel === undefined)).toHaveLength(80);
     const building = GAMES.filter((game) => game.channel === 'in-development').map(
       (game) => game.id,

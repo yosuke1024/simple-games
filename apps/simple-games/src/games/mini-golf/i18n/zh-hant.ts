@@ -1,0 +1,21 @@
+import type { MiniGolfMessages } from './en';
+export const zhHant: MiniGolfMessages = {
+  miniGolfName: '迷你高爾夫',
+  miniGolfStep1Title: '拉動後放開',
+  miniGolfStep1Body: '在球場任意位置拖曳後放開，球會往反方向滾動。',
+  miniGolfStep2Title: '利用反彈',
+  miniGolfStep2Body: '球碰牆會反彈，進沙地會減速，箭頭指向下坡。',
+  miniGolfStep3Title: '瞄準旗子',
+  miniGolfStep3Body: '輕推更容易進洞，落水會多算一桿。',
+  miniGolfHole: '第{n}洞',
+  miniGolfPar: '標準桿{n}',
+  miniGolfShots: '{n}桿',
+  miniGolfHit: '推桿',
+  miniGolfWater: '落水・罰1桿',
+  miniGolfFinish: '進洞！',
+  miniGolfAce: '一桿進洞！',
+  miniGolfBest: '最佳',
+  miniGolfAim: '方向',
+  miniGolfAdjust: '點一下瞄準或拉動後放開',
+  miniGolfPower: '威力',
+};

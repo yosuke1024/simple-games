@@ -1478,6 +1478,46 @@ export const titleAccents = {
     onDark: '#14171c',
     softDark: '#2c3c29',
   },
+  miniGolf: {
+    light: '#146448',
+    onLight: '#ffffff',
+    softLight: '#d6eee1',
+    dark: '#84deba',
+    onDark: '#14171c',
+    softDark: '#193d34',
+  },
+  shisenSho: {
+    light: '#21647a',
+    onLight: '#ffffff',
+    softLight: '#d7eaf1',
+    dark: '#91d8ed',
+    onDark: '#14171c',
+    softDark: '#193744',
+  },
+  go9x9: {
+    light: '#385788',
+    onLight: '#ffffff',
+    softLight: '#dee7f6',
+    dark: '#a5cbff',
+    onDark: '#14171c',
+    softDark: '#223451',
+  },
+  shogi: {
+    light: '#805023',
+    onLight: '#ffffff',
+    softLight: '#f3e5ce',
+    dark: '#f5c78d',
+    onDark: '#14171c',
+    softDark: '#473320',
+  },
+  koiKoi: {
+    light: '#94374a',
+    onLight: '#ffffff',
+    softLight: '#f8dde0',
+    dark: '#ffb0bb',
+    onDark: '#14171c',
+    softDark: '#482735',
+  },
 } as const;
 
 export type SeriesColors = typeof seriesColors;

@@ -1,0 +1,25 @@
+export const en = {
+  shisenShoName: 'Shisen-Sho',
+  shisenShoStep1Title: 'Find a pair',
+  shisenShoStep1Body: 'Tap two identical tiles to remove them.',
+  shisenShoStep2Title: 'Two turns at most',
+  shisenShoStep2Body:
+    'Join them through empty spaces with a line that turns at most twice at right angles.',
+  shisenShoStep3Title: 'Try the outside',
+  shisenShoStep3Body: 'The path can go around the board, and hints and undo are unlimited.',
+  shisenShoPairs: 'Pairs left · {n}',
+  shisenShoBlocked: 'That path is blocked',
+  shisenShoFaceCharacters: 'Characters {n}',
+  shisenShoFaceDots: 'Dots {n}',
+  shisenShoFaceBamboo: 'Bamboo {n}',
+  shisenShoFaceEast: 'East Wind',
+  shisenShoFaceSouth: 'South Wind',
+  shisenShoFaceWest: 'West Wind',
+  shisenShoFaceNorth: 'North Wind',
+  shisenShoFaceDragonRed: 'Red Dragon',
+  shisenShoFaceDragonGreen: 'Green Dragon',
+  shisenShoFaceDragonWhite: 'White Dragon',
+  shisenShoClearTitle: 'Cleared!',
+  shisenShoHintsUsed: 'Hints used',
+} as const;
+export type ShisenShoMessages = Record<keyof typeof en, string>;

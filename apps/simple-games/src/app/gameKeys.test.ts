@@ -260,6 +260,12 @@ const RELEASED_KEYS: Record<string, readonly string[]> = {
   'texas-holdem': ['th.saveGame', 'th.stats', 'th.flags'],
   blackjack: ['bj.saveGame', 'bj.stats', 'bj.flags'],
   'indian-rummy': ['ir.saveGame', 'ir.stats', 'ir.flags'],
+  // No. 83–87: web early access. Backup includes both daily slots on all platforms.
+  'mini-golf': ['mg.saveGame', 'mg.saveDaily', 'mg.stats', 'mg.flags'],
+  'shisen-sho': ['sz.saveGame', 'sz.saveDaily', 'sz.stats', 'sz.flags'],
+  'go-9x9': ['g9.saveGame', 'g9.prefs', 'g9.stats', 'g9.flags'],
+  shogi: ['sh.saveGame', 'sh.prefs', 'sh.stats', 'sh.flags'],
+  'koi-koi': ['ko.saveGame', 'ko.prefs', 'ko.stats', 'ko.flags'],
 };
 
 const PREFIXES: Record<string, string> = {
@@ -345,6 +351,11 @@ const PREFIXES: Record<string, string> = {
   'texas-holdem': 'th.',
   blackjack: 'bj.',
   'indian-rummy': 'ir.',
+  'mini-golf': 'mg.',
+  'shisen-sho': 'sz.',
+  'go-9x9': 'g9.',
+  shogi: 'sh.',
+  'koi-koi': 'ko.',
 };
 
 describe('registry storage keys (released data — do not edit to make green)', () => {

@@ -19,7 +19,7 @@ type ListedTag = Exclude<GameTag, 'twoPlayers'>;
  * single thumb without needing to span a large board. Intuitive means the
  * first goal is evident without knowing scoring, notation or special moves.
  * Daily is the individual game's daily entry, independent of Club eligibility.
- * Keep the entries in shelf order. Unreleased titles have no entry.
+ * Keep the entries in shelf order. Web betas use the same tags. In-development games have no entry.
  */
 const tags: Partial<Record<GameId, readonly ListedTag[]>> = {
   // Logic
@@ -61,6 +61,7 @@ const tags: Partial<Record<GameId, readonly ListedTag[]>> = {
   'texas-holdem': ['thinking'],
   blackjack: ['quick', 'oneHand'],
   'indian-rummy': ['thinking'],
+  'koi-koi': ['thinking'],
 
   // Puzzles
   'mahjong-solitaire': ['thinking', 'daily'],
@@ -77,6 +78,7 @@ const tags: Partial<Record<GameId, readonly ListedTag[]>> = {
   'color-flood': ['quick', 'thinking', 'oneHand', 'intuitive'],
   'hanoi-towers': ['quick', 'thinking', 'oneHand'],
   'frost-route': ['thinking', 'oneHand'],
+  'shisen-sho': ['quick', 'thinking', 'daily'],
 
   // Board games
   ludo: ['oneHand'],
@@ -94,6 +96,8 @@ const tags: Partial<Record<GameId, readonly ListedTag[]>> = {
   backgammon: ['thinking'],
   'fleet-search': ['thinking'],
   'chain-territory': ['thinking', 'oneHand'],
+  'go-9x9': ['thinking'],
+  shogi: ['thinking'],
 
   // Arcade
   'bubble-pop': ['oneHand', 'intuitive'],
@@ -106,6 +110,7 @@ const tags: Partial<Record<GameId, readonly ListedTag[]>> = {
   invaders: ['oneHand', 'intuitive'],
   'paddle-rally': ['quick', 'oneHand', 'intuitive'],
   'ridge-cannons': ['thinking'],
+  'mini-golf': ['quick', 'oneHand', 'intuitive', 'daily'],
 
   // Drills
   'quick-math': ['quick', 'oneHand', 'intuitive', 'daily'],

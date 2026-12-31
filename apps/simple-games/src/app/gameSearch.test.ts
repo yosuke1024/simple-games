@@ -201,7 +201,7 @@ describe('filtering the collection by multiple tags', () => {
   });
 
   it.each([
-    ['web', 80, 28, ['blackjack', 'connect-four', 'nim']],
+    ['web', 85, 28, ['blackjack', 'connect-four', 'nim']],
     ['android', 80, 28, ['blackjack', 'connect-four', 'nim']],
     ['ios', 78, 26, ['connect-four', 'nim']],
   ] as const)(
@@ -227,6 +227,16 @@ describe('filtering the collection by multiple tags', () => {
     },
   );
 
+  it('checks two-player tags on Chromium 88 without matching inherited object keys', () => {
+    // Object.hasOwn was only added in Chromium 93.
+    const guard = vi.spyOn(Object, 'hasOwn').mockImplementation(() => {
+      throw new Error('Object.hasOwn is unavailable');
+    });
+    const checks = ['chess', 'shogi', 'constructor', '__proto__'].map(isNearbyGameId);
+    guard.mockRestore();
+    expect(checks).toEqual([true, false, false, false]);
+  });
+
   it('uses nearby support for two players and includes individual-only dailies', () => {
     expect(searchGames('', ['twoPlayers'])).toEqual(
       searchGames('').filter(({ id }) => isNearbyGameId(id)),
@@ -236,5 +246,28 @@ describe('filtering the collection by multiple tags', () => {
       expect.arrayContaining(['sudoku', 'echo-pads', 'number-recall', 'minesweeper']),
     );
     expect(daily).not.toContain('connect-four');
+  });
+});
+
+describe('early access games', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it.each([
+    ['ミニゴルフ', 'mini-golf'],
+    ['四川省', 'shisen-sho'],
+    ['二角取り', 'shisen-sho'],
+    ['囲碁', 'go-9x9'],
+    ['九路盤', 'go-9x9'],
+    ['将棋', 'shogi'],
+    ['花札', 'koi-koi'],
+    ['こいこい', 'koi-koi'],
+  ] as const)('searches %s only on the web', (name, id) => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('web');
+    expect(searchGames(name, [], 'ja').map((game) => game.id)).toEqual([id]);
+    expect(searchGames(name, [id === 'mini-golf' ? 'daily' : 'thinking'], 'ja')).toHaveLength(1);
+    expect(searchGames(name, ['twoPlayers'], 'ja')).toEqual([]);
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    vi.mocked(Capacitor.getPlatform).mockReturnValue('android');
+    expect(searchGames(name, [], 'ja')).toEqual([]);
   });
 });

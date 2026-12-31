@@ -1,0 +1,69 @@
+import { todayKey } from '../../storage/gamePersistence';
+import { unlocked } from '../../storage/schemas';
+import { useSettings } from '@/state/SettingsContext';
+import { GameHomeHeader } from '@/ui/components/GameHomeHeader';
+import { GameHomeMenu } from '@/ui/components/GameHomeMenu';
+import { GameArtwork } from '@/ui/components/GameArtwork';
+import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
+import { IconChart, IconCheck } from '@/ui/components/icons';
+import { useShisenSho } from '../../state/GameContext';
+
+export function HomeScreen() {
+  const { t } = useSettings();
+  const { sessions, stats, startDaily, begin, resumeGame, navigate, exitToCollection } =
+    useShisenSho();
+  const saved = sessions.level?.status === 'playing' ? sessions.level : null;
+  const today = todayKey();
+  const daily = sessions.daily?.status === 'playing' && sessions.daily.dailyDate === today;
+  const level = saved?.level ?? unlocked(stats);
+  return (
+    <div className="screen home-screen illustrated-game-home">
+      <div className="sz-menu">
+        <GameHomeHeader gameId="shisen-sho" onBack={exitToCollection} />
+        <div className="home-hero">
+          <span className="game-home-artwork" aria-hidden="true">
+            <GameArtwork id="shisen-sho" />
+          </span>
+          <h1 className="home-title">{t('shisenShoName')}</h1>
+          <p className="home-tagline">{t('tagline')}</p>
+          <WebBetaNotice gameId="shisen-sho" />
+        </div>
+        <GameHomeMenu>
+          <button
+            type="button"
+            className="btn btn-primary btn-big"
+            onClick={() => (saved ? resumeGame('level') : begin(level))}
+          >
+            {saved ? t('resume') : t('modeLevel', { n: level })}
+            {saved ? <span className="btn-note">{t('modeLevel', { n: level })}</span> : null}
+          </button>
+          <button type="button" className="btn btn-secondary btn-big" onClick={startDaily}>
+            {t('dailyChallenge')}
+            {daily ? (
+              <span className="btn-note">{t('resume')}</span>
+            ) : stats.daily[today] ? (
+              <span className="btn-note">
+                <IconCheck className="badge-icon" /> {t('dailyDoneBadge')}
+              </span>
+            ) : null}
+          </button>
+          <nav className="home-chips">
+            <button type="button" className="home-chip" onClick={() => navigate('levels')}>
+              <span>{t('levelSelect')}</span>
+              <small>{Object.keys(stats.best).length} / 100</small>
+            </button>
+            <button type="button" className="home-chip" onClick={() => navigate('stats')}>
+              <IconChart className="home-chip-icon" />
+              <span>{t('statistics')}</span>
+            </button>
+          </nav>
+          <div className="home-links">
+            <button type="button" className="btn btn-ghost" onClick={() => navigate('tutorial')}>
+              {t('howToPlay')}
+            </button>
+          </div>
+        </GameHomeMenu>
+      </div>
+    </div>
+  );
+}

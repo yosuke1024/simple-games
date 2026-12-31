@@ -216,3 +216,18 @@ Draw 1/3 の `so.prefs` を持ち、Memory Match はレベル進行も個別設�
 ## No. 74〜76 のWeb先行公開キー
 
 `df.saveGame / df.stats / df.flags`、`sv.saveGame / sv.stats / sv.flags`、`om.saveGame / om.stats / om.flags`を各ゲームの所有キーとして追加。すべてschemaVersion 1。途中保存はカードの完全な分割、手番、順位、パス数などの不変条件を検証する。勝敗確定後は保存を消し、順位別の回数とプレイ秒数を統計に記録。既存のキーは変更しない。リセット・バックアップへregistry経由で登録する。
+
+## No. 83〜87 の Web 先行公開キー
+
+| ゲーム | キーの接頭辞 | 中断・設定 |
+| --- | --- | --- |
+| Mini Golf | `mg.` | `saveGame` は通常ホール、`saveDaily` は今日のホール。球の停止位置、打数と罰打を保持 |
+| Shisen-Sho | `sz.` | `saveGame` と `saveDaily`。問題から削除順を再現し、経路とヒント数を検証 |
+| Go 9×9 | `g9.` | `saveGame` は着手、パス、終局確認、死に石。`prefs` は黒白と CPU の強さ |
+| Shogi | `sh.` | `saveGame` は初形からの手順。`prefs` は先後と CPU の強さ |
+| Hanafuda Koi-Koi | `ko.` | `saveGame` は配札を決めるシード、選択と進行。`prefs` は 3、6、12 局の選択 |
+
+5 本とも `stats` に戦績またはクリア記録とプレイ時間、`flags` に初回説明の完了を持つ。
+全 20 キーが `schemaVersion: 1`。既存のキーに変更はない。BETA として保存内容の変更を
+告知し、バックアップ・復元・全データ削除の対象には Web とアプリの両方で登録する。
+中断からの再開時に CPU の着手を再探索しない。日付の異なる中断は通常の進行に触れず破棄する。
