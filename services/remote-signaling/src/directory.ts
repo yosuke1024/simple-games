@@ -4,6 +4,7 @@ import { failure, json, type Env } from './env';
 import { exactKeys, LIMITS, object, type Credential } from './policy';
 import {
   GAME_CAPACITY,
+  LEGACY_SEARCH_GAMES,
   PUBLIC,
   PUBLIC_GAME_PROTOCOL,
   seatsValid,
@@ -532,6 +533,10 @@ export class PublicDirectory extends DurableObject<Env> {
       }
       if (action === 'search') {
         const retainIds = 'retainIds' in body ? body.retainIds : [];
+        // Only a scoped, all-game search can declare support. Keep clients that
+        // predate the field on the old catalog, even when they retain a lobby ID.
+        const allGames = online && body.game === null && game === '';
+        const supportedGames = 'supportedGames' in body ? body.supportedGames : LEGACY_SEARCH_GAMES;
         if (
           !exactKeys(body, [
             'v',
@@ -539,9 +544,16 @@ export class PublicDirectory extends DurableObject<Env> {
             'protocol',
             'chat',
             ...('retainIds' in body ? ['retainIds'] : []),
+            ...(allGames && 'supportedGames' in body ? ['supportedGames'] : []),
           ]) ||
           body.v !== 1 ||
-          (body.game !== game && !(online && body.game === null && game === '')) ||
+          (body.game !== game && !allGames) ||
+          !Array.isArray(supportedGames) ||
+          supportedGames.length > 96 ||
+          new Set(supportedGames).size !== supportedGames.length ||
+          supportedGames.some(
+            (id) => typeof id !== 'string' || !/^[a-z][a-z0-9-]{1,40}$/.test(id),
+          ) ||
           body.protocol !== PUBLIC_GAME_PROTOCOL ||
           (body.chat !== null && typeof body.chat !== 'boolean') ||
           !Array.isArray(retainIds) ||
@@ -550,6 +562,14 @@ export class PublicDirectory extends DurableObject<Env> {
           retainIds.some((id) => typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id))
         )
           return failure('body', 400);
+        const visibleGames = allGames
+          ? supportedGames.filter(
+              (id: string) =>
+                Object.hasOwn(GAME_CAPACITY, id) &&
+                (allowedGames === null || allowedGames.includes(id)),
+            )
+          : allowedGames;
+        const filter = visibleGames === null ? null : JSON.stringify(visibleGames);
         const rows = this.ctx.storage.sql
           .exec<{ body: string; available: number }>(
             "SELECT l.body,l.available FROM lobbies l LEFT JOIN json_each(?) retained ON retained.value=l.id WHERE l.protocol=? AND l.open=1 AND l.presence>? AND l.expires>? AND l.available>0 AND (? IS NULL OR l.chat=?) AND (? = '' OR json_extract(l.body,'$.game')=?) AND (? IS NULL OR json_extract(l.body,'$.game') IN (SELECT value FROM json_each(?))) AND (? IS NULL OR json_extract(l.body,'$.online.accountId') != ?) ORDER BY CASE WHEN retained.key IS NULL THEN 1 ELSE 0 END,retained.key,l.occupied DESC,random() LIMIT 3",
@@ -561,8 +581,8 @@ export class PublicDirectory extends DurableObject<Env> {
             body.chat === null ? null : body.chat ? 1 : 0,
             game,
             game,
-            allowedGames === null ? null : JSON.stringify(allowedGames),
-            allowedGames === null ? null : JSON.stringify(allowedGames),
+            filter,
+            filter,
             online?.accountId ?? null,
             online?.accountId ?? null,
           )

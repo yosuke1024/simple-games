@@ -10,6 +10,7 @@ import type {
   OnlineRoundStatus,
 } from '../src/onlineTypes.ts';
 import { verifyValue } from '../src/auth.ts';
+import { GAME_CAPACITY } from '../src/publicPolicy.ts';
 import type { OnlineActor } from '../src/onlineIdentity.ts';
 
 const secret = 'online-tests-signing-secret-at-least-32-characters';
@@ -252,7 +253,7 @@ async function proposal(
       }),
     );
   }
-  const capacity = game === 'yacht' ? 2 : 4;
+  const capacity = GAME_CAPACITY[game]!;
   const cpuSeats = Array.from({ length: capacity - users.length }, (_, i) => i + users.length);
   const body = { sessionId, round, game, participants, cpuSeats };
   return {
@@ -936,6 +937,25 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
     );
     assert.deepEqual(await Promise.all(users.map(balance)), [2, 2]);
   });
+  for (const game of ['koi-koi', 'shogi', 'mini-golf', 'go-9x9']) {
+    it(`admits two human players for ${game} and rates their agreed finish`, async () => {
+      assert.equal(GAME_CAPACITY[game], 2);
+      const users = [await user(), await user()];
+      const { state } = await proposal(users, game);
+      await readyAndCommit(users, state);
+      const result = {
+        outcomeDigest: 'a'.repeat(64),
+        ratedEligible: true,
+        placements: users.map((u, i) => ({ memberId: u.membership.memberId, rank: i ? 1 : 2 })),
+      };
+      for (const u of users)
+        await parsed(await request(roundPath(state) + '/result', 'POST', result, u.accessToken));
+      const receipt = await parsed(
+        await request(roundPath(state), 'GET', undefined, users[1]!.accessToken),
+      );
+      assert.ok(receipt.ratingChange.after > receipt.ratingChange.before);
+    });
+  }
   it('rates four human results once, keeps clubs independent and rejects inconsistent outcomes', async () => {
     const users = [await user(), await user(), await user(), await user()];
     const other = await user('c_other', users[0]);
@@ -1079,6 +1099,20 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
     );
     assert.deepEqual(await Promise.all(users.map(balance)), [2, 2]);
   });
+  it('rejects malformed or misplaced Club game filters', async () => {
+    const guest = await user();
+    const search = (extra: Record<string, unknown>) =>
+      request(
+        '/v2/lobbies/search',
+        'POST',
+        { v: 1, game: null, protocol: 7, chat: null, ...extra },
+        guest.accessToken,
+      );
+    for (const supportedGames of [null, 'go-9x9', ['go-9x9', 'go-9x9'], ['go/close'], [null]]) {
+      assert.equal((await search({ supportedGames })).status, 400);
+    }
+    assert.equal((await search({ game: 'go-9x9', supportedGames: ['go-9x9'] })).status, 400);
+  });
   it('scopes all-game discovery and tickets to the club and binds the real allocated room to its guest', async () => {
     const host = await user(),
       guest = await user(),
@@ -1122,6 +1156,15 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
       });
       return { ...lobby, path };
     };
+    const go = await create('go-9x9', 2);
+    const all = { v: 1, game: null, protocol: 7, chat: null, retainIds: [go.id] };
+    const search = (extra: Record<string, unknown>) =>
+      request('/v2/lobbies/search', 'POST', { ...all, ...extra }, guest.accessToken);
+    assert.deepEqual((await parsed(await search({}))).candidates, []);
+    assert.deepEqual((await parsed(await search({ supportedGames: ['yacht'] }))).candidates, []);
+    const compatible = await parsed(await search({ supportedGames: ['go-9x9', 'future-game'] }));
+    assert.equal(compatible.candidates[0].id, go.id);
+    assert.equal((await parsed(await search({ game: 'go-9x9' }))).candidates[0].id, go.id);
     const yacht = await create('yacht', 2);
     await create('ludo', 4);
     await create('reversi', 2);
@@ -1248,6 +1291,7 @@ describe('Club online HTTP and real SQLite ledger', { timeout: 120000 }, () => {
     const decoded = (await verifyValue(room.guestToken, secret, 2048)) as { online: OnlineActor };
     assert.equal(decoded.online.accountId, guest.account.id);
     allowedGames = ['yacht'];
+    assert.deepEqual((await parsed(await search({ supportedGames: ['go-9x9'] }))).candidates, []);
     const filtered = await parsed(
       await request('/v2/lobbies/search', 'POST', query, guest.accessToken),
     );
