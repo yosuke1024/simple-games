@@ -18,6 +18,8 @@ export const ja: ReversiMessages = {
   reversiPlayBlack: '黒(先攻)',
   reversiPlayWhite: '白(後攻)',
   reversiYou: 'あなた',
+  reversiReviewFlips: '裏返した石 {count}枚',
+  reversiReviewPass: '{side}はパス',
   reversiCpu: 'CPU',
   reversiYourTurn: 'あなたの番です',
   reversiCpuTurn: 'CPUが考えています…',

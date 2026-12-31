@@ -16,11 +16,22 @@
  * (`useResultReveal`, about a second; at once under Reduced Motion).
  */
 import { useSettings } from '@/state/SettingsContext';
+import { MatchReviewAction } from '@/ui/components/MatchReviewAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
-import { WHITE, isOver, type ChessSession } from '../../game';
+import {
+  WHITE,
+  isOver,
+  inCheck,
+  moveFrom,
+  moveTo,
+  squareName,
+  positionAtPly,
+  type ChessSession,
+} from '../../game';
+import { ChessBoard, pieceKey } from './ChessBoard';
 import type { LastResult } from '../../state/GameContext';
 
 export interface ChessResultOverlayProps {
@@ -83,6 +94,39 @@ export function ChessResultOverlay({
           <button type="button" className="btn btn-primary" onClick={onNewGame} data-result-focus>
             {t('newGame')}
           </button>
+          <MatchReviewAction
+            total={session.game.moves.length}
+            renderPosition={(ply) => {
+              const position = positionAtPly(session.game, ply);
+              const move = session.game.moves[ply - 1];
+              const mine = position.side !== session.playerColor;
+              const by = mine ? 'player' : 'cpu';
+              const description =
+                move === undefined
+                  ? ''
+                  : [
+                      t(mine ? 'matchReviewYou' : 'matchReviewCpu'),
+                      t(pieceKey(position.board[moveTo(move)]!)),
+                      `${squareName(moveFrom(move))} → ${squareName(moveTo(move))}`,
+                    ].join(' · ');
+              return {
+                description,
+                board: (
+                  <ChessBoard
+                    board={position.board}
+                    flipped={session.playerColor !== WHITE}
+                    selected={null}
+                    targets={[]}
+                    selectable={[]}
+                    checkSquare={inCheck(position) ? position.kings[position.side]! : -1}
+                    playing={false}
+                    lastMove={move === undefined ? null : { by, move, plies: ply }}
+                    onSquare={() => {}}
+                  />
+                ),
+              };
+            }}
+          />
           <button type="button" className="btn btn-ghost" onClick={onHome}>
             {t('backHome')}
           </button>

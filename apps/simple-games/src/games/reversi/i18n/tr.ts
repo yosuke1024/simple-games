@@ -18,6 +18,8 @@ export const tr: ReversiMessages = {
   reversiPlayBlack: 'Siyah · ilk',
   reversiPlayWhite: 'Beyaz · ikinci',
   reversiYou: 'Sen',
+  reversiReviewFlips: 'Çevrilen taşlar {count}',
+  reversiReviewPass: '{side} pas geçiyor',
   reversiCpu: 'CPU',
   reversiYourTurn: 'Sıra sende',
   reversiCpuTurn: 'CPU düşünüyor…',

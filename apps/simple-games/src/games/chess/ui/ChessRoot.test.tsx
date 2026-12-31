@@ -580,6 +580,21 @@ describe('the result card (§3, §9)', () => {
     // A finished game is not saved (§7.1).
     expect(storedGame()).toBeUndefined();
 
+    // The result counts full moves. Review steps through both players' plies.
+    fireEvent.click(within(card).getByRole('button', { name: 'Review game' }));
+    const review = screen.getByRole('dialog', { name: 'Review game' });
+    expect(within(review).getByRole('slider')).toHaveValue('4');
+    expect(review.querySelector('.ch-square')).toHaveAttribute('data-square', 'h1');
+    expect(review.querySelector('[data-square="e1"] .ch-check-ring')).toBeInTheDocument();
+    expect(review.querySelector('[data-square="h4"] .ch-piece-black')).toBeInTheDocument();
+    fireEvent.click(within(review).getByRole('button', { name: 'Previous move' }));
+    expect(review.querySelector('.ch-check-ring')).toBeNull();
+    expect(review.querySelector('[data-square="d8"] .ch-piece-black')).toBeInTheDocument();
+    expect(review.querySelector('[data-square="h4"] .ch-piece-black')).toBeNull();
+    fireEvent.click(within(review).getByRole('button', { name: 'Back to result' }));
+    expect(screen.getByRole('alertdialog')).toBe(card);
+    expect(storedGame()).toBeUndefined();
+
     fireEvent.click(within(card).getByRole('button', { name: 'New Game' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     await settle();

@@ -18,6 +18,8 @@ export const ptBR: ReversiMessages = {
   reversiPlayBlack: 'Pretas · primeiras',
   reversiPlayWhite: 'Brancas · segundas',
   reversiYou: 'Você',
+  reversiReviewFlips: 'Peças viradas {count}',
+  reversiReviewPass: '{side} passa a vez',
   reversiCpu: 'CPU',
   reversiYourTurn: 'Sua vez',
   reversiCpuTurn: 'A CPU está pensando…',

@@ -18,6 +18,8 @@ export const id: ReversiMessages = {
   reversiPlayBlack: 'Hitam · pertama',
   reversiPlayWhite: 'Putih · kedua',
   reversiYou: 'Anda',
+  reversiReviewFlips: 'Bidak dibalik {count}',
+  reversiReviewPass: '{side} melewatkan giliran',
   reversiCpu: 'CPU',
   reversiYourTurn: 'Giliran Anda',
   reversiCpuTurn: 'CPU sedang berpikir…',

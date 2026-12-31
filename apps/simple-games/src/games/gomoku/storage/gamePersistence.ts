@@ -4,13 +4,22 @@
  * this title saves at all where the arcade ones deliberately do not
  * (docs/GOMOKU_RULES.md §8).
  *
- * The undo history is intentionally not persisted: the moves that led here
- * are not part of the position.
+ * Only the optional review line survives a save. Undo points stay in memory,
+ * and a missing or invalid line never discards a valid saved position.
  */
 import type { KVStore } from '../../../storage/kv';
 import { preferencesKV } from '../../../storage/kv';
+import { encodePlacements, restorePlacements } from '../../../storage/placementReview';
 import { loadRecord, removeRecord, saveRecord } from '../../../storage/repo';
-import { countStones, decodeBoard, encodeBoard, restoreSession, type GomokuSession } from '../game';
+import {
+  countStones,
+  createSession,
+  decodeBoard,
+  replayPlacement,
+  encodeBoard,
+  restoreSession,
+  type GomokuSession,
+} from '../game';
 import { gameSchema, type PersistedGame } from './schemas';
 
 export function toPersisted(session: GomokuSession, savedAt: number): PersistedGame {
@@ -21,6 +30,7 @@ export function toPersisted(session: GomokuSession, savedAt: number): PersistedG
     playerColor: session.playerColor,
     board: encodeBoard(session.board),
     moveCount: session.moveCount,
+    review: encodePlacements(session),
     elapsedSeconds: session.elapsedSeconds,
     savedAt,
   };
@@ -50,7 +60,17 @@ function toSession(persisted: PersistedGame | null): GomokuSession | null {
   });
   // A finished match is not something to come back to: the next one is free
   // and starts fresh (§8).
-  return session.status === 'playing' ? session : null;
+  if (session.status !== 'playing') return null;
+  return restorePlacements(
+    session,
+    persisted.review,
+    (start, moveCount) => {
+      if (!start) return createSession(session.difficulty, session.playerColor, session.seed);
+      const before = decodeBoard(start.board);
+      return before && restoreSession({ ...session, board: before, moveCount });
+    },
+    replayPlacement,
+  );
 }
 
 export async function loadSavedGame(kv: KVStore = preferencesKV): Promise<GomokuSession | null> {

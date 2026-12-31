@@ -12,6 +12,7 @@
  * what they show.
  */
 import {
+  clonePosition,
   generateLegalMoves,
   initialPosition,
   makeMove,
@@ -105,4 +106,14 @@ export function undoMove(game: Game): boolean {
   game.outcome = null;
   game.legal = generateLegalMoves(game.position);
   return true;
+}
+
+/** Seek on a copy of the finished position. The move and undo stacks already
+ * contain everything needed for castling, promotion and en passant. */
+export function positionAtPly(game: Game, ply: number): Position {
+  const position = clonePosition(game.position);
+  for (let index = game.moves.length - 1; index >= Math.max(0, ply); index--) {
+    unmakeMove(position, game.moves[index]!, game.undos[index]!);
+  }
+  return position;
 }

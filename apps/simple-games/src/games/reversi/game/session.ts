@@ -35,6 +35,15 @@ export interface HistoryEntry {
   readonly moveCount: number;
 }
 
+/** One actual placement, including CPU replies. Boards are immutable and shared. */
+export interface ReviewMove {
+  readonly before: Board;
+  readonly mover: Player;
+  readonly placed: number;
+  readonly flipped: readonly number[];
+  readonly passed: Player | null;
+}
+
 export interface ReversiSession {
   readonly seed: string;
   readonly difficulty: Difficulty;
@@ -52,6 +61,8 @@ export interface ReversiSession {
   readonly status: GameStatus;
   /** Snapshots taken before each of the player's moves, oldest first. */
   readonly history: readonly HistoryEntry[];
+  /** Starts at the resumed position for old saves that predate review. */
+  readonly review: readonly ReviewMove[];
   /** Discs placed this match, by either side. The CPU draw's second half (§5). */
   readonly moveCount: number;
   readonly elapsedSeconds: number;
@@ -89,6 +100,7 @@ export function createSession(
     toMove: FIRST_MOVE,
     status: 'playing',
     history: [],
+    review: [],
     moveCount: 0,
     elapsedSeconds: 0,
   };
@@ -144,26 +156,13 @@ export interface MoveOutcome {
 export function applyPlayerMove(session: ReversiSession, cell: number): MoveOutcome | null {
   const me = session.playerColor;
   if (session.status !== 'playing' || session.toMove !== me) return null;
-  const placed = placeDisc(session.board, me, cell);
-  if (placed === null) return null;
+  const outcome = placeForTurn(session, cell);
+  if (outcome === null) return null;
 
   const history = [...session.history, { board: session.board, moveCount: session.moveCount }];
   if (history.length > UNDO_HISTORY_LIMIT) history.shift();
 
-  const turn = resolveNextTurn(placed.board, me, me);
-  return {
-    session: {
-      ...session,
-      board: placed.board,
-      toMove: turn.toMove,
-      status: turn.status,
-      history,
-      moveCount: session.moveCount + 1,
-    },
-    placed: cell,
-    flipped: placed.flipped,
-    passed: turn.passed,
-  };
+  return { ...outcome, session: { ...outcome.session, history } };
 }
 
 /**
@@ -184,21 +183,32 @@ export function applyCpuMove(session: ReversiSession): MoveOutcome | null {
   // A CPU with no move never gets the turn: the pass already happened when
   // the turn was resolved (§4). Null here would mean the session lied.
   if (cell === null) return null;
-  const placed = placeDisc(session.board, cpu, cell)!;
+  return placeForTurn(session, cell);
+}
 
-  const turn = resolveNextTurn(placed.board, cpu, session.playerColor);
+function placeForTurn(session: ReversiSession, cell: number): MoveOutcome | null {
+  const mover = session.toMove;
+  const placed = placeDisc(session.board, mover, cell);
+  if (placed === null) return null;
+  const turn = resolveNextTurn(placed.board, mover, session.playerColor);
+  const move = { placed: cell, flipped: placed.flipped, passed: turn.passed };
   return {
     session: {
       ...session,
       board: placed.board,
       toMove: turn.toMove,
       status: turn.status,
+      review: [...session.review, { before: session.board, mover, ...move }],
       moveCount: session.moveCount + 1,
     },
-    placed: cell,
-    flipped: placed.flipped,
-    passed: turn.passed,
+    ...move,
   };
+}
+
+/** Recompute any pass from the rules. Never schedule a CPU turn or add an Undo point. */
+export function replayPlacement(session: ReversiSession, cell: number): ReversiSession | null {
+  if (session.status !== 'playing') return null;
+  return placeForTurn(session, cell)?.session ?? null;
 }
 
 export function canUndo(session: ReversiSession): boolean {
@@ -218,6 +228,7 @@ export function undo(session: ReversiSession): ReversiSession | null {
     toMove: session.playerColor,
     status: 'playing',
     history: session.history.slice(0, -1),
+    review: session.review.slice(0, previous.moveCount - session.moveCount),
     moveCount: previous.moveCount,
   };
 }
@@ -230,7 +241,9 @@ export function undo(session: ReversiSession): ReversiSession | null {
  * never holds the turn in a live session (§4), and a finished board gets its
  * verdict back so the loader can discard it (§9).
  */
-export function restoreSession(data: Omit<ReversiSession, 'history' | 'status'>): ReversiSession {
+export function restoreSession(
+  data: Omit<ReversiSession, 'history' | 'review' | 'status'>,
+): ReversiSession {
   let toMove = data.toMove;
   let status: GameStatus = 'playing';
   if (!hasAnyMove(data.board, toMove)) {
@@ -238,5 +251,5 @@ export function restoreSession(data: Omit<ReversiSession, 'history' | 'status'>)
     if (hasAnyMove(data.board, opponent)) toMove = opponent;
     else status = verdictOf(data.board, data.playerColor);
   }
-  return { ...data, toMove, status, history: [] };
+  return { ...data, toMove, status, history: [], review: [] };
 }

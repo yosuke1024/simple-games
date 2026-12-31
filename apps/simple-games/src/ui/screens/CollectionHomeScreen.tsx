@@ -81,6 +81,7 @@ import {
 } from '../../app/favoriteGames';
 import { availableGames, findAvailableGame } from '../../app/gameChannel';
 import { searchChoice, searchGames } from '../../app/gameSearch';
+import type { GameTag } from '../../app/gameTags';
 import { getRecentGames } from '../../app/recentGames';
 import {
   GAME_CATEGORIES,
@@ -99,6 +100,7 @@ import { BrandFooter } from '../components/BrandFooter';
 import { GameActionSheet } from '../components/GameActionSheet';
 import { SaveFailure } from '../components/SettingsFeedback';
 import { ListSearchInput } from '../components/ListSearchInput';
+import { GameTagFilters } from '../components/GameTagFilters';
 import { GameTile } from '../components/GameTile';
 import { useTileArtwork, type WatchTile } from './useTileArtwork';
 import { useTilePress } from './useTilePress';
@@ -230,7 +232,7 @@ export function CollectionHomeScreen({
   clubConnections,
   clubPlayAvailable = false,
 }: CollectionHomeScreenProps) {
-  const { t } = useSettings();
+  const { locale, t } = useSettings();
 
   /**
    * The pinned shelf. State rather than a read per render, because unlike the
@@ -261,12 +263,16 @@ export function CollectionHomeScreen({
    * feature that keeps no search history can have.
    */
   const [query, setQuery] = useState<string | null>(null);
+  const [tags, setTags] = useState<readonly GameTag[]>([]);
   const searching = query !== null;
   const openSearch = useCallback(() => {
     setIndexOpen(false);
     setQuery('');
   }, []);
-  const closeSearch = useCallback(() => setQuery(null), []);
+  const closeSearch = useCallback(() => {
+    setQuery(null);
+    setTags([]);
+  }, []);
 
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const searchFieldRef = useRef<HTMLInputElement>(null);
@@ -540,8 +546,7 @@ export function CollectionHomeScreen({
    */
   const taglineIsTrue = Capacitor.isNativePlatform();
 
-  /** The list the search mode shows: every game until something is typed. */
-  const results = query === null ? null : searchGames(query);
+  const results = query === null ? null : searchGames(query, tags, locale);
   // Keep the retry next to the affected tile, even at the end of a long
   // grid. When the tile is hidden or this is a new visit, put it by the shelf.
   const inlineRetry =
@@ -632,11 +637,12 @@ export function CollectionHomeScreen({
                 fieldRef={searchFieldRef}
                 controls="game-search-results"
                 query={query}
+                tagsActive={tags.length > 0}
                 count={results.length}
                 onChange={setQuery}
                 onSubmit={() => {
                   if (!results.length || menuGame || dismissReviewPrompt) return;
-                  const match = searchChoice(query, results);
+                  const match = searchChoice(query, results, locale);
                   if (match) {
                     if (returnPlace) returnPlace.current = { kind: 'search' };
                     onOpenGame(match.id);
@@ -651,29 +657,27 @@ export function CollectionHomeScreen({
             </header>
 
             {!inlineRetry && pinFailure}
-            {/* Searching replaces the body outright — hero, both shelves and the
-          six sections — with one flat list of what matches. That is the
-          "simplified categories" the mode is for: the same games in the same
-          order, with the headings and the shortcuts taken away, because
-          somebody who typed a name is not browsing shelves. The landmark
-          keeps its name, so this is still the games list, filtered.
-
-          With nothing typed it is every game, which is why opening search
-          never shows an empty screen and clearing the field goes back to all
-          titles instead of the empty state below. */}
-            <nav id="game-search-results" className="game-sections" aria-label={t('gamesHeading')}>
-              {results.length > 0 ? (
-                <div className="game-grid">{renderGrid(results)}</div>
-              ) : (
-                /* One quiet line, and no suggestions, no "did you mean", no
+            <div className="game-sections game-search-list">
+              <GameTagFilters
+                selected={tags}
+                onChange={setTags}
+                count={results.length}
+                hasQuery={query.trim().length > 0}
+              />
+              <nav id="game-search-results" aria-label={t('gamesHeading')}>
+                {results.length > 0 ? (
+                  <div className="game-grid">{renderGrid(results)}</div>
+                ) : (
+                  /* One quiet line, and no suggestions, no "did you mean", no
                offer of something else to play. `role="status"` is what makes
                it reach a screen reader at all: nothing else about the page
                changes when the last match disappears. */
-                <p className="game-search-empty" role="status">
-                  {t('searchNoResults')}
-                </p>
-              )}
-            </nav>
+                  <p className="game-search-empty" role="status">
+                    {t('searchNoResults')}
+                  </p>
+                )}
+              </nav>
+            </div>
           </div>
         ) : (
           <>

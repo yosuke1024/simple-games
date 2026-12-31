@@ -917,3 +917,16 @@ IP開示と公開募集の開示について、独立逆翻訳と作者レビュ
 - 履歴の検索と追加表示に `historyFilter`、`historyNoMatch`、`historyOlder`、`historyEarlierRounds`、`historyEarlierMessages`。
 - 待合画面で自分の席、準備状況、空席を示す `groupYou`、`groupReady`、`groupPreparing`、`groupOpenSlot`。
 - 最新の発言への移動、件数上限、送信失敗に `chatLatest`、`chatFull`、`chatUnsent`。
+
+## 2026-12-30 のゲーム検索と CPU 戦の振り返り
+
+14 言語に次の 25 キーを追加。英語・日本語を含め AI 作成。独立逆翻訳・母語話者による
+確認は未実施。2.0.0 の承認記録には含まれない。高リスクキーとその承認記録に変更はない。
+
+- シェルのゲーム検索に `searchTag` で始まる 11 キー。デイリーには既存の訳を使う。
+- シェルの振り返り画面に `matchReview` で始まる 12 キー。
+- リバーシで裏返した石の数とパスを示す `reversiReviewFlips`、`reversiReviewPass`。
+
+日本語表示のゲーム名検索には、一覧の正式名とゲーム内の見出しが異なる 13 本の訳を再利用する。
+検索用の差分は `app/gameSearch.ts` で保持し、`i18n/i18n.test.ts` で各ゲームのカタログと照合する。
+表示名や翻訳キーはこの対応で増やさない。

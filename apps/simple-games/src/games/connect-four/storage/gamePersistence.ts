@@ -4,15 +4,18 @@
  * why this title saves at all where the arcade two deliberately do not
  * (docs/CONNECT_FOUR_RULES.md §8).
  *
- * The undo history is intentionally not persisted: the moves that led here
- * are not part of the position.
+ * Only the optional review line survives a save. Undo points stay in memory,
+ * and a missing or invalid line never discards a valid saved position.
  */
 import type { KVStore } from '../../../storage/kv';
 import { preferencesKV } from '../../../storage/kv';
+import { encodePlacements, restorePlacements } from '../../../storage/placementReview';
 import { loadRecord, removeRecord, saveRecord } from '../../../storage/repo';
 import {
   countPieces,
+  createSession,
   decodeBoard,
+  replayPlacement,
   encodeBoard,
   restoreSession,
   type ConnectFourSession,
@@ -27,6 +30,7 @@ export function toPersisted(session: ConnectFourSession, savedAt: number): Persi
     first: session.first,
     board: encodeBoard(session.board),
     moveCount: session.moveCount,
+    review: encodePlacements(session),
     elapsedSeconds: session.elapsedSeconds,
     savedAt,
   };
@@ -55,7 +59,17 @@ function toSession(persisted: PersistedGame | null): ConnectFourSession | null {
   });
   // A finished match is not something to come back to: the next one is free
   // and starts fresh (§8).
-  return session.status === 'playing' ? session : null;
+  if (session.status !== 'playing') return null;
+  return restorePlacements(
+    session,
+    persisted.review,
+    (start, moveCount) => {
+      if (!start) return createSession(session.difficulty, session.first, session.seed);
+      const before = decodeBoard(start.board, session.first);
+      return before && restoreSession({ ...session, board: before, moveCount });
+    },
+    replayPlacement,
+  );
 }
 
 export async function loadSavedGame(

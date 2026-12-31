@@ -692,7 +692,7 @@ function FavoriteSettings({
   busy: boolean;
   onToggle: (id: GameId) => void;
 }) {
-  const { t } = useSettings();
+  const { locale, t } = useSettings();
   const [query, setQuery] = useState('');
   const grid = useRef<HTMLDivElement>(null);
   const focusFilter = useRef(keyboard);
@@ -726,7 +726,7 @@ function FavoriteSettings({
     };
   }, []);
 
-  const matches = filterGames(availableGames(), query);
+  const matches = filterGames(availableGames(), query, locale);
   return (
     <>
       <div className="settings-filter">

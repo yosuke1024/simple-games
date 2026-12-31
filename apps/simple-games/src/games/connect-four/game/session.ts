@@ -16,6 +16,7 @@
 import { chooseCpuMove } from './cpu';
 import { dropDisc, isBoardFull, lineThrough } from './engine';
 import {
+  colOf,
   CPU,
   EMPTY,
   emptyBoard,
@@ -34,6 +35,13 @@ export const UNDO_HISTORY_LIMIT = 50;
 export interface HistoryEntry {
   readonly board: Board;
   readonly moveCount: number;
+}
+
+/** One actual placement, including CPU replies. Boards are immutable and shared. */
+export interface ReviewMove {
+  readonly before: Board;
+  readonly mover: Side;
+  readonly placed: number;
 }
 
 export interface ConnectFourSession {
@@ -55,6 +63,8 @@ export interface ConnectFourSession {
   readonly winningLine: readonly number[] | null;
   /** Snapshots taken before each of the player's drops, oldest first. */
   readonly history: readonly HistoryEntry[];
+  /** Starts at the resumed position for old saves that predate review. */
+  readonly review: readonly ReviewMove[];
   /** Discs dropped this match, by either side. The CPU draw's second half (§4). */
   readonly moveCount: number;
   readonly elapsedSeconds: number;
@@ -90,6 +100,7 @@ export function createSession(
     status: 'playing',
     winningLine: null,
     history: [],
+    review: [],
     moveCount: 0,
     elapsedSeconds: 0,
   };
@@ -117,6 +128,7 @@ function settle(
     toMove: mover === PLAYER ? CPU : PLAYER,
     status,
     winningLine: line,
+    review: [...session.review, { before: session.board, mover, placed: cell }],
     moveCount: session.moveCount + 1,
   };
 }
@@ -177,6 +189,7 @@ export function undo(session: ConnectFourSession): ConnectFourSession | null {
     status: 'playing',
     winningLine: null,
     history: session.history.slice(0, -1),
+    review: session.review.slice(0, previous.moveCount - session.moveCount),
     moveCount: previous.moveCount,
   };
 }
@@ -191,7 +204,7 @@ export function undo(session: ConnectFourSession): ConnectFourSession | null {
  * (§1, types.ts).
  */
 export function restoreSession(
-  data: Omit<ConnectFourSession, 'history' | 'status' | 'toMove' | 'winningLine'>,
+  data: Omit<ConnectFourSession, 'history' | 'review' | 'status' | 'toMove' | 'winningLine'>,
 ): ConnectFourSession {
   let line: readonly number[] | null = null;
   let winner: Side | null = null;
@@ -218,5 +231,17 @@ export function restoreSession(
     status,
     winningLine: line,
     history: [],
+    review: [],
   };
+}
+
+/** Validate a recorded placement without choosing a CPU move or creating an Undo point. */
+export function replayPlacement(
+  session: ConnectFourSession,
+  cell: number,
+): ConnectFourSession | null {
+  if (session.status !== 'playing') return null;
+  const drop = dropDisc(session.board, session.toMove, colOf(cell));
+  if (drop === null || drop.cell !== cell) return null;
+  return settle(session, drop.board, cell, session.toMove);
 }

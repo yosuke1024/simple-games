@@ -197,6 +197,32 @@
   background: var(--rv-black);
 }
 
+/* A still frame keeps the new disc's dot, and shows each turned disc
+   with the same hollow marker as the count in the caption. */
+.match-review-board .rv-disc-flip::after,
+.rv-review-flips::before {
+  content: '';
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+
+.match-review-board .rv-disc-flip::after {
+  position: absolute;
+  inset: 31%;
+  color: var(--rv-black);
+}
+
+.match-review-board .rv-disc-black.rv-disc-flip::after {
+  color: var(--rv-white);
+}
+
+.rv-review-flips::before {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-inline-end: 0.3em;
+}
+
 /* ---------- top bar ---------- */
 
 .rv-status {

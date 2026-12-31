@@ -18,7 +18,7 @@ export function ClubGameOptions({
   ids: readonly string[];
   onChange: (next: string[]) => void;
 }) {
-  const { t } = useSettings();
+  const { locale, t } = useSettings();
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
   const bulk = useRef<HTMLInputElement>(null);
@@ -27,7 +27,7 @@ export function ClubGameOptions({
   const [order] = useState(() =>
     [...games].sort((a, b) => Number(ids.includes(b.id)) - Number(ids.includes(a.id))),
   );
-  const matches = filterGames(order, query);
+  const matches = filterGames(order, query, locale);
   const group = new Set<string>(matches.map((game) => game.id));
   const selected = new Set(ids);
   const count = matches.filter((game) => selected.has(game.id)).length;

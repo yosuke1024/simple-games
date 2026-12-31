@@ -1,0 +1,224 @@
+/* This panel takes the place of the result. Both it and the original
+   overlay keep the banner and OS insets outside the interactive area. */
+.overlay-result[hidden] {
+  display: none;
+}
+
+.match-review-action.btn {
+  flex-direction: row;
+  gap: 8px;
+  padding-inline: 10px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.match-review-action svg {
+  flex: none;
+  font-size: 20px;
+}
+
+.overlay.match-review-overlay,
+:root[data-sg-web-ads] .overlay.match-review-overlay {
+  background: var(--paper);
+  /* Clip any overflow above the banner, even before the user scrolls. */
+  bottom: var(--sg-play-bottom, env(safe-area-inset-bottom));
+  padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 8px
+    calc(8px + env(safe-area-inset-left));
+}
+
+.match-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  flex: none;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 8px 16px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  width: min(100%, 504px);
+  overflow-wrap: anywhere;
+}
+
+.match-review-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.match-review-header h2 {
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.match-review-header .icon-btn {
+  margin-right: -8px;
+}
+
+.match-review-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.match-review-board > [role='group'] {
+  width: min(100%, max(164px, var(--sg-play-height, 100vh) - var(--review-chrome, 246px)));
+}
+
+/* No drop, flip or slide animation when seeking or stepping backwards. */
+.match-review-board > [role='group'] * {
+  animation: none;
+  transition: none;
+}
+
+.match-review-caption {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  min-height: 42px;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 550;
+}
+
+.match-review[data-detail] {
+  --review-chrome: 264px;
+}
+
+.match-review-detail {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-review-detail strong {
+  color: var(--accent);
+}
+
+.match-review-caption b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.match-review-controls input {
+  display: block;
+  margin: 0;
+  width: 100%;
+  height: 44px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.match-review-controls input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: 6px;
+}
+
+.match-review-steps {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1.4fr 1.4fr 1fr;
+}
+
+.match-review-steps .icon-btn {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 24px;
+}
+
+.match-review-steps .icon-btn[aria-disabled='true'] {
+  color: var(--ink-soft);
+  background: var(--surface-recessed);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.match-review-steps .icon-btn[aria-disabled='false']:active {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+@media (min-width: 500px) and (max-height: 560px) {
+  .match-review {
+    max-width: 848px;
+    width: min(100%, 360px + var(--sg-play-height, 100vh));
+    grid-template-columns: minmax(0, 1fr) minmax(224px, 42%);
+    grid-template-rows: auto 1fr;
+    align-items: center;
+    padding: 12px;
+    column-gap: 16px;
+  }
+
+  .match-review-board {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+
+  .match-review-board > [role='group'] {
+    width: min(100%, max(160px, var(--sg-play-height, 100vh) - 40px));
+  }
+}
+
+/* A 568 × 320 phone with the web anchor has 204px of usable height.
+   Give the text the spare width beside the board. Keep the 48px buttons. */
+@media (min-width: 500px) and (max-height: 400px) {
+  .match-review {
+    width: min(100%, 388px + var(--sg-play-height, 100vh));
+    grid-template-columns:
+      minmax(0, min(44%, max(154px, var(--sg-play-height, 100vh) - 24px)))
+      minmax(224px, 1fr);
+    gap: 0 14px;
+    padding: 3px 12px;
+  }
+
+  .match-review-board > [role='group'] {
+    width: 100%;
+  }
+
+  .match-review-header h2 {
+    font-size: 17px;
+  }
+
+  .match-review-caption {
+    min-height: 30px;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+
+  .match-review-detail {
+    font-size: 13px;
+  }
+}
+
+/* A pass can add a second line below the disc count. Use the surrounding
+   space on the shortest landscape phones instead of shrinking controls. */
+@media (min-width: 500px) and (max-height: 336px) {
+  :root[data-sg-web-ads] .overlay.match-review-overlay {
+    padding-block: calc(2px + env(safe-area-inset-top)) 2px;
+  }
+
+  .match-review {
+    padding-block: 1px;
+  }
+}
+
+@media (max-width: 319px) {
+  .match-review {
+    padding-inline: 8px;
+  }
+  .match-review-steps {
+    gap: 4px;
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

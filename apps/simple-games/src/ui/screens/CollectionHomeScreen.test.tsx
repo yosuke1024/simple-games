@@ -10,6 +10,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { searchGames } from '../../app/gameSearch';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { capacitorMock, appMock } = vi.hoisted(() => {
@@ -126,9 +127,12 @@ import {
   GAME_MENU_SCROLL_PX,
 } from './CollectionHomeScreen';
 
-function renderHome(onOpenGame: (gameId: GameId) => void = () => undefined) {
+function renderHome(
+  onOpenGame: (gameId: GameId) => void = () => undefined,
+  initialSettings = settingsSchema.defaultValue(),
+) {
   return render(
-    <SettingsProvider initialSettings={settingsSchema.defaultValue()}>
+    <SettingsProvider initialSettings={initialSettings}>
       <CollectionHomeScreen
         onOpenGame={onOpenGame}
         onOpenSettings={() => undefined}
@@ -1518,11 +1522,32 @@ const searchField = () => screen.getByRole('searchbox', { name: 'Search games' }
 /** The game titles on screen, in document order, whatever section they are in. */
 const titlesOnScreen = () =>
   screen.getAllByRole('button').flatMap((button) => {
-    const game = GAMES.find((candidate) => cardText(button) === cardFor(candidate));
+    // Reading a tile clones its SVG. Do that once per button, including
+    // controls such as the tag filters that won't match any game.
+    const label = cardText(button);
+    const game = GAMES.find((candidate) => label === cardFor(candidate));
     return game ? [game.title] : [];
   });
 
 describe('the search action', () => {
+  it('finds the Japanese heading with a tag and waits for the IME to finish before opening', () => {
+    const onOpen = vi.fn();
+    renderHome(onOpen, { ...settingsSchema.defaultValue(), language: 'ja' });
+    fireEvent.click(screen.getByRole('button', { name: 'ゲームを検索' }));
+    fireEvent.click(screen.getByRole('button', { name: '片手で遊べる' }));
+    const field = screen.getByRole('searchbox');
+    fireEvent.change(field, { target: { value: 'ナンプレ' } });
+    expect(titlesOnScreen()).toEqual([]);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.change(field, { target: { value: 'ババ抜き' } });
+    expect(titlesOnScreen()).toEqual(['Old Maid']);
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 });
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith('old-maid');
+  });
+
   it('lets the keyboard inspect results, return to the field and keep the query without launching', async () => {
     const onOpen = vi.fn();
     const { container } = renderHome(onOpen);
@@ -1639,6 +1664,92 @@ describe('the search action', () => {
         shown.filter((game) => game.category === category.id).map(cardFor),
       ),
     );
+  });
+});
+
+describe('search tags', () => {
+  const options = () => within(screen.getByRole('group', { name: en.searchTags }));
+
+  it('combines tags, announces matches, keeps a tag when clearing text, and resets tags independently', async () => {
+    const user = userEvent.setup();
+    const { container } = renderHome();
+    expect(screen.queryByRole('button', { name: en.searchTags })).toBeNull();
+    await openSearch(user);
+    const quick = options().getByRole('button', { name: en.searchTagQuick });
+    const daily = options().getByRole('button', { name: en.modeDaily });
+    await user.click(quick);
+    expect(quick).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(en.searchTagQuickNote)).toBeVisible();
+    await user.click(daily);
+    const matches = titlesOnScreen();
+    expect(matches).toEqual(searchGames('', ['quick', 'daily']).map((g) => g.title));
+    expect(screen.getByText(en.searchTagsAll)).toBeVisible();
+    expect(container.querySelector('.game-search-input [aria-live]')).toHaveTextContent(
+      'Games ' + matches.length,
+    );
+    const field = searchField();
+    fireEvent.change(field, { target: { value: 'chess' } });
+    expect(screen.getByRole('status')).toHaveTextContent(en.searchNoResults);
+    expect(quick).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: en.clearSearch }));
+    expect(field).toHaveFocus();
+    expect(quick).toBeVisible();
+    expect(quick).toHaveAttribute('aria-pressed', 'true');
+    await user.click(quick);
+    expect(quick).toHaveAttribute('aria-pressed', 'false');
+    expect(daily).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(field, { target: { value: 'chess' } });
+    await user.click(screen.getByRole('button', { name: en.searchTagsReset }));
+    expect(screen.getByRole('button', { name: en.searchTags })).toHaveFocus();
+    expect(field).toHaveValue('chess');
+    expect(titlesOnScreen()).toEqual(['Chess']);
+  });
+  it('never opens an excluded exact match and forgets the selection on leaving search', async () => {
+    const onOpenGame = vi.fn();
+    const user = userEvent.setup();
+    renderHome(onOpenGame);
+    await openSearch(user);
+    const field = searchField();
+    await user.click(options().getByRole('button', { name: en.searchTagQuick }));
+    fireEvent.change(field, { target: { value: 'chess' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onOpenGame).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: 'memory' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onOpenGame).toHaveBeenCalledWith('memory-match');
+    const reveal = screen.getByRole('button', {
+      name: [en.searchTags, en.searchTagQuick].join(' · '),
+    });
+    expect(reveal).toHaveAttribute('aria-expanded', 'false');
+    await user.click(reveal);
+    expect(options().getByRole('button', { name: en.searchTagQuick })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: en.searchTags }));
+    expect(screen.queryByRole('button', { name: en.searchTagQuick })).toBeNull();
+    expect(titlesOnScreen()).toEqual(['Memory Match']);
+    await user.keyboard('{Escape}');
+    await openSearch(user);
+    expect(options().getByRole('button', { name: en.searchTagQuick })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(searchField()).toHaveValue('');
+    expect(titlesOnScreen()).toHaveLength(shown.length);
+  });
+  it('intersects two-player support with the actual iOS offering', async () => {
+    capacitorMock.platform = 'ios';
+    const user = userEvent.setup();
+    renderHome();
+    await openSearch(user);
+    await user.click(options().getByRole('button', { name: en.searchTagTwo }));
+    expect(screen.getByText(en.searchTagTwoNote)).toBeVisible();
+    const matches = titlesOnScreen();
+    expect(matches).toContain('Connect Four');
+    expect(matches).not.toContain('Blackjack');
+    expect(matches).not.toContain('Texas Hold’em');
+    expect(matches).not.toContain('Sudoku');
   });
 });
 

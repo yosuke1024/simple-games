@@ -12,6 +12,7 @@ import {
   applyPlayerMove,
   cpuColorOf,
   createSession,
+  replayPlacement,
   restoreSession,
   undo,
   type ReversiSession,
@@ -156,6 +157,22 @@ describe('passes (§4)', () => {
     expect(outcome.passed).toBe(WHITE);
     expect(outcome.session.toMove).toBe(BLACK);
     expect(outcome.session.status).toBe('playing');
+  });
+
+  it('records a pass on the placement and keeps the next turn with the same side', () => {
+    const start = sessionOn(PASS_BOARD);
+    const first = applyPlayerMove(start, at(4, 3))!.session;
+    const last = applyPlayerMove(first, at(6, 4))!.session;
+    expect(last.review).toEqual([
+      { before: start.board, mover: BLACK, placed: at(4, 3), flipped: [at(4, 4)], passed: WHITE },
+      { before: first.board, mover: BLACK, placed: at(6, 4), flipped: [at(6, 5)], passed: null },
+    ]);
+    expect(undo(last)!.review).toEqual(first.review);
+    const replay = replayPlacement(replayPlacement(start, at(4, 3))!, at(6, 4))!;
+    expect(replay.review).toEqual(last.review);
+    expect(replay.board).toEqual(last.board);
+    expect(replay.history).toEqual([]);
+    expect(replayPlacement(replay, at(0, 1))).toBeNull();
   });
 
   it('ends the match when neither side can move, and counts it (§3)', () => {

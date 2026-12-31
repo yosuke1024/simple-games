@@ -35,6 +35,13 @@ export interface HistoryEntry {
   readonly moveCount: number;
 }
 
+/** One actual placement, including CPU replies. Boards are immutable and shared. */
+export interface ReviewMove {
+  readonly before: Board;
+  readonly mover: Player;
+  readonly placed: number;
+}
+
 export interface GomokuSession {
   readonly seed: string;
   readonly difficulty: Difficulty;
@@ -53,6 +60,8 @@ export interface GomokuSession {
   readonly winningLine: readonly number[] | null;
   /** Snapshots taken before each of the player's stones, oldest first. */
   readonly history: readonly HistoryEntry[];
+  /** Starts at the resumed position for old saves that predate review. */
+  readonly review: readonly ReviewMove[];
   /** Stones played this match, by either side. The CPU draw's second half (§4). */
   readonly moveCount: number;
   readonly elapsedSeconds: number;
@@ -91,6 +100,7 @@ export function createSession(
     status: 'playing',
     winningLine: null,
     history: [],
+    review: [],
     moveCount: 0,
     elapsedSeconds: 0,
   };
@@ -119,6 +129,7 @@ function settle(session: GomokuSession, board: Board, cell: number, mover: Playe
     toMove: opponentOf(mover),
     status,
     winningLine: line,
+    review: [...session.review, { before: session.board, mover, placed: cell }],
     moveCount: session.moveCount + 1,
   };
 }
@@ -181,6 +192,7 @@ export function undo(session: GomokuSession): GomokuSession | null {
     status: 'playing',
     winningLine: null,
     history: session.history.slice(0, -1),
+    review: session.review.slice(0, previous.moveCount - session.moveCount),
     moveCount: previous.moveCount,
   };
 }
@@ -194,7 +206,7 @@ export function undo(session: GomokuSession): GomokuSession | null {
  * the stone counts say whose move it is on their own (§1, types.ts).
  */
 export function restoreSession(
-  data: Omit<GomokuSession, 'history' | 'status' | 'toMove' | 'winningLine'>,
+  data: Omit<GomokuSession, 'history' | 'review' | 'status' | 'toMove' | 'winningLine'>,
 ): GomokuSession {
   const winner = findWinner(data.board);
   const status: GameStatus =
@@ -211,5 +223,13 @@ export function restoreSession(
     status,
     winningLine: winner?.line ?? null,
     history: [],
+    review: [],
   };
+}
+
+/** Validate a recorded placement without choosing a CPU move or creating an Undo point. */
+export function replayPlacement(session: GomokuSession, cell: number): GomokuSession | null {
+  if (session.status !== 'playing') return null;
+  const board = placeStone(session.board, session.toMove, cell);
+  return board === null ? null : settle(session, board, cell, session.toMove);
 }

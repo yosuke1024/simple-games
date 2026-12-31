@@ -18,6 +18,8 @@ export const th: ReversiMessages = {
   reversiPlayBlack: 'ดำ · เดินก่อน',
   reversiPlayWhite: 'ขาว · เดินทีหลัง',
   reversiYou: 'คุณ',
+  reversiReviewFlips: 'พลิก {count} ตัว',
+  reversiReviewPass: '{side} ข้ามตา',
   reversiCpu: 'CPU',
   reversiYourTurn: 'ตาของคุณ',
   reversiCpuTurn: 'CPU กำลังคิด…',

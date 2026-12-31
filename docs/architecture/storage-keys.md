@@ -141,6 +141,10 @@ Draw 1/3 の `so.prefs` を持ち、Memory Match はレベル進行も個別設�
 `progress` もない(自己ベストは stats 内 — `GAME_2048_RULES.md` §9 /
 `BLOCK_PUZZLE_RULES.md` §9)。
 
+2026-12-30 追加の [CPU 戦の振り返り](../ARCHITECTURE.md#cpu-戦の振り返り)には専用キーを設けない。
+`rv.saveGame`・`c4.saveGame`・`gm.saveGame` の任意フィールド `review` に中断中の着手を持つ。
+旧版の保存からも再開できる。`ch.saveGame` は既存の着手リストを使う。終局後に棋譜を保存しない。
+
 [REVERSI_RULES.md](../REVERSI_RULES.md) /
 [CONNECT_FOUR_RULES.md](../CONNECT_FOUR_RULES.md) /
 [BUNNY_HOP_RULES.md](../BUNNY_HOP_RULES.md) を唯一のソースとする。

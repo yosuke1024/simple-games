@@ -4,9 +4,12 @@
  * function makes on top of it: which strings it looks at, how it folds case,
  * what an empty query means, and what order the survivors come back in.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Capacitor } from '@capacitor/core';
+import { GAME_TAGS, hasGameTag } from './gameTags';
+import { isNearbyGameId } from './nearbyGameIds';
 import { GAMES, GAME_CATEGORIES } from './registry';
-import { searchChoice, searchGames } from './gameSearch';
+import { filterGames, JAPANESE_GAME_NAMES, searchChoice, searchGames } from './gameSearch';
 
 const titles = (query: string) => searchGames(query).map((game) => game.title);
 
@@ -110,5 +113,128 @@ describe('searching the collection by name', () => {
   it('folds case the same way whatever the device language is', () => {
     expect(titles('MINESWEEPER')).toEqual(['Minesweeper']);
     expect(titles('LUDO')).toEqual(['Ludo']);
+  });
+});
+
+describe('searching by the name on the Japanese game home', () => {
+  const matches = (query: string) => searchGames(query, [], 'ja');
+
+  it('opens each game by its Japanese heading and keeps its original tile', () => {
+    for (const [id, name] of Object.entries(JAPANESE_GAME_NAMES)) {
+      const results = matches(name);
+      expect(
+        results.filter((game) => game.id === id),
+        name,
+      ).toHaveLength(1);
+      expect(searchChoice(name, results, 'ja'), name).toBe(offered.find((g) => g.id === id));
+    }
+  });
+
+  it('finds the Japanese heading or part of it and still accepts the title on the tile', () => {
+    expect(matches('　ﾅﾝﾌﾟﾚ　').map((g) => g.id)).toEqual(['sudoku']);
+    expect(matches('ＳＵＤＯＫＵ').map((g) => g.id)).toEqual(['sudoku', 'sudoku-6x6']);
+    expect(matches('富豪').map((g) => g.title)).toEqual(['Daifugo']);
+    expect(matches('ﾊﾞﾊﾞ抜き').map((g) => g.title)).toEqual(['Old Maid']);
+    expect(matches('ド').map((g) => g.title)).toEqual(['Spades', 'Sliding Puzzle']);
+    expect(searchChoice('ド', matches('ド'), 'ja')).toBeUndefined();
+    expect(searchGames('ナンプレ', [], 'en')).toEqual([]);
+    expect(matches('数独')).toEqual([]);
+  });
+
+  it('narrows the supplied list and the selected tags without adding games or changing order', () => {
+    const subset = [...matches('ド')].reverse();
+    expect(filterGames(subset, 'ド', 'ja')).toEqual(subset);
+    expect(filterGames(subset, '七並べ', 'ja')).toEqual([]);
+    expect(searchGames('ババ抜き', ['oneHand', 'twoPlayers'], 'ja').map((g) => g.id)).toEqual([
+      'old-maid',
+    ]);
+    expect(searchGames('ババ抜き', ['daily'], 'ja')).toEqual([]);
+    expect(matches('　')).toEqual(searchGames(''));
+  });
+
+  it('keeps both withheld games out of Japanese searches in the iOS app', () => {
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    try {
+      expect(matches('ブラックジャック')).toEqual([]);
+      expect(matches('ホールデム')).toEqual([]);
+      expect(matches('七並べ').map((g) => g.id)).toEqual(['sevens']);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe('filtering the collection by multiple tags', () => {
+  it('gives every available title at least one tag, without reordering or duplicating it', () => {
+    const all = searchGames('');
+    const covered = new Set<string>();
+    for (const tag of GAME_TAGS) {
+      const matches = searchGames('', [tag]);
+      expect(matches.length).toBeGreaterThan(0);
+      expect(matches.length).toBeLessThan(all.length);
+      expect(matches).toEqual(all.filter(({ id }) => hasGameTag(id, tag)));
+      matches.forEach(({ id }) => covered.add(id));
+    }
+    expect(covered).toEqual(new Set(all.map(({ id }) => id)));
+  });
+
+  it('intersects the chosen tags and the folded title, including when the title is empty', () => {
+    const tags = ['quick', 'oneHand'] as const;
+    const results = searchGames('', tags);
+    expect(results).toEqual(searchGames('  ', ['oneHand', 'quick', 'quick']));
+    expect(results).toEqual(
+      searchGames('', ['oneHand']).filter((game) => hasGameTag(game.id, 'quick')),
+    );
+    expect(searchGames('ｍｅｍｏｒｙ', tags).map((g) => g.id)).toEqual(['memory-match']);
+    expect(searchGames('chess', tags)).toEqual([]);
+    expect(
+      searchGames('Four', ['quick', 'thinking', 'oneHand', 'twoPlayers', 'intuitive']).map(
+        (g) => g.id,
+      ),
+    ).toEqual(['connect-four']);
+    expect(searchChoice('', results)).toBeUndefined();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['web', 80, 28, ['blackjack', 'connect-four', 'nim']],
+    ['android', 80, 28, ['blackjack', 'connect-four', 'nim']],
+    ['ios', 78, 26, ['connect-four', 'nim']],
+  ] as const)(
+    'intersects every tag combination within the %s catalogue',
+    (platform, all, paired, ids) => {
+      vi.spyOn(Capacitor, 'getPlatform').mockReturnValue(platform);
+      vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(platform !== 'web');
+      const catalogue = searchGames('');
+      expect(catalogue).toHaveLength(all);
+      expect(searchGames('', ['twoPlayers'])).toHaveLength(paired);
+      expect(
+        searchGames('', ['quick', 'oneHand', 'twoPlayers'])
+          .map((g) => g.id)
+          .sort(),
+      ).toEqual(ids);
+      const singles = GAME_TAGS.map((tag) => new Set(searchGames('', [tag]).map((g) => g.id)));
+      for (let mask = 0; mask < 2 ** GAME_TAGS.length; mask++) {
+        const selected = GAME_TAGS.filter((_, index) => mask & (1 << index));
+        const common = singles.filter((_, index) => mask & (1 << index));
+        const expected = catalogue.filter(({ id }) => common.every((set) => set.has(id)));
+        expect(searchGames('', selected), selected.join(', ')).toEqual(expected);
+      }
+    },
+  );
+
+  it('uses nearby support for two players and includes individual-only dailies', () => {
+    expect(searchGames('', ['twoPlayers'])).toEqual(
+      searchGames('').filter(({ id }) => isNearbyGameId(id)),
+    );
+    const daily = searchGames('', ['daily']).map(({ id }) => id);
+    expect(daily).toEqual(
+      expect.arrayContaining(['sudoku', 'echo-pads', 'number-recall', 'minesweeper']),
+    );
+    expect(daily).not.toContain('connect-four');
   });
 });

@@ -18,6 +18,8 @@ export const vi: ReversiMessages = {
   reversiPlayBlack: 'Đen · đi trước',
   reversiPlayWhite: 'Trắng · đi sau',
   reversiYou: 'Bạn',
+  reversiReviewFlips: 'Đã lật {count} quân',
+  reversiReviewPass: '{side} bỏ lượt',
   reversiCpu: 'CPU',
   reversiYourTurn: 'Lượt của bạn',
   reversiCpuTurn: 'CPU đang suy nghĩ…',

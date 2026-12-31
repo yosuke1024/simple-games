@@ -18,6 +18,8 @@ export const fr: ReversiMessages = {
   reversiPlayBlack: 'Noir · premier',
   reversiPlayWhite: 'Blanc · second',
   reversiYou: 'Vous',
+  reversiReviewFlips: 'Pions retournés {count}',
+  reversiReviewPass: '{side} passe',
   reversiCpu: 'CPU',
   reversiYourTurn: 'À vous de jouer',
   reversiCpuTurn: 'Le CPU réfléchit…',
