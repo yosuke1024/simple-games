@@ -1,15 +1,18 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { expect, it, vi, afterEach } from 'vitest';
 import { SettingsProvider } from '@/state/SettingsContext';
+import { sounds } from '@/services/sound';
+import { haptics } from '@/services/haptics';
 import { settingsSchema } from '@/storage/schemas';
 import { createMemoryKV } from '@/storage/kv';
 import { saveRecord } from '@/storage/repo';
 import { flagsSchema } from '../storage/schemas';
 import { saveGame, loadSavedGame } from '../storage/gamePersistence';
-import { start, type Session, matches, choose, play } from '../game';
+import { start, type Session, matches, choose, play, CALL, DRAW, YAKU } from '../game';
 import { KoiKoiRoot } from './KoiKoiRoot';
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 async function launch(session: Session) {
@@ -85,4 +88,133 @@ it('suspends the draw while the card list is open, then advances only one action
     await vi.advanceTimersByTimeAsync(500);
   });
   expect((await loadSavedGame(kv))?.actions).toHaveLength(2);
+});
+
+function savedDeal(seed: number, actions: number[]) {
+  return actions.reduce(play, start({ rounds: 3 }, seed));
+}
+
+function feedback() {
+  const sound = vi.spyOn(sounds, 'clear').mockImplementation(() => {});
+  const vibration = vi.spyOn(haptics, 'match').mockResolvedValue(undefined);
+  return (times: number) => {
+    expect(sound).toHaveBeenCalledTimes(times);
+    expect(vibration).toHaveBeenCalledTimes(times);
+  };
+}
+
+it('signals a new yaku once and keeps both its name and cards visible after calling', async () => {
+  const cues = feedback();
+  const s = savedDeal(1, [33, DRAW, 0, DRAW]);
+  const { view, kv } = await launch(s);
+  const pile = view.container.querySelector('.ko-taken')!;
+  cues(0);
+  fireEvent.click(view.container.querySelectorAll('.ko-hand button')[s.hands[0].indexOf(8)]!);
+  cues(1);
+  expect(pile).toHaveTextContent('Blossoms and sake 5 pts');
+  expect(pile.querySelectorAll('.ko-scoring')).toHaveLength(2);
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  fireEvent.click(view.container.querySelector('.ko-decision .btn-secondary')!);
+  expect(pile).toHaveTextContent('Blossoms and sake 5 pts');
+  fireEvent.click(pile);
+  const actions = (await loadSavedGame(kv))!.actions;
+  const dialog = view.getByRole('dialog');
+  expect(dialog.querySelector('.ko-breakdown')).toHaveTextContent('Blossoms and sake 5 pts');
+  expect(dialog.querySelectorAll('.ko-collected .ko-print')).toHaveLength(6);
+  fireEvent.click(dialog.querySelectorAll('.segment')[1]!);
+  expect(dialog.querySelectorAll('.ko-collected .ko-print')).toHaveLength(4);
+  expect(dialog.querySelector('.ko-breakdown')).toHaveTextContent('No yaku');
+  await act(() => vi.advanceTimersByTimeAsync(1800));
+  expect((await loadSavedGame(kv))!.actions).toEqual(actions);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  await act(() => vi.advanceTimersByTimeAsync(600));
+  expect((await loadSavedGame(kv))!.actions).toHaveLength(actions.length + 1);
+  cues(1);
+});
+
+it('counts the automatic draw once and does not replay the cue when restoring it', async () => {
+  const cues = feedback();
+  const { view, kv } = await launch(
+    savedDeal(8, [28, DRAW, 0, DRAW, 42, DRAW, 37, DRAW, 27, DRAW, 3, DRAW, 35]),
+  );
+  cues(0);
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  cues(1);
+  const scored = (await loadSavedGame(kv))!;
+  view.unmount();
+  const restored = await launch(scored);
+  expect(restored.view.container.querySelector('.ko-taken')).toHaveTextContent(
+    'Boar, deer, butterfly 5 pts',
+  );
+  expect(restored.view.container.querySelectorAll('.ko-capture')).toHaveLength(14);
+  cues(1);
+});
+
+it('also signals a yaku earned by choosing between two matching table cards', async () => {
+  const cues = feedback();
+  const s = savedDeal(34, [29, DRAW, 4, DRAW, 21, DRAW, 9, DRAW, 40, DRAW, 11, DRAW, 26]);
+  const { view } = await launch(s);
+  cues(0);
+  fireEvent.click(view.container.querySelectorAll('.ko-field button')[s.table.indexOf(24)]!);
+  expect(view.container.querySelector('.ko-taken')).toHaveTextContent('Animals 1 pts');
+  cues(1);
+});
+
+it('lets the player inspect a CPU yaku without playing the player cue', async () => {
+  const cues = feedback();
+  const { view } = await launch(savedDeal(17, [37, DRAW, 0, DRAW, 29, DRAW, 41, DRAW, 1, DRAW, 2]));
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  fireEvent.click(view.container.querySelector('.ko-cpu')!);
+  expect(view.getByRole('dialog').querySelector('.ko-breakdown')).toHaveTextContent(
+    'Rainy four lights 7 pts',
+  );
+  cues(0);
+});
+
+it('keeps all earned combinations, every captured card and the complete points reference available', async () => {
+  // Play through two calls to get a real hand with both sake yaku and three lights.
+  const first = [32, DRAW, 37, DRAW, 28, DRAW, CALL];
+  const second = [
+    24,
+    DRAW,
+    3,
+    0,
+    DRAW,
+    7,
+    DRAW,
+    5,
+    DRAW,
+    31,
+    DRAW,
+    25,
+    DRAW,
+    20,
+    DRAW,
+    42,
+    DRAW,
+    CALL,
+  ];
+  const s = savedDeal(202, [...first, ...second, 14, DRAW, 13, DRAW]);
+  const { view } = await launch(s);
+  const pile = view.container.querySelector('.ko-taken')!;
+  expect(pile).toHaveTextContent('17 pts');
+  expect(pile.querySelectorAll('.ko-made span')).toHaveLength(5);
+  expect(pile.querySelectorAll('.ko-capture')).toHaveLength(18);
+  fireEvent.click(view.container.querySelector('.ko-open')!);
+  const book = view.getByRole('dialog');
+  expect(book.querySelectorAll('.ko-goal')).toHaveLength(YAKU.length);
+  expect(book).toHaveTextContent('Five lights');
+  expect(book).toHaveTextContent('10 pts');
+  expect(book).toHaveTextContent('September sake cup');
+  fireEvent.click(book.querySelector('.segment')!);
+  const buttons = book.querySelectorAll('.ko-breakdown .ko-made button');
+  expect(buttons).toHaveLength(5);
+  expect(book.querySelectorAll('.ko-collected .ko-print')).toHaveLength(18);
+  fireEvent.click(buttons[0]!);
+  expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
+  expect(book.querySelectorAll('.ko-highlight')).toHaveLength(3);
+  fireEvent.click(buttons[1]!);
+  expect(book.querySelectorAll('.ko-highlight')).toHaveLength(2);
+  fireEvent.click(buttons[1]!);
+  expect(book.querySelectorAll('.ko-dim')).toHaveLength(0);
 });
