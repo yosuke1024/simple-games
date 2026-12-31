@@ -1,6 +1,7 @@
 # Simple Games — Project Context / Source of Truth
 
-2026-12-30 版 2.0.0 公開後の変更（未配布）。ホームの[ゲーム名とタグによる絞り込み](architecture/collection-home.md)を追加した。
+2026-12-30 版 2.0.0 公開後の変更（未配布）。ホームの[ゲーム名とタグによる絞り込み](architecture/collection-home.md)と、
+Connect Four・五目並べ・リバーシ・チェスの[CPU 戦の振り返り](ARCHITECTURE.md#cpu-戦の振り返り)を追加した。
 
 2026-12-19 オーナー決定。無料10名、7日・30日・12か月の非更新パスを内部配信する。事前通知・猶予は各1日・7日・30日。[Managed の改定](architecture/managed-clubs.md)が従前の5名・年間のみの記述に優先する。
 

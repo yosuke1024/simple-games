@@ -1,10 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RESULT_REVEAL_MS } from '@/ui/useResultReveal';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { createMemoryKV } from '@/storage/kv';
 import { settingsSchema } from '@/storage/schemas';
-import { applyCpuMove, applyPlayerMove, BLACK, createSession } from '../game';
+import {
+  applyCpuMove,
+  applyPlayerMove,
+  BLACK,
+  createSession,
+  restoreSession,
+  decodeBoard,
+} from '../game';
 import { toPersisted } from '../storage/gamePersistence';
 import { RV_STORAGE_KEYS, type PersistedGame, type Stats } from '../storage/schemas';
 import { CPU_DELAY_MS } from '../state/GameContext';
@@ -635,5 +643,54 @@ describe('nearby entry preserves the CPU game', () => {
     expect(deviceStore).toEqual(before);
     expect(deviceStore.get(RV_STORAGE_KEYS.game)).toBe(saved);
     expect(screen.queryByRole('group', { name: /Reversi board/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('review from the CPU result', () => {
+  it('shows the played line after resuming and leaves the booked result intact', async () => {
+    vi.useFakeTimers();
+    try {
+      // Two empty corners. Each brackets a single white disc, and White
+      // must pass after the first. The old save has no earlier placements.
+      const before = decodeBoard('02111111' + '1'.repeat(48) + '02111111')!;
+      const match = restoreSession({
+        ...createSession('easy', BLACK, 'review-pass'),
+        board: before,
+        moveCount: 58,
+      });
+      renderGame({
+        ...tutorialDone,
+        [RV_STORAGE_KEYS.game]: JSON.stringify(toPersisted(match, 1)),
+      });
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: /Easy/ }));
+      const cells = board().querySelectorAll('.rv-cell');
+      fireEvent.click(cells[0]!);
+      fireEvent.click(cells[56]!);
+      await advance(RESULT_REVEAL_MS);
+      const card = screen.getByRole('alertdialog');
+      const recorded = deviceStore.get(RV_STORAGE_KEYS.stats);
+      expect(recorded).toBeDefined();
+      fireEvent.click(within(card).getByRole('button', { name: 'Review game' }));
+      const dialog = screen.getByRole('dialog', { name: 'Review game' });
+      expect(dialog.querySelector('[role="group"] button:enabled')).toBeNull();
+      const slider = within(dialog).getByRole('slider');
+      expect(slider).toHaveValue('60');
+      expect(slider).toHaveAttribute('min', '58');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Previous move' }));
+      expect(within(dialog).getByText('CPU passes')).toBeVisible();
+      expect(dialog.querySelectorAll('.rv-disc-flip')).toHaveLength(1);
+      expect(dialog.querySelectorAll('.rv-disc-white')).toHaveLength(1);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'First position' }));
+      expect(within(dialog).getByText('Position at resume')).toBeVisible();
+      expect(dialog.querySelectorAll('.rv-disc-white')).toHaveLength(2);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Back to result' }));
+      expect(screen.getByRole('alertdialog')).toBe(card);
+      await settle();
+      expect(deviceStore.has(RV_STORAGE_KEYS.game)).toBe(false);
+      expect(deviceStore.get(RV_STORAGE_KEYS.stats)).toBe(recorded);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

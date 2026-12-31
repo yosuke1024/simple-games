@@ -24,6 +24,8 @@ export const en = {
   reversiPlayBlack: 'Black · first',
   reversiPlayWhite: 'White · second',
   reversiYou: 'You',
+  reversiReviewFlips: 'Flipped discs {count}',
+  reversiReviewPass: '{side} passes',
   reversiCpu: 'CPU',
   reversiYourTurn: 'Your turn',
   reversiCpuTurn: 'CPU is thinking…',

@@ -6,12 +6,14 @@
  * ADS_POLICY.md).
  */
 import { useSettings } from '@/state/SettingsContext';
+import { PlacementReviewAction } from '@/ui/components/PlacementReviewAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { shareBoardOf } from '../shareBoard';
-import type { GomokuSession } from '../../game';
+import { SIZE, type GomokuSession } from '../../game';
+import { GomokuBoard } from './GomokuBoard';
 import type { Stats } from '../../storage/schemas';
 
 export interface GomokuResultOverlayProps {
@@ -68,6 +70,22 @@ export function GomokuResultOverlay({
           <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
+          <PlacementReviewAction
+            session={session}
+            player={session.playerColor}
+            columns={SIZE}
+            renderBoard={(board, lastMove, final) => (
+              <GomokuBoard
+                board={board}
+                playing={false}
+                lastMove={lastMove}
+                playerColor={session.playerColor}
+                pending={null}
+                winningLine={final ? session.winningLine : null}
+                onPoint={() => {}}
+              />
+            )}
+          />
           <button type="button" className="btn btn-ghost" onClick={onHome}>
             {t('backHome')}
           </button>

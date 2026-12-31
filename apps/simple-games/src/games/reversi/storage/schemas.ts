@@ -6,6 +6,7 @@
  * Validators never throw: corrupt data yields null and callers fall back to
  * safe defaults (docs/REVERSI_RULES.md §9).
  */
+import { readPlacements, type PlacementRecord } from '../../../storage/placementReview';
 import type { SchemaDef } from '../../../storage/schemas';
 import { asBool, asInt, asString, isRecord } from '../../../storage/validate';
 import {
@@ -140,6 +141,7 @@ export interface PersistedGame {
    *  passes break the alternation (§4). */
   toMove: Player;
   moveCount: number;
+  review?: PlacementRecord;
   elapsedSeconds: number;
   savedAt: number;
 }
@@ -181,6 +183,7 @@ export const gameSchema: SchemaDef<PersistedGame | null> = {
       board,
       toMove,
       moveCount,
+      review: readPlacements(raw.review, moveCount, CELL_COUNT),
       elapsedSeconds,
       savedAt,
     };

@@ -159,6 +159,22 @@ export function IconChevronRight(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function IconFirst(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M5 5v14m13-13-6 6 6 6" />
+    </Icon>
+  );
+}
+
+export function IconLast(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M19 5v14M6 6l6 6-6 6" />
+    </Icon>
+  );
+}
+
 /** Leaves the app: the arrow out of a box, never the chevron of in-app navigation. */
 export function IconExternal(props: SVGProps<SVGSVGElement>) {
   return (

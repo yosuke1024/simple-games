@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createMemoryKV } from '../../../storage/kv';
-import { applyPlayerMove, CPU, createSession, PLAYER } from '../game';
+import { applyPlayerMove, CPU, createSession, PLAYER, applyCpuMove, undo } from '../game';
 import { loadSavedGame, toPersisted } from './gamePersistence';
 import { C4_STORAGE_KEYS } from './schemas';
 
@@ -55,5 +55,59 @@ describe('resuming a saved match (§8)', () => {
   it('discards a record missing the side that opened', async () => {
     const { first: _dropped, ...withoutFirst } = afterOneDrop();
     expect(await loadSavedGame(saved(withoutFirst))).toBeNull();
+  });
+});
+
+describe('move review across a save', () => {
+  it('retains the CPU opener and trims both sides on Undo, without restoring Undo privileges', async () => {
+    const start = createSession('easy', CPU, 'review');
+    const opened = applyCpuMove(start)!.session;
+    const mine = applyPlayerMove(opened, 0)!.session;
+    const replied = applyCpuMove(mine)!.session;
+    expect(replied.review.map((move) => move.before)).toEqual([
+      start.board,
+      opened.board,
+      mine.board,
+    ]);
+    expect(undo(replied)!.review).toEqual(opened.review);
+    const snapshot = toPersisted(replied, 1);
+    expect(snapshot.review).toEqual({ cells: replied.review.map((move) => move.placed) });
+    const restored = (await loadSavedGame(saved(snapshot)))!;
+    expect(restored.review).toEqual(replied.review);
+    expect(restored.history).toEqual([]);
+    expect(undo(restored)).toBeNull();
+  });
+
+  it('keeps the saved position if the optional record is absent, malformed or inconsistent', async () => {
+    const start = createSession('easy', CPU, 'review');
+    const opened = applyCpuMove(start)!.session;
+    const snapshot = toPersisted(opened, 1);
+    for (const review of [
+      undefined,
+      {},
+      { cells: [-1] },
+      { cells: [null] },
+      { cells: [999] },
+      { cells: [0] },
+    ]) {
+      const resumed = (await loadSavedGame(saved({ ...snapshot, review })))!;
+      expect(resumed.board).toEqual(opened.board);
+      expect(resumed.review).toEqual([]);
+    }
+  });
+
+  it('remembers a suffix of an old save across a second resume', async () => {
+    const start = createSession('easy', CPU, 'review');
+    const original = applyCpuMove(start)!.session;
+    const opened = (await loadSavedGame(
+      saved({ ...toPersisted(original, 1), review: undefined }),
+    ))!;
+    const mine = applyPlayerMove(opened, 0)!.session;
+    const record = toPersisted(mine, 2);
+    const restored = (await loadSavedGame(saved(record)))!;
+    expect(restored.moveCount).toBe(2);
+    expect(restored.review).toHaveLength(1);
+    expect(restored.review[0]!.before).toEqual(original.board);
+    expect(restored.review).toEqual(mine.review);
   });
 });

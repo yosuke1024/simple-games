@@ -6,12 +6,14 @@
  * ADS_POLICY.md).
  */
 import { useSettings } from '@/state/SettingsContext';
+import { PlacementReviewAction } from '@/ui/components/PlacementReviewAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
 import { shareBoardOf } from '../shareBoard';
-import type { ConnectFourSession } from '../../game';
+import { COLS, PLAYER, type ConnectFourSession } from '../../game';
+import { ConnectFourBoard } from './ConnectFourBoard';
 import type { Stats } from '../../storage/schemas';
 
 export interface ConnectFourResultOverlayProps {
@@ -68,6 +70,20 @@ export function ConnectFourResultOverlay({
           <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
+          <PlacementReviewAction
+            session={session}
+            player={PLAYER}
+            columns={COLS}
+            renderBoard={(board, lastMove, final) => (
+              <ConnectFourBoard
+                board={board}
+                playing={false}
+                lastMove={lastMove}
+                winningLine={final ? session.winningLine : null}
+                onDrop={() => {}}
+              />
+            )}
+          />
           <button type="button" className="btn btn-ghost" onClick={onHome}>
             {t('backHome')}
           </button>

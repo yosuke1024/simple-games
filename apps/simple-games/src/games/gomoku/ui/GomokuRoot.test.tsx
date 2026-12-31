@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RESULT_REVEAL_MS } from '@/ui/useResultReveal';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { createMemoryKV } from '@/storage/kv';
 import { settingsSchema } from '@/storage/schemas';
-import { BLACK, applyCpuMove, applyPlayerMove, createSession } from '../game';
+import { BLACK, applyCpuMove, applyPlayerMove, createSession, replayPlacement } from '../game';
 import { toPersisted } from '../storage/gamePersistence';
 import { GM_STORAGE_KEYS, type PersistedGame, type Stats } from '../storage/schemas';
 import { CPU_DELAY_MS } from '../state/GameContext';
@@ -668,5 +669,46 @@ describe('nearby entry preserves the CPU game', () => {
     expect(deviceStore).toEqual(before);
     expect(deviceStore.get(GM_STORAGE_KEYS.game)).toBe(saved);
     expect(screen.queryByRole('group', { name: /Gomoku board/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('review from the CPU result', () => {
+  it('shows the played line after resuming and leaves the booked result intact', async () => {
+    vi.useFakeTimers();
+    try {
+      let match = createSession('easy', BLACK, 'review-win');
+      for (const cell of [0, 15, 1, 16, 2, 17, 3, 18]) match = replayPlacement(match, cell)!;
+      renderGame({
+        ...tutorialDone,
+        [GM_STORAGE_KEYS.game]: JSON.stringify(toPersisted(match, 1)),
+      });
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: /Easy/ }));
+      const point = board().querySelectorAll('.gm-point')[4]!;
+      fireEvent.click(point);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      fireEvent.click(point);
+      await advance(RESULT_REVEAL_MS);
+      const card = screen.getByRole('alertdialog');
+      const recorded = deviceStore.get(GM_STORAGE_KEYS.stats);
+      expect(recorded).toBeDefined();
+      fireEvent.click(within(card).getByRole('button', { name: 'Review game' }));
+      const dialog = screen.getByRole('dialog', { name: 'Review game' });
+      expect(dialog.querySelector('[role="group"] button:enabled')).toBeNull();
+      expect(within(dialog).getByRole('slider')).toHaveValue('9');
+      expect(dialog.querySelectorAll('.gm-stone-win')).toHaveLength(5);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Previous move' }));
+      expect(dialog.querySelectorAll('.gm-stone-win')).toHaveLength(0);
+      expect(dialog.querySelectorAll('.gm-stone')).toHaveLength(8);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'First position' }));
+      expect(dialog.querySelectorAll('.gm-stone')).toHaveLength(0);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Back to result' }));
+      expect(screen.getByRole('alertdialog')).toBe(card);
+      await settle();
+      expect(deviceStore.has(GM_STORAGE_KEYS.game)).toBe(false);
+      expect(deviceStore.get(GM_STORAGE_KEYS.stats)).toBe(recorded);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

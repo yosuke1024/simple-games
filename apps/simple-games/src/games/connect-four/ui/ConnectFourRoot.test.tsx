@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RESULT_REVEAL_MS } from '@/ui/useResultReveal';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { createMemoryKV } from '@/storage/kv';
 import { settingsSchema } from '@/storage/schemas';
-import { applyCpuMove, applyPlayerMove, createSession, PLAYER } from '../game';
+import { applyCpuMove, applyPlayerMove, createSession, PLAYER, replayPlacement } from '../game';
 import { toPersisted } from '../storage/gamePersistence';
 import { C4_STORAGE_KEYS, type PersistedGame, type Stats } from '../storage/schemas';
 import { CPU_DELAY_MS } from '../state/GameContext';
@@ -592,5 +593,44 @@ describe('nearby entry preserves the CPU game', () => {
     expect(deviceStore).toEqual(before);
     expect(deviceStore.get(C4_STORAGE_KEYS.game)).toBe(saved);
     expect(screen.queryByRole('group', { name: /Connect Four board/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('review from the CPU result', () => {
+  it('shows the played line after resuming and leaves the booked result intact', async () => {
+    vi.useFakeTimers();
+    try {
+      let match = createSession('easy', PLAYER, 'review-win');
+      // Two adjacent columns of three discs each, alternating sides.
+      for (const cell of [35, 36, 28, 29, 21, 22]) match = replayPlacement(match, cell)!;
+      renderGame({
+        ...tutorialDone,
+        [C4_STORAGE_KEYS.game]: JSON.stringify(toPersisted(match, 1)),
+      });
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: /Easy/ }));
+      fireEvent.click(board().querySelector('.c4-column')!);
+      await advance(RESULT_REVEAL_MS);
+      const card = screen.getByRole('alertdialog');
+      const recorded = deviceStore.get(C4_STORAGE_KEYS.stats);
+      expect(recorded).toBeDefined();
+      fireEvent.click(within(card).getByRole('button', { name: 'Review game' }));
+      const dialog = screen.getByRole('dialog', { name: 'Review game' });
+      expect(dialog.querySelector('[role="group"] button:enabled')).toBeNull();
+      expect(dialog.querySelectorAll('.c4-disc-win')).toHaveLength(4);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Previous move' }));
+      expect(dialog.querySelectorAll('.c4-disc-win')).toHaveLength(0);
+      expect(dialog.querySelectorAll('.c4-disc')).toHaveLength(6);
+      expect(dialog.querySelector('.c4-disc-cpu .c4-last-mark')).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'First position' }));
+      expect(dialog.querySelectorAll('.c4-disc')).toHaveLength(0);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Back to result' }));
+      expect(screen.getByRole('alertdialog')).toBe(card);
+      await settle();
+      expect(deviceStore.has(C4_STORAGE_KEYS.game)).toBe(false);
+      expect(deviceStore.get(C4_STORAGE_KEYS.stats)).toBe(recorded);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

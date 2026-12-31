@@ -18,6 +18,8 @@ export const zhHant: ReversiMessages = {
   reversiPlayBlack: '黑棋（先手）',
   reversiPlayWhite: '白棋（後手）',
   reversiYou: '你',
+  reversiReviewFlips: '翻轉了{count}枚棋子',
+  reversiReviewPass: '{side}跳過一手',
   reversiCpu: 'CPU',
   reversiYourTurn: '輪到你了',
   reversiCpuTurn: 'CPU 思考中…',

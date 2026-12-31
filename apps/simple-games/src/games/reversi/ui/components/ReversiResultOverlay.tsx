@@ -8,11 +8,13 @@
 import { useMemo } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { ClubResultAction } from '@/ui/components/ClubResultAction';
+import { PlacementReviewAction } from '@/ui/components/PlacementReviewAction';
 import { ResultAdSlot } from '@/ui/components/ResultAdSlot';
 import { ShareAction } from '@/ui/components/ShareAction';
 import { useResultFocus } from '@/ui/useResultFocus';
 import { useResultReveal } from '@/ui/useResultReveal';
-import type { ReversiSession } from '../../game';
+import { BLACK, BOARD_SIZE, countDiscs, type ReversiSession } from '../../game';
+import { ReversiBoard } from './ReversiBoard';
 import type { LastResult } from '../../state/GameContext';
 import type { Stats } from '../../storage/schemas';
 import { shareBoardOf } from '../shareBoard';
@@ -93,6 +95,45 @@ export function ReversiResultOverlay({
           <button type="button" className="btn btn-primary" onClick={onRematch} data-result-focus>
             {t('newGame')}
           </button>
+          <PlacementReviewAction
+            session={session}
+            player={session.playerColor}
+            columns={BOARD_SIZE}
+            detail={(board, move) => {
+              const { black, white } = countDiscs(board);
+              const mine = session.playerColor === BLACK ? black : white;
+              const theirs = session.playerColor === BLACK ? white : black;
+              return (
+                <>
+                  <span>
+                    {t('reversiYou')} {mine} – {theirs} {t('reversiCpu')}
+                  </span>
+                  {move && (
+                    <span className="rv-review-flips">
+                      {t('reversiReviewFlips', { count: move.flipped.length })}
+                    </span>
+                  )}
+                  {move?.passed && (
+                    <strong>
+                      {t('reversiReviewPass', {
+                        side: t(move.passed === session.playerColor ? 'reversiYou' : 'reversiCpu'),
+                      })}
+                    </strong>
+                  )}
+                </>
+              );
+            }}
+            renderBoard={(board, lastMove) => (
+              <ReversiBoard
+                board={board}
+                playing={false}
+                lastMove={lastMove}
+                playerColor={session.playerColor}
+                toMove={session.toMove}
+                onPlace={() => {}}
+              />
+            )}
+          />
           <button type="button" className="btn btn-ghost" onClick={onHome}>
             {t('backHome')}
           </button>

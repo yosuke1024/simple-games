@@ -18,6 +18,8 @@ export const hi: ReversiMessages = {
   reversiPlayBlack: 'काली · पहले',
   reversiPlayWhite: 'सफ़ेद · बाद में',
   reversiYou: 'आप',
+  reversiReviewFlips: 'पलटी गई गोटियाँ {count}',
+  reversiReviewPass: '{side} की चाल छूटी',
   reversiCpu: 'CPU',
   reversiYourTurn: 'आपकी बारी',
   reversiCpuTurn: 'CPU सोच रहा है…',

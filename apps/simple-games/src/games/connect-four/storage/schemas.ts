@@ -6,6 +6,7 @@
  * Validators never throw: corrupt data yields null and callers fall back to
  * safe defaults (docs/CONNECT_FOUR_RULES.md §8).
  */
+import { readPlacements, type PlacementRecord } from '../../../storage/placementReview';
 import type { SchemaDef } from '../../../storage/schemas';
 import { asBool, asInt, asString, isRecord } from '../../../storage/validate';
 import {
@@ -138,6 +139,7 @@ export interface PersistedGame {
   /** One character per cell (serialize.ts). */
   board: string;
   moveCount: number;
+  review?: PlacementRecord;
   elapsedSeconds: number;
   savedAt: number;
 }
@@ -175,6 +177,7 @@ export const gameSchema: SchemaDef<PersistedGame | null> = {
       first,
       board,
       moveCount,
+      review: readPlacements(raw.review, moveCount, CELL_COUNT),
       elapsedSeconds,
       savedAt,
     };

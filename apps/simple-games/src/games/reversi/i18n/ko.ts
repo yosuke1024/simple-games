@@ -18,6 +18,8 @@ export const ko: ReversiMessages = {
   reversiPlayBlack: '흑(선공)',
   reversiPlayWhite: '백(후공)',
   reversiYou: '나',
+  reversiReviewFlips: '뒤집은 돌 {count}개',
+  reversiReviewPass: '{side} 패스',
   reversiCpu: 'CPU',
   reversiYourTurn: '내 차례입니다',
   reversiCpuTurn: 'CPU가 생각 중입니다…',

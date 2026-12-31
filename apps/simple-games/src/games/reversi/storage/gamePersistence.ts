@@ -4,15 +4,18 @@
  * this title saves at all where the arcade two deliberately do not
  * (docs/REVERSI_RULES.md §9).
  *
- * The undo history is intentionally not persisted: the moves that led here
- * are not part of the position.
+ * Only the optional review line survives a save. Undo points stay in memory,
+ * and a missing or invalid line never discards a valid saved position.
  */
 import type { KVStore } from '../../../storage/kv';
 import { preferencesKV } from '../../../storage/kv';
+import { encodePlacements, restorePlacements } from '../../../storage/placementReview';
 import { loadRecord, removeRecord, saveRecord } from '../../../storage/repo';
 import {
   countDiscs,
+  createSession,
   decodeBoard,
+  replayPlacement,
   encodeBoard,
   OPENING_DISCS,
   restoreSession,
@@ -29,6 +32,7 @@ export function toPersisted(session: ReversiSession, savedAt: number): Persisted
     board: encodeBoard(session.board),
     toMove: session.toMove,
     moveCount: session.moveCount,
+    review: encodePlacements(session),
     elapsedSeconds: session.elapsedSeconds,
     savedAt,
   };
@@ -60,7 +64,19 @@ function toSession(persisted: PersistedGame | null): ReversiSession | null {
   });
   // A finished match is not something to come back to: the next one is free
   // and starts fresh (§9).
-  return session.status === 'playing' ? session : null;
+  if (session.status !== 'playing') return null;
+  return restorePlacements(
+    session,
+    persisted.review,
+    (start, moveCount) => {
+      if (!start) return createSession(session.difficulty, session.playerColor, session.seed);
+      const before = decodeBoard(start.board);
+      return (
+        before && restoreSession({ ...session, board: before, moveCount, toMove: start.toMove })
+      );
+    },
+    replayPlacement,
+  );
 }
 
 export async function loadSavedGame(kv: KVStore = preferencesKV): Promise<ReversiSession | null> {
