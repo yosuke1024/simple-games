@@ -1,3 +1,4 @@
+import { courses, total, signed } from '../../game/round';
 import { useSettings } from '@/state/SettingsContext';
 import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
 import { StatsBody } from '@/ui/components/StatsBody';
@@ -12,10 +13,31 @@ export function StatsScreen() {
       <GameSectionHeader onBack={goHome}>{t('statistics')}</GameSectionHeader>
       <StatsBody>
         <section className="stats-section">
+          <h2 className="stats-title">{t('miniGolfBest')}</h2>
+          <dl className="stats-grid">
+            {courses.map((course, i) => {
+              const best = stats.courseBest[i];
+              return (
+                <div className="stats-row" key={course.name}>
+                  <dt>{t(course.name)}</dt>
+                  <dd>
+                    {best === undefined
+                      ? '—'
+                      : t('miniGolfShots', { n: best }) +
+                        ' (' +
+                        signed(best - total(course.pars)) +
+                        ')'}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+        <section className="stats-section">
           <dl className="stats-grid">
             <div className="stats-row">
-              <dt>{t('levelsCleared')}</dt>
-              <dd>{Object.keys(stats.best).length} / 100</dd>
+              <dt>{t('miniGolfCourses')}</dt>
+              <dd>{Object.keys(stats.courseBest).length} / 3</dd>
             </div>
             <div className="stats-row">
               <dt>{t('cleared')}</dt>

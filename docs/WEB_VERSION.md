@@ -398,7 +398,7 @@ ADS_POLICY.md 側の項目 3 にも 実施済み の印は付いていない。*
 
 | No. | タイトル | 遊び方 | 仕様 |
 | --- | --- | --- | --- |
-| 83 | [Mini Golf](https://pixapps.ai/simple-games/play/?game=mini-golf) | 100 ホールと今日の 1 ホール。タップで狙い、「打つ」を長押しして好きな強さで離す | [ミニゴルフ](MINI_GOLF_RULES.md) |
+| 83 | [Mini Golf](https://pixapps.ai/simple-games/play/?game=mini-golf) | 18 ホール × 3 コース、練習、今日の 1 ホール。タップで狙い、「打つ」を長押しして好きな強さで離す | [ミニゴルフ](MINI_GOLF_RULES.md) |
 | 84 | [Shisen-Sho](https://pixapps.ai/simple-games/play/?game=shisen-sho) | 100 面と日替わり。ヒントと取り消しが使える | [四川省・二角取り](SHISEN_SHO_RULES.md) |
 | 85 | [Go 9×9](https://pixapps.ai/simple-games/play/?game=go-9x9) | 交点を 2 回選んで着手。連続パス後に死に石を確認し面積法で集計 | [囲碁・九路盤](GO_9X9_RULES.md) |
 | 86 | [Shogi](https://pixapps.ai/simple-games/play/?game=shogi) | 平手の CPU 戦。成り・持ち駒・千日手と入玉に対応 | [将棋](SHOGI_RULES.md) |

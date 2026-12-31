@@ -1,5 +1,24 @@
 import type { MiniGolfMessages } from './en';
 export const fr: MiniGolfMessages = {
+  miniGolfCourses: 'Parcours et entraînement',
+  miniGolfHills: 'Green Hills',
+  miniGolfBeach: 'Sunset Beach',
+  miniGolfRidge: 'Mountain Ridge',
+  miniGolfBeginner: 'Débutant',
+  miniGolfIntermediate: 'Intermédiaire',
+  miniGolfAdvanced: 'Avancé',
+  miniGolfRound: '18 trous',
+  miniGolfPractice: 'Entraînement',
+  miniGolfTotal: 'Total',
+  miniGolfGoal:
+    'Terminez les 18 trous en un minimum de coups. Le parcours suivant se débloque à la fin.',
+  miniGolfUnlock: 'Terminez {name} pour débloquer ce parcours.',
+  miniGolfAvailable: 'Disponible',
+  miniGolfEagle: 'Eagle',
+  miniGolfBirdie: 'Birdie',
+  miniGolfEven: 'Par',
+  miniGolfBogey: 'Bogey',
+  miniGolfDouble: 'Double bogey',
   miniGolfName: 'Mini-golf',
   miniGolfStep1Title: 'Maintenez et relâchez',
   miniGolfStep1Body:

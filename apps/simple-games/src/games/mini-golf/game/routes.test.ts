@@ -1,3 +1,4 @@
+import { courses, total } from './round';
 import { expect, it } from 'vitest';
 import { course, start, shoot, validBall, LEVELS } from './index';
 
@@ -379,4 +380,16 @@ it('reaches the cup on or under par for each of 100 distinct courses', () => {
     expect(s.strokes).toBeLessThanOrEqual(hole.par);
   });
   expect(courses.size).toBe(LEVELS);
+});
+
+it('plays 54 distinct, reachable greens at the three published pars', () => {
+  expect(courses.map((c) => total(c.pars))).toEqual([54, 63, 72]);
+  expect(new Set(courses.flatMap((c) => [...c.levels])).size).toBe(54);
+  for (const c of courses) {
+    expect(c.levels).toHaveLength(18);
+    expect(c.pars).toHaveLength(18);
+    c.levels.forEach((level, i) =>
+      expect(routes[level - 1]!.length).toBeLessThanOrEqual(c.pars[i]!),
+    );
+  }
 });

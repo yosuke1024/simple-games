@@ -1,3 +1,5 @@
+import { roundHole } from '../game/round';
+import { statsSchema, unlocked } from './schemas';
 import { expect, it } from 'vitest';
 import { createMemoryKV } from '../../../storage/kv';
 import { start, dailyLevel, shoot } from '../game';
@@ -35,4 +37,23 @@ it('keeps daily and numbered positions independent and deletes only a stale dail
   expect((await loadSavedGames(kv, today)).sessions).toEqual({ level, daily: day });
   expect((await loadSavedGames(kv, '2027-01-01')).sessions).toEqual({ level, daily: null });
   expect(await kv.get(dailyGameSchema.key)).toBeNull();
+});
+
+it('restores round scores only on the matching tee and reads legacy stats', () => {
+  const saved = toPersisted(roundHole(0, [4, 3]), 42);
+  expect(restore(saved)).toEqual(roundHole(0, [4, 3]));
+  expect(restore({ ...saved, level: 1 })).toBeNull();
+  for (const scores of [[0, 1], [1, 2.1], Array(18).fill(2)])
+    expect(restore({ ...saved, round: { index: 0, scores } })).toBeNull();
+  const old = {
+    schemaVersion: 1,
+    completed: 100,
+    best: { 1: 1, 100: 3 },
+    daily: {},
+    totalPlaySeconds: 800,
+  };
+  const parsed = statsSchema.validate(old)!;
+  expect(parsed.best).toEqual(old.best);
+  expect(unlocked(parsed)).toBe(0);
+  expect(statsSchema.validate({ ...old, courseBest: { 1: 60 } })).toBeNull();
 });

@@ -5,7 +5,7 @@ import { loadRecord } from '../../../storage/repo';
 import { useLoadedRecords } from '../../../ui/useLoadedRecords';
 import { MiniGolfProvider, useMiniGolf } from '../state/GameContext';
 import { loadSavedGames } from '../storage/gamePersistence';
-import { flagsSchema, statsSchema } from '../storage/schemas';
+import { flagsSchema, statsSchema, unlocked } from '../storage/schemas';
 import { HomeScreen } from './screens/HomeScreen';
 import { TutorialScreen } from './screens/TutorialScreen';
 import { GameScreen } from './screens/GameScreen';
@@ -26,6 +26,12 @@ async function load(kv: KVStore) {
     loadRecord(flagsSchema, kv),
     loadSavedGames(kv),
   ]);
+  // A partial backup can contain a later course without its qualifying results.
+  const round = saved.sessions.level?.round;
+  if (round && round.index > unlocked(stats)) {
+    saved.sessions.level = null;
+    saved.latest = saved.sessions.daily ? 'daily' : null;
+  }
   return { stats, flags, ...saved };
 }
 interface RootProps extends PlayTogetherProps {

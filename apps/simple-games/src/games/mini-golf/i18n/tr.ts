@@ -1,5 +1,23 @@
 import type { MiniGolfMessages } from './en';
 export const tr: MiniGolfMessages = {
+  miniGolfCourses: 'Sahalar ve antrenman',
+  miniGolfHills: 'Green Hills',
+  miniGolfBeach: 'Sunset Beach',
+  miniGolfRidge: 'Mountain Ridge',
+  miniGolfBeginner: 'Başlangıç',
+  miniGolfIntermediate: 'Orta',
+  miniGolfAdvanced: 'İleri',
+  miniGolfRound: '18 delik',
+  miniGolfPractice: 'Antrenman',
+  miniGolfTotal: 'Toplam',
+  miniGolfGoal: '18 deliği en az vuruşla tamamla. Bitirince sıradaki saha açılır.',
+  miniGolfUnlock: 'Açmak için {name} sahasını bitir.',
+  miniGolfAvailable: 'Açık',
+  miniGolfEagle: 'Eagle',
+  miniGolfBirdie: 'Birdie',
+  miniGolfEven: 'Par',
+  miniGolfBogey: 'Bogey',
+  miniGolfDouble: 'Çift bogey',
   miniGolfName: 'Mini Golf',
   miniGolfStep1Title: 'Basılı tut ve bırak',
   miniGolfStep1Body:

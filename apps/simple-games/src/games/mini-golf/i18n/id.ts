@@ -1,5 +1,24 @@
 import type { MiniGolfMessages } from './en';
 export const id: MiniGolfMessages = {
+  miniGolfCourses: 'Lapangan dan latihan',
+  miniGolfHills: 'Green Hills',
+  miniGolfBeach: 'Sunset Beach',
+  miniGolfRidge: 'Mountain Ridge',
+  miniGolfBeginner: 'Pemula',
+  miniGolfIntermediate: 'Menengah',
+  miniGolfAdvanced: 'Mahir',
+  miniGolfRound: '18 lubang',
+  miniGolfPractice: 'Latihan',
+  miniGolfTotal: 'Total',
+  miniGolfGoal:
+    'Selesaikan 18 lubang dengan sesedikit mungkin pukulan. Lapangan berikutnya akan terbuka setelah selesai.',
+  miniGolfUnlock: 'Selesaikan {name} untuk membukanya.',
+  miniGolfAvailable: 'Tersedia',
+  miniGolfEagle: 'Eagle',
+  miniGolfBirdie: 'Birdie',
+  miniGolfEven: 'Par',
+  miniGolfBogey: 'Bogey',
+  miniGolfDouble: 'Double bogey',
   miniGolfName: 'Golf Mini',
   miniGolfStep1Title: 'Tahan dan lepas',
   miniGolfStep1Body:

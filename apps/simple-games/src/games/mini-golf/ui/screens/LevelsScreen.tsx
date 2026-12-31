@@ -2,56 +2,91 @@ import { useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { GameSectionHeader } from '@/ui/components/GameSectionHeader';
 import { ConfirmDialog } from '@/ui/components/ConfirmDialog';
-import { useLevelList } from '@/ui/useLevelList';
-
 import { useMiniGolf } from '../../state/GameContext';
 import { unlocked } from '../../storage/schemas';
-import { LEVELS } from '../../game';
+import { courses, signed, total } from '../../game/round';
 
 export function LevelsScreen() {
   const { t } = useSettings();
-  const { goHome, sessions, stats, begin, resumeGame } = useMiniGolf();
-  const { listRef, gridKeys } = useLevelList();
-  const highest = unlocked(stats);
+  const { goHome, sessions, stats, startRound, practice, resumeGame } = useMiniGolf();
+  const saved = sessions.level?.status === 'playing' ? sessions.level : null;
   const [pending, setPending] = useState<number | null>(null);
-  function pick(level: number) {
-    if (sessions.level?.status === 'playing') {
-      if (sessions.level.level === level) resumeGame('level');
-      else setPending(level);
-    } else begin(level);
-  }
+  const [expanded, setExpanded] = useState<number | null>(null);
   return (
     <div className="screen levels-screen">
-      <GameSectionHeader onBack={goHome}>{t('levelSelect')}</GameSectionHeader>
-      <div className="level-grid-scroll" ref={listRef} inert={pending !== null}>
-        <div className="level-grid" {...gridKeys}>
-          {Array.from({ length: LEVELS }, (_, i) => {
-            const level = i + 1;
-            const best = stats.best[level];
-            const record = best === undefined ? '' : t('miniGolfShots', { n: best });
-            return level > highest ? (
-              <button
-                type="button"
-                key={level}
-                disabled
-                className="level-cell level-cell-locked"
-                aria-label={t('levelLocked', { n: level })}
-              >
-                <span className="level-cell-number">{level}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                key={level}
-                className={'level-cell ' + (level === highest ? 'level-cell-current' : '')}
-                tabIndex={level === highest ? 0 : -1}
-                aria-current={level === highest ? 'step' : undefined}
-                aria-label={[t('modeLevel', { n: level }), record].filter(Boolean).join(', ')}
-                onClick={() => pick(level)}
-              >
-                <span className="level-cell-number">{level}</span>
-                {best !== undefined ? <small className="tt-best">{best}</small> : null}
-              </button>
+      <GameSectionHeader onBack={goHome}>{t('miniGolfCourses')}</GameSectionHeader>
+      <div className="level-grid-scroll" inert={pending !== null}>
+        <div className="mg-courses">
+          <p>{t('miniGolfGoal')}</p>
+          {courses.map((c, i) => {
+            const locked = i > unlocked(stats);
+            const best = stats.courseBest[i];
+            const par = total(c.pars);
+            const resume = saved?.round?.index === i;
+            return (
+              <section className="mg-course-card" key={c.name} data-course={i}>
+                <div className="mg-course-heading">
+                  <span aria-hidden="true">0{i + 1}</span>
+                  <div>
+                    <h2>{t(c.name)}</h2>
+                    <small>
+                      {t(c.difficulty)} · {t('miniGolfPar', { n: par })}
+                    </small>
+                  </div>
+                </div>
+                {locked ? (
+                  <p>{t('miniGolfUnlock', { name: t(courses[i - 1]!.name) })}</p>
+                ) : (
+                  <>
+                    {best !== undefined && (
+                      <p>
+                        {t('miniGolfBest')} · {t('miniGolfShots', { n: best })} (
+                        {signed(best - par)})
+                      </p>
+                    )}
+                    <div className="mg-course-actions">
+                      <button
+                        className="btn btn-primary"
+                        type="button"
+                        onClick={() =>
+                          resume ? resumeGame('level') : saved ? setPending(i) : startRound(i)
+                        }
+                      >
+                        {resume
+                          ? t('resume') +
+                            ' · ' +
+                            t('miniGolfHole', { n: saved.round!.scores.length + 1 })
+                          : t('miniGolfRound')}
+                      </button>
+                      <button
+                        className="btn btn-secondary"
+                        type="button"
+                        aria-expanded={expanded === i}
+                        onClick={() => setExpanded(expanded === i ? null : i)}
+                      >
+                        {t('miniGolfPractice')}
+                      </button>
+                    </div>
+                    {expanded === i && (
+                      <div className="mg-practice-grid">
+                        {c.pars.map((n, h) => (
+                          <button
+                            type="button"
+                            key={h}
+                            aria-label={
+                              t('miniGolfHole', { n: h + 1 }) + ' · ' + t('miniGolfPar', { n })
+                            }
+                            onClick={() => practice(i, h)}
+                          >
+                            {h + 1}
+                            <small>{t('miniGolfPar', { n })}</small>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
             );
           })}
         </div>
@@ -64,7 +99,7 @@ export function LevelsScreen() {
         confirmLabel={t('confirm')}
         onCancel={() => setPending(null)}
         onConfirm={() => {
-          if (pending !== null) begin(pending);
+          if (pending !== null) startRound(pending);
         }}
       />
     </div>

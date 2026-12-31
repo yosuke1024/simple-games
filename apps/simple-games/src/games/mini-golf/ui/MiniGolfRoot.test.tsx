@@ -1,12 +1,15 @@
 import { boardDigestOf as golfDigest } from '../game/challenge';
 import { renderWithClub } from '@/test/renderWithClub';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { expect, it, vi, afterEach } from 'vitest';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { settingsSchema } from '@/storage/schemas';
 import { createMemoryKV } from '@/storage/kv';
 import { saveRecord } from '@/storage/repo';
-import { flagsSchema } from '../storage/schemas';
+import { courses, roundHole } from '../game/round';
+import { course } from '../game';
+import { loadRecord } from '@/storage/repo';
+import { flagsSchema, statsSchema } from '../storage/schemas';
 import { saveGame, loadSavedGames } from '../storage/gamePersistence';
 import { shoot, start, dailyLevel, type Session } from '../game';
 import { sounds } from '@/services/sound';
@@ -18,7 +21,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-async function launch(session: Session, motion = false) {
+async function launch(session: Session, motion = false, courseBest: Record<number, number> = {}) {
   if (motion)
     vi.stubGlobal('matchMedia', () => ({
       matches: false,
@@ -28,6 +31,7 @@ async function launch(session: Session, motion = false) {
   const kv = createMemoryKV();
   await saveRecord(flagsSchema, { schemaVersion: 1, tutorialCompleted: true }, kv);
   await saveGame(session, kv);
+  await saveRecord(statsSchema, { ...statsSchema.defaultValue(), courseBest }, kv);
   vi.useFakeTimers();
   const view = render(
     <SettingsProvider
@@ -104,7 +108,7 @@ it('aims without firing and commits exactly one timed putt on release', async ()
   expect(meter).toHaveAttribute('aria-valuenow', '50');
 });
 
-it('restarts cleanly and unlocks the next hole after a winning timed shot', async () => {
+it('can retry and finish a single hole saved before rounds were introduced', async () => {
   const { view, kv, button } = await launch(start(1));
   hold(button, 900);
   fireEvent.click(view.container.querySelector('.game-topbar button:last-child')!);
@@ -114,7 +118,7 @@ it('restarts cleanly and unlocks the next hole after a winning timed shot', asyn
   expect(view.getByRole('alertdialog')).toBeInTheDocument();
   expect((await loadSavedGames(kv)).sessions.level).toBeNull();
   fireEvent.click(view.container.querySelector('[data-result-focus]')!);
-  expect((await loadSavedGames(kv)).sessions.level?.level).toBe(2);
+  expect((await loadRecord(statsSchema, kv)).courseBest).toEqual({});
 });
 
 it('cancels a charge on loss of focus, interrupted pointers and Escape', async () => {
@@ -259,4 +263,74 @@ it.each([null, '2026-01-31'])('only submits a finished daily Mini Golf hole (%s)
         seed: 'mini-golf-daily-' + date,
       }),
     );
+});
+
+it('banks the next tee at cup-in and protects the round through practice', async () => {
+  const { view, kv, button } = await launch(roundHole(0));
+  expect(view.container.querySelectorAll('.game-topbar button')).toHaveLength(1);
+  hold(button, 1458);
+  const saved = roundHole(0, [1]);
+  expect((await loadSavedGames(kv)).sessions.level).toEqual(saved);
+  expect(view.getByRole('alertdialog')).toHaveTextContent('(-1)');
+  fireEvent.click(within(view.getByRole('alertdialog')).getByRole('button', { name: 'Home' }));
+  fireEvent.click(view.getByRole('button', { name: /Courses & practice/ }));
+  expect(view.getAllByText('Practice')).toHaveLength(1);
+  expect(view.getByText('Finish Green Hills to unlock')).toBeVisible();
+  fireEvent.click(view.getByText('Practice'));
+  expect(view.container.querySelectorAll('.mg-practice-grid button')).toHaveLength(18);
+  fireEvent.click(view.container.querySelector('.mg-practice-grid button')!);
+  hold(puttButton(view.container), 1458);
+  expect((await loadSavedGames(kv)).sessions.level).toEqual(saved);
+  expect((await loadRecord(statsSchema, kv)).courseBest).toEqual({});
+  fireEvent.click(within(view.getByRole('alertdialog')).getByRole('button', { name: 'Home' }));
+  fireEvent.click(view.getByRole('button', { name: /Resume/ }));
+  expect(view.getByText('Hole 2 / 18')).toBeVisible();
+  expect(view.getByText('Total -1')).toBeVisible();
+});
+
+it.each([0, 1, 2])(
+  'finishes course %i above par with a full card and unlocks only the next course',
+  async (index) => {
+    const best = Object.fromEntries(courses.slice(0, index).map((_, i) => [i, 50]));
+    const s = roundHole(index, Array(17).fill(6));
+    const cup = course(s.level).cup;
+    const { view, kv, button } = await launch(
+      { ...s, ball: { x: cup.x, y: cup.y + 16 }, strokes: 2 },
+      false,
+      best,
+    );
+    hold(button, 324);
+    expect(view.getAllByRole('table')).toHaveLength(2);
+    expect((await loadRecord(statsSchema, kv)).courseBest).toEqual({ ...best, [index]: 105 });
+    expect((await loadSavedGames(kv)).sessions.level).toBeNull();
+    fireEvent.click(within(view.getByRole('alertdialog')).getByRole('button', { name: 'Home' }));
+    fireEvent.click(view.getByRole('button', { name: /Courses & practice/ }));
+    expect(view.getAllByText('Practice')).toHaveLength(Math.min(3, index + 2));
+  },
+);
+
+it('retains a better course record when finishing again', async () => {
+  const s = roundHole(0, Array(17).fill(4));
+  const cup = course(s.level).cup;
+  const { button, kv } = await launch(
+    { ...s, ball: { x: cup.x, y: cup.y + 16 }, strokes: 2 },
+    false,
+    { 0: 54 },
+  );
+  hold(button, 324);
+  expect((await loadRecord(statsSchema, kv)).courseBest).toEqual({ 0: 54 });
+});
+it('cannot start a locked course from an incomplete backup', async () => {
+  const kv = createMemoryKV();
+  await saveRecord(flagsSchema, { schemaVersion: 1, tutorialCompleted: true }, kv);
+  await saveGame(roundHole(2), kv);
+  const view = render(
+    <SettingsProvider initialSettings={{ ...settingsSchema.defaultValue(), language: 'en' }}>
+      <MiniGolfRoot entry="shortcut" kv={kv} onExit={vi.fn()} />
+    </SettingsProvider>,
+  );
+  await act(async () => undefined);
+  expect(view.container.querySelector('.game-screen')).toBeNull();
+  fireEvent.click(view.getByRole('button', { name: /Green Hills/ }));
+  expect((await loadSavedGames(kv)).sessions.level?.round?.index).toBe(0);
 });

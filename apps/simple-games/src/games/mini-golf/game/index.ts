@@ -2,9 +2,10 @@ import { course, inside, R, W, H, type Point } from './course';
 import { simulate, clamp, type Aim } from './physics';
 export * from './course';
 export * from './physics';
-export type Mode = 'level' | 'daily';
+export type Mode = 'level' | 'daily' | 'practice';
 export interface Session {
   mode: Mode;
+  round?: import('./round').Round;
   level: number;
   dailyDate: string | null;
   ball: Point;

@@ -1,3 +1,4 @@
+import { nextHole } from '../game/round';
 import { preferencesKV, type KVStore } from '../../../storage/kv';
 import { loadRecord, removeRecord, saveRecord } from '../../../storage/repo';
 import type { Session, Mode } from '../game';
@@ -34,6 +35,9 @@ export async function loadSavedGames(kv: KVStore = preferencesKV, today = todayK
 }
 
 export async function saveGame(s: Session, kv: KVStore = preferencesKV) {
+  if (s.mode === 'practice') return;
+  // Persist the following tee at cup-in, even during the ball animation.
+  s = nextHole(s) ?? s;
   const schema = s.mode === 'daily' ? dailyGameSchema : gameSchema;
   if (s.status !== 'playing') await removeRecord(schema.key, kv);
   else await saveRecord(schema, toPersisted(s, Date.now()), kv);

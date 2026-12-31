@@ -185,3 +185,142 @@
     height: clamp(235px, calc(var(--sg-play-height) - 115px), 680px);
   }
 }
+
+.mg-courses {
+  display: grid;
+  gap: 14px;
+  max-width: 500px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.mg-courses p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.mg-course-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  --mg-color: #246848;
+}
+.mg-course-card[data-course='1'] {
+  --mg-color: #994926;
+}
+.mg-course-card[data-course='2'] {
+  --mg-color: #465680;
+}
+.mg-course-heading,
+.mg-course-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.mg-course-heading > span {
+  font: 700 21px var(--font-display);
+  color: white;
+  background: var(--mg-color);
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 50% 50% 50% 10%;
+}
+.mg-course-heading h2 {
+  font-size: 18px;
+  line-height: 1.3;
+  margin: 0;
+}
+.mg-course-heading small,
+.mg-practice-grid small {
+  color: var(--ink-soft);
+}
+.mg-course-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mg-course-actions .btn {
+  flex: 1 1 106px;
+  min-width: 0;
+}
+.mg-practice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(59px, 1fr));
+  gap: 6px;
+}
+.mg-practice-grid button {
+  display: grid;
+  gap: 2px;
+  padding: 8px 2px;
+  background: var(--surface-recessed);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.mg-practice-grid small {
+  font-size: 11px;
+  font-weight: 500;
+}
+.mg-screen .tt-score strong {
+  color: var(--accent);
+}
+.mg-card {
+  overflow-x: auto;
+  margin: 0 0 14px;
+  font-variant-numeric: tabular-nums;
+}
+.mg-card table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mg-card table + table {
+  margin-top: 10px;
+}
+.mg-card th,
+.mg-card td {
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.mg-card thead {
+  background: var(--surface-recessed);
+}
+.mg-card [data-score] {
+  font-weight: 700;
+}
+.mg-card [data-score='-1'] {
+  background: #226247;
+  color: white;
+  border-radius: 50%;
+}
+.mg-card [data-score='1'] {
+  background: #924527;
+  color: white;
+}
+
+.mg-screen .mg-final {
+  padding: 16px;
+}
+.mg-final .result-facts {
+  gap: 5px 12px;
+  margin-block: 8px 12px;
+}
+.mg-final .result-facts dd {
+  font-size: 18px;
+}
+.mg-final .result-share {
+  margin-top: 4px;
+}
+.mg-final p {
+  font-size: 14px;
+  margin: 10px 0;
+}

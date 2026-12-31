@@ -18,6 +18,7 @@ import { start, type Session, dailyLevel, resultValue, type Mode as GameMode } f
 import { saveGame, type SavedGames, todayKey } from '../storage/gamePersistence';
 import { type Stats, type Flags, flagsSchema, statsSchema, unlocked } from '../storage/schemas';
 
+import { courses, HOLES, total, nextHole, roundHole } from '../game/round';
 export type Screen = 'home' | 'tutorial' | 'stats' | 'game' | 'levels';
 const INITIAL_MODE: GameMode = 'level';
 interface ContextValue {
@@ -28,6 +29,9 @@ interface ContextValue {
   stats: Stats;
   sessions: SavedGames;
   begin: (level: number, date?: string | null) => void;
+  startRound: (index: number) => void;
+  advance: () => void;
+  practice: (index: number, hole: number) => void;
   resumeGame: (mode: GameMode) => void;
   startDaily: () => void;
   startPlaying: () => void;
@@ -66,9 +70,12 @@ export function MiniGolfProvider({
   const mountedMode = resumeMode ?? INITIAL_MODE;
   const [mode, setMode] = useState<GameMode>(mountedMode);
   const modeRef = useRef(mode);
-  const [sessions, setSessions] = useState(initialSessions);
+  const [sessions, setSessions] = useState({
+    ...initialSessions,
+    practice: null as Session | null,
+  });
   const session = sessions[mode];
-  const mountedSeconds = initialSessions[mountedMode]?.elapsedSeconds ?? 0;
+  const mountedSeconds = sessions[mountedMode]?.elapsedSeconds ?? 0;
   const [screen, setScreen] = useState<Screen>(
     resumeMode ? 'game' : initialFlags.tutorialCompleted ? 'home' : 'tutorial',
   );
@@ -109,12 +116,20 @@ export function MiniGolfProvider({
         ...statsRef.current,
         totalPlaySeconds: statsRef.current.totalPlaySeconds + seconds,
       };
-      if (next.status !== 'playing') {
+      if (next.status !== 'playing' && next.mode !== 'practice') {
         update.completed++;
         const value = resultValue(next);
         if (next.dailyDate) {
           const key = next.dailyDate;
           update.daily = { ...update.daily, [key]: Math.min(update.daily[key] ?? Infinity, value) };
+        } else if (next.round) {
+          const { index, scores } = next.round;
+          if (scores.length === HOLES - 1) {
+            update.courseBest = {
+              ...update.courseBest,
+              [index]: Math.min(update.courseBest[index] ?? Infinity, total(scores) + next.strokes),
+            };
+          }
         } else {
           update.best = {
             ...update.best,
@@ -145,12 +160,24 @@ export function MiniGolfProvider({
     setRun((r) => r + 1);
     setScreen('game');
   };
-  const begin = (level: number, date: string | null = null) => {
+  const launch = (next: Session) => {
     syncActiveGame();
-    const next = start(level, date);
     put(next);
     open(next);
     void saveGame(next, kv);
+  };
+  const begin = (level: number, date: string | null = null) => launch(start(level, date));
+  const startRound = (index: number) => {
+    if (courses[index] && index <= unlocked(statsRef.current)) launch(roundHole(index));
+  };
+  const practice = (index: number, hole: number) => {
+    const level = courses[index]?.levels[hole];
+    if (level && index <= unlocked(statsRef.current)) launch({ ...start(level), mode: 'practice' });
+  };
+  const advance = () => {
+    if (!session) return;
+    const next = nextHole(session);
+    if (next) launch(next);
   };
   const resumeGame = (slot: GameMode) => {
     const saved = sessionsRef.current[slot];
@@ -171,7 +198,7 @@ export function MiniGolfProvider({
       sessionsRef.current.daily.dailyDate === todayKey()
     )
       resumeGame('daily');
-    else begin(unlocked(statsRef.current));
+    else startRound(unlocked(statsRef.current));
   };
 
   // Refuse a stale pointer or CPU callback even before React renders the new turn.
@@ -229,6 +256,10 @@ export function MiniGolfProvider({
   };
   const goHome = () => {
     syncActiveGame();
+    if (session) {
+      const next = nextHole(session);
+      if (next) put(next);
+    }
     playingRef.current = false;
     setPaused(false);
     setScreen('home');
@@ -257,6 +288,9 @@ export function MiniGolfProvider({
         startDaily,
         navigate: setScreen,
         begin,
+        startRound,
+        advance,
+        practice,
         resumeGame,
         startPlaying,
         commit,
