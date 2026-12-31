@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { IconChevronLeft, IconChevronRight } from '@/ui/components/icons';
 import { useGameKeys } from '@/ui/useGameKeys';
@@ -45,7 +51,7 @@ export function PuttControls({ angle, disabled, charging, setCharging, turn, put
   };
   // Only the pointer that started this hold can end it. Capture loss also
   // follows a normal release, when the hold has already been cleared.
-  function endPointer(e: PointerEvent<HTMLButtonElement>) {
+  function endPointer(e: ReactPointerEvent<HTMLButtonElement>) {
     if (hold.current?.source !== e.pointerId) return;
     if (e.type === 'pointerup') release(e.pointerId);
     else cancel();
@@ -156,7 +162,7 @@ export function PuttControls({ angle, disabled, charging, setCharging, turn, put
           onClick={(e) => {
             // Screen readers and switch controls can emit a click alone.
             // A normal press has already been handled by pointerup or keyup.
-            if (e.detail || (e.nativeEvent as PointerEvent).pointerType) return;
+            if (e.detail || ('pointerType' in e.nativeEvent && e.nativeEvent.pointerType)) return;
             if (hold.current) release('assistive');
             else press('assistive');
           }}
