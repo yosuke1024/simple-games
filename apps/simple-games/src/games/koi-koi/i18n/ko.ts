@@ -17,6 +17,7 @@ export const ko: KoiKoiMessages = {
   koiKoiRounds: '{n}판',
   koiKoiRound: '{n}판 / {total}판',
   koiKoiTable: '바닥패',
+  koiKoiConfirmCard: '같은 패를 다시 누르면 냅니다',
   koiKoiPick: '같은 달의 패를 고르세요',
   koiKoiDraw: '패를 뒤집는 중…',
   koiKoiStop: '스톱',

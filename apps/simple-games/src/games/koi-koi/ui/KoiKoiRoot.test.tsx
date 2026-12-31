@@ -167,10 +167,46 @@ it('keeps a decision intact while the player inspects yaku and carries the score
   expect(next?.scores).toEqual(end?.scores);
   expect(next?.hands[0]).toHaveLength(8);
 });
+it.each([0, 1, 2, 3])(
+  'previews %i matches without committing, then plays on confirmation',
+  async (count) => {
+    let s = start({ rounds: 3 }, 0);
+    for (
+      let seed = 1;
+      seed <= 500 && !s.hands[0].some((c) => matches(s.table, c).length === count);
+      seed++
+    )
+      s = start({ rounds: 3 }, seed);
+    const at = s.hands[0].findIndex((c) => matches(s.table, c).length === count);
+    expect(at).toBeGreaterThanOrEqual(0);
+    const { view, kv } = await launch(s, false);
+    const hand = view.container.querySelectorAll('.ko-hand button');
+    const field = view.container.querySelectorAll('.ko-field button');
+    const other = hand[(at + 1) % hand.length]!;
+    fireEvent.click(other);
+    expect(other).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(hand[at]!);
+    fireEvent.blur(hand[at]!);
+    fireEvent.mouseEnter(other);
+    expect(other).toHaveAttribute('aria-pressed', 'false');
+    expect(hand[at]!).toHaveAttribute('aria-pressed', 'true');
+    expect(view.getByText('Tap the same card again to play it')).toBeVisible();
+    const card = s.hands[0][at]!;
+    const targets = matches(s.table, card);
+    expect(s.table.filter((_, i) => field[i]!.classList.contains('ko-match'))).toEqual(targets);
+    expect((await loadSavedGame(kv))?.actions).toEqual([]);
+    fireEvent.click(hand[at]!);
+    await act(async () => undefined);
+    expect((await loadSavedGame(kv))?.actions).toEqual([card]);
+    if (count === 2)
+      expect(view.container.querySelectorAll('.ko-field button:enabled')).toHaveLength(2);
+  },
+);
 it('suspends the draw while the card list is open, then advances only one action', async () => {
   const s = start({ rounds: 3 }, 12);
   const { view, kv } = await launch(s);
   const at = s.hands[0].findIndex((c) => matches(s.table, c).length !== 2);
+  fireEvent.click(view.container.querySelectorAll('.ko-hand button')[at]!);
   fireEvent.click(view.container.querySelectorAll('.ko-hand button')[at]!);
   fireEvent.click(view.container.querySelector('.ko-open')!);
   await act(async () => {
@@ -203,6 +239,7 @@ it('signals a new yaku once and keeps the yaku visible and cards one tap away af
   const { view, kv } = await launch(s);
   const pile = view.container.querySelector('.ko-taken')!;
   cues(0);
+  fireEvent.click(view.container.querySelectorAll('.ko-hand button')[s.hands[0].indexOf(8)]!);
   fireEvent.click(view.container.querySelectorAll('.ko-hand button')[s.hands[0].indexOf(8)]!);
   cues(1);
   expect(pile).toHaveTextContent('Blossoms and sake 5 pts');

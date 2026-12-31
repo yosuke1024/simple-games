@@ -38,7 +38,6 @@ import {
   IconPeople,
   IconSearch,
 } from '@/ui/components/icons';
-import { OnlineBetaMark, ONLINE_BETA_LABEL } from '@/ui/components/OnlineBetaMark';
 import { PRIVATE_CLUBS_ENABLED, MANAGED_CLUB_ORIGIN } from '@/ui/clubFeatures';
 import {
   acceptAutoSend,
@@ -864,13 +863,12 @@ function ClubPages({
                 <button
                   type="button"
                   className="club-text-btn club-entry-play"
-                  aria-label={`${c.clubName} · ${t('clubOnlinePlay')} ${ONLINE_BETA_LABEL}`}
+                  aria-label={`${c.clubName} · ${t('clubOnlinePlay')}`}
                   onClick={() =>
                     push({ kind: 'club', endpoint: c.endpoint, panel: 'none', tab: 'play' })
                   }
                 >
                   {t('clubOnlinePlay')}
-                  <OnlineBetaMark />
                 </button>
               ) : null}
             </div>

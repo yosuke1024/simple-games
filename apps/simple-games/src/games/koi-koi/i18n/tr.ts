@@ -16,6 +16,7 @@ export const tr: KoiKoiMessages = {
   koiKoiRounds: '{n} tur',
   koiKoiRound: 'Tur {n} / {total}',
   koiKoiTable: 'Masa',
+  koiKoiConfirmCard: 'Oynamak için aynı karta tekrar dokun',
   koiKoiPick: 'Aynı aydan bir kart seç',
   koiKoiDraw: 'Kart çekiliyor…',
   koiKoiStop: 'Dur',

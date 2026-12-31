@@ -1,21 +1,5 @@
-/**
- * The BETA mark and its one sentence (docs/WEB_VERSION.md「先行公開(ベータ)」,
- * issue #194). What is pinned: the sentence exists in exactly the two
- * languages a native reader has checked and in no other; the badge is there
- * for every locale; nothing at all renders for a released title or on the app,
- * where a beta title is never shown in the first place.
- *
- * The registry this file sees carries one synthetic beta entry besides the
- * real ones (today the five of docs/plans/2026-10-17-unblock-snake-loop-
- * bridges-peg.md, the five of docs/plans/2026-10-19-chess-gem-swap-pipe-link-
- * bounce-up-echo-pads.md and the five of docs/plans/2026-10-20-overtake-
- * make-the-target-nested-tic-tac-toe-scopa-tangram.md), and one synthetic
- * in-development entry (no real one today: Nos. 47–51, the last, became
- * playable on 2026-10-22): the tests below speak about the synthetic
- * ones, so they keep testing the mechanism on any day no registry title is on
- * a channel (as from 2026-10-02 until the 2026-10-17 five arrived, and for the
- * in-development channel from 2026-10-22), and the real ones, whenever there
- * are any, are checked on top.
+/** Browser previews keep the reviewed English and Japanese save warning.
+ * Synthetic entries cover all channel states even when the live catalogue changes.
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -56,7 +40,7 @@ vi.mock('../../app/registry', async (importOriginal) => {
 import { GAMES, type GameId } from '../../app/registry';
 import { SettingsProvider } from '../../state/SettingsContext';
 import { settingsSchema, type Settings } from '../../storage/schemas';
-import { GameBetaBadge } from './GameBetaBadge';
+
 import { WebBetaNotice } from './WebBetaNotice';
 
 const beta = GAMES.find((game) => game.id === ('synthetic-beta' as GameId))!;
@@ -89,36 +73,34 @@ describe('WebBetaNotice', () => {
     expect(released).toBeDefined();
   });
 
-  it('shows the badge and the save caveat for every real beta title too', () => {
-    // None since 2026-10-29 (all twenty graduated, v1.7.0): the synthetic
-    // title below carries the mechanism until the next one arrives.
+  it('shows only the save caveat for every real beta title too', () => {
     for (const game of realBeta) {
       renderNotice(game.id, 'en');
-      expect(screen.getByText('BETA')).toBeInTheDocument();
+      expect(screen.queryByText('BETA')).not.toBeInTheDocument();
       expect(screen.getByText(/may be reset/)).toBeInTheDocument();
       cleanup();
     }
   });
 
-  it('shows the badge and the save caveat in English', () => {
+  it('shows only the save caveat in English', () => {
     renderNotice(beta.id, 'en');
-    expect(screen.getByText('BETA')).toBeInTheDocument();
+    expect(screen.queryByText('BETA')).not.toBeInTheDocument();
     expect(screen.getByText(/may be reset/)).toBeInTheDocument();
   });
 
-  it('shows the badge and the save caveat in Japanese', () => {
+  it('shows only the save caveat in Japanese', () => {
     renderNotice(beta.id, 'ja');
-    expect(screen.getByText('BETA')).toBeInTheDocument();
+    expect(screen.queryByText('BETA')).not.toBeInTheDocument();
     expect(screen.getByText(/消えることがあります/)).toBeInTheDocument();
   });
 
-  it('shows the badge alone in every other locale — no machine-written promise about data', () => {
+  it('renders nothing in every other locale — no machine-written promise about data', () => {
     for (const language of ['de', 'th', 'zh-hans', 'hi'] as const) {
       renderNotice(beta.id, language);
-      expect(screen.getByText('BETA')).toBeInTheDocument();
+      expect(screen.queryByText('BETA')).not.toBeInTheDocument();
       expect(screen.queryByText(/may be reset/)).not.toBeInTheDocument();
       expect(screen.queryByText(/消えることがあります/)).not.toBeInTheDocument();
-      expect(document.querySelector('.web-beta-note')).toBeNull();
+      expect(document.querySelector('.web-beta-notice')).toBeNull();
       cleanup();
     }
   });
@@ -143,38 +125,5 @@ describe('WebBetaNotice', () => {
       expect(container, game.id).toBeEmptyDOMElement();
       cleanup();
     }
-  });
-});
-
-describe('GameBetaBadge', () => {
-  it('marks a beta card and leaves a released card exactly as it was', () => {
-    const { container } = render(
-      <>
-        <button type="button">
-          {beta.title}
-          <GameBetaBadge game={beta} />
-        </button>
-        <button type="button">
-          {released.title}
-          <GameBetaBadge game={released} />
-        </button>
-      </>,
-    );
-    expect(screen.getByRole('button', { name: `${beta.title} BETA` })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: released.title }).textContent).toBe(released.title);
-    expect(container.querySelectorAll('.beta-badge')).toHaveLength(1);
-  });
-
-  it('leaves a card in development exactly as it was, like a released one', () => {
-    const { container } = render(
-      <button type="button">
-        {inDevelopment.title}
-        <GameBetaBadge game={inDevelopment} />
-      </button>,
-    );
-    expect(screen.getByRole('button', { name: inDevelopment.title }).textContent).toBe(
-      inDevelopment.title,
-    );
-    expect(container.querySelectorAll('.beta-badge')).toHaveLength(0);
   });
 });

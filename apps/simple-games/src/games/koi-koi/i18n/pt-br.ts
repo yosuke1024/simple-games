@@ -18,6 +18,7 @@ export const ptBR: KoiKoiMessages = {
   koiKoiRounds: '{n} rodadas',
   koiKoiRound: 'Rodada {n} / {total}',
   koiKoiTable: 'Mesa',
+  koiKoiConfirmCard: 'Toque de novo na carta para jogá-la',
   koiKoiPick: 'Escolha uma carta do mesmo mês',
   koiKoiDraw: 'Comprando…',
   koiKoiStop: 'Parar',

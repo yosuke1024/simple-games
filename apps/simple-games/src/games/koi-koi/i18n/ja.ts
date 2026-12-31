@@ -15,6 +15,7 @@ export const ja: KoiKoiMessages = {
   koiKoiRounds: '{n}局',
   koiKoiRound: '第{n}局 / {total}局',
   koiKoiTable: '場札',
+  koiKoiConfirmCard: '同じ手札をもう一度押して出す',
   koiKoiPick: '同じ月の場札を選びます',
   koiKoiDraw: '山札をめくっています',
   koiKoiStop: '勝負',

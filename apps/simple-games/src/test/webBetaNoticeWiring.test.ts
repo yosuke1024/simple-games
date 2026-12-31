@@ -1,6 +1,5 @@
 /**
- * A title on the browser's early-release channel says so before anything is
- * saved: `WebBetaNotice` carries the BETA badge and, in English and Japanese,
+ * Before the first save, `WebBetaNotice` shows English and Japanese readers
  * the sentence that this game's saves may be reset while it is in early
  * release (docs/WEB_VERSION.md「先行公開(ベータ)」).
  *

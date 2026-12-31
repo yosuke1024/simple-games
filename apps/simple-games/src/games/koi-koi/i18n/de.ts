@@ -17,6 +17,7 @@ export const de: KoiKoiMessages = {
   koiKoiRounds: '{n} Runden',
   koiKoiRound: 'Runde {n} / {total}',
   koiKoiTable: 'Tisch',
+  koiKoiConfirmCard: 'Zum Ausspielen erneut antippen',
   koiKoiPick: 'Gleichen Monat wählen',
   koiKoiDraw: 'Karte ziehen…',
   koiKoiStop: 'Stopp',

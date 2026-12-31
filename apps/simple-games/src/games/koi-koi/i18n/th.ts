@@ -15,6 +15,7 @@ export const th: KoiKoiMessages = {
   koiKoiRounds: '{n} รอบ',
   koiKoiRound: 'รอบ {n} / {total}',
   koiKoiTable: 'โต๊ะ',
+  koiKoiConfirmCard: 'แตะไพ่ใบเดิมอีกครั้งเพื่อลงไพ่',
   koiKoiPick: 'เลือกไพ่เดือนเดียวกัน',
   koiKoiDraw: 'กำลังเปิดไพ่…',
   koiKoiStop: 'หยุด',
