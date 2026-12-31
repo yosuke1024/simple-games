@@ -39,3 +39,6 @@ export function shuffled<T>(items: readonly T[], rng: () => number): T[] {
   }
   return out;
 }
+
+/** Stable daily-board identifier, independent of the RNG's state. */
+export const hashSeed = (seed: string) => xmur3(seed)();

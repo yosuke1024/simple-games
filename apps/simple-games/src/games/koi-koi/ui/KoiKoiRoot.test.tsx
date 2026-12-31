@@ -1,3 +1,5 @@
+import type { KVStore } from '@/storage/kv';
+import { renderWithClub } from '@/test/renderWithClub';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { expect, it, vi, afterEach } from 'vitest';
 import { SettingsProvider } from '@/state/SettingsContext';
@@ -8,7 +10,7 @@ import { createMemoryKV } from '@/storage/kv';
 import { saveRecord } from '@/storage/repo';
 import { flagsSchema } from '../storage/schemas';
 import { saveGame, loadSavedGame } from '../storage/gamePersistence';
-import { start, type Session, matches, choose, play, CALL, DRAW, YAKU } from '../game';
+import { start, STOP, type Session, matches, choose, play, CALL, DRAW, YAKU } from '../game';
 import { KoiKoiRoot } from './KoiKoiRoot';
 afterEach(() => {
   cleanup();
@@ -67,6 +69,14 @@ it('keeps a decision intact while the player inspects yaku and carries the score
   const end = await loadSavedGame(kv);
   expect(end?.phase).toBe('round');
   expect(end?.scores[0]).toBeGreaterThan(0);
+  fireEvent.click(view.container.querySelector('.ko-review')!);
+  const review = view.getByRole('dialog');
+  expect(review.querySelectorAll('.ko-collected .ko-print')).toHaveLength(s.taken[0].length);
+  fireEvent.click(review.querySelectorAll('.segment')[1]!);
+  expect(review.querySelectorAll('.ko-collected .ko-print')).toHaveLength(s.taken[1].length);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(view.queryByRole('dialog')).toBeNull();
+  expect((await loadSavedGame(kv))?.round).toBe(1);
   fireEvent.click(view.container.querySelector('[data-result-focus]')!);
   const next = await loadSavedGame(kv);
   expect(next?.round).toBe(2);
@@ -103,7 +113,7 @@ function feedback() {
   };
 }
 
-it('signals a new yaku once and keeps both its name and cards visible after calling', async () => {
+it('signals a new yaku once and keeps the yaku visible and cards one tap away after calling', async () => {
   const cues = feedback();
   const s = savedDeal(1, [33, DRAW, 0, DRAW]);
   const { view, kv } = await launch(s);
@@ -112,13 +122,14 @@ it('signals a new yaku once and keeps both its name and cards visible after call
   fireEvent.click(view.container.querySelectorAll('.ko-hand button')[s.hands[0].indexOf(8)]!);
   cues(1);
   expect(pile).toHaveTextContent('Blossoms and sake 5 pts');
-  expect(pile.querySelectorAll('.ko-scoring')).toHaveLength(2);
+  expect(pile.querySelector('.ko-print')).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(500));
   fireEvent.click(view.container.querySelector('.ko-decision .btn-secondary')!);
   expect(pile).toHaveTextContent('Blossoms and sake 5 pts');
   fireEvent.click(pile);
   const actions = (await loadSavedGame(kv))!.actions;
   const dialog = view.getByRole('dialog');
+  expect(dialog.querySelectorAll('.ko-highlight')).toHaveLength(2);
   expect(dialog.querySelector('.ko-breakdown')).toHaveTextContent('Blossoms and sake 5 pts');
   expect(dialog.querySelectorAll('.ko-collected .ko-print')).toHaveLength(6);
   fireEvent.click(dialog.querySelectorAll('.segment')[1]!);
@@ -146,7 +157,12 @@ it('counts the automatic draw once and does not replay the cue when restoring it
   expect(restored.view.container.querySelector('.ko-taken')).toHaveTextContent(
     'Boar, deer, butterfly 5 pts',
   );
-  expect(restored.view.container.querySelectorAll('.ko-capture')).toHaveLength(14);
+  expect(restored.view.container.querySelector('.ko-taken')).toHaveTextContent('Taken · 14');
+  expect(restored.view.container.querySelector('.ko-pile .ko-print')).toBeNull();
+  fireEvent.click(restored.view.container.querySelector('.ko-rival')!);
+  expect(
+    restored.view.getByRole('dialog').querySelectorAll('.ko-collected .ko-print'),
+  ).toHaveLength(6);
   cues(1);
 });
 
@@ -164,7 +180,12 @@ it('lets the player inspect a CPU yaku without playing the player cue', async ()
   const cues = feedback();
   const { view } = await launch(savedDeal(17, [37, DRAW, 0, DRAW, 29, DRAW, 41, DRAW, 1, DRAW, 2]));
   await act(() => vi.advanceTimersByTimeAsync(500));
-  fireEvent.click(view.container.querySelector('.ko-cpu')!);
+  const rival = view.container.querySelector('.ko-rival')!;
+  expect(rival).toHaveTextContent('CPU · 7 pts');
+  expect(rival).toHaveTextContent('Rainy four lights 7 pts');
+  expect(rival.querySelector('.ko-print')).toBeNull();
+  fireEvent.click(rival);
+  expect(view.getByRole('dialog').querySelectorAll('.ko-highlight')).toHaveLength(4);
   expect(view.getByRole('dialog').querySelector('.ko-breakdown')).toHaveTextContent(
     'Rainy four lights 7 pts',
   );
@@ -199,7 +220,8 @@ it('keeps all earned combinations, every captured card and the complete points r
   const pile = view.container.querySelector('.ko-taken')!;
   expect(pile).toHaveTextContent('17 pts');
   expect(pile.querySelectorAll('.ko-made span')).toHaveLength(5);
-  expect(pile.querySelectorAll('.ko-capture')).toHaveLength(18);
+  expect(pile).toHaveTextContent('Taken · 18');
+  expect(pile.querySelector('.ko-print')).toBeNull();
   fireEvent.click(view.container.querySelector('.ko-open')!);
   const book = view.getByRole('dialog');
   expect(book.querySelectorAll('.ko-goal')).toHaveLength(YAKU.length);
@@ -217,4 +239,59 @@ it('keeps all earned combinations, every captured card and the complete points r
   expect(book.querySelectorAll('.ko-highlight')).toHaveLength(2);
   fireEvent.click(buttons[1]!);
   expect(book.querySelectorAll('.ko-dim')).toHaveLength(0);
+});
+
+async function decision(kv: KVStore, rounds: 3 | 6 | 12, round: number, seed: number) {
+  await saveRecord(flagsSchema, { schemaVersion: 1, tutorialCompleted: true }, kv);
+  let s = start({ rounds }, seed);
+  for (let n = 0; n < 600 && s.status === 'playing'; n++) {
+    if (s.round === round && s.phase === 'offer' && s.turn === 0) {
+      await saveGame(s, kv);
+      return play(s, STOP);
+    }
+    s = play(s, choose(s));
+  }
+  throw new Error('Expected a Koi-Koi decision');
+}
+it.each([3, 6, 12] as const)(
+  'sends both visible totals once at the end of a %i-deal CPU match',
+  async (rounds) => {
+    vi.useFakeTimers();
+    const kv = createMemoryKV();
+    const end = await decision(kv, rounds, rounds, rounds === 3 ? 5 : 1);
+    const { view, sendResult } = await renderWithClub(
+      <KoiKoiRoot onExit={vi.fn()} entry="shortcut" kv={kv} />,
+    );
+    fireEvent.click(view.container.querySelector('.ko-decision .btn-primary')!);
+    await act(async () => undefined);
+    expect(view.getByRole('alertdialog')).toBeInTheDocument();
+    expect(sendResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameId: 'koi-koi',
+        outcome: 'completed',
+        params: { rounds },
+        seed: String(end.seed),
+        facts: { score: end.scores[0], cpuScore: end.scores[1] },
+        daily: null,
+        boardDigest: null,
+      }),
+    );
+    fireEvent.click(view.container.querySelector('.ko-review')!);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(sendResult).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('never submits an intermediate Koi-Koi deal', async () => {
+  vi.useFakeTimers();
+  const kv = createMemoryKV();
+  await decision(kv, 3, 1, Math.floor(0.21 * 2 ** 32));
+  const { view, sendResult } = await renderWithClub(
+    <KoiKoiRoot onExit={vi.fn()} entry="shortcut" kv={kv} />,
+  );
+  fireEvent.click(view.container.querySelector('.ko-decision .btn-primary')!);
+  expect(view.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(view.container.querySelector('[data-result-focus]')!);
+  await act(async () => undefined);
+  expect(sendResult).not.toHaveBeenCalled();
 });

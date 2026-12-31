@@ -320,6 +320,10 @@ export function modeLabel(gameId: string, key: string, t: T, daily = false): str
     if (range !== null) return t('clubTier_levels', { from: range[0], to: range[1] });
   }
 
+  if (gameId === 'koi-koi') {
+    const rounds = /^rounds-(3|6|12)$/.exec(key);
+    if (rounds) return t('clubTier_koiRounds', { n: Number(rounds[1]) });
+  }
   if (CPU_GAMES.has(gameId)) {
     if (key === 'easy') return t('clubTier_cpuEasy');
     if (key === 'normal') return t('clubTier_cpuNormal');
@@ -533,6 +537,10 @@ export function modeOrder(gameId: string, key: string): number {
   if (contract?.levelRange !== undefined) {
     const range = contract.levelRange(key);
     return range === null ? UNKNOWN_ORDER : range[0];
+  }
+  if (gameId === 'koi-koi') {
+    const rounds = /^rounds-(3|6|12)$/.exec(key);
+    return rounds ? Number(rounds[1]) : UNKNOWN_ORDER;
   }
   if (gameId === 'dots-and-boxes') return DOTS_AND_BOXES_ORDER.get(key) ?? UNKNOWN_ORDER;
   if (gameId === 'quick-math') return QUICK_MATH_ORDER.get(key) ?? UNKNOWN_ORDER;

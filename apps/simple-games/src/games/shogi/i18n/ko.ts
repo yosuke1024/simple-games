@@ -1,6 +1,10 @@
 import type { ShogiMessages } from './en';
 export const ko: ShogiMessages = {
   shogiName: '쇼기',
+  shogiGuide: '말의 움직임',
+  shogiGuideHint: '점은 이동할 칸입니다. 화살표 방향으로는 다른 말에 막힐 때까지 갑니다.',
+  shogiCheck: '장군',
+  shogiBlocked: '이동할 수 있는 칸이 없습니다',
   shogiFirst: '선수',
   shogiSecond: '후수',
   shogiPromote: '승격',

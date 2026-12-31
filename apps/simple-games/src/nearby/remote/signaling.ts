@@ -1,5 +1,6 @@
 import type { OnlineCredentials, OnlineRefusal } from '../online';
 import { isNearbyGameId } from '../../app/nearbyGameIds';
+import { supportedGames } from '../discovery';
 import { PROTOCOL_VERSION } from '../session';
 import { REMOTE_SIGNAL_ORIGIN } from '../../app/remoteLinkFormat';
 import { hex, INVITATION_MS, RESUME_MS, validToken } from './invitation';
@@ -333,7 +334,7 @@ async function clubStoppedBody(response: Response): Promise<boolean> {
   }
 }
 const lobbyPath = (game: string, id: string, reservation?: string) => {
-  if (!/^[a-z][a-z-]{1,40}$/.test(game) || !hex(id, 32) || (reservation && !hex(reservation, 32)))
+  if (!isNearbyGameId(game) || !hex(id, 32) || (reservation && !hex(reservation, 32)))
     throw new Error('invalid-lobby');
   return `/v1/lobbies/${game}/${id}${reservation ? `/reservations/${reservation}` : ''}`;
 };
@@ -467,7 +468,14 @@ function makePublicSignaling(credentials?: OnlineCredentials): PublicSignaling {
       const result = await request(
         prefix + '/search',
         'POST',
-        { v: 1, game, protocol: PROTOCOL_VERSION, chat, ...(retainIds ? { retainIds } : {}) },
+        {
+          v: 1,
+          game,
+          protocol: PROTOCOL_VERSION,
+          chat,
+          ...(retainIds ? { retainIds } : {}),
+          ...(credentials && game === null ? { supportedGames: supportedGames() } : {}),
+        },
         undefined,
         signal,
       );

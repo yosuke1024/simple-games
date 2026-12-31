@@ -19,5 +19,6 @@ export const tr: MiniGolfMessages = {
   miniGolfBest: 'Rekor',
   miniGolfAim: 'Yön',
   miniGolfAdjust: 'Nişan almak için dokun, vurmak için bırak',
+  miniGolfMatch: 'Sırayla vurun. Daha az vuruşla deliğe sokan kazanır.',
   miniGolfPower: 'Güç',
 };

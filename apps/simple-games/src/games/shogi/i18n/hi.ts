@@ -1,6 +1,10 @@
 import type { ShogiMessages } from './en';
 export const hi: ShogiMessages = {
   shogiName: 'शोगी',
+  shogiGuide: 'मोहरे की चाल',
+  shogiGuideHint: 'बिंदु अगला खाना दिखाते हैं। तीर की दिशा में रुकावट तक जा सकते हैं।',
+  shogiCheck: 'शह',
+  shogiBlocked: 'कोई वैध खाना नहीं',
   shogiFirst: 'पहले',
   shogiSecond: 'बाद में',
   shogiPromote: 'पदोन्नति',

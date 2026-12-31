@@ -1,3 +1,5 @@
+import { boardDigestOf as golfDigest } from '../game/challenge';
+import { renderWithClub } from '@/test/renderWithClub';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { expect, it, vi, afterEach } from 'vitest';
 import { SettingsProvider } from '@/state/SettingsContext';
@@ -6,7 +8,7 @@ import { createMemoryKV } from '@/storage/kv';
 import { saveRecord } from '@/storage/repo';
 import { flagsSchema } from '../storage/schemas';
 import { saveGame, loadSavedGames } from '../storage/gamePersistence';
-import { shoot, start, type Session } from '../game';
+import { shoot, start, dailyLevel, type Session } from '../game';
 import { sounds } from '@/services/sound';
 import { playbackTime } from './components/GolfBall';
 import { MiniGolfRoot } from './MiniGolfRoot';
@@ -223,4 +225,38 @@ it('books water once, finishes a roll in the background, and drops a held shot o
   setHidden(false);
   expect(button).toBeEnabled();
   expect(view.container.querySelector('.mg-water')).toBeInTheDocument();
+});
+
+it.each([null, '2026-01-31'])('only submits a finished daily Mini Golf hole (%s)', async (date) => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 0, 31, 12));
+  const kv = createMemoryKV();
+  await saveRecord(flagsSchema, { schemaVersion: 1, tutorialCompleted: true }, kv);
+  const s = start(date ? dailyLevel(date) : 1, date);
+  await saveGame(s, kv);
+  const { view, sendResult } = await renderWithClub(
+    <MiniGolfRoot onExit={vi.fn()} entry="shortcut" kv={kv} />,
+  );
+  const putt = view.container.querySelector('.mg-hit')!;
+  fireEvent.keyDown(putt, { key: ' ' });
+  act(() => {
+    vi.advanceTimersByTime((date ? 80 : 81) * 18);
+  });
+  expect(sendResult).not.toHaveBeenCalled();
+  fireEvent.keyUp(putt, { key: ' ' });
+  await act(async () => undefined);
+  expect(view.getByRole('alertdialog')).toBeInTheDocument();
+  if (!date) expect(sendResult).not.toHaveBeenCalled();
+  else
+    expect(sendResult).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        gameId: 'mini-golf',
+        outcome: 'completed',
+        params: {},
+        daily: date,
+        facts: { score: 1 },
+        boardDigest: golfDigest(s),
+        seed: 'mini-golf-daily-' + date,
+      }),
+    );
 });

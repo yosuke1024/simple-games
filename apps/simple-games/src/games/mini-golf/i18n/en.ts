@@ -17,6 +17,7 @@ export const en = {
   miniGolfBest: 'Best',
   miniGolfAim: 'Direction',
   miniGolfAdjust: 'Tap to aim. Hold and release to putt.',
+  miniGolfMatch: 'Take turns. Fewest strokes to the cup wins.',
   miniGolfPower: 'Power',
 } as const;
 export type MiniGolfMessages = Record<keyof typeof en, string>;

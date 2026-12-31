@@ -277,6 +277,7 @@ export const hi: ClubMessages = {
   clubTier_chainEasy: 'आसान',
   clubTier_chainNormal: 'सामान्य',
   clubTier_chainHard: 'कठिन',
+  clubTier_koiRounds: '{n} दौर',
   clubTier_levels: 'लेवल {from}–{to}',
   clubTier_ascending: 'बढ़ते क्रम में',
   clubTier_descending: 'घटते क्रम में',

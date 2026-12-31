@@ -105,3 +105,40 @@
     padding-bottom: calc(100% / var(--tt-ratio, 1.8));
   }
 }
+
+.sz-screen .sz-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 54px;
+}
+.sz-caption small {
+  display: block;
+  margin-top: 2px;
+}
+.sz-preview {
+  display: grid;
+  flex: none;
+  place-items: center;
+  background: #fffaf1;
+  border: 1px solid #998d6c;
+  border-radius: 7px;
+  width: 42px;
+  height: 52px;
+  box-shadow: 0 2px #b3a990;
+}
+.sz-preview svg {
+  width: 100%;
+  height: 100%;
+}
+@media (max-height: 436px) {
+  .sz-screen .sz-caption {
+    min-height: 46px;
+    gap: 5px;
+  }
+  .sz-preview {
+    width: 35px;
+    height: 44px;
+  }
+}

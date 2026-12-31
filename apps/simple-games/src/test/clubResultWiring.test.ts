@@ -20,7 +20,7 @@ const GAMES_DIR = join(SRC, 'games');
 
 /**
  * The games whose daily is one board for everyone (club.md §14 判断 40): 21,
- * and 27 from 2026-11-15 with the last six (判断 57).
+ * 27 from 2026-11-15 (判断 57), and 29 with the new daily pair.
  */
 const SHARED_DAILY_GAMES = [
   'sudoku',
@@ -50,6 +50,8 @@ const SHARED_DAILY_GAMES = [
   'pipe-link',
   'make-the-target',
   'tangram',
+  'shisen-sho',
+  'mini-golf',
 ] as const;
 
 /** Attributes the Club layer needs on every usage (club.md §9). */

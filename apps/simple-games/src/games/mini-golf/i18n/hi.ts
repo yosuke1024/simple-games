@@ -19,5 +19,6 @@ export const hi: MiniGolfMessages = {
   miniGolfBest: 'सर्वश्रेष्ठ',
   miniGolfAim: 'दिशा',
   miniGolfAdjust: 'टैप करके निशाना लगाएँ, मारने के लिए छोड़ें',
+  miniGolfMatch: 'बारी-बारी से खेलें। कम शॉट में गेंद डालने वाला जीतेगा।',
   miniGolfPower: 'शक्ति',
 };

@@ -19,5 +19,6 @@ export const de: MiniGolfMessages = {
   miniGolfBest: 'Bestwert',
   miniGolfAim: 'Richtung',
   miniGolfAdjust: 'Zum Zielen tippen, zum Putten loslassen',
+  miniGolfMatch: 'Spielt abwechselnd. Wer mit weniger Schlägen einlocht, gewinnt.',
   miniGolfPower: 'Stärke',
 };

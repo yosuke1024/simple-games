@@ -22,6 +22,7 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   };
 });
 
+import { INTERNAL_BUILD, PREVIEW_GAMES } from './internalGames';
 import { NEARBY_CAPACITY, NEARBY_GAME_CODES } from './nearbyGameIds';
 import { nearbyAvailable, nearbyDiscoveryAvailable } from './nearbyGate';
 
@@ -44,10 +45,14 @@ describe('Play Together in the iOS app', () => {
     expect(nearbyAvailable(id)).toBe(false);
   });
 
-  it('is offered for the other twenty-six Nearby games, eight of them four-seat', () => {
+  it('is offered for the supported Nearby games, eight of them four-seat', () => {
     const offered = nearbyIds.filter((id) => nearbyAvailable(id));
-    expect(offered).toEqual(nearbyIds.filter((id) => !WITHHELD_FROM_IOS.includes(id)));
-    expect(offered).toHaveLength(26);
+    expect(offered).toEqual(
+      nearbyIds.filter(
+        (id) => !WITHHELD_FROM_IOS.includes(id) && (INTERNAL_BUILD || !PREVIEW_GAMES.includes(id)),
+      ),
+    );
+    expect(offered).toHaveLength(INTERNAL_BUILD ? 30 : 26);
     expect(fourSeat.filter((id) => nearbyAvailable(id))).toHaveLength(8);
   });
 
@@ -65,8 +70,8 @@ describe('Play Together on Android', () => {
     expect(nearbyAvailable(id)).toBe(true);
   });
 
-  it('is offered for all twenty-eight Nearby games, ten of them four-seat', () => {
-    expect(nearbyIds.filter((id) => nearbyAvailable(id))).toHaveLength(28);
+  it('is offered for supported Nearby games, ten of them four-seat', () => {
+    expect(nearbyIds.filter((id) => nearbyAvailable(id))).toHaveLength(INTERNAL_BUILD ? 32 : 28);
     expect(fourSeat).toHaveLength(10);
     expect(fourSeat.filter((id) => nearbyAvailable(id))).toHaveLength(10);
   });

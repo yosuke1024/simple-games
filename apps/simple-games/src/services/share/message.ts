@@ -83,9 +83,9 @@ export type Translate = (key: MessageKey, vars?: TranslateVars) => string;
 
 /**
  * A title on the browser's early-release channel (registry `channel:
- * 'web-beta'`) is not in the app. Only the browser version can share it, and
- * its link has to stay there: the app's address would open an install landing
- * for a game the app does not have (docs/architecture/share-links.md).
+ * 'web-beta'`) is absent from public native releases. Even an internal
+ * build shares the playable Web address until the store version includes
+ * the game (docs/architecture/share-links.md).
  */
 export function isWebOnlyGame(gameId: GameId): boolean {
   return GAMES.find((game) => game.id === gameId)?.channel === 'web-beta';

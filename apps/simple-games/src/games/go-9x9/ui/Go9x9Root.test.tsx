@@ -81,3 +81,22 @@ it('resumes scoring with a complete group, clears the marks and reviews both pas
   expect(view.container.querySelectorAll('.match-review .g9-stone')).toHaveLength(0);
   expect(await loadSavedGame(kv)).toBeNull();
 });
+
+it('shows a group’s last liberty and previews a capture before committing it', async () => {
+  const s = [1, 0].reduce(play, start({ side: 1, difficulty: 'normal' }));
+  const { view, kv } = await launch(s);
+  const cells = view.container.querySelectorAll('.g9-point');
+  fireEvent.click(cells[0]!);
+  expect(cells[9]!.querySelector('.g9-liberty')).toBeInTheDocument();
+  expect(view.container.querySelector('.tt-tools')).toHaveTextContent('Atari');
+  fireEvent.click(cells[9]!);
+  expect(view.container.querySelector('.g9-liberty')).toBeNull();
+  expect(cells[0]!.querySelector('.g9-taking')).toBeInTheDocument();
+  expect((await loadSavedGame(kv))?.moves).toEqual([1, 0]);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(view.container.querySelector('.g9-taking')).toBeNull();
+  fireEvent.click(cells[9]!);
+  fireEvent.click(cells[9]!);
+  expect((await loadSavedGame(kv))?.moves).toEqual([1, 0, 9]);
+  expect(cells[0]!.querySelector('.g9-stone')).toBeNull();
+});

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NearbyBrowser } from './NearbyBrowser';
 import type { NearbyGameId } from './gameTypes';
 import { en } from './i18n/en';
+import { INTERNAL_BUILD, PREVIEW_GAMES } from '../app/internalGames';
 import { NEARBY_GAME_CODES } from '../app/nearbyGameIds';
 import { GAME_TITLES } from './games';
 import type { NativeEvent, NearbyPlugin } from './native';
@@ -594,7 +595,9 @@ describe('collection-wide nearby browser', () => {
 describe('titles the iOS app leaves out', () => {
   const withheld = ['texas-holdem', 'blackjack'] as const;
   const offered = (Object.keys(NEARBY_GAME_CODES) as NearbyGameId[]).filter(
-    (id) => !(withheld as readonly string[]).includes(id),
+    (id) =>
+      !(withheld as readonly string[]).includes(id) &&
+      (INTERNAL_BUILD || !PREVIEW_GAMES.includes(id)),
   );
 
   function fakeRadio() {
@@ -658,12 +661,12 @@ describe('titles the iOS app leaves out', () => {
     });
   }
 
-  it('links only the other twenty-six supported games in the iOS app', () => {
+  it('links only the supported games in the iOS app', () => {
     fixtures.platform = 'ios';
     render(<Harness />);
     const region = screen.getByRole('region', { name: en.supportedGames });
     const links = within(region).getAllByRole('link');
-    expect(links).toHaveLength(26);
+    expect(links).toHaveLength(INTERNAL_BUILD ? 30 : 26);
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
       offered.map((id) => `?game=${id}`),
     );
@@ -672,12 +675,12 @@ describe('titles the iOS app leaves out', () => {
     }
   });
 
-  it('links all twenty-eight on Android', () => {
+  it('links the supported catalogue on Android', () => {
     fixtures.platform = 'android';
     render(<Harness />);
     const region = screen.getByRole('region', { name: en.supportedGames });
     const links = within(region).getAllByRole('link');
-    expect(links).toHaveLength(28);
+    expect(links).toHaveLength(INTERNAL_BUILD ? 32 : 28);
     for (const id of withheld) {
       expect(within(region).getByRole('link', { name: GAME_TITLES[id] })).toBeVisible();
     }

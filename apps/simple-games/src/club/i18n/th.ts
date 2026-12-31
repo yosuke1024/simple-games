@@ -265,6 +265,7 @@ export const th: ClubMessages = {
   clubTier_chainEasy: 'ง่าย',
   clubTier_chainNormal: 'ปานกลาง',
   clubTier_chainHard: 'ยาก',
+  clubTier_koiRounds: '{n} รอบ',
   clubTier_levels: 'เลเวล {from}–{to}',
   clubTier_ascending: 'น้อยไปมาก',
   clubTier_descending: 'มากไปน้อย',

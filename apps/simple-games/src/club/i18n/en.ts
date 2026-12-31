@@ -287,6 +287,7 @@ export const en = {
   clubTier_chainEasy: 'Easy',
   clubTier_chainNormal: 'Normal',
   clubTier_chainHard: 'Hard',
+  clubTier_koiRounds: '{n} rounds',
   clubTier_levels: 'Levels {from}–{to}',
   clubTier_ascending: 'Ascending',
   clubTier_descending: 'Descending',

@@ -62,3 +62,6 @@ declare const __SG_AD_FRAMES__: { anchor: boolean; home: boolean; result: boolea
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** Checked separately against the versioned internal tag. */
+declare const __SG_INTERNAL_BUILD__: boolean;

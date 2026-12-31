@@ -18,5 +18,6 @@ export const ja: MiniGolfMessages = {
   miniGolfBest: 'ベスト',
   miniGolfAim: '方向',
   miniGolfAdjust: 'タップで狙い、強さを見て離す',
+  miniGolfMatch: '交互に打ち、少ない打数でカップインした方が勝ち',
   miniGolfPower: '強さ',
 };

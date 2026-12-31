@@ -43,8 +43,9 @@ export const opposite = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
 export function validDeal(cards: number[]) {
   return cards.every((card) => cards.filter((c) => month(c) === month(card)).length < 4);
 }
-export function deal(seed: number, round: number) {
-  const random = createRng(seed + ':' + round);
+// Solo saves must replay from the seed. At a shared table the host supplies
+// a fresh random stream directly, including every redeal.
+export function deal(seed: number, round: number, random = createRng(seed + ':' + round)) {
   // A deterministic fallback after bounded work. Distributing the four
   // suits into separate bands guarantees there is no four of a month.
   let deck = DECK.slice().sort((a, b) => (a % 4) - (b % 4));
@@ -61,14 +62,14 @@ export function deal(seed: number, round: number) {
   const called: [number, number] = [0, 0];
   return { hands, taken, called, deck: deck.slice(24), table: deck.slice(16, 24) };
 }
-export function start(config: Config, seed = 0): Session {
+export function start(config: Config, seed = 0, random?: () => number): Session {
   return {
     config,
     seed,
     round: 1,
     starter: 0,
     turn: 0,
-    ...deal(seed, 1),
+    ...deal(seed, 1, random),
     scores: [0, 0],
     results: [],
     phase: 'hand',
@@ -81,7 +82,8 @@ export function start(config: Config, seed = 0): Session {
 }
 export const matches = (table: readonly number[], card: number) =>
   table.filter((c) => month(c) === month(card));
-export const isPicking = (s: Session) => s.phase === 'pickDraw' || s.phase === 'pickHand';
+export const isPicking = (s: Pick<Session, 'phase'>) =>
+  s.phase === 'pickDraw' || s.phase === 'pickHand';
 export const humanTurn = (s: Session) =>
   s.phase === 'round' || (s.turn === 0 && s.phase !== 'draw');
 function settle(s: Session, winner: Seat | null): Session {
@@ -125,7 +127,7 @@ function reveal(s: Session, card: number, drawn: boolean): Session {
   if (pair.length === 2) return { ...s, pending: card, phase: drawn ? 'pickDraw' : 'pickHand' };
   return take(s, card, pair, drawn);
 }
-function transition(s: Session, action: number): Session {
+function transition(s: Session, action: number, random?: () => number): Session {
   switch (s.phase) {
     case 'hand': {
       if (!s.hands[s.turn].includes(action)) return s;
@@ -155,7 +157,7 @@ function transition(s: Session, action: number): Session {
       const round = s.round + 1;
       return {
         ...s,
-        ...deal(s.seed, round),
+        ...deal(s.seed, round, random),
         round,
         turn: starter,
         starter,
@@ -167,7 +169,10 @@ function transition(s: Session, action: number): Session {
   }
 }
 export function play(s: Session, action: number): Session {
+  return playAction(s, action);
+}
+export function playAction(s: Session, action: number, random?: () => number): Session {
   if (s.status !== 'playing') return s;
-  const next = transition(s, action);
+  const next = transition(s, action, random);
   return next === s ? s : { ...next, actions: [...s.actions, action] };
 }

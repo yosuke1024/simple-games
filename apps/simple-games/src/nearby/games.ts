@@ -38,6 +38,10 @@ export const GAME_TITLES: Record<NearbyGameId, string> = {
   'nested-tic-tac-toe': 'Nested Tic-Tac-Toe',
   scopa: 'Scopa',
   nim: 'Nim',
+  'mini-golf': 'Mini Golf',
+  'go-9x9': 'Go 9×9',
+  shogi: 'Shogi',
+  'koi-koi': 'Hanafuda Koi-Koi',
 };
 export const GAME_NAME_KEYS: Record<NearbyGameId, MessageKey> = {
   ludo: 'ludoName',
@@ -69,6 +73,10 @@ export const GAME_NAME_KEYS: Record<NearbyGameId, MessageKey> = {
   'nested-tic-tac-toe': 'nestedTicTacToeName',
   scopa: 'scopaName',
   nim: 'nimName',
+  'mini-golf': 'miniGolfName',
+  'go-9x9': 'go9x9Name',
+  shogi: 'shogiName',
+  'koi-koi': 'koiKoiName',
 };
 const loaders: Record<Exclude<NearbyGameId, NearbyGroupGameId>, () => Promise<NearbyGame>> = {
   backgammon: async () => {
@@ -133,6 +141,22 @@ const loaders: Record<Exclude<NearbyGameId, NearbyGroupGameId>, () => Promise<Ne
   },
   scopa: async () => {
     const view = await import('./games/scopaView');
+    return { adapter: view.adapter, Board: view.default };
+  },
+  'mini-golf': async () => {
+    const view = await import('./games/mini-golfView');
+    return { adapter: view.adapter, Board: view.default };
+  },
+  'go-9x9': async () => {
+    const view = await import('./games/go-9x9View');
+    return { adapter: view.adapter, Board: view.default };
+  },
+  shogi: async () => {
+    const view = await import('./games/shogiView');
+    return { adapter: view.adapter, Board: view.default };
+  },
+  'koi-koi': async () => {
+    const view = await import('./games/koi-koiView');
     return { adapter: view.adapter, Board: view.default };
   },
   nim: async () => {

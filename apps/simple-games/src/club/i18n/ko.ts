@@ -273,6 +273,7 @@ export const ko: ClubMessages = {
   clubTier_chainEasy: '쉬움',
   clubTier_chainNormal: '보통',
   clubTier_chainHard: '어려움',
+  clubTier_koiRounds: '{n}판',
   clubTier_levels: '레벨 {from}–{to}',
   clubTier_ascending: '오름차순',
   clubTier_descending: '내림차순',

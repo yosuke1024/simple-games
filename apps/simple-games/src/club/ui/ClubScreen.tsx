@@ -298,16 +298,19 @@ export function ClubScreen({
   // from it) — so their own result can still be deleted there; it opens with no Play.
   const allowed = (id: string) =>
     data?.settings?.allowedGameIds == null || data.settings.allowedGameIds.includes(id);
+  const games = shelfGames();
+  for (const id of games.keys()) if (!allowed(id)) games.delete(id);
+
+  // A daily from a preview build is subject to the same visibility and
+  // deletion rules as a daily from a different version of the board.
   const todays = (data?.today ?? []).filter(
     (c) =>
       allowed(c.gameId) &&
       contractFor(c.gameId) !== null &&
-      (isCurrentBoard(c.gameId, c.params) || c.mine) &&
+      (c.mine || (games.has(c.gameId) && isCurrentBoard(c.gameId, c.params))) &&
       c.daily === data?.todayDate,
   );
 
-  const games = shelfGames();
-  for (const id of games.keys()) if (!allowed(id)) games.delete(id);
   const rankings = (data?.rankings ?? []).filter((r) => games.has(r.gameId));
   const tablesOf = (gameId: string) => rankings.filter((r) => r.gameId === gameId);
   // The shelves' order, fixed (club.md §9): never by rank, never by recency. A retired

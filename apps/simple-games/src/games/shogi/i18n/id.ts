@@ -1,6 +1,10 @@
 import type { ShogiMessages } from './en';
 export const id: ShogiMessages = {
   shogiName: 'Shogi',
+  shogiGuide: 'Gerak bidak',
+  shogiGuideHint: 'Titik menandai tujuan. Ikuti panah sampai terhalang.',
+  shogiCheck: 'Skak',
+  shogiBlocked: 'Tidak ada petak yang sah',
   shogiFirst: 'Pertama',
   shogiSecond: 'Kedua',
   shogiPromote: 'Promosi',

@@ -27,7 +27,11 @@ export type NearbyGameId =
   | 'chess'
   | 'nested-tic-tac-toe'
   | 'scopa'
-  | 'nim';
+  | 'nim'
+  | 'mini-golf'
+  | 'go-9x9'
+  | 'shogi'
+  | 'koi-koi';
 export type Seat = 0 | 1;
 export type Random = () => number; // Uniform [0, 1), used only by the host.
 export const record = (value: unknown): value is Record<string, unknown> =>

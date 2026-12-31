@@ -60,7 +60,7 @@ src/
 レイヤー規則:
 
 - Nearby Play は対応ゲームtopの「誰かと遊ぶ」から、シェル所有のcallback経由で開く。
-  native の対応28本(iOS アプリは26本 — 下の「ゲームレジストリの契約」の `unavailableOn`)にcallbackを渡す。ゲームからNearbyをimportせず、シェルの
+  native の対応ゲーム(通常 Android 28本・iOS 26本、2.0.1 内部版は Android 32本・iOS 30本)にcallbackを渡す。ゲームからNearbyをimportせず、シェルの
   `app/nearbyGate.ts` からのdynamic importだけで `nearby/` を読み込む。
   コレクションの参加専用入口「近くの対戦相手を探す」は、Club House直下に同程度の控えめなテキスト行で置き、
   ゲーム未選択で同じgateを開く。近隣対戦はClub Houseの内部からは開始しない。
@@ -74,7 +74,7 @@ src/
   両層で共有する型は副作用のない `ui/clubOnlineBridge.ts`、画面を開くcallbackは
   `ui/onlinePlayBridge.ts` に置き、ClubからNearby実装を直接importしない。例外として
   `nearby/games/<id>` のadapter/Viewが自身の純粋な規則と表示部品を共有できる。
-  対象28本の境界は `src/test/importBoundaries.test.ts` と成果物のisolation検査で固定する。
+  対象32本の境界は `src/test/importBoundaries.test.ts` と成果物のisolation検査で固定する。
   通常GameContext/storage/Clubへの到達、ゲームからNearbyへの参照は許容しない。
   製品nativeと隔離PoCは別所有・別service識別子とし、製品からPoCへimportしない。
   ゲーム別入口は選択済みゲームを渡し、全体探索は `NearbyBrowser` が候補のgameIdに一致するadapter/Viewだけを
@@ -271,7 +271,7 @@ Connect Four・五目並べ・リバーシ・チェスと、Web 先行の将棋�
 
 ## ゲームレジストリの契約
 
-`app/registry.ts` のエントリは「タイトルカード + そのゲームが持つキー + ゲーム本体のローダー」だけのプラグイン機構ではない薄い契約で、ゲームの追加は keys の import 1 行と配列要素 1 つで済む。ゲーム本体は静的 import せず `codeSplitting` でゲーム単位のチャンクに分かれる——同期参照する import ゼロの葉 `storage/keys.ts` と `challenge/contract.ts` は全ゲーム分を 1 つの `registry-data` に束ね、起動時のファイル数を抑える。ここに import を足すとゲーム全体がホームの初期チャンクへ引き戻される。`storageKeys` は「ローカルデータ削除」とバックアップがゲームのチャンクを読まずに列挙するためのもので、released 済みキーの一覧は `gameKeys.test.ts` のゴールデンとして固定され、**テストを直して通すのは禁止**(プレイヤーのデータに対する削除行為になるため)。`loadStorageSchemas` は**必須**のローダーで、Backup & Restore がそのゲームのレコードを持ち主の `SchemaDef` で検証するための唯一の口 —— 任意にすると、書き出せるのに復元できないゲームが黙って増える(issue #160)。Root が受け取る `GameRootProps` は `onExit` と任意の `entry`(どの扉から入ったか、issue #113)を持つ。Nearby 対応ゲームにはシェル所有の任意の開始／対戦へ戻るcallbackも渡す(nativeの1対1ターン制13本。正確な対象は`app/nearbyGameIds.ts`)。ゲームは接続実装を参照せず、そのcallbackを呼ぶだけとする。通常ゲーム画面の `onExit` やアンマウントをNearbyの明示退出と同一視しない。`SettingsSection` は任意で、ゲーム固有の設定はゲームが所有しシェルは場所だけ貸す。`channel` も任意で、`'web-beta'` なら Web 版だけの先行公開(現在は [No. 83〜87](WEB_VERSION.md#先行公開ベータ)の 5 本)、`'in-development'` なら全プラットフォームで非公開(Falling Blocks と Marble Weave) —— 出し分けはビルドではなく `app/gameChannel.ts` の実行時ガードで、ホーム・検索・お気に入り・最近・`?game=` の住所・共有リンク・lazy root・Club のチャレンジの Play(`findAvailableGame`)と、シェルがゲームを開く 1 点(`App.tsx` の `enterGame`)がそこに問う([WEB_VERSION.md](WEB_VERSION.md)「先行公開」、issue #194)。`unavailableOn?: 'ios'`(2026-11-11)は `channel` と直交する任意のフィールドで、iOS アプリだけがそのタイトルを出さない(いまは Texas Hold'em / Blackjack。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「iOS で出さないタイトル」)。同じガードが iOS アプリでだけ同じ扉(iOS の Quick Actions を含む)を閉じ、Nearby の扉(対応ゲームの一覧・探索と参加・集まりの履歴)は registry を import できないので葉の `app/iosWithheldGames.ts` に問う。`storageKeys` と `loadStorageSchemas` はどちらのフィールドでも登録したまま。
+`app/registry.ts` のエントリは「タイトルカード + そのゲームが持つキー + ゲーム本体のローダー」だけのプラグイン機構ではない薄い契約で、ゲームの追加は keys の import 1 行と配列要素 1 つで済む。ゲーム本体は静的 import せず `codeSplitting` でゲーム単位のチャンクに分かれる——同期参照する import ゼロの葉 `storage/keys.ts` と `challenge/contract.ts` は全ゲーム分を 1 つの `registry-data` に束ね、起動時のファイル数を抑える。ここに import を足すとゲーム全体がホームの初期チャンクへ引き戻される。`storageKeys` は「ローカルデータ削除」とバックアップがゲームのチャンクを読まずに列挙するためのもので、released 済みキーの一覧は `gameKeys.test.ts` のゴールデンとして固定され、**テストを直して通すのは禁止**(プレイヤーのデータに対する削除行為になるため)。`loadStorageSchemas` は**必須**のローダーで、Backup & Restore がそのゲームのレコードを持ち主の `SchemaDef` で検証するための唯一の口 —— 任意にすると、書き出せるのに復元できないゲームが黙って増える(issue #160)。Root が受け取る `GameRootProps` は `onExit` と任意の `entry`(どの扉から入ったか、issue #113)を持つ。Nearby 対応ゲームにはシェル所有の任意の開始／対戦へ戻るcallbackも渡す(正確な対象は`app/nearbyGameIds.ts`)。ゲームは接続実装を参照せず、そのcallbackを呼ぶだけとする。通常ゲーム画面の `onExit` やアンマウントをNearbyの明示退出と同一視しない。`SettingsSection` は任意で、ゲーム固有の設定はゲームが所有しシェルは場所だけ貸す。`channel` も任意で、`'web-beta'` なら Web 先行公開(現在は [No. 83〜87](WEB_VERSION.md#先行公開ベータ)の 5 本)、`'in-development'` なら全プラットフォームで非公開(Falling Blocks と Marble Weave) —— `app/gameChannel.ts` の実行時ガードは、内部テストの manifest が有効な場合に限り `app/internalGames.ts` に列挙した先行公開 ID をアプリにも開く。ホーム・検索・お気に入り・最近・`?game=` の住所・共有リンク・lazy root・Club のチャレンジの Play(`findAvailableGame`)と、シェルがゲームを開く 1 点(`App.tsx` の `enterGame`)がそこに問う([WEB_VERSION.md](WEB_VERSION.md)「先行公開」、issue #194)。`unavailableOn?: 'ios'`(2026-11-11)は `channel` と直交する任意のフィールドで、iOS アプリだけがそのタイトルを出さない(いまは Texas Hold'em / Blackjack。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「iOS で出さないタイトル」)。同じガードが iOS アプリでだけ同じ扉(iOS の Quick Actions を含む)を閉じ、Nearby の扉(対応ゲームの一覧・探索と参加・集まりの履歴)は registry を import できないので葉の `app/iosWithheldGames.ts` に問う。`storageKeys` と `loadStorageSchemas` はどちらのフィールドでも登録したまま。
 
 小見出し: 「ゲーム単位の lazy チャンク(issue #26)」
 

@@ -53,13 +53,17 @@ export function GameScreen() {
     }
   }
   function suggest() {
-    if (!session || busy.current) return;
-    const pair = hint(session);
+    if (!active || !session || busy.current || shown || confirmRestart) return;
+    const pair = hint(session, selected);
     if (!pair) return;
     if (commit({ ...session, hintsUsed: session.hintsUsed + 1 })) {
-      clear();
+      const keep = selected === pair[0];
+      if (!keep) select(null);
+      setBlocked(false);
       show(pair);
-      grid.current?.querySelectorAll('button')[pair[0]]?.focus({ preventScroll: true });
+      // The selected tile stays down, so Enter on the hint completes it.
+      const buttons = grid.current?.querySelectorAll('button');
+      buttons?.[keep ? pair[1] : pair[0]]?.focus({ preventScroll: true });
     }
   }
   useGameKeys(
@@ -79,13 +83,17 @@ export function GameScreen() {
       }
       return false;
     },
-    !over && !confirmRestart && !playback,
+    active && !over && !confirmRestart && !playback,
   );
   if (!session) return null;
   const s = playback?.before ?? session;
   const { cols, rows, tiles } = s;
   const pair = playback?.pair ?? shown;
   const path = pair ? pathFor(s, ...pair) : null;
+  const line = path?.map(({ x, y }) => ({
+    x: Math.max(20, Math.min(cols * 100 + 64, x * 100 + 92)),
+    y: Math.max(20, Math.min(rows * 122 + 64, y * 122 + 103)),
+  }));
   function label(face: Face) {
     if (face in honors) return t(honors[face as keyof typeof honors]);
     return t(
@@ -97,8 +105,10 @@ export function GameScreen() {
       { n: face.slice(1) },
     );
   }
+  const inspected = selected ?? shown?.[0];
+  const preview = inspected != null ? tiles[inspected] : null;
   function choose(i: number) {
-    if (busy.current || !s.tiles[i] || over) return;
+    if (!active || confirmRestart || busy.current || !s.tiles[i] || over) return;
     setBlocked(false);
     if (selected === i) {
       clear();
@@ -123,7 +133,10 @@ export function GameScreen() {
     clear();
     sounds.match();
     void haptics.tap();
-    const nextCell = next.tiles.findIndex(Boolean);
+    // Leave keyboard focus near the pair, rather than jumping to the
+    // top left of a large board after every successful turn.
+    const onward = next.tiles.findIndex((face, at) => !!face && at > i);
+    const nextCell = onward === -1 ? next.tiles.findIndex(Boolean) : onward;
     if (nextCell >= 0 && grid.current?.contains(document.activeElement))
       grid.current.querySelectorAll('button')[nextCell]?.focus({ preventScroll: true });
   }
@@ -140,13 +153,24 @@ export function GameScreen() {
             <button className="icon-btn" type="button" aria-label={t('backHome')} onClick={goHome}>
               <IconBack />
             </button>
-            <div className="tt-caption">
-              {s.mode === 'daily' ? t('dailyChallenge') : t('modeLevel', { n: s.level })}
-              <small role="status">
-                {blocked
-                  ? t('shisenShoBlocked')
-                  : t('shisenShoPairs', { n: tiles.length / 2 - s.history.length })}
-              </small>
+            <div className="tt-caption sz-caption" role="status" aria-atomic="true">
+              {preview && (
+                <span className="sz-preview" aria-hidden="true">
+                  <TileFaceSvg className="sz-preview-face" face={preview} />
+                </span>
+              )}
+              <div>
+                {preview
+                  ? label(preview)
+                  : s.mode === 'daily'
+                    ? t('dailyChallenge')
+                    : t('modeLevel', { n: s.level })}
+                <small>
+                  {blocked
+                    ? t('shisenShoBlocked')
+                    : t('shisenShoPairs', { n: tiles.length / 2 - s.history.length })}
+                </small>
+              </div>
             </div>
             <button
               className="icon-btn"
@@ -181,7 +205,14 @@ export function GameScreen() {
                         (selected === i ? ' is-selected' : '') +
                         (pair?.includes(i) ? ' is-hint' : '')
                       }
-                      tabIndex={i === (selected ?? tiles.findIndex(Boolean)) ? 0 : -1}
+                      tabIndex={
+                        i ===
+                        (shown?.[0] === selected
+                          ? shown?.[1]
+                          : (selected ?? shown?.[0] ?? tiles.findIndex(Boolean)))
+                          ? 0
+                          : -1
+                      }
                       aria-label={label(face)}
                       aria-pressed={selected === i}
                       onClick={() => choose(i)}
@@ -200,21 +231,14 @@ export function GameScreen() {
                   ),
                 )}
               </div>
-              {path ? (
+              {line ? (
                 <svg
                   className="sz-route"
                   aria-hidden="true"
                   viewBox={'0 0 ' + (cols * 100 + 84) + ' ' + (rows * 122 + 84)}
                 >
                   <polyline
-                    points={path
-                      .map(({ x, y }) =>
-                        [
-                          Math.max(20, Math.min(cols * 100 + 64, x * 100 + 92)),
-                          Math.max(20, Math.min(rows * 122 + 64, y * 122 + 103)),
-                        ].join(','),
-                      )
-                      .join(' ')}
+                    points={line.map((p) => p.x + ',' + p.y).join(' ')}
                     stroke={playback ? '#f3ac32' : '#ffd778'}
                     strokeWidth="10"
                     strokeLinecap="round"
@@ -222,6 +246,17 @@ export function GameScreen() {
                     strokeDasharray={playback ? undefined : '15 15'}
                     fill="none"
                   />
+                  {line.slice(1, -1).map((p) => (
+                    <circle
+                      key={p.x + ',' + p.y}
+                      cx={p.x}
+                      cy={p.y}
+                      r="10"
+                      fill="#ffda6a"
+                      stroke="#70461a"
+                      strokeWidth="3"
+                    />
+                  ))}
                 </svg>
               ) : null}
             </div>
@@ -240,7 +275,7 @@ export function GameScreen() {
               <button
                 type="button"
                 className="btn btn-secondary"
-                disabled={!!playback}
+                disabled={!!playback || !!shown}
                 onClick={suggest}
               >
                 <IconHint />

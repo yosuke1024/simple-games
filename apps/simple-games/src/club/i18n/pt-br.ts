@@ -283,6 +283,7 @@ export const ptBR: ClubMessages = {
   clubTier_chainEasy: 'Fácil',
   clubTier_chainNormal: 'Normal',
   clubTier_chainHard: 'Difícil',
+  clubTier_koiRounds: '{n} rodadas',
   clubTier_levels: 'Níveis {from}–{to}',
   clubTier_ascending: 'Crescente',
   clubTier_descending: 'Decrescente',

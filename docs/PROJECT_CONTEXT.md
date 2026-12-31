@@ -3,9 +3,14 @@
 2026-12-31 オーナー指定の 5 本を [Web 先行公開](WEB_VERSION.md#先行公開ベータ)の対象にした。
 [花札・こいこい](KOI_KOI_RULES.md)、[将棋](SHOGI_RULES.md)、[ミニゴルフ](MINI_GOLF_RULES.md)、
 [囲碁・九路盤](GO_9X9_RULES.md)、[四川省・二角取り](SHISEN_SHO_RULES.md)。
-正式収録・ストア配信・近隣対戦への追加は対象外。公開時には直前の変更も同じ Web ビルドに入る。
-先行公開後、こいこいに成立役・取り札の常時表示と役の配点表、役成立時の効果音・振動を追加した。
+同日の追加判断で 5 本を [Android 内部テストと TestFlight](plans/2026-12-31-five-games-internal.md) の対象にした。正式収録は別途判断する。
+こいこいは両者の現在の役と点数を盤に示し、取り札の絵は内訳を開いたときだけ表示する。
+役の配点表、役成立時の効果音と振動も用意した。
 ミニゴルフは「打つ」を長押しして離す操作に変更し、打つたびに球が転がる軌道を表示する。
+内部版では四川省を除く 4 本を[近隣対戦](architecture/nearby-multiplayer.md)と
+[クラブの対人戦](architecture/club-online-play.md)に追加した。
+[Club House の記録](architecture/club.md)は、こいこいの CPU 戦、四川省、ミニゴルフのデイリーを追加。
+配信先・確認済みの範囲と残作業は [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) を参照。
 
 2026-12-30 版 2.0.0 公開後の変更。ホームの[ゲーム名とタグによる絞り込み](architecture/collection-home.md)と、
 Connect Four・五目並べ・リバーシ・チェスの[CPU 戦の振り返り](ARCHITECTURE.md#cpu-戦の振り返り)を追加した。
@@ -375,7 +380,8 @@ Design philosophy:
 - Android と iOS で収録が分かれるのは1点だけ: iOS アプリは模擬ギャンブルのタイトル(いまは
   Blackjack / Texas Hold'em)を出さない(App Store のアカウントが個人である間。2026-11-11、
   `PRODUCT_PRINCIPLES.md`「iOS で出さないタイトル」)。iOS アプリは78本・Nearby 26本(4席8本)、
-  Android アプリは80本・Nearby 28本(4席10本)、Web は80本(2本も遊べる)。
+  Android アプリは80本・Nearby 28本(4席10本)。Web は先行公開を含め85本。
+  2.0.1 (20004) 内部版は Android 85本・Nearby 32本、iOS 83本・Nearby 30本。
 - platform 差分の正は `docs/WEB_VERSION.md` と platform code / config。
 
 ### Nearby Play — 製品実装
@@ -444,7 +450,7 @@ WAN切断LAN・電池なども未検証で、Epic の全完了や今回のスト
 2026-12-01の最終承認で、入口と会員・回数・レートはClub Houseの任意の層へ移す。
 以下は接続補助・公開候補についての経緯であり、新しい動線・全クラブ共通残高・
 クラブ別レート・別ゲーム中の募集継続は [club-online-play.md](architecture/club-online-play.md) を優先する。
-Nearby Playと同じ対象ゲーム・席(Android 28本、iOS 26本、最大4席)を使う。
+Nearby Playと同じ対象ゲーム・席を使う。最大4席。2.0.1 内部版はAndroid 32本、iOS 30本。
 1.8.7(10808)で招待リンク方式を内部配布済み。オーナーは実機確認を完了したと報告した。
 2026-12-01の追加判断で、公開募集の最大3件の候補から選んで参加する方式を実装する。
 候補はゲームと通信版が一致し、参加可能な席を持つ募集に限る。人数が揃いやすい募集を優先し、

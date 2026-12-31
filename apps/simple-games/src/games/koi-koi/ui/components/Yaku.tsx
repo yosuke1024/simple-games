@@ -2,17 +2,8 @@ import { useMemo, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
 import { useDialogDismiss } from '@/ui/useDialogDismiss';
 import { IconChevronRight, IconClose } from '@/ui/components/icons';
-import {
-  progress,
-  points,
-  yaku,
-  kind,
-  month,
-  opposite,
-  type Seat,
-  type Session,
-  type Yaku as YakuName,
-} from '../../game';
+import { progress, points, yaku, kind, month, type Yaku as YakuName } from '../../game/cards';
+import { opposite, type Seat, type Session } from '../../game/session';
 import { FlowerCard } from './FlowerCard';
 
 const categories = {
@@ -75,53 +66,43 @@ function groups(cards: number[]) {
     .filter((group) => group.cards.length);
 }
 
-export function Captures({ cards, open }: { cards: number[]; open: () => void }) {
+// Both buttons summarize a pile. Individual prints only belong in the
+// inspector, so a busy deal never makes the playable cards smaller.
+export function Captures({
+  cards,
+  open,
+  opponent,
+}: {
+  cards: number[];
+  open: () => void;
+  opponent?: string;
+}) {
   const { t } = useSettings();
-  const made = yaku(cards);
-  const scoring = new Set(made.flatMap((row) => row.cards));
+  const total = points(cards);
   return (
-    <button type="button" className="ko-taken" aria-haspopup="dialog" onClick={open}>
+    <button
+      type="button"
+      className={'ko-pile ' + (opponent ? 'ko-rival' : 'ko-taken')}
+      aria-haspopup="dialog"
+      onClick={open}
+    >
       <span className="ko-tally">
-        <span className="ko-earned" aria-live="polite" aria-atomic="true">
-          <strong>
-            {t('matchReviewYou')} · {t('koiKoiValue', { n: points(cards) })}
-          </strong>
-          {made.length ? (
-            <Made cards={cards} />
-          ) : (
-            <span className="ko-none">{t('koiKoiNoYaku')}</span>
-          )}
-        </span>
+        <strong>
+          {opponent ?? t('matchReviewYou')} · {t('koiKoiValue', { n: total })}
+        </strong>
         <span className="ko-more">
           {t('koiKoiCaptured', { n: cards.length })}
           <IconChevronRight />
         </span>
       </span>
-      {cards.length ? (
-        <span className="ko-rack" aria-hidden="true">
-          {groups(cards).flatMap((group) =>
-            group.cards.map((card, i) => (
-              <span
-                key={card}
-                className={
-                  'ko-capture' +
-                  (i === 0 ? ' ko-first' : '') +
-                  (scoring.has(card) ? ' ko-scoring' : '')
-                }
-              >
-                <FlowerCard card={card} />
-              </span>
-            )),
-          )}
-        </span>
-      ) : null}
+      {total > 0 ? <Made cards={cards} /> : null}
     </button>
   );
 }
 
 export type BookPage = Seat | 'guide';
 
-function Combinations({ s, page }: { s: Session; page: BookPage }) {
+function Combinations({ s, page }: { s: Pick<Session, 'taken'>; page: BookPage }) {
   const { t } = useSettings();
   const label = useFlowerLabel();
   const guide = page === 'guide';
@@ -228,7 +209,17 @@ function Breakdown({ cards }: { cards: number[] }) {
   );
 }
 
-export function Yaku({ s, close, initial }: { s: Session; close: () => void; initial: BookPage }) {
+export function Yaku({
+  s,
+  close,
+  initial,
+  opponent,
+}: {
+  s: Pick<Session, 'taken'>;
+  close: () => void;
+  initial: BookPage;
+  opponent?: string;
+}) {
   const { t } = useSettings();
   const dialog = useDialogDismiss(close);
   const [page, setPage] = useState<BookPage>(initial);
@@ -266,7 +257,7 @@ export function Yaku({ s, close, initial }: { s: Session; close: () => void; ini
                 t('koiKoiGuide')
               ) : (
                 <>
-                  {i === 0 ? t('matchReviewYou') : t('matchReviewCpu')} ·{' '}
+                  {i === 0 ? t('matchReviewYou') : (opponent ?? t('matchReviewCpu'))} ·{' '}
                   {t('koiKoiValue', { n: points(s.taken[i]) })}
                 </>
               )}

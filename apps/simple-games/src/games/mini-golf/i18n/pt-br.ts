@@ -19,5 +19,6 @@ export const ptBR: MiniGolfMessages = {
   miniGolfBest: 'Recorde',
   miniGolfAim: 'Direção',
   miniGolfAdjust: 'Toque para mirar e solte para bater',
+  miniGolfMatch: 'Alternem as tacadas. Vence quem acertar o buraco com menos tacadas.',
   miniGolfPower: 'Potência',
 };

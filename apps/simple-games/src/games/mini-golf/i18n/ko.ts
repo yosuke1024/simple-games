@@ -18,5 +18,6 @@ export const ko: MiniGolfMessages = {
   miniGolfBest: '최고 기록',
   miniGolfAim: '방향',
   miniGolfAdjust: '탭으로 조준하고 원하는 세기에서 놓으세요',
+  miniGolfMatch: '번갈아 쳐서 더 적은 타수로 넣으면 승리합니다.',
   miniGolfPower: '위력',
 };

@@ -263,6 +263,12 @@ const EVERY_KEY: Readonly<Record<string, readonly { params: unknown; key: string
       ['oddThenEven', 'odd-then-even'],
     ].map(([order, name]) => ({ params: { size, order }, key: `${size}x${size}-${name}` })),
   ),
+  'shisen-sho': ['4x4', '4x5', '4x6', '5x6', '6x6', '6x7', '6x8', '7x8', '8x8'].map((size) => ({
+    params: { size },
+    key: size,
+  })),
+  'mini-golf': [{ params: {}, key: 'daily' }],
+  'koi-koi': [3, 6, 12].map((rounds) => ({ params: { rounds }, key: 'rounds-' + rounds })),
   scopa: STANDARD,
   'shape-regions': difficulties(EASY_MEDIUM_HARD),
   'sky-fighter': STANDARD,
@@ -299,8 +305,8 @@ describe('every mode the contracts can produce reads as a word, never as the raw
       .map((game) => game.id as string)
       .sort();
     expect(Object.keys(EVERY_KEY).sort()).toEqual(withContract);
-    // 35 on 2026-10-02, 49 from 2026-11-15 (club.md §14 decision 57).
-    expect(withContract).toHaveLength(49);
+    // 35 on 2026-10-02, 49 from decision 57, three more in the internal build.
+    expect(withContract).toHaveLength(52);
   });
 
   it('lists every value the contract sources declare (a new value must be added here)', () => {

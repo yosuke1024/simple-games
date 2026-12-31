@@ -98,6 +98,13 @@ const travel = Array.from({ length: 33 }, (_, index) => {
     return k === PAWN ? 1 : k === LANCE ? 2 : 0;
   });
 });
+/** On an empty board, looking from the owner's side. Keep the reference
+ * diagram in sync with the actual step, leap and sliding rules. */
+export function movementPattern(piece: number) {
+  return travel[16 + Math.abs(piece)]!.flatMap((range, d) =>
+    range ? [{ dx: DX[d]!, dy: DY[d]!, slide: range === 2 }] : [],
+  );
+}
 export function inCheck({ board, turn }: Position, side: Side = turn): boolean {
   const king = board.indexOf(side * KING);
   if (king < 0) return true;
@@ -182,11 +189,19 @@ function visit(pos: Position, from: number, accept: (move: Move) => boolean): bo
   }
   return false;
 }
-export function hasMove(pos: Position, drops = true): boolean {
+/** Short-circuit when the first suitable move is found, without allocating a move list. */
+export function someLegalMove(
+  pos: Position,
+  accept: (move: Move) => boolean,
+  drops = true,
+): boolean {
   for (let from = 0; from < 81; from++) {
-    if (pos.board[from]! * pos.turn > 0 && visit(pos, from, () => true)) return true;
+    if (pos.board[from]! * pos.turn > 0 && visit(pos, from, accept)) return true;
   }
-  return drops && HAND.some((k) => visit(pos, -k, () => true));
+  return drops && HAND.some((k) => visit(pos, -k, accept));
+}
+export function hasMove(pos: Position, drops = true): boolean {
+  return someLegalMove(pos, () => true, drops);
 }
 export function legalMoves(pos: Position, source?: number): Move[] {
   const moves: Move[] = [];
@@ -195,11 +210,7 @@ export function legalMoves(pos: Position, source?: number): Move[] {
     return false;
   };
   if (source !== undefined) visit(pos, source, add);
-  else {
-    for (let from = 0; from < 81; from++)
-      if (pos.board[from]! * pos.turn > 0) visit(pos, from, add);
-    for (const k of HAND) visit(pos, -k, add);
-  }
+  else someLegalMove(pos, add);
   return moves;
 }
 export function legal(pos: Position, move: Move): boolean {

@@ -13,6 +13,7 @@ import { powerForHold } from '../../game';
 type Source = number | 'Enter' | ' ' | 'assistive';
 interface Props {
   angle: number;
+  playedPower?: number;
   disabled: boolean;
   charging: boolean;
   setCharging: (charging: boolean) => void;
@@ -20,10 +21,19 @@ interface Props {
   putt: (power: number) => void;
 }
 
-export function PuttControls({ angle, disabled, charging, setCharging, turn, putt }: Props) {
+export function PuttControls({
+  angle,
+  playedPower,
+  disabled,
+  charging,
+  setCharging,
+  turn,
+  putt,
+}: Props) {
   const { t } = useSettings();
   const hold = useRef<{ source: Source; since: number } | null>(null);
-  const [power, setPower] = useState(0);
+  const [meter, setPower] = useState(0);
+  const power = playedPower ?? meter;
   const degrees = ((Math.round(angle + 90) % 360) + 360) % 360;
 
   const cancel = useCallback(() => {

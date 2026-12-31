@@ -35,6 +35,7 @@ import {
   resetFavoriteGamesForTesting,
   toggleFavoriteGame,
 } from '../../app/favoriteGames';
+import { INTERNAL_BUILD, PREVIEW_GAMES } from '../../app/internalGames';
 import { GAMES } from '../../app/registry';
 import {
   getRecentGames,
@@ -746,14 +747,19 @@ describe('favorites', () => {
       within(openFavorites())
         .getAllByRole('button', { pressed: false })
         .map((button) => button.textContent);
-    const released = GAMES.filter((game) => !game.channel);
+    const nativeTitles = GAMES.filter(
+      (game) =>
+        !game.channel ||
+        (game.channel === 'web-beta' && INTERNAL_BUILD && PREVIEW_GAMES.includes(game.id)),
+    );
+    expect(nativeTitles).toHaveLength(INTERNAL_BUILD ? 85 : 80);
 
     capacitorMock.platform = 'ios';
     const ios = renderSettings();
     expect(titles()).not.toContain('Blackjack');
     expect(titles()).not.toContain('Texas Hold’em');
     expect(titles()).toEqual(
-      released.filter((game) => game.unavailableOn !== 'ios').map((game) => game.title),
+      nativeTitles.filter((game) => game.unavailableOn !== 'ios').map((game) => game.title),
     );
     ios.unmount();
 
@@ -761,7 +767,7 @@ describe('favorites', () => {
     renderSettings();
     expect(titles()).toContain('Blackjack');
     expect(titles()).toContain('Texas Hold’em');
-    expect(titles()).toEqual(released.map((game) => game.title));
+    expect(titles()).toEqual(nativeTitles.map((game) => game.title));
   });
 
   it('can return to the rest of Settings beside the sticky filter, without exiting', async () => {

@@ -118,7 +118,13 @@ export const dailyLevel = (_date: string) => 100;
 export function pathFor(s: Session, a: number, b: number) {
   return s.tiles[a] && s.tiles[a] === s.tiles[b] ? route(s, a, b) : null;
 }
-export function hint(s: Session): Pair | null {
+export function hint(s: Session, selected: number | null = null): Pair | null {
+  // Each face occurs exactly twice. Prefer the partner of the tile the
+  // player is studying, even if they picked the second one in row order.
+  if (selected !== null && s.tiles[selected]) {
+    const mate = s.tiles.findIndex((f, i) => i !== selected && f === s.tiles[selected]);
+    if (mate !== -1 && route(s, selected, mate)) return [selected, mate];
+  }
   for (let a = 0; a < s.tiles.length; a++) {
     const face = s.tiles[a];
     if (!face) continue;

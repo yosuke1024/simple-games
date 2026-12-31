@@ -1,6 +1,6 @@
 import { useSettings } from '@/state/SettingsContext';
 import { useCellKeys } from '@/ui/boards/useCellKeys';
-import { chains, type Frame, type Score, type Side } from '../../game';
+import { chains, type Board, type Chain, type Score, type Side } from '../../game/board';
 
 export function GoBoard({
   position,
@@ -10,8 +10,12 @@ export function GoBoard({
   onPick,
   area,
   dead = [],
+  inspect,
+  taking = [],
 }: {
-  position: Frame;
+  position: { board: Board };
+  inspect?: Chain;
+  taking?: number[];
   side: Side;
   last?: number;
   pending?: number | null;
@@ -77,12 +81,16 @@ export function GoBoard({
                   'g9-stone ' +
                   (color === 1 ? 'g9-black' : 'g9-white') +
                   (preview ? ' g9-ghost' : '') +
-                  (removing ? ' g9-dead' : '')
+                  (removing ? ' g9-dead' : '') +
+                  (inspect?.stones.includes(i) ? ' g9-selected' : '') +
+                  (taking.includes(i) ? ' g9-taking' : '')
                 }
               >
                 {atari.has(i) ? <i className="g9-atari" /> : null}
                 {last === i && !area ? <i className="g9-last" /> : null}
               </span>
+            ) : inspect?.liberties.includes(i) ? (
+              <i className="g9-liberty" />
             ) : owner ? (
               <i className={'g9-owner ' + (owner === 1 ? 'g9-black' : 'g9-white')} />
             ) : null}
@@ -95,7 +103,7 @@ export function GoBoard({
             className="g9-point"
             tabIndex={i === (pending ?? 40) ? 0 : -1}
             aria-label={label}
-            aria-pressed={area ? removing : preview}
+            aria-pressed={area ? removing : preview || !!inspect?.stones.includes(i)}
             onClick={() => onPick(i)}
           >
             {body}

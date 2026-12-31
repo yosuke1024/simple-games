@@ -21,5 +21,6 @@ export const es: MiniGolfMessages = {
   miniGolfBest: 'Récord',
   miniGolfAim: 'Dirección',
   miniGolfAdjust: 'Toca para apuntar y suelta para golpear',
+  miniGolfMatch: 'Por turnos. Gana quien emboque en menos golpes.',
   miniGolfPower: 'Potencia',
 };

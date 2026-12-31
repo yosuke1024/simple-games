@@ -1,6 +1,10 @@
 import type { ShogiMessages } from './en';
 export const th: ShogiMessages = {
   shogiName: 'โชงิ',
+  shogiGuide: 'การเดินหมาก',
+  shogiGuideHint: 'จุดคือช่องปลายทาง ลูกศรคือเดินต่อได้จนมีหมากขวาง',
+  shogiCheck: 'รุก',
+  shogiBlocked: 'ไม่มีช่องที่เดินได้',
   shogiFirst: 'เดินก่อน',
   shogiSecond: 'เดินหลัง',
   shogiPromote: 'เลื่อนขั้น',

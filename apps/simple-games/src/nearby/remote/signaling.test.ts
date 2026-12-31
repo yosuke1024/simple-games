@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { INTERNAL_BUILD } from '../../app/internalGames';
 import { PROTOCOL_VERSION } from '../session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -218,6 +220,55 @@ describe('bounded signaling API boundary', () => {
 });
 
 describe('public directory boundary', () => {
+  it('limits all-game Club search to games available on this client', async () => {
+    const credentials = {
+      clubId: 'club',
+      memberId: 'member',
+      accessToken: 'member-access',
+      expires: Date.now() + 300000,
+    };
+    const native = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    const ios = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ candidates: [] }))),
+    );
+    try {
+      await searchOnlineListings(credentials, null, [id]);
+      await searchOnlineListings(credentials, 'yacht');
+      const bodies = vi
+        .mocked(fetch)
+        .mock.calls.map(([, options]) => JSON.parse(options!.body as string));
+      expect(bodies[0].retainIds).toEqual([id]);
+      expect(bodies[0].supportedGames).toContain('yacht');
+      expect(bodies[0].supportedGames).not.toContain('blackjack');
+      expect(bodies[0].supportedGames).not.toContain('texas-holdem');
+      expect(bodies[0].supportedGames.includes('go-9x9')).toBe(INTERNAL_BUILD);
+      expect(bodies[1]).not.toHaveProperty('supportedGames');
+    } finally {
+      native.mockRestore();
+      ios.mockRestore();
+    }
+  });
+  it('opens Club lobbies with registered numeric game IDs and rejects unregistered paths', () => {
+    const api = createOnlineSignaling({
+      clubId: 'club',
+      memberId: 'member',
+      accessToken: 'member-access',
+      expires: Date.now() + 300000,
+    }).public!;
+    const lobby = { id, hostToken: token, expires: Date.now() + 600000 };
+    const channel = api.open('go-9x9', lobby, vi.fn(), vi.fn());
+    expect(Socket.sockets[0]!.url).toBe(
+      SIGNAL_ORIGIN.replace('https:', 'wss:') + `/v2/lobbies/go-9x9/${id}`,
+    );
+    channel.close();
+    for (const value of ['go-9x9/close', 'unknown', '__proto__']) {
+      expect(() => api.open(value as 'go-9x9', lobby, vi.fn(), vi.fn())).toThrow('invalid-lobby');
+    }
+    expect(Socket.sockets).toHaveLength(1);
+  });
+
   it('accepts the online 150-second reservation across control, reserve, room and ready responses', async () => {
     const now = Date.now();
     const api = createOnlineSignaling({
@@ -394,6 +445,7 @@ describe('public directory boundary', () => {
       game: null,
       protocol: PROTOCOL_VERSION,
       chat: null,
+      supportedGames: expect.arrayContaining(['ludo']),
     });
     expect(request.mock.calls[0]?.[1]?.headers).toMatchObject({ Authorization: 'Bearer fresh' });
   });

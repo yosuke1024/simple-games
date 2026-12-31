@@ -29,7 +29,12 @@ public final class DiscoveryLabelTest {
         assertTrue(DiscoveryLabel.metadataCapable("P-8F1234"));
         assertTrue(DiscoveryLabel.metadataCapable("P-9C1234"));
         assertFalse(DiscoveryLabel.metadataCapable("P-0E1234"));
-        assertFalse(DiscoveryLabel.metadataCapable("P-9D1234"));
+        // The four internal two-seat titles use 0x1D through 0x20.
+        assertTrue(DiscoveryLabel.metadataCapable("P-9D1234"));
+        assertTrue(DiscoveryLabel.metadataCapable("P-9E1234"));
+        assertTrue(DiscoveryLabel.metadataCapable("P-9F1234"));
+        assertTrue(DiscoveryLabel.metadataCapable("P-A01234"));
+        assertFalse(DiscoveryLabel.metadataCapable("P-A11234"));
     }
 
     @Test public void acceptsOnlyKnownBonjourCollisionSuffixes() {

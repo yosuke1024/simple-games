@@ -277,6 +277,7 @@ export const tr: ClubMessages = {
   clubTier_chainEasy: 'Kolay',
   clubTier_chainNormal: 'Normal',
   clubTier_chainHard: 'Zor',
+  clubTier_koiRounds: '{n} tur',
   clubTier_levels: 'Seviye {from}–{to}',
   clubTier_ascending: 'Artan',
   clubTier_descending: 'Azalan',

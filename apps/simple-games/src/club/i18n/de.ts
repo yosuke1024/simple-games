@@ -290,6 +290,7 @@ export const de: ClubMessages = {
   clubTier_chainEasy: 'Leicht',
   clubTier_chainNormal: 'Normal',
   clubTier_chainHard: 'Schwer',
+  clubTier_koiRounds: '{n} Runden',
   clubTier_levels: 'Level {from}–{to}',
   clubTier_ascending: 'Aufsteigend',
   clubTier_descending: 'Absteigend',

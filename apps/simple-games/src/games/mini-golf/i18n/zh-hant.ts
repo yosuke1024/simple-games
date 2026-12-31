@@ -18,5 +18,6 @@ export const zhHant: MiniGolfMessages = {
   miniGolfBest: '最佳',
   miniGolfAim: '方向',
   miniGolfAdjust: '輕點瞄準，長按蓄力，放開擊球',
+  miniGolfMatch: '輪流擊球，進洞桿數少者勝。',
   miniGolfPower: '威力',
 };

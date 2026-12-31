@@ -1,6 +1,10 @@
 import type { ShogiMessages } from './en';
 export const tr: ShogiMessages = {
   shogiName: 'Şogi',
+  shogiGuide: 'Taş hareketleri',
+  shogiGuideHint: 'Noktalar hedef kareleri gösterir. Ok yönünde bir engele kadar gidilir.',
+  shogiCheck: 'Şah',
+  shogiBlocked: 'Geçerli kare yok',
   shogiFirst: 'İlk',
   shogiSecond: 'İkinci',
   shogiPromote: 'Terfi et',

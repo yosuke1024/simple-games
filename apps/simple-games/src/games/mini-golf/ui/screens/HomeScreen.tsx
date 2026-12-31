@@ -1,3 +1,4 @@
+import { PlayTogetherButton, type PlayTogetherProps } from '@/ui/components/PlayTogetherButton';
 import { todayKey } from '../../storage/gamePersistence';
 import { unlocked } from '../../storage/schemas';
 import { useSettings } from '@/state/SettingsContext';
@@ -8,7 +9,7 @@ import { WebBetaNotice } from '@/ui/components/WebBetaNotice';
 import { IconChart, IconCheck } from '@/ui/components/icons';
 import { useMiniGolf } from '../../state/GameContext';
 
-export function HomeScreen() {
+export function HomeScreen(props: PlayTogetherProps) {
   const { t } = useSettings();
   const { sessions, stats, startDaily, begin, resumeGame, navigate, exitToCollection } =
     useMiniGolf();
@@ -47,6 +48,7 @@ export function HomeScreen() {
               </span>
             ) : null}
           </button>
+          <PlayTogetherButton {...props} />
           <nav className="home-chips">
             <button type="button" className="home-chip" onClick={() => navigate('levels')}>
               <span>{t('levelSelect')}</span>

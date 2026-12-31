@@ -1,6 +1,11 @@
 import type { ShogiMessages } from './en';
 export const fr: ShogiMessages = {
   shogiName: 'Shogi',
+  shogiGuide: 'Déplacements',
+  shogiGuideHint:
+    'Les points indiquent les cases d’arrivée. Suivez les flèches jusqu’à un obstacle.',
+  shogiCheck: 'Échec',
+  shogiBlocked: 'Aucune case possible',
   shogiFirst: 'En premier',
   shogiSecond: 'En second',
   shogiPromote: 'Promouvoir',

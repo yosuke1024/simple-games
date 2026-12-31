@@ -18,5 +18,6 @@ export const th: MiniGolfMessages = {
   miniGolfBest: 'ดีที่สุด',
   miniGolfAim: 'ทิศทาง',
   miniGolfAdjust: 'แตะเพื่อเล็ง ปล่อยเพื่อตี',
+  miniGolfMatch: 'ผลัดกันตี ผู้ที่ตีลงหลุมโดยใช้จำนวนน้อยกว่าชนะ',
   miniGolfPower: 'แรง',
 };

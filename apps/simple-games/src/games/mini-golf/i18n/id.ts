@@ -19,5 +19,6 @@ export const id: MiniGolfMessages = {
   miniGolfBest: 'Terbaik',
   miniGolfAim: 'Arah',
   miniGolfAdjust: 'Ketuk untuk membidik, lepas untuk memukul',
+  miniGolfMatch: 'Bergiliran. Pukulan paling sedikit untuk masuk lubang menang.',
   miniGolfPower: 'Daya',
 };

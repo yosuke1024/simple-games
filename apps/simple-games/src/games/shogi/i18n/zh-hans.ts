@@ -1,6 +1,10 @@
 import type { ShogiMessages } from './en';
 export const zhHans: ShogiMessages = {
   shogiName: '将棋',
+  shogiGuide: '棋子的走法',
+  shogiGuideHint: '圆点表示落点，箭头表示可一直走到受阻为止。',
+  shogiCheck: '将军',
+  shogiBlocked: '无合法落点',
   shogiFirst: '先手',
   shogiSecond: '后手',
   shogiPromote: '升变',

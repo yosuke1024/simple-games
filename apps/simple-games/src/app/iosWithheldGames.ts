@@ -11,9 +11,10 @@
  * is what app/gameChannel.ts and the landing's share sync read. This list is
  * the copy the Nearby layer reads, because src/nearby may not import the
  * registry (src/test/importBoundaries.test.ts); gameChannel.test.ts pins the
- * two to each other. Import-free apart from Capacitor.
+ * two to each other. Shares the internal preview gate with the registry guard.
  */
 import { Capacitor } from '@capacitor/core';
+import { INTERNAL_BUILD, PREVIEW_GAMES } from './internalGames';
 
 export const IOS_WITHHELD_GAME_IDS: readonly string[] = ['texas-holdem', 'blackjack'];
 
@@ -24,5 +25,8 @@ export function isIosApp(): boolean {
 
 /** Whether this build keeps the title off every door, Nearby included. */
 export function isWithheldHere(id: string): boolean {
-  return IOS_WITHHELD_GAME_IDS.includes(id) && isIosApp();
+  return (
+    (IOS_WITHHELD_GAME_IDS.includes(id) && isIosApp()) ||
+    (!INTERNAL_BUILD && PREVIEW_GAMES.includes(id) && Capacitor.isNativePlatform())
+  );
 }

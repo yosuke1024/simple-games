@@ -18,5 +18,6 @@ export const vi: MiniGolfMessages = {
   miniGolfBest: 'Tốt nhất',
   miniGolfAim: 'Hướng',
   miniGolfAdjust: 'Chạm để ngắm, thả để đánh',
+  miniGolfMatch: 'Lần lượt đánh. Ai đưa bóng vào lỗ với ít gậy hơn sẽ thắng.',
   miniGolfPower: 'Lực',
 };

@@ -1,6 +1,10 @@
 import type { ShogiMessages } from './en';
 export const ptBR: ShogiMessages = {
   shogiName: 'Shogi',
+  shogiGuide: 'Movimentos',
+  shogiGuideHint: 'Os pontos mostram os destinos. Siga a seta até encontrar outra peça.',
+  shogiCheck: 'Xeque',
+  shogiBlocked: 'Nenhuma casa válida',
   shogiFirst: 'Primeiro',
   shogiSecond: 'Segundo',
   shogiPromote: 'Promover',

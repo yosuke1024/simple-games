@@ -88,3 +88,24 @@ it('cancels a pending reply when the player undoes before the CPU moves', async 
   });
   expect((await loadSavedGame(kv))?.moves).toEqual([]);
 });
+
+it('opens a move diagram for the selected piece, preserves it, and pauses a CPU reply', async () => {
+  const { view, kv } = await launch(start({ side: 1, difficulty: 'normal' }, 56));
+  const cells = view.container.querySelectorAll('.sh-cell');
+  const open = () => fireEvent.click(view.container.querySelector('.sh-guide-open')!);
+  fireEvent.click(cells[56]!);
+  open();
+  const guide = view.getByRole('dialog');
+  expect(guide.querySelectorAll('.sh-pattern')).toHaveLength(14);
+  expect(guide.querySelector('.sh-guide-entry')).toHaveTextContent('Pawn');
+  expect(guide.querySelectorAll('.sh-active circle')).toHaveLength(1);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(cells[47]!).toHaveClass('sh-target');
+  fireEvent.click(cells[47]!);
+  open();
+  await act(async () => vi.advanceTimersByTimeAsync(1400));
+  expect((await loadSavedGame(kv))?.moves).toHaveLength(1);
+  fireEvent.click(view.getByRole('dialog').querySelector('button')!);
+  await act(async () => vi.advanceTimersByTimeAsync(600));
+  expect((await loadSavedGame(kv))?.moves).toHaveLength(2);
+});

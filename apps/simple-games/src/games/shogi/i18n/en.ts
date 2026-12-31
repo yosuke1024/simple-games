@@ -1,5 +1,9 @@
 export const en = {
   shogiName: 'Shogi',
+  shogiGuide: 'Piece moves',
+  shogiGuideHint: 'Dots are landing squares. Arrows continue until blocked.',
+  shogiCheck: 'Check',
+  shogiBlocked: 'No legal destination',
   shogiFirst: 'First',
   shogiSecond: 'Second',
   shogiPromote: 'Promote',

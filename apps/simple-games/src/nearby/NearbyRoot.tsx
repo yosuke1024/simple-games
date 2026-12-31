@@ -434,6 +434,27 @@ function NearbyGameRoot({
   const chatEnabled = setup.transport !== 'remote' && session?.chatEnabled === true;
   const chatOpen = chatEnabled && panel === 'chat';
   const showingBoard = inRoom && !!session?.match && !chatOpen;
+  const tabletop = showingBoard && ['koi-koi', 'shogi', 'go-9x9', 'mini-golf'].includes(gameId);
+  const showOutcome = tabletop && session.matchComplete && !session.gameProposed;
+  const rematch = controller && session?.matchComplete && (
+    <button
+      className="btn btn-secondary"
+      disabled={!visible || session.pending || session.suspended}
+      onClick={() => controller.requestRematch()}
+    >
+      {n('rematch')}
+    </button>
+  );
+  const scoreboard = controller && session?.match && (
+    <>
+      <p className="nearby-game-status" role="status">
+        {gameStatus}
+      </p>
+      {session.matchComplete && (
+        <OnlineRatingNotice online={controller.onlineRound} round={session.match.round} />
+      )}
+    </>
+  );
   const adWaiting =
     setup.transport === 'remote' &&
     (screen === 'setup' || (screen === 'active' && (!session?.match || session.matchComplete)));
@@ -704,11 +725,12 @@ function NearbyGameRoot({
   return (
     <div
       ref={containerRef}
-      className={`screen nearby-screen accent-${gameId}${adWaiting ? ' nearby-ad-waiting' : localPage ? ' nearby-local nearby-pair' : ''}`}
+      className={`screen nearby-screen accent-${gameId}${tabletop ? ' nearby-tabletop' : ''}${adWaiting ? ' nearby-ad-waiting' : localPage ? ' nearby-local nearby-pair' : ''}`}
       style={{ maxHeight: waitingHeight }}
       hidden={!visible}
       inert={!visible}
       data-game={gameId}
+      data-tabletop-result={showOutcome || undefined}
     >
       <div
         className="nearby-content"
@@ -878,7 +900,7 @@ function NearbyGameRoot({
           <main
             className={`nearby-stack ${showingBoard ? 'nearby-playing' : lobby ? 'nearby-scroll nearby-lobby' : ''}`}
           >
-            {onlineLaunch && <p className="nearby-note">{n('onlineRated')}</p>}
+            {onlineLaunch && !showOutcome && <p className="nearby-note">{n('onlineRated')}</p>}
             {controller.onlineRound?.error && (
               <p role="alert">
                 {controller.onlineRound.refusalText(locale) ?? n('onlineStartError')}
@@ -971,49 +993,44 @@ function NearbyGameRoot({
                     {n('reconnecting')}
                   </p>
                 )}
-                {!chatOpen && (session.gameProposed || !session.match || session.matchComplete) && (
-                  <section className="nearby-card">
-                    {session.gameProposed || !session.match ? (
-                      <>
-                        <h3>{n('proposed', { game: gameTitle })}</h3>
-                        <button
-                          className="btn btn-primary"
-                          disabled={
-                            !visible ||
-                            !session.gameProposed ||
-                            session.localReady ||
-                            session.pending ||
-                            session.suspended
-                          }
-                          onClick={() => {
-                            void controller.ready();
-                            setPanel('game');
-                          }}
-                        >
-                          {n(session.localReady ? 'waitingReady' : 'ready')}
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        className="btn btn-secondary"
-                        disabled={!visible || session.pending || session.suspended}
-                        onClick={() => controller.requestRematch()}
-                      >
-                        {n('rematch')}
-                      </button>
-                    )}
-                  </section>
-                )}
+                {!chatOpen &&
+                  !showOutcome &&
+                  (session.gameProposed || !session.match || session.matchComplete) && (
+                    <section className="nearby-card">
+                      {session.gameProposed || !session.match ? (
+                        <>
+                          <h3>{n('proposed', { game: gameTitle })}</h3>
+                          <button
+                            className="btn btn-primary"
+                            disabled={
+                              !visible ||
+                              !session.gameProposed ||
+                              session.localReady ||
+                              session.pending ||
+                              session.suspended
+                            }
+                            onClick={() => {
+                              void controller.ready();
+                              setPanel('game');
+                            }}
+                          >
+                            {n(session.localReady ? 'waitingReady' : 'ready')}
+                          </button>
+                        </>
+                      ) : (
+                        rematch
+                      )}
+                    </section>
+                  )}
                 {!chatOpen && session.match && (
                   <section className="nearby-board" aria-label={gameTitle}>
-                    <p className="nearby-game-status" role="status">
-                      {gameStatus}
-                    </p>
-                    {session.matchComplete && (
-                      <OnlineRatingNotice
-                        online={controller.onlineRound}
-                        round={session.match.round}
-                      />
+                    {showOutcome ? (
+                      <div className="nearby-tabletop-result">
+                        <div>{scoreboard}</div>
+                        {rematch}
+                      </div>
+                    ) : (
+                      scoreboard
                     )}
                     <game.Board
                       key={`${gameId}:${session.match.round}`}
@@ -1032,7 +1049,17 @@ function NearbyGameRoot({
                       act={(action) => session.act(action)}
                     />
                     {session.result &&
-                      !['chess', 'nim', 'yacht', 'gin-rummy', 'scopa'].includes(gameId) && (
+                      ![
+                        'chess',
+                        'nim',
+                        'yacht',
+                        'gin-rummy',
+                        'scopa',
+                        'koi-koi',
+                        'go-9x9',
+                        'shogi',
+                        'mini-golf',
+                      ].includes(gameId) && (
                         <p className="nearby-game-score">
                           {session.names[0]} {session.result.scores[0]} · {session.names[1]}{' '}
                           {session.result.scores[1]}
@@ -1297,7 +1324,7 @@ function NearbyGameRoot({
                             name: safeText(detail.names[savedGameResult(game).winner as 0 | 1]!),
                           })}
                   </p>
-                  {!['chess', 'nim'].includes(savedGameId(game)) && (
+                  {!['chess', 'nim', 'go-9x9', 'shogi'].includes(savedGameId(game)) && (
                     <p>
                       {safeText(detail.names[0])} {game.scores[0]} · {safeText(detail.names[1])}{' '}
                       {game.scores[1]}

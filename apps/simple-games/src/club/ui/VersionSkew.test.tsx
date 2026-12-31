@@ -15,6 +15,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
+import * as gameChannel from '@/app/gameChannel';
 import { SettingsProvider } from '@/state/SettingsContext';
 import { settingsSchema, type ClubConnection } from '@/storage/schemas';
 import { catalogs } from '../i18n';
@@ -260,6 +261,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('which tables and boards this build still makes', () => {
@@ -468,6 +470,33 @@ describe('a daily another version of the game made is not offered to play', () =
       'Sudoku · Hard · Daily · by Yoh',
     ]);
   });
+
+  it.each([false, true])(
+    'on a build without Mini Golf, only an owner sees its daily for deletion (mine=%s)',
+    async (mine) => {
+      const available = gameChannel.availableGames().filter((game) => game.id !== 'mini-golf');
+      vi.spyOn(gameChannel, 'availableGames').mockReturnValue(available);
+      vi.spyOn(gameChannel, 'findAvailableGame').mockImplementation((id) =>
+        available.find((game) => game.id === id),
+      );
+      const golf = challenge('ch_mg', 'mini-golf', {}, `mg-daily-${TODAY}`, 'mg1:abca4bbe');
+      challengeList = [{ ...golf, mine }, SUDOKU_DAILY];
+      stubServer();
+      await joined();
+      renderRoot();
+      expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Sudoku · Hard · Daily/ })).toBeInTheDocument();
+      const row = screen.queryByRole('button', { name: /Mini Golf.*Daily/ });
+      if (mine) {
+        expect(row).toBeInTheDocument();
+        await userEvent.setup().click(row!);
+        await screen.findByRole('heading', { name: /Mini Golf/ });
+        expect(screen.queryByRole('button', { name: /^Play/ })).toBeNull();
+      } else {
+        expect(row).toBeNull();
+      }
+    },
+  );
 
   it('the 104-card daily, opened again from its game, says it is another version and has no Play', async () => {
     stubServer();

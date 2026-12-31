@@ -31,6 +31,11 @@ export const NEARBY_GAME_CODES: Readonly<Record<NearbyGameId, string>> = {
   'nested-tic-tac-toe': '0B',
   scopa: '0C',
   nim: '0D',
+
+  'mini-golf': '1D',
+  'go-9x9': '1E',
+  shogi: '1F',
+  'koi-koi': '20',
 };
 /** Game seats count humans and CPUs; radio connections count humans only. */
 export const NEARBY_CAPACITY: Readonly<Record<NearbyGameId, number>> = Object.fromEntries(

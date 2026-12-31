@@ -1,6 +1,10 @@
 import type { ShogiMessages } from './en';
 export const vi: ShogiMessages = {
   shogiName: 'Shogi',
+  shogiGuide: 'Cách đi quân',
+  shogiGuideHint: 'Chấm là ô có thể đến. Mũi tên cho phép đi tiếp đến khi bị chặn.',
+  shogiCheck: 'Chiếu',
+  shogiBlocked: 'Không có ô hợp lệ',
   shogiFirst: 'Đi trước',
   shogiSecond: 'Đi sau',
   shogiPromote: 'Phong cấp',
