@@ -12,8 +12,6 @@ import {
 import { useHardwareBackExit } from '../../../ui/useHardwareBackExit';
 import { useOnUnmount } from '../../../ui/useOnUnmount';
 import { recordGameCompleted } from '../../../services/review';
-import { sounds } from '../../../services/sound';
-import { haptics } from '../../../services/haptics';
 import { type KVStore } from '../../../storage/kv';
 import { saveRecord } from '../../../storage/repo';
 import { start, type Session, dailyLevel, resultValue, type Mode as GameMode } from '../game';
@@ -193,10 +191,6 @@ export function MiniGolfProvider({
       if (next.status !== 'playing') {
         playingRef.current = false;
         recordGameCompleted();
-        if (next.status === 'won') {
-          sounds.clear();
-          void haptics.clear();
-        } else sounds.gameOver();
       }
       return true;
     },

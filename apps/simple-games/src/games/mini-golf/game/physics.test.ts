@@ -6,12 +6,17 @@ import {
   validBall,
   course,
   dailyLevel,
-  fromPull,
+  powerForHold,
   distance,
   type Hole,
 } from './index';
-it('aims opposite the pull, caps power and distinguishes fast crossings from a putt', () => {
-  expect(fromPull({ x: 200, y: 200 }, { x: 200, y: 390 })).toEqual({ angle: -90, power: 100 });
+it('sweeps up and down with a reachable peak and no automatic stroke', () => {
+  expect([0, 450, 900, 1458, 1800, 1900, 1940, 2840, 3740, 4190].map(powerForHold)).toEqual([
+    1, 25, 50, 81, 100, 100, 100, 50, 1, 25,
+  ]);
+  expect(new Set(Array.from({ length: 3741 }, (_, ms) => powerForHold(ms))).size).toBe(100);
+});
+it('distinguishes fast crossings from a putt', () => {
   const h = course(1);
   const fast = simulate(h, h.tee, { angle: -90, power: 100 });
   expect(fast.frames.some((p) => p.y < h.cup.y - 11)).toBe(true);

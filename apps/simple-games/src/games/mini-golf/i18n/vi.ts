@@ -1,8 +1,8 @@
 import type { MiniGolfMessages } from './en';
 export const vi: MiniGolfMessages = {
   miniGolfName: 'Gôn mini',
-  miniGolfStep1Title: 'Kéo rồi thả',
-  miniGolfStep1Body: 'Kéo ở bất cứ đâu trên sân rồi thả để bóng lăn theo hướng ngược lại.',
+  miniGolfStep1Title: 'Nhấn giữ rồi thả',
+  miniGolfStep1Body: 'Chạm vào sân để ngắm, nhấn giữ nút rồi thả khi đạt lực mong muốn.',
   miniGolfStep2Title: 'Tận dụng tường',
   miniGolfStep2Body: 'Bóng nảy khi chạm tường, chậm lại trên cát và lăn xuống dốc theo mũi tên.',
   miniGolfStep3Title: 'Nhắm vào cờ',
@@ -10,12 +10,13 @@ export const vi: MiniGolfMessages = {
   miniGolfHole: 'Lỗ {n}',
   miniGolfPar: 'Par {n}',
   miniGolfShots: '{n} gậy',
-  miniGolfHit: 'Đánh',
+  miniGolfHit: 'Nhấn giữ',
+  miniGolfRelease: 'Thả để đánh',
   miniGolfWater: 'Nước · +1',
   miniGolfFinish: 'Vào lỗ!',
   miniGolfAce: 'Một gậy vào lỗ!',
   miniGolfBest: 'Tốt nhất',
   miniGolfAim: 'Hướng',
-  miniGolfAdjust: 'Chạm để ngắm hoặc kéo để đánh',
+  miniGolfAdjust: 'Chạm để ngắm, thả để đánh',
   miniGolfPower: 'Lực',
 };

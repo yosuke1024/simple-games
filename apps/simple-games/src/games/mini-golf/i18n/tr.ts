@@ -1,8 +1,9 @@
 import type { MiniGolfMessages } from './en';
 export const tr: MiniGolfMessages = {
   miniGolfName: 'Mini Golf',
-  miniGolfStep1Title: 'Çek ve bırak',
-  miniGolfStep1Body: 'Sahanın herhangi bir yerinde sürükleyip bırakınca top ters yöne gider.',
+  miniGolfStep1Title: 'Basılı tut ve bırak',
+  miniGolfStep1Body:
+    'Yönü seçmek için sahaya dokun, düğmeyi basılı tut ve istediğin güce ulaşınca bırak.',
   miniGolfStep2Title: 'Duvarları kullan',
   miniGolfStep2Body: 'Top duvardan seker, kumda yavaşlar ve oklar eğimin yönünü gösterir.',
   miniGolfStep3Title: 'Bayrağı hedefle',
@@ -10,12 +11,13 @@ export const tr: MiniGolfMessages = {
   miniGolfHole: 'Delik {n}',
   miniGolfPar: 'Par {n}',
   miniGolfShots: '{n} vuruş',
-  miniGolfHit: 'Vur',
+  miniGolfHit: 'Basılı tut',
+  miniGolfRelease: 'Vurmak için bırak',
   miniGolfWater: 'Su · +1',
   miniGolfFinish: 'Deliğe girdi!',
   miniGolfAce: 'Tek vuruşta!',
   miniGolfBest: 'Rekor',
   miniGolfAim: 'Yön',
-  miniGolfAdjust: 'Nişan için dokun, vurmak için çek',
+  miniGolfAdjust: 'Nişan almak için dokun, vurmak için bırak',
   miniGolfPower: 'Güç',
 };

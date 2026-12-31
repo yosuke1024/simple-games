@@ -1,9 +1,9 @@
 import type { MiniGolfMessages } from './en';
 export const es: MiniGolfMessages = {
   miniGolfName: 'Minigolf',
-  miniGolfStep1Title: 'Arrastra y suelta',
+  miniGolfStep1Title: 'Mantén y suelta',
   miniGolfStep1Body:
-    'Arrastra desde cualquier parte del campo y suelta para lanzar la bola en sentido contrario.',
+    'Toca el campo para apuntar, mantén pulsado el botón y suéltalo al alcanzar la potencia deseada.',
   miniGolfStep2Title: 'Aprovecha los rebotes',
   miniGolfStep2Body:
     'La bola rebota en las paredes, la arena la frena y las flechas indican la pendiente.',
@@ -13,12 +13,13 @@ export const es: MiniGolfMessages = {
   miniGolfHole: 'Hoyo {n}',
   miniGolfPar: 'Par {n}',
   miniGolfShots: 'Golpes · {n}',
-  miniGolfHit: 'Golpear',
+  miniGolfHit: 'Mantén pulsado',
+  miniGolfRelease: 'Suelta para tirar',
   miniGolfWater: 'Agua · +1',
   miniGolfFinish: '¡Dentro!',
   miniGolfAce: '¡Hoyo en uno!',
   miniGolfBest: 'Récord',
   miniGolfAim: 'Dirección',
-  miniGolfAdjust: 'Toca para apuntar o arrastra para golpear',
+  miniGolfAdjust: 'Toca para apuntar y suelta para golpear',
   miniGolfPower: 'Potencia',
 };

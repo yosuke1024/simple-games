@@ -15,10 +15,14 @@ const SPEED = 540;
 const FRICTION = 300;
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 export const direction = (a: Point, b: Point) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-export const fromPull = (start: Point, end: Point): Aim => ({
-  angle: direction(end, start),
-  power: clamp(Math.round((distance(start, end) * 100) / 135), 1, 100),
-});
+/** One sweep takes 1.8 s. The brief plateau makes full power attainable.
+ * Use the release time, independent of display refresh rate or missed frames. */
+export function powerForHold(ms: number): number {
+  const rise = 1800;
+  const period = 2 * rise + 140;
+  const phase = Math.max(0, ms) % period;
+  return clamp(Math.round((Math.min(phase, period - phase) * 100) / rise), 1, 100);
+}
 function reflect(ball: Point, v: Point, nx: number, ny: number, overlap: number) {
   ball.x += nx * overlap;
   ball.y += ny * overlap;

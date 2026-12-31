@@ -16,7 +16,7 @@ import { sounds } from '../../../services/sound';
 import { haptics } from '../../../services/haptics';
 import { type KVStore } from '../../../storage/kv';
 import { saveRecord } from '../../../storage/repo';
-import { start, type Session, cpuTurn, humanTurn, type Config } from '../game';
+import { start, type Session, cpuTurn, humanTurn, points, type Config } from '../game';
 import { saveGame } from '../storage/gamePersistence';
 import {
   type Stats,
@@ -173,10 +173,23 @@ export function KoiKoiProvider({
       if (next.status !== 'playing') {
         playingRef.current = false;
         recordGameCompleted();
-        if (next.status === 'won') {
-          sounds.clear();
-          void haptics.clear();
-        } else sounds.gameOver();
+      }
+      // A yaku can come from the hand, a manual choice, or the automatic
+      // draw. Signal the accepted change once, never a render or a restore.
+      const earned =
+        next.taken[0] !== session.taken[0] && points(next.taken[0]) > points(session.taken[0]);
+      if (next.status === 'won') {
+        sounds.clear();
+        void haptics.clear();
+      } else if (earned) {
+        sounds.clear();
+        void haptics.match();
+      } else if (next.status !== 'playing') {
+        sounds.gameOver();
+      } else if (session.phase !== 'round') {
+        if (next.taken[0].length > session.taken[0].length) sounds.match();
+        else sounds.select();
+        if (humanTurn(session)) void haptics.tap();
       }
       return true;
     },
@@ -188,7 +201,7 @@ export function KoiKoiProvider({
       () => {
         if (document.hidden || !playingRef.current || sessionRef.current !== session) return;
         const next = cpuTurn(session);
-        if (commit(next) && next.status === 'playing') sounds.select();
+        commit(next);
       },
       session.phase === 'draw' ? 480 : CPU_DELAY_MS,
     );

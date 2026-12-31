@@ -17,18 +17,21 @@ export function TutorialFigure({ step }: { step: number }) {
       {step === 0 ? (
         <g>
           <path
-            d="M114 75H39M56 62L39 75L56 88"
-            stroke="#ffe294"
-            strokeWidth="6"
+            d="M58 104H206"
+            stroke="#f0f5dc"
+            strokeWidth="15"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
           <path
-            d="M134 75H224M210 62L225 75L210 88"
+            d="M64 49H191M177 37L191 49L177 61"
             stroke="#fff"
             strokeWidth="4"
             strokeDasharray="4 5"
           />
+          <path d="M58 104H156" stroke="#105d47" strokeLinecap="round" strokeWidth="12" />
+          <path d="M156 91v26" stroke="#f8bf48" strokeWidth="6" strokeLinecap="round" />
+          <circle cx="207" cy="49" r="11" fill="#172e2b" stroke="white" strokeWidth="2" />
         </g>
       ) : step === 1 ? (
         <g>
@@ -54,8 +57,8 @@ export function TutorialFigure({ step }: { step: number }) {
         </g>
       )}
       <circle
-        cx={[122, 48, 60][step]}
-        cy={[75, 111, 80][step]}
+        cx={[49, 48, 60][step]}
+        cy={[49, 111, 80][step]}
         r="9"
         fill="white"
         stroke="#334933"

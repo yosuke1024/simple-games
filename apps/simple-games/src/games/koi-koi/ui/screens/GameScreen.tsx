@@ -1,28 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useSettings } from '@/state/SettingsContext';
-import { haptics } from '@/services/haptics';
-import { sounds } from '@/services/sound';
 import { preventRepeatActivation } from '@/ui/useGameKeys';
-import { IconBack } from '@/ui/components/icons';
+import { IconBack, IconChevronRight } from '@/ui/components/icons';
 import { measurePlaySpace } from '@/ui/boards/measurePlaySpace';
 import { BannerSlot } from '@/ui/components/BannerSlot';
 import { useKoiKoi } from '../../state/GameContext';
 import { CALL, STOP, humanTurn, isPicking, matches, points, play } from '../../game';
 import { FlowerCard } from '../components/FlowerCard';
-import { Made, Yaku, useFlowerLabel } from '../components/Yaku';
+import { Captures, Yaku, useFlowerLabel, type BookPage } from '../components/Yaku';
 import { ResultOverlay } from '../components/ResultOverlay';
 
 export function GameScreen() {
   const { t } = useSettings();
   const label = useFlowerLabel();
   const { session, commit, goHome, setPaused } = useKoiKoi();
-  const [book, showBook] = useState(false);
+  const [book, showBook] = useState<BookPage | null>(null);
+  const inspecting = book !== null;
   const [hover, setHover] = useState<number | null>(null);
   const settled = session?.phase === 'round';
   useEffect(() => {
-    setPaused(book || settled);
+    setPaused(inspecting || settled);
     return () => setPaused(false);
-  }, [book, settled, setPaused]);
+  }, [inspecting, settled, setPaused]);
   if (!session) return null;
   const s = session;
   const picking = isPicking(s) && s.turn === 0;
@@ -40,22 +39,19 @@ export function GameScreen() {
           ? t('koiKoiCalled')
           : t('koiKoiLineYourTurn');
   function choose(action: number) {
-    if (!humanTurn(s) || settled || book) return;
+    if (!humanTurn(s) || settled || inspecting) return;
     const next = play(s, action);
     if (!commit(next)) return;
     setHover(null);
-    if (next.taken[0].length > s.taken[0].length) sounds.match();
-    else sounds.select();
-    void haptics.tap();
   }
   const previous = s.last[s.last.length - 1];
   // The reveal is a card awaiting a choice. A resolved card is already on
   // the table or in a captured pile, never show a second copy of it.
   const fieldSize = s.table.length + (s.pending !== null ? 1 : 0);
-  const cols = fieldSize > 14 ? 7 : fieldSize > 10 ? 6 : 5;
+  const cards = Math.max(1, fieldSize);
   return (
     <div className="screen game-screen ko-screen" onKeyDownCapture={preventRepeatActivation}>
-      <div className="game-content" inert={!!settled || book}>
+      <div className="game-content" inert={!!settled || inspecting}>
         <div className={'ko-layout' + (offer ? ' ko-offer' : '')}>
           <header className="game-topbar">
             <button type="button" className="icon-btn" aria-label={t('backHome')} onClick={goHome}>
@@ -75,7 +71,8 @@ export function GameScreen() {
             <button
               className="btn btn-secondary ko-open"
               type="button"
-              onClick={() => showBook(true)}
+              aria-haspopup="dialog"
+              onClick={() => showBook('guide')}
             >
               {t('koiKoiView')}
             </button>
@@ -87,20 +84,27 @@ export function GameScreen() {
                   <i key={c} aria-hidden="true" />
                 ))}
               </span>
-              <span>
+              <button
+                type="button"
+                className="ko-cpu"
+                aria-haspopup="dialog"
+                onClick={() => showBook(1)}
+              >
                 {t('matchReviewCpu')} · {t('koiKoiValue', { n: points(s.taken[1]) })}
-              </span>
+                <IconChevronRight />
+              </button>
               <span className="ko-deck" aria-label={t('koiKoiDraw')}>
                 <i aria-hidden="true" />
                 {s.deck.length}
               </span>
             </div>
             <div
+              ref={measurePlaySpace}
               className="ko-field"
               style={
                 {
-                  '--ko-cols': cols,
-                  '--ko-rows': Math.max(2, Math.ceil(fieldSize / cols)),
+                  '--ko-count': cards,
+                  '--ko-half': Math.ceil(cards / 2),
                 } as React.CSSProperties
               }
             >
@@ -129,32 +133,18 @@ export function GameScreen() {
                 );
               })}
             </div>
-            <div className="ko-taken">
-              <span>
-                {t('matchReviewYou')} · {t('koiKoiValue', { n: points(s.taken[0]) })}
-              </span>
-              <div aria-hidden="true">
-                {s.taken[0].slice(-7).map((c) => (
-                  <FlowerCard card={c} key={c} />
-                ))}
-              </div>
-            </div>
+            <Captures cards={s.taken[0]} open={() => showBook(0)} />
           </section>
           <div className="ko-decision">
             {offer ? (
-              <>
-                <div role="status">
-                  <Made cards={s.taken[0]} />
-                </div>
-                <div className="tt-actions">
-                  <button type="button" className="btn btn-primary" onClick={() => choose(STOP)}>
-                    {t('koiKoiStop')} · {t('koiKoiValue', { n: points(s.taken[0]) })}
-                  </button>
-                  <button type="button" className="btn btn-secondary" onClick={() => choose(CALL)}>
-                    {t('koiKoiCall')}
-                  </button>
-                </div>
-              </>
+              <div className="tt-actions">
+                <button type="button" className="btn btn-primary" onClick={() => choose(STOP)}>
+                  {t('koiKoiStop')} · {t('koiKoiValue', { n: points(s.taken[0]) })}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => choose(CALL)}>
+                  {t('koiKoiCall')}
+                </button>
+              </div>
             ) : (
               <p role="status" className="ko-prompt">
                 {status}
@@ -190,7 +180,7 @@ export function GameScreen() {
         </div>
       </div>
       <BannerSlot />
-      {book ? <Yaku s={s} close={() => showBook(false)} /> : null}
+      {book !== null ? <Yaku s={s} initial={book} close={() => showBook(null)} /> : null}
       <ResultOverlay session={s} />
     </div>
   );

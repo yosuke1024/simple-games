@@ -1,9 +1,9 @@
 import type { MiniGolfMessages } from './en';
 export const ptBR: MiniGolfMessages = {
   miniGolfName: 'Minigolfe',
-  miniGolfStep1Title: 'Puxe e solte',
+  miniGolfStep1Title: 'Segure e solte',
   miniGolfStep1Body:
-    'Arraste em qualquer ponto do campo e solte para mandar a bola na direção oposta.',
+    'Toque no campo para mirar, segure o botão e solte quando atingir a força desejada.',
   miniGolfStep2Title: 'Use as tabelas',
   miniGolfStep2Body: 'A bola rebate nas paredes, a areia a freia e as setas indicam a descida.',
   miniGolfStep3Title: 'Mire na bandeira',
@@ -11,12 +11,13 @@ export const ptBR: MiniGolfMessages = {
   miniGolfHole: 'Buraco {n}',
   miniGolfPar: 'Par {n}',
   miniGolfShots: 'Tacadas · {n}',
-  miniGolfHit: 'Bater',
+  miniGolfHit: 'Segure',
+  miniGolfRelease: 'Solte para bater',
   miniGolfWater: 'Água · +1',
   miniGolfFinish: 'Acertou!',
   miniGolfAce: 'Em uma tacada!',
   miniGolfBest: 'Recorde',
   miniGolfAim: 'Direção',
-  miniGolfAdjust: 'Toque para mirar ou puxe para bater',
+  miniGolfAdjust: 'Toque para mirar e solte para bater',
   miniGolfPower: 'Potência',
 };

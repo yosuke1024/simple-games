@@ -1,5 +1,6 @@
 /** Original miniature prints. Repeating the plant across each month makes
  * the suit visible without colour alone. The number is a second cue at 36px. */
+import { memo } from 'react';
 import { kind, month } from '../../game';
 
 const ink = '#252432',
@@ -463,7 +464,7 @@ function Special({ card }: { card: number }) {
   }
 }
 
-export function FlowerCard({ card }: { card: number }) {
+export const FlowerCard = memo(function FlowerCard({ card }: { card: number }) {
   const m = month(card),
     type = kind(card);
   const ribbon = type === 'ribbon',
@@ -515,4 +516,4 @@ export function FlowerCard({ card }: { card: number }) {
       ) : null}
     </svg>
   );
-}
+});
