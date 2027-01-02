@@ -1,5 +1,11 @@
 # Simple Games — リリースチェックリスト
 
+## 毎回の公開前に確認する README
+
+- [ ] [英語版](../README.md)と[日本語版](../README.ja.md)の収録数・近隣対戦・通信・広告・課金・FAQ を同時に確認する。ビルド内容と各ストアの公開状況を区別する。
+- [ ] `pnpm --filter simple-games exec vitest run src/test/readme.test.ts` を実行し、外部リンクとゲーム画面の表示も確認する。
+- [ ] GitHub の About を [ブランドガイド](BRAND.md) と照合する。
+
 ## 2.0.5（20007）正式収録
 
 内部版 20006 の動作確認を経て、5 本を正式収録。Android 85 本（近隣対戦 32 本）、iOS 83 本（近隣対戦 30 本）。両ストアとも承認後に自動公開する。
