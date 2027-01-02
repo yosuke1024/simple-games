@@ -32,6 +32,7 @@ export const SERIES_CREDIT = 'Simple Games by PixApps';
  * "Honest by design" means every brand promise is verifiable here.
  * The About screen links straight to it.
  */
+export const COMMUNITY_URL = 'https://www.reddit.com/r/SimpleGamesApp/';
 export const SOURCE_REPO_URL = 'https://github.com/yosuke1024/simple-games';
 
 /**

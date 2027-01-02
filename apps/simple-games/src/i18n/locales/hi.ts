@@ -164,6 +164,7 @@ export const hi: Messages = {
   // About & open source
   externalLinksNeedInternet: 'लिंक खोलने के लिए इंटरनेट चाहिए',
   aboutTitle: 'ऐप के बारे में',
+  redditCommunity: 'समुदाय और अपडेट (Reddit)',
   viewSource: 'सोर्स कोड देखें',
   reportBug: 'समस्या रिपोर्ट करें',
   suggestGame: 'गेम सुझाएँ',

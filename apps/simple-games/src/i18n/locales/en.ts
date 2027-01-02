@@ -190,6 +190,7 @@ export const en = {
   // About & open source
   externalLinksNeedInternet: 'Links need internet access',
   aboutTitle: 'About',
+  redditCommunity: 'Community & updates (Reddit)',
   viewSource: 'View Source Code',
   reportBug: 'Report a Bug',
   suggestGame: 'Suggest a Game',

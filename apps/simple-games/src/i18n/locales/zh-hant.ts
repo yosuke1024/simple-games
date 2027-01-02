@@ -157,6 +157,7 @@ export const zhHant: Messages = {
   // About & open source
   externalLinksNeedInternet: '需連網才能開啟連結',
   aboutTitle: '關於',
+  redditCommunity: '社群與更新 (Reddit)',
   viewSource: '查看原始碼',
   reportBug: '回報問題',
   suggestGame: '建議新遊戲',

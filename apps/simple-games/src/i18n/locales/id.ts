@@ -163,6 +163,7 @@ export const id: Messages = {
   // About & open source
   externalLinksNeedInternet: 'Tautan perlu internet',
   aboutTitle: 'Tentang aplikasi',
+  redditCommunity: 'Komunitas dan pembaruan (Reddit)',
   viewSource: 'Lihat Kode Sumber',
   reportBug: 'Laporkan Masalah',
   suggestGame: 'Usulkan Game',

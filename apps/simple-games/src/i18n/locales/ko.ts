@@ -160,6 +160,7 @@ export const ko: Messages = {
   // About & open source
   externalLinksNeedInternet: '인터넷 연결이 필요해요',
   aboutTitle: '앱 정보',
+  redditCommunity: '커뮤니티 및 업데이트 (Reddit)',
   viewSource: '소스 코드 보기',
   reportBug: '버그 신고',
   suggestGame: '게임 제안하기',

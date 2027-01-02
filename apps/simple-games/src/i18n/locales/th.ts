@@ -160,6 +160,7 @@ export const th: Messages = {
   // About & open source
   externalLinksNeedInternet: 'ต้องใช้อินเทอร์เน็ตเพื่อเปิดลิงก์',
   aboutTitle: 'เกี่ยวกับแอป',
+  redditCommunity: 'ชุมชนและข่าวอัปเดต (Reddit)',
   viewSource: 'ดูซอร์สโค้ด',
   reportBug: 'รายงานปัญหา',
   suggestGame: 'เสนอเกมใหม่',

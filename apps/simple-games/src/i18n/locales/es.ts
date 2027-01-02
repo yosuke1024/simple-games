@@ -165,6 +165,7 @@ export const es: Messages = {
   // About & open source
   externalLinksNeedInternet: 'Los enlaces requieren internet',
   aboutTitle: 'Acerca de',
+  redditCommunity: 'Comunidad y novedades (Reddit)',
   viewSource: 'Ver código fuente',
   reportBug: 'Reportar un error',
   suggestGame: 'Sugerir un juego',

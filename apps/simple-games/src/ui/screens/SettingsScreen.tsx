@@ -8,7 +8,7 @@
  * this screen itself must always render (docs/OFFLINE_POLICY.md).
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { PRIVACY_URL, SOURCE_REPO_URL, TERMS_URL } from '@simple-games/brand';
+import { COMMUNITY_URL, PRIVACY_URL, SOURCE_REPO_URL, TERMS_URL } from '@simple-games/brand';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import packageJson from '../../../package.json';
@@ -71,6 +71,7 @@ import { ExternalButton } from '../components/ExternalButton';
  * link automatically (docs/OFFLINE_POLICY.md).
  */
 const OSS_LINKS = [
+  { key: 'redditCommunity', url: COMMUNITY_URL },
   { key: 'viewSource', url: SOURCE_REPO_URL },
   { key: 'reportBug', url: `${SOURCE_REPO_URL}/issues` },
   { key: 'suggestGame', url: `${SOURCE_REPO_URL}/issues` },

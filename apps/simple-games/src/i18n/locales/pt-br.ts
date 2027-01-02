@@ -164,6 +164,7 @@ export const ptBR: Messages = {
   // About & open source
   externalLinksNeedInternet: 'Os links precisam de internet',
   aboutTitle: 'Sobre',
+  redditCommunity: 'Comunidade e novidades (Reddit)',
   viewSource: 'Ver código-fonte',
   reportBug: 'Relatar um erro',
   suggestGame: 'Sugerir um jogo',
