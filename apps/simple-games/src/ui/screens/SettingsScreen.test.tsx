@@ -428,8 +428,10 @@ describe('policy links', () => {
     renderSettings();
     const privacy = screen.getByRole('button', { name: 'Privacy Policy' });
     const sound = screen.getByRole('switch', { name: 'Sound' });
+    const community = screen.getByRole('button', { name: /Reddit/ });
     privacy.focus();
     act(() => setOnlineForTesting(false));
+    expect(community).toHaveAttribute('aria-disabled', 'true');
     expect(privacy).toHaveFocus();
     expect(privacy).toHaveAttribute('aria-disabled', 'true');
     expect(privacy).toHaveAccessibleDescription('Links need internet access');
@@ -438,6 +440,7 @@ describe('policy links', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     await user.keyboard('{Enter}');
     await user.click(privacy);
+    await user.click(community);
     // Reconnecting under a finger must not turn the end of an offline
     // tap into an unexpected handoff to the browser.
     fireEvent.pointerDown(privacy);
@@ -461,6 +464,8 @@ describe('policy links', () => {
 
     await user.click(screen.getByRole('button', { name: 'Terms of Use' }));
     expect(openExternalMock).toHaveBeenLastCalledWith(TERMS_URL);
+    await user.click(screen.getByRole('button', { name: /Reddit/ }));
+    expect(openExternalMock).toHaveBeenLastCalledWith('https://www.reddit.com/r/SimpleGamesApp/');
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

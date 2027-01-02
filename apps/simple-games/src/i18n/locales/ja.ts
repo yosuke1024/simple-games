@@ -161,6 +161,7 @@ export const ja: Messages = {
   // About & open source
   externalLinksNeedInternet: 'リンクは接続時のみ',
   aboutTitle: 'このアプリについて',
+  redditCommunity: 'コミュニティと更新情報 (Reddit)',
   viewSource: 'ソースコードを見る',
   reportBug: '不具合を報告',
   suggestGame: 'ゲームをリクエスト',

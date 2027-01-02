@@ -157,6 +157,7 @@ export const zhHans: Messages = {
   // About & open source
   externalLinksNeedInternet: '需联网才能打开链接',
   aboutTitle: '关于',
+  redditCommunity: '社区与更新 (Reddit)',
   viewSource: '查看源代码',
   reportBug: '报告问题',
   suggestGame: '建议新游戏',

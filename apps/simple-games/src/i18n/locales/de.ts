@@ -165,6 +165,7 @@ export const de: Messages = {
   // About & open source
   externalLinksNeedInternet: 'Links nur mit Internet',
   aboutTitle: 'Über die App',
+  redditCommunity: 'Community und Neuigkeiten (Reddit)',
   viewSource: 'Quellcode ansehen',
   reportBug: 'Fehler melden',
   suggestGame: 'Spiel vorschlagen',

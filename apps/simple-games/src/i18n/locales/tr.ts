@@ -163,6 +163,7 @@ export const tr: Messages = {
   // About & open source
   externalLinksNeedInternet: 'Bağlantılar için internet gerekir',
   aboutTitle: 'Hakkında',
+  redditCommunity: 'Topluluk ve güncellemeler (Reddit)',
   viewSource: 'Kaynak Kodu Görüntüle',
   reportBug: 'Hata Bildir',
   suggestGame: 'Oyun Öner',

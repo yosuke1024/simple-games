@@ -163,6 +163,7 @@ export const vi: Messages = {
   // About & open source
   externalLinksNeedInternet: 'Cần Internet để mở liên kết',
   aboutTitle: 'Giới thiệu',
+  redditCommunity: 'Cộng đồng và cập nhật (Reddit)',
   viewSource: 'Xem mã nguồn',
   reportBug: 'Báo lỗi',
   suggestGame: 'Đề xuất trò chơi',

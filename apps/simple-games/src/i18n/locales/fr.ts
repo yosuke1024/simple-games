@@ -165,6 +165,7 @@ export const fr: Messages = {
   // About & open source
   externalLinksNeedInternet: 'Liens accessibles en ligne',
   aboutTitle: 'À propos',
+  redditCommunity: 'Communauté et actualités (Reddit)',
   viewSource: 'Voir le code source',
   reportBug: 'Signaler un bug',
   suggestGame: 'Proposer un jeu',
