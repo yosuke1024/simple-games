@@ -360,7 +360,10 @@ Design philosophy:
   Overtake と Scopa は 2026-10-22 02:32 UTC の同期から)。47〜51 の Phase 1(#239)が先に main に入ったので、
   この 5 本はその後ろに No. 順で並ぶ。
 - 実装上のゲーム一覧・ID・並び順・カテゴリの正は `apps/simple-games/src/app/registry.ts` の `GAMES` / `GAME_CATEGORIES`。
-- 人間向け一覧は root `README.md`。
+- 人間向けの一覧は [英語版](../README.md)・[日本語版](../README.ja.md)。両方を同じ PR で更新する。
+  アプリの正式収録タイトルをカテゴリ別に registry 順で並べ、近隣対戦対応を太字にする。
+  両 OS の本数、対応タイトル、ファイルへの相対リンクは `src/test/readme.test.ts` で確認する。
+  過去の収録経緯は[旧 README の記録](history/collection.ja.md)に残す。
 - 各ゲームの実装は `apps/simple-games/src/games/<game-id>/` に分離する。
 - 未実装タイトルを Coming Soon として表示しない。
 
@@ -669,7 +672,7 @@ Canonical: `docs/ARCHITECTURE.md`, 各 game rules, tests
 | Club House — クライアント側の契約(入口・保存・API・挑戦と結果・順位・招待・Host・発見導線) | `docs/architecture/club.md`                         |
 | Game-specific behavior                                                                     | `docs/<GAME>_RULES.md`                              |
 | Current game inventory                                                                     | `apps/simple-games/src/app/registry.ts`             |
-| Human-readable game inventory                                                              | `README.md`                                         |
+| Human-readable game inventory                                                              | `README.md`, `README.ja.md`                         |
 | Historical implementation plans                                                            | `docs/plans/` — not authoritative after completion  |
 
 ## 10. Decision rules for proposals

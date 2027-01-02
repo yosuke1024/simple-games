@@ -39,32 +39,15 @@ A Simple Game by PixApps
 旧表現「サブスクなし / No subscriptions」を置き換える。Club House のオーナー向け 12 か月パス
 (自動更新なし。承認済み。[PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「広告と課金」)は
 iOS の商品種別が「非更新サブスクリプション」で、「サブスクなし」を単独では言えなくなるためである。
-公開中の面(ストア掲載文・LP・スクリーンショットの短句・GitHub リポジトリの説明)は、パスの販売開始
-(次の版 1.10.0 の予定)と**同時に**置き換える。それまで旧表現は事実で、公開中の面に残っていてよい。
-販売開始後は「サブスクなし」を単独で使わない。GitHub の説明の更新(`gh repo edit`)と公開中の面の
-置き換えは、販売開始と同時にオーナーが行う(この文書の更新では実行しない)。
-README と `docs/` の正典は、この文書の更新と同時に新しい短句へ改める(新しい短句は今日も事実)。
-販売開始と同時に置き換えるのは、上の公開中の面。
-`apps/simple-games/store/listing.md`・landing・規約・プライバシーはこの文書では変えない。
-以下の候補文・規則はこの新しい短句で書く。
+GitHub の説明と日英 README は「自動更新なし」に統一する。ストアや LP の公開文面は各配信先で販売状況を確認し、非更新パスの販売開始後に「サブスクなし」を単独で使わない。
 
 **OSS は誠実さの証明である。** ソースコード公開は開発者向けの訴求ではなく、
-「広告はバナーだけ」「ゲームのデータを送らない」「オフラインで全機能」という**アプリの**
-約束をユーザー自身(または誰か)が検証できる仕組みとして扱う。包括的な「トラッキングなし」は
-**使わない** —— Android の Meta インストール計測(EEA/UK/CH 等の同意が要る地域を除く
-新規インストールについて、利用者の操作なしにインストールと広告 ID を 1 回だけ Meta に
-自動で知らせる、期限つきの例外。PRODUCT_PRINCIPLES.md「Android の獲得計測(Meta)」)を
-有効化した版では実態と矛盾するため。「許可した場合だけ送る」という言い方もしない
-(2026-09-29 に同意方式をやめたため、対象地域では利用者の同意なしに送る)。言えるのは
-「ゲームのデータ・プレイの内容は送らない」と、iOS 版についての「トラッキングしない」
-(ADS_POLICY.md「ATT を使わない」)である(版ごとの差分は
-PRODUCT_PRINCIPLES.md「適用範囲」と WEB_VERSION.md、任意の Club House 層との境界は
-同「Club House」— これらの約束は Core、つまり Club House を使っていない状態のもの)。
-「送らない」の宛先は PixApps とサーバーである。近隣対戦は一緒に遊ぶ相手の端末へ対局の進行を
-直接渡す。遠隔対戦(1.8.7の内部テスト版に導入 — issue #280。PRODUCT_PRINCIPLES.md「遠隔対戦」)も、
-公開募集・招待で接続した相手の端末へ、PixAppsのサーバーを通さず直接渡す。「オフラインで全機能」と
-コンセプト語の「完全オフライン」は Core 全体を主語にした言い方なので、遠隔対戦を出荷した版からは
-ソロ / CPU 戦・近隣対戦を主語にした言い方へ改める(下の「表現ルール」、PRODUCT_PRINCIPLES.md「遠隔対戦」14)。
+ソロ・CPU 戦を初回からオフラインで遊べること、広告表示や成績共有の条件を利用者が検証できる仕組みとして扱う。
+「トラッキングなし」と一括せず、アプリのプレイ行動の解析、広告配信、Web 版のアクセス解析、
+Club House 参加中の成績送信を区別する。Android の Meta 計測は終了した
+([PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「Android の獲得計測(Meta)終了」)。
+近隣対戦では相手の端末へ進行を直接渡す。オンライン対戦は接続にサーバーを使うので、
+オフラインの約束の対象はソロ・CPU 戦と近隣対戦に限定する。
 ストア文面では OSS を最後の訴求に置く(下の「訴求の順序」)。
 
 ### 設計思想(Built by subtraction)
@@ -141,7 +124,7 @@ Honest by design が「何を約束するか」なら、Built by subtraction は
 - "Many games. One app."
 - "Fully offline."
 - "No automatic renewals."
-- "Banner ads only."
+- "One small banner during regular play online."
 - "Open source."
 
 ストア文面では収録済みのゲーム名を具体的に挙げる。名前と並び順の正本は
@@ -369,46 +352,19 @@ Topics は、README を開く前に検索結果・リポジトリカード・リ
 ### Description
 
 ```text
-A quiet, honest, offline collection of classic games by PixApps. No login and no automatic renewals. Banner ads only, never a full-screen or video ad. Built in the open.
+A quiet collection of offline games for Android and iOS by PixApps. No login or automatic renewals. Small online banner during regular play. Optional reward ads for extra Club House matches. Built in the open.
 ```
-
-この文字列は、12 か月パスの販売開始と同時に GitHub へ反映する(「コンセプト」の「短い表現の扱い」)。
-それまで GitHub 上の値は、旧文の "No login and no subscriptions." のまま(2026-12-03 時点)。
 
 - **ゲーム数は書かない。** GitHub の About 欄に人手で打ち込んだ数字は、収録が変わった
   瞬間に古くなる(この文書の「表現ルール」、および
   [PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)「数値は公開時点の実測値だけ」)。
   収録数の正は `README.md` と `apps/simple-games/src/app/registry.ts` が持ち、
   収録が変わる PR と同じ PR で変わる。この Description はどちらの数とも独立させる。
-- **各語は「すでにそうなっている」ことだけを根拠にする。** "quiet" は上の
-  「メッセージ候補」のストア短文 "Classic games in one quiet, offline app." と
-  [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) の製品定義(「静かに、無料で、オフラインで
-  遊べる」)。"honest" は上の「コンセプト」節の Honest by design そのもの。
-  "No login and no automatic renewals" は [PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md)
-  「必須原則」のアカウント登録なし・自動更新なし(版をまたいで例外なく成立する側)で、
-  並びは「訴求の順序」の 3・4 番目に合わせている。
-- **"offline" はアプリの約束の言い換えである。** 根拠はアプリ名
-  `Simple Games: Offline Games` と [OFFLINE_POLICY.md](OFFLINE_POLICY.md)(適用範囲は
-  アプリ)。Web 版は初回アクセスにダウンロードが必要で、再訪時のオフライン動作
-  (Service Worker)は未実装([WEB_VERSION.md](WEB_VERSION.md)「オフラインの扱い」)。
-  この Description は Web 版の再訪オフラインを主張していないし、Web 版を主語にした
-  文面(Web 版・Landing Page)でこの語をこの形で使わない。
-- **広告は「ある」と言ってから「ない形式」を言う。** 「中断しない」を無条件の否定で
-  書かないのは `apps/simple-games/store/listing.md`「表現の約束」の「中断の書き方」
-  で、短い説明は検索結果に単独で出て、打ち消す文脈がないからだ。
-  "Banner ads only, never a full-screen or video ad." はストア掲載文の
-  "Nothing interrupts play: one small banner while you're online, never a full-screen
-  or video ad" と同じ形。根拠は [ADS_POLICY.md](ADS_POLICY.md): アプリは Anchored
-  Adaptive Banner 1 枠のみで盤面・操作に重ねず、Interstitial / Rewarded / App Open /
-  Native は不採用。Web 版(同「Web 版」節)はアンカー・ホームのリスト下・リザルト
-  (3 局に 1 回)のバナー枠だけで、Vignette(スキップ可の全画面)は未実装。
-  **Web 版に Vignette を入れる判断をするときは、この Description を同時に見直す** ——
-  その時点で "never a full-screen ad" は事実でなくなる。
-- 上の「表現ルール」の禁止表現は使わない — 旧 Description の "Fully free" が
-  まさにその違反だった。未実装・未検証の主張も書かない。OSS への言及は最後に置く
-  (「訴求の順序」8 番目)。"Built in the open." で締めているのはそのためで、
-  これはブランドプロミスそのものの言い換えでもある。
-- GitHub の Description は 350 字まで。この文字列は 169 字。
+- 対象は Android・iOS アプリの通常ゲーム。初回オフライン動作は [OFFLINE_POLICY.md](OFFLINE_POLICY.md)、
+  アカウント登録不要と自動更新なしは [PRODUCT_PRINCIPLES.md](PRODUCT_PRINCIPLES.md) に従う。
+- 通常プレイのオンライン時のバナーと、Club House の追加対戦用に利用者が選ぶリワード広告を分ける。
+  アプリ全体について「バナーのみ」「動画広告は一切ない」と書かない。[ADS_POLICY.md](ADS_POLICY.md) を参照。
+- 収録本数や販売期間に依存しない表現を使い、最後にコードの公開に触れる。Description は 350 字以内とする。
 
 ### Homepage
 
@@ -465,11 +421,11 @@ Number Recall / Memory Match の分類だが、それを素直に表す語(`brai
 
 リポジトリホーム(Code タブ)右側の About 欄の歯車から Description / Website /
 Topics を直接編集する(Settings ページにこの 3 項目はない)。GitHub CLI でも
-同じ変更ができる(下の Description は、12 か月パスの販売開始と同時に適用する文字列):
+同じ変更ができる。
 
 ```sh
 gh repo edit yosuke1024/simple-games \
-  --description "A quiet, honest, offline collection of classic games by PixApps. No login and no automatic renewals. Banner ads only, never a full-screen or video ad. Built in the open." \
+  --description "A quiet collection of offline games for Android and iOS by PixApps. No login or automatic renewals. Small online banner during regular play. Optional reward ads for extra Club House matches. Built in the open." \
   --homepage "https://pixapps.ai/simple-games/" \
   --add-topic offline-games,classic-games,puzzle-games,card-games,board-games,arcade-games,typescript,react,vite,capacitor,android,ios
 ```

@@ -1,9 +1,17 @@
 # Contributing to Simple Games
 
-Thanks for your interest in Simple Games by PixApps — a collection of simple,
-fully offline games in one Android app.
+Thanks for your interest in Simple Games by PixApps — a collection of offline games
+for Android and iOS, also playable in a browser.
 
 日本語での Issue / Pull Request も歓迎します。
+
+Keep [English](README.md) and [Japanese](README.ja.md) in sync. When adding or
+promoting a game, update both lists in registry order within each category.
+Bold the titles that support Nearby Play and check both platform totals.
+
+```sh
+pnpm --filter simple-games exec vitest run src/test/readme.test.ts
+```
 
 ## Running the project
 
@@ -13,13 +21,13 @@ Requirements: Node.js >= 20 and pnpm (see `packageManager` in `package.json`).
 pnpm install
 pnpm --filter simple-games dev    # run the app in a browser
 pnpm --filter simple-games test   # unit tests
-pnpm --filter simple-games verify:changed   # faster loop: lint/tests for your diff only (CI still runs everything)
+pnpm --filter simple-games verify:changed   # faster loop: lint/tests for your diff only (main runs the full suite)
 pnpm lint
 pnpm typecheck
 pnpm build
 ```
 
-Android build instructions are in
+Android and iOS build instructions are in
 [apps/simple-games/README.md](apps/simple-games/README.md).
 
 A red `pnpm test` means a regression until proven otherwise: the suite gates on
