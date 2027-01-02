@@ -38,8 +38,10 @@ for (const file of ['README.md', 'README.ja.md']) {
       const other = file === 'README.md' ? 'README.ja.md' : 'README.md';
       expect(markdown).toContain(`](${other})`);
       for (const [, target] of markdown.matchAll(/\]\(([^)]+)\)/g)) {
+        if (!target) throw new Error('Missing Markdown link target');
         if (/^https?:\/\//.test(target)) continue;
-        expect(existsSync(resolve(root, target.split('#')[0])), target).toBe(true);
+        const path = target.replace(/#.*$/, '');
+        if (path) expect(existsSync(resolve(root, path)), target).toBe(true);
       }
     });
   });
